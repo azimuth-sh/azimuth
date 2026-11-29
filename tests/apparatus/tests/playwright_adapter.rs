@@ -374,6 +374,9 @@ fn spec(repo: &Repo, text: &str) {
 fn core_suites(repo: &Repo) {
     let mut project = parse_toml(&repo.read(PROJECT_FILE));
     repo.remove(PROJECT_FILE);
+    // The adapter for `cargo test` sits beside the CLI on every machine, so init would list
+    // this package. Only the tests of that adapter bring it back.
+    repo.remove("cargo");
     repo.azimuth(&["init"]).expect_status(0);
     let generated = parse_toml(&repo.read(PROJECT_FILE));
     let mut suites = generated
