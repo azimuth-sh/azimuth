@@ -24,6 +24,7 @@ The maintainer's words, in the order they were said:
 - On the adapter passing `AZIMUTH_CONTEXT` to each test process and refusing a request that lists a component: "Isn't [the tool] a component with the settings as env vars? Or should a component be long-running?"
 - After the agent answered that a component need not be long-running but must give a report through its stack's context library, and that the tool's test variables are not keys a Scenario states, and offered instead to give the tests an `AZIMUTH_READS` folder per launch as the xUnit adapter does: "Yes, A′"
 - On the words of the note `the-cargo-adapter-keeps-the-contract-for-contexts`: "Yes"
+- On the fourteen edits of `docs/design.md` that the agent drafted from the five notes: "Yes"
 
 This repository is built without Azimuth (`AGENTS.md`), so the exploration keeps its records in
 `docs/explorations/cargo-test-adapter/` and not in `azimuth/initiatives/`. What it decides becomes

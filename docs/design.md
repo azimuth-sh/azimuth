@@ -155,6 +155,7 @@ The cost. Until an input provider is added, almost any edit makes every Check ow
 | 1 | the model, markers, one test adapter, the coarse fingerprint (the claim plus every file of the repository), owed and kept results, facilities, the local lane and a CI job that fails on a failed or owed Check, the class of a change, `Reuse:`, `azimuth lint`, `azimuth run`, the four reading commands, the local store | it is enough for one Requirement, and it already runs the real mechanism in its simplest form. A result cannot exist without a fingerprint, so only the precision waits. Almost any edit makes every Check owed, which is coarse and correct. A second run on an unchanged tree is kept, and going back to earlier content brings the pass back |
 | 2 | a second test adapter, for Playwright; time limits for a launch | the next real work needs a browser test. A second runner tests the adapter contract before anything else changes it |
 | Before 3: execution contexts | conditions in the model, declared keys and started components, both context libraries and their publication, launches on the sample, reports from hosts inside the test process, and launches through Playwright | the next real work needs Checks with a flag off and Checks with it on. The accepted list of increment 3 waits |
+| Before 3: the adapter for `cargo test` | the marker as a doc comment, the adapter `azimuth-cargo` with its build, its listing and one process per marked test, contexts and reads as for xUnit, and its place on the release and in the install script | the next real work is a command-line tool written in Rust whose Checks are marked Rust tests. A third runner tests the adapter contract before increment 3 changes it |
 | 3 | the step library with controls and the outcome "inconclusive" | it changes the adapter's report, so it comes once and for both adapters |
 | 4 | work records, authorship, `azimuth work`, local reviews with their issues and remarks | a Verification Review judges whether controls are adequate, so it needs steps. The first change that edits working code gives a review something to find |
 | 5 | the first input provider, the build closure, together with isolation | a second module exists, so change tracking has something to tell apart. The increment changes one thing, the list of files, so a fault in it is easy to see. Closure cannot see a file read at run time, and isolation is the mechanical test that the list is complete |
@@ -168,6 +169,10 @@ The cost. Until an input provider is added, almost any edit makes every Check ow
 The cost. Increment 3 waits although its list was already accepted. A context needs code in the product before its Checks can give results.
 
 Example: the payouts product needs its operator pages to show both an instant payout and one waiting for review. Their Scenarios state opposite values of `payouts.instant`, and execution contexts serve this work before the step library is built.
+
+**The adapter for `cargo test` is built after execution contexts and before increment 3.** A command-line tool written in Rust, in a project that Azimuth already tracks, pulls it. It is the adapter that serves the core and the server once Azimuth comes under Azimuth, so no other adapter for `cargo test` is built. Increment 3 then changes the report of three adapters. Its accepted list gains what the third one needs, by a change that a person accepts when increment 3 starts.
+
+The cost. Increment 3 waits once more, and its accepted list is opened again for one adapter.
 
 **The server rung is built after increment 4.** A provider only changes which files are on a list, and the server stores fingerprints and never computes them, so it does not need increments 5 and 6. The adoption ladder stays as it is: Challenges remain part of the core rung, and only the build order of the rewrite changes.
 
@@ -286,13 +291,16 @@ The cost. Piping a download into a shell means trusting the host, and the file i
 | A version | starts with a digit and holds only letters, digits, `.`, `+` and `-`. The pin comes from whatever repository a person stands in, so it is untrusted text and never chooses a path |
 | The latest release | each release holds a file `VERSION`, and the script reads it at the "latest release" address of the repository. A release is published as a normal release, also while its version says `alpha`, because that address skips a pre-release |
 | The files of a release | `azimuth-<version>-<target>` for the targets `aarch64-apple-darwin` and `x86_64-unknown-linux-musl`, then `SHA256SUMS` and `VERSION` |
+| The files of the adapter for `cargo test` | `azimuth-cargo-<version>-<target>` for the same targets, with its sum in the same `SHA256SUMS` |
 | Which binary | by system and processor: macOS on arm64, or Linux on x86-64. On anything else it stops and names what is supported |
 | The Linux binary | linked statically, so it needs no particular system library |
 | The protocol | with the built-in address, only HTTPS, for the request and for redirects. An address from `AZIMUTH_RELEASES` may use any protocol |
 | What it verifies | the SHA-256 of the download against the sums file of the same release. On a mismatch it deletes the download and stops |
 | A failed install | changes nothing. The link stays where it was, and no partial file is left |
+| Two downloads | the script verifies both the CLI and the adapter for `cargo test` before it moves the link. When either fails, the install changes nothing |
 | A download of the script that is cut off | runs nothing. The whole script is one function that is called on its last line |
 | Where it puts the file | `~/.azimuth/versions/<version>/azimuth`, and a link `~/.azimuth/bin/azimuth` that points at the version just asked for |
+| Where it puts the adapter | `~/.azimuth/versions/<version>/azimuth-cargo`, beside the CLI of the same version |
 | The PATH | it never edits a shell profile. It prints the line to add |
 | In GitHub Actions | the script adds `~/.azimuth/bin` to the path of the job itself, through the file that `GITHUB_PATH` names. That file is the job's own mechanism and no shell profile |
 | Running it again | when the version is already there, it only moves the link |
@@ -317,9 +325,11 @@ Example: drim-dev's project file pins `0.2.0-alpha.2` and a developer still has 
 | Trigger | a version tag. Publishing is a person's act |
 | The tag | must equal the version in the code. The workflow stops before it builds when they differ |
 | Binaries | built for macOS on arm64 and Linux on x86-64, and attached to a GitHub release with a file of SHA-256 sums. Another target is added when somebody needs it |
+| The adapter for `cargo test` | built for the same targets as the CLI, and attached to the same release, with its sum in the same file |
 | The install script | a short shell script in the repository, served at `azimuth.sh/install`. It reads the pin, picks the target, downloads the binary and refuses it when the sum does not match |
-| The adapters | packed with the same version by the same workflow and sent to the registry of their stack. The workflow stores no registry key: it trades its identity for a short-lived one, which the registry calls trusted publishing |
+| The adapters | packed with the same version by the same workflow and sent to the registry of their stack, except the adapter for `cargo test`, which is a binary on the release. The workflow stores no registry key: it trades its identity for a short-lived one, which the registry calls trusted publishing |
 | No registry for the CLI | the CLI is published to no package registry, only as binaries on the release. Its crate is marked as not for publishing, so `cargo publish` refuses it |
+| No registry for the adapter for `cargo test` | it is published only as binaries on the release. Its crate is marked as not for publishing, so `cargo publish` refuses it |
 | Tests | the same repository runs its own tests on every push |
 
 The cost. The sums file sits beside the binaries. It catches a broken download and not somebody who controls the release, because they replace both. GitHub and each registry now hold a part of the judge. With no crate published, `cargo install` is not a way to get the CLI: somebody who wants to build it from source clones the repository. The name `azimuth` on crates.io stays held by the project, with the alphas of the earlier implementation and no new version.
@@ -418,7 +428,11 @@ The cost. The page shows output of an alpha, and that output changes. Nothing bu
 
 Open: a signature on the binaries.
 
-Open until a Rust adapter is built: how it reaches a team. Cargo has no tool manifest inside a repository, so the pin needs an answer there. The adapter is a crate of its own, and the rule that the CLI goes to no registry does not decide its channel.
+**The adapter for `cargo test` reaches a team beside the CLI.** Cargo has no tool manifest inside a repository, so the adapter takes the CLI's pin. It is a binary on the CLI's own release, the install script puts it in the folder of the CLI's version, and the CLI starts it from there. The CLI refuses an adapter whose `--version` differs from its own, and prints the install line. It is the one adapter that goes to no registry. The other candidate was a crate on crates.io: `cargo install` keeps one version per machine, builds from source on every machine and run, and adds a party to the release path.
+
+The cost. Every install carries the adapter, also for a team with no Rust. `cargo install` is not a way to get it.
+
+Open: whether the adapter's own crates are pinned and checked as the core's four are.
 
 The pin is exact, not a range, while versions start with 0. Two developers on different versions would write records that the other cannot read.
 
@@ -457,7 +471,7 @@ Agents write the core, and plain tests written by the author of the code are the
 
 **Nothing is migrated.** The lists of increments 1 to 4 stay lists, and their plain tests keep running. Azimuth's own model starts empty and grows by changes. A behavior of an old list becomes a Requirement only when a change touches it.
 
-The cost. One more adapter, for `cargo test`, which serves the core and the server, because both are written in Rust. Two ways of working live side by side in one repository until old behaviors are touched. And the server is built before Challenges, so a weak Check of the server is caught only by the Verification Review or by a person until increment 7.
+The cost. The core and the server need the adapter for `cargo test`, because both are written in Rust. It is built before increment 3 for other real work, and is proven by then. Two ways of working live side by side in one repository until old behaviors are touched. And the server is built before Challenges, so a weak Check of the server is caught only by the Verification Review or by a person until increment 7.
 
 Example: increment 5 adds the build closure. It is a change in the Azimuth repository with its own Requirement and Scenarios. Its Checks are marked Rust tests, run through the adapter for `cargo test` under the CLI pinned at increment 4.
 
@@ -700,6 +714,7 @@ Example: drim-dev has 1,041 marker lines for 144 Checks. 728 of them sit on code
 | What runs the test | Marker |
 | --- | --- |
 | xUnit | `[Trait("Check", "<id>")]` on a test method or a test class |
+| `cargo test` | a doc comment `/// Check: <id>` on a test function or a module |
 | Jest, Playwright, pytest | the runner's own tag or annotation with the Check id |
 | A command: a script, a probe, a policy file | a comment line in the file |
 
@@ -716,6 +731,14 @@ Example: a team whose tests already carry `[Trait("Check", "smoke")]` writes `ma
 The cost. A tag starts with `@`, so the form is not the key and the value that xUnit has, and a person who knows one form has to learn the other.
 
 Example: a page test carries `tag: '@Check:overview-lists-the-labs'`. Lint finds that text in the file, and the adapter asks the runner for the tests whose tag starts with `@Check:`.
+
+**In Rust the marker is a doc comment, `/// <marker_key>: <id>`.** It stands on a test function, or on a module, where it means every test inside the module and its nested modules. Rust's parser keeps a doc comment on the item it documents, so the adapter parses the files and knows the item each marker stands on. It then works out each test's path from the test target and its `mod` declarations. The other candidates were a plain comment line, which the parser drops, so only line positions could join it to a test, and an attribute from a crate of Azimuth, which every project would have to depend on and pin.
+
+The cost. The adapter follows the module tree to find a path, and that is the hardest part of it.
+
+Example: `/// Check: payout-waits-for-review` stands on `fn holds_a_payout_above_the_limit` in `tests/payouts.rs`. Lint finds that line, and the adapter runs the path `holds_a_payout_above_the_limit` of the test target `payouts`.
+
+Open: whether the adapter follows `#[path]` on a `mod` declaration and modules that a macro generates, or reports a marker there as one it cannot place.
 
 **The word "test" covers anything an adapter can list, run and report on.** A network probe and a scan are tests.
 
@@ -1189,7 +1212,7 @@ A result counts only if the core produced it in one launch, from start to end.
 | Word | Meaning |
 | --- | --- |
 | Suite | Declared. One test project by default |
-| Launch | Computed. One start of a suite's process for any subset of its tests |
+| Launch | Computed. One start of a suite's runner for any subset of its tests. The adapter for `cargo test` starts one process per test inside one launch |
 | Adapter | The link to one test runner |
 
 **The adapter builds the suite, lists its tests, starts the runner and collects the reports of its components.** It reports what happened and judges neither a Check nor a condition.
@@ -1220,6 +1243,12 @@ Example: `website-tests` requests `payout-is-sent-at-once` with `payouts.instant
 **The adapter reads a separate process's report right after it is up and again just before it stops.** Playwright's adapter wraps the runner's global setup and teardown: it reads after the servers start and before the tests, and after the tests before the servers stop, while preserving the suite's own setup and teardown. The adapter wraps a config that the runner loads as CommonJS, which includes a TypeScript config that the runner compiles to CommonJS. When the request lists a component, a config that the runner loads as an ES module ends the launch with a failure that says so, and the Checks get no result. The adapter's reads are the outermost: the start read comes before the suite's own global setup, and the stop read after its own global teardown. A failing global setup of the suite still gets the stop read. It gets component addresses from the runner configuration and names and report paths from the request. A read is one HTTP GET of the component's `report` path at its address, and the body of a 200 response is the document as read. Any other status, a failed connection, a body that is not JSON or no response within 10 seconds is a failed read, and its `error` says which. The adapter reads every component that the request lists, in every launch, also one with no condition. A missing address, failed read or missing second read is carried as a cause, not left out. A component with no address has `error: "no address in the runner configuration"` and no reads. A stop read that was never made, because the runner ended before its teardown, is a read with phase `stop` and `error: "the stop read was not made"`. A start read that was never made, because the runner ended before its global setup, is a read with phase `start` and `error: "the start read was not made"`.
 
 **For a host inside the test process, the code that builds it calls the report callback right after building it and right before it is disposed.** It gives both reports to the adapter with the results. A separate process that the code of the tests starts, such as a website served for a browser fixture, is read by that code in the same way: right after it is up and right before it stops, at its report path, with the phases `start` and `stop`, and both reads go to the adapter with the results. No adapter looks at its address before the start, because no runner configuration names it; a port already taken fails that code's own start. The xUnit adapter gives the code of the tests a folder for reads. For each launch it creates an empty folder, names it in `AZIMUTH_READS`, and writes there a file `components.json` that lists the request's components with their names and report paths. The code writes each read as its own JSON file in that folder, with `name`, `phase` and either `report` or `error`. After the runner ends, the adapter puts every read it finds into the report's `components`. A file in the folder that is not a read, because it is not JSON or has no `name` or `phase`, makes the launch `crashed`, and the adapter names the file. Without `AZIMUTH_READS` the code reads nothing. Every host built under an expected component contributes two reads, including several hosts in one suite. Every such report must meet the stated condition. One wrong report leaves every Check of that launch owed, as for a separate process. Ownership of these hosts belongs to the code that builds them; the library knows nothing about collecting reports for tests.
+
+**The adapter for `cargo test` builds once and runs each marked test as its own process.** It builds with `cargo test --no-run --message-format=json`, whose messages name each test binary and its target, and lists each binary with `--list --format terse`. A marker whose path no binary lists enrolls no test. It runs each marked test as `<binary> --exact <path>`. The test passed when the process exits 0 and its summary says that exactly one test passed. Anything else is a failure, and its output goes into the report. Every process gets the launch's `AZIMUTH_CONTEXT` and `AZIMUTH_READS`. The adapter creates the folder and `components.json` as the xUnit adapter does, and collects the reads after the last process ends. A component need not run for long, but it gives its report through the context library of its stack. A variable that a test sets for its own plumbing, such as the address of a stand-in, is no key of the product.
+
+The cost. A setup that the tests of one binary share inside the process is repeated for every marked test. The listing depends on the text form of `--list`, which Rust does not promise. The other candidates were `cargo-nextest`, a second tool for every team to install and pin, and the JSON output of the test runner, which needs an unstable flag of the compiler.
+
+Open: one process per binary as an option of a suite; whether a marked test with `#[ignore]` runs; a context library for Rust.
 
 **A context that was not applied gives no result for any Check of that launch.** This comes before a failed test in the Check rule. The state is `owed`, the reason is `context not applied`, and the detail names the component, key, stated and reported values, and cause. Causes include applying being off, the context never reaching the component, an override by a named source, a reported value that differs from the stated value, a missing key or value, a value that cannot be read by its type, a wrong component name, an address already answering, a report missing or unreadable, and no started component reading a stated key. A wrong name names both the expected and reported component. Missing reports name their declared place. The local lane ends with status 1, as for a crash.
 
