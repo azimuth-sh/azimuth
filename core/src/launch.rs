@@ -527,6 +527,43 @@ pub fn start_adapter(dir: &Path, command: &str, request: &Value) -> Result<Strin
     }
 }
 
+/// A command named with no folder is found first in the folder of this CLI's own version, which is
+/// where the install script puts an adapter that is released with the CLI, so a copy of another
+/// version on the `PATH` is never taken. Such an adapter must also report this CLI's version.
+fn resolve_program(program: &str) -> Result<String, Started> {
+    if program.contains('/') {
+        return Ok(program.to_string());
+    }
+    let beside = std::env::current_exe().and_then(|exe| exe.canonicalize()).ok().and_then(|exe| exe.parent().map(|folder| folder.join(program)));
+    let found = beside.filter(|path| path.is_file());
+    let program = found.as_ref().map_or_else(|| program.to_string(), |path| path.to_string_lossy().to_string());
+    if runners::known(&program_name(&program)).is_some_and(|runner| runner.released_with_cli) {
+        check_version(&program)?;
+    }
+    Ok(program)
+}
+
+fn program_name(program: &str) -> String {
+    program.rsplit('/').next().unwrap_or(program).to_string()
+}
+
+fn check_version(program: &str) -> Result<(), Started> {
+    let output = Command::new(program)
+        .arg("--version")
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .map_err(|error| Started::No(format!("`{program}`: {error}")))?;
+    let reported = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    if output.status.success() && reported == crate::VERSION {
+        return Ok(());
+    }
+    Err(Started::No(format!(
+        "`{program}` is not of this CLI's version: it reports `{reported}` and this is azimuth {}",
+        crate::VERSION
+    )))
+}
+
 /// `context` is the launch's `AZIMUTH_CONTEXT`. It replaces any value the core inherited, and
 /// without one the adapter gets the environment unchanged.
 fn spawn_adapter<'a>(
@@ -542,8 +579,9 @@ fn spawn_adapter<'a>(
     let Some((program, args)) = words.split_first() else {
         return Err(Started::No("the command is empty".to_string()));
     };
+    let program = resolve_program(program)?;
     let started = Instant::now();
-    let mut command = Command::new(program);
+    let mut command = Command::new(&program);
     command.args(args).current_dir(dir).process_group(0).stdin(Stdio::piped()).stdout(Stdio::from(stdout)).stderr(stderr);
     if let Some(context) = context {
         command.env("AZIMUTH_CONTEXT", context);

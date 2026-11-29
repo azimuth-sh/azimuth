@@ -1,6 +1,8 @@
 //! The small table of the runners the CLI knows. It is how `azimuth init` sees a stack whose
 //! adapter is absent, and the only knowledge of a stack the CLI carries.
 
+use std::path::Path;
+
 pub struct Runner {
     /// The stack, as a person names it.
     pub stack: &'static str,
@@ -12,9 +14,11 @@ pub struct Runner {
     pub adapter: &'static str,
     /// The install command without its version, which is always this CLI's own.
     install_command: &'static str,
+    /// An adapter that is a binary of the CLI's own release, so its version must be the CLI's.
+    pub released_with_cli: bool,
 }
 
-pub const RUNNERS: [Runner; 2] = [
+pub const RUNNERS: [Runner; 3] = [
     Runner {
         stack: ".NET with xUnit",
         project_file_endings: &[".csproj", ".fsproj", ".vbproj"],
@@ -22,6 +26,7 @@ pub const RUNNERS: [Runner; 2] = [
         marker: "[Trait(\"Check\", \"<id>\")]",
         adapter: "dotnet azimuth-xunit",
         install_command: "dotnet tool install --local --create-manifest-if-needed Azimuth.Xunit",
+        released_with_cli: false,
     },
     Runner {
         stack: "Playwright",
@@ -30,6 +35,16 @@ pub const RUNNERS: [Runner; 2] = [
         marker: "@Check:<id>",
         adapter: "npx --no @azimuth-sh/playwright",
         install_command: "npm install --save-dev --save-exact @azimuth-sh/playwright",
+        released_with_cli: false,
+    },
+    Runner {
+        stack: "Rust with cargo test",
+        project_file_endings: &["Cargo.toml"],
+        reference: &[],
+        marker: "/// Check: <id>",
+        adapter: "azimuth-cargo",
+        install_command: crate::output::INSTALL_COMMAND,
+        released_with_cli: true,
     },
 ];
 
@@ -37,17 +52,24 @@ impl Runner {
     /// The CLI and its adapters are released together under one version, and the version must be
     /// named, because without it `dotnet` skips a pre-release.
     pub fn install_line(&self) -> String {
-        if self.project_file_endings == ["package.json"] {
+        if self.released_with_cli {
+            // One script installs the CLI and this adapter, and it reads the version from the project file.
+            self.install_command.to_string()
+        } else if self.project_file_endings == ["package.json"] {
             format!("{}@{}", self.install_command, crate::VERSION)
         } else {
             format!("{} --version {}", self.install_command, crate::VERSION)
         }
     }
 
-    /// Whether a file of the tree shows that the stack exists.
-    pub fn recognizes(&self, path: &str, text: &str) -> bool {
+    /// Whether a file of the tree shows that the stack exists. `root` is the root of the repository,
+    /// for a stack that is shown by the files beside its project file.
+    pub fn recognizes(&self, root: &Path, path: &str, text: &str) -> bool {
         if !self.project_file_endings.iter().any(|ending| path.ends_with(ending)) {
             return false;
+        }
+        if self.released_with_cli {
+            return path.rsplit('/').next() == Some("Cargo.toml") && Self::is_package_with_tests(&root.join(path), text);
         }
         if self.project_file_endings == ["package.json"] {
             return path.rsplit('/').next() == Some("package.json")
@@ -62,6 +84,32 @@ impl Runner {
             && self.adapter.strip_prefix("npx --no ").is_some_and(|package| Self::lists_package(text, package))
     }
 
+    /// A `[package]` that has a `tests/` folder or a `#[cfg(test)]` module.
+    fn is_package_with_tests(manifest_path: &Path, text: &str) -> bool {
+        let Ok(manifest) = text.parse::<toml::Table>() else {
+            return false;
+        };
+        let Some(folder) = manifest_path.parent() else {
+            return false;
+        };
+        manifest.contains_key("package") && (folder.join("tests").is_dir() || Self::has_test_module(&folder.join("src")))
+    }
+
+    fn has_test_module(folder: &Path) -> bool {
+        let Ok(entries) = std::fs::read_dir(folder) else {
+            return false;
+        };
+        entries.filter_map(Result::ok).any(|entry| {
+            let path = entry.path();
+            if path.is_dir() {
+                Self::has_test_module(&path)
+            } else {
+                path.extension().is_some_and(|extension| extension == "rs")
+                    && std::fs::read_to_string(&path).is_ok_and(|text| text.contains("#[cfg(test)]"))
+            }
+        })
+    }
+
     fn lists_package(text: &str, package: &str) -> bool {
         let Ok(manifest) = serde_json::from_str::<serde_json::Value>(text) else {
             return false;
@@ -72,6 +120,11 @@ impl Runner {
 
 /// The install line of a known adapter command.
 pub fn install_line(adapter: &str) -> Option<String> {
+    known(adapter).map(Runner::install_line)
+}
+
+/// The runner whose adapter command the words begin with.
+pub fn known(adapter: &str) -> Option<&'static Runner> {
     let words: Vec<&str> = adapter.split(' ').filter(|word| !word.is_empty()).collect();
-    RUNNERS.iter().find(|runner| words.starts_with(&runner.adapter.split(' ').collect::<Vec<_>>())).map(Runner::install_line)
+    RUNNERS.iter().find(|runner| words.starts_with(&runner.adapter.split(' ').collect::<Vec<_>>()))
 }

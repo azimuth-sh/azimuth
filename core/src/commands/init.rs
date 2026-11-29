@@ -55,7 +55,7 @@ pub fn run() -> i32 {
                 .filter_map(|path| {
                     let text = std::fs::read_to_string(root.join(path)).ok()?;
                     let declares_adapter = runner.lists_adapter(path, &text);
-                    (declares_adapter || runner.recognizes(path, &text))
+                    (declares_adapter || runner.recognizes(root, path, &text))
                         .then(|| (path.rsplit_once('/').map_or(".", |(folder, _)| folder).to_string(), declares_adapter))
                 })
                 .collect();
@@ -171,7 +171,7 @@ fn stack_exists(root: &Path, tree: &Tree, runner: &Runner) -> bool {
     tree.files.keys().any(|path| {
         !path.split('/').any(|part| part == "node_modules")
             && runner.project_file_endings.iter().any(|ending| path.ends_with(ending))
-            && std::fs::read_to_string(root.join(path)).is_ok_and(|text| runner.recognizes(path, &text))
+            && std::fs::read_to_string(root.join(path)).is_ok_and(|text| runner.recognizes(root, path, &text))
     })
 }
 
