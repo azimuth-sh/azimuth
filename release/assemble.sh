@@ -1,6 +1,7 @@
 #!/bin/sh
-# Writes VERSION and SHA256SUMS beside the two binaries of a release, so the folder holds every
-# file the install script reads.
+# Writes VERSION and SHA256SUMS beside the binaries of a release, the CLI's and the adapter's for
+# each target, so the folder holds every file the install script reads. A missing binary stops the
+# script before it writes anything, so nothing is published without it.
 
 version="${1:-}"
 folder="${2:-}"
@@ -11,12 +12,14 @@ fi
 
 files=""
 for target in aarch64-apple-darwin x86_64-unknown-linux-musl; do
-  file="azimuth-$version-$target"
-  if [ ! -f "$folder/$file" ]; then
-    echo "assemble: $folder holds no $file" >&2
-    exit 1
-  fi
-  files="$files $file"
+  for name in azimuth azimuth-cargo; do
+    file="$name-$version-$target"
+    if [ ! -f "$folder/$file" ]; then
+      echo "assemble: $folder holds no $file" >&2
+      exit 1
+    fi
+    files="$files $file"
+  done
 done
 
 if command -v sha256sum >/dev/null 2>&1; then
