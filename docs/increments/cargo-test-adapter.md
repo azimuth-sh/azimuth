@@ -1,6 +1,6 @@
 # The adapter for `cargo test`: behaviors
 
-A row is one observable fact, and a test shows it. This list has no rows of prose. The second cell is copied exactly from `docs/design.md`. A plain test fails when a quoted sentence is no longer in that file. A behavior with no sentence to quote is not built, so each such point is a question at the end. This list is built after the lists of execution contexts, because the adapter keeps their contract for `AZIMUTH_CONTEXT` and for reads, and after the list of the second adapter (`2.md`), whose rules of the contract it meets for the third time. The design leaves five points open for this rung. They are not rows and not built here.
+A row is one observable fact, and a test shows it. This list has no rows of prose. The second cell is copied exactly from `docs/design.md`. A plain test fails when a quoted sentence is no longer in that file. A behavior with no sentence to quote is not built, so each such point would be a question at the end. This list is built after the lists of execution contexts, because the adapter keeps their contract for `AZIMUTH_CONTEXT` and for reads, and after the list of the second adapter (`2.md`), whose rules of the contract it meets for the third time. The design leaves four points open for this rung. They are not rows and not built here.
 
 Status of this list: written, not yet read by a person.
 
@@ -23,6 +23,21 @@ Status of this list: written, not yet read by a person.
 | The adapter parses the files and knows the item each marker stands on | Rust's parser keeps a doc comment on the item it documents, so the adapter parses the files and knows the item each marker stands on. |
 | It works out each test's path from the test target and the `mod` declarations | It then works out each test's path from the test target and its `mod` declarations. |
 | A test function in the file `tests/payouts.rs` has the path of its name in the test target `payouts` | `/// Check: payout-waits-for-review` stands on `fn holds_a_payout_above_the_limit` in `tests/payouts.rs`. |
+| The path of a test is the test target and the `mod` declarations it sits under, and the adapter runs that path | It then works out each test's path from the test target and its `mod` declarations. |
+
+## The suite and `discover`
+
+| Behavior | Quote from the design |
+| --- | --- |
+| A suite is one package | **A suite of the adapter for `cargo test` is one package.** |
+| It covers the package's library target | It covers the package's library, binary and `tests/` targets, and not its doc tests |
+| It covers the package's binary targets | It covers the package's library, binary and `tests/` targets, and not its doc tests |
+| It covers the package's `tests/` targets | It covers the package's library, binary and `tests/` targets, and not its doc tests |
+| It covers no doc test | It covers the package's library, binary and `tests/` targets, and not its doc tests, because a marker on a doc test cannot be placed. |
+| In a workspace each member package with tests is a suite of its own | In a workspace each member package with tests is a suite of its own |
+| The adapter builds a member's suite with `-p <package>` | which the adapter builds with `-p <package>` |
+| `discover` lists the member packages that have tests | and `discover` lists those packages |
+| Each test process runs from its package's folder | Each test process runs from its package's folder, as `cargo test` runs it. |
 
 ## Building
 
@@ -34,6 +49,16 @@ Status of this list: written, not yet read by a person.
 | A build that fails is a report with `"build": "failed"` and no tests | A build that fails is a report too, with `"build": "failed"` and no tests. |
 | Every Check of a suite whose build failed is owed | The effect is the one of a .NET build that fails: every Check of the suite is owed. |
 
+## An ignored test, a build error, no refusal
+
+| Behavior | Quote from the design |
+| --- | --- |
+| A marked test with `#[ignore]` is not run | A marked test with `#[ignore]` is not run and is reported as `skipped` |
+| It is reported as `skipped`, the runner's own verdict | A marked test with `#[ignore]` is not run and is reported as `skipped`, the runner's own verdict, so its Check stays owed. |
+| The Check of an ignored test stays owed | so its Check stays owed |
+| The adapter has no refusal of its own | The adapter has no refusal of its own |
+| A build that fails is a report with the build's error | a build that fails is a report with the build's error |
+
 ## Listing
 
 | Behavior | Quote from the design |
@@ -44,6 +69,8 @@ Status of this list: written, not yet read by a person.
 | Each test in the report has an outcome of `passed`, `failed`, `skipped` or `not_run`, and a duration | Per test it says `passed`, `failed`, `skipped` or `not_run`, with a duration |
 | A marker whose path no binary lists enrolls no test | A marker whose path no binary lists enrolls no test. |
 | The adapter reports what happened and judges neither a Check nor a condition | It reports what happened and judges neither a Check nor a condition. |
+| `run` builds a suite, lists its tests and runs the ones asked for | `run` builds a suite, lists its tests and runs the ones asked for |
+| A marked test not asked for is listed and not run | A report always lists every marked test of the suite, also the ones not asked for. |
 
 ## Running each test and the pass rule
 
@@ -81,6 +108,7 @@ Status of this list: written, not yet read by a person.
 | The report lists each component collected under the name that the request gave | The report gains `components`, a list with the expected `name` and `reads` for each component collected. |
 | A variable that a test sets for its own plumbing is no key of the product | A variable that a test sets for its own plumbing, such as the address of a stand-in, is no key of the product. |
 | The adapter looks at no address before the start | No adapter looks at its address before the start, because no runner configuration names it |
+| A cargo suite has no address known before the start, so the adapter makes no look | an adapter looks at each address of a component in `starts` that is known before the start |
 
 ## Time limits and the stop
 
@@ -104,6 +132,18 @@ Status of this list: written, not yet read by a person.
 | When it refuses, the CLI prints the install line | The CLI refuses an adapter whose `--version` differs from its own, and prints the install line. |
 | The adapter takes the CLI's pin and has no pin of its own | Cargo has no tool manifest inside a repository, so the adapter takes the CLI's pin. |
 
+## The command and the table of runners
+
+| Behavior | Quote from the design |
+| --- | --- |
+| The project file's line for this adapter is `azimuth-cargo` | **The adapter for `cargo test` is the binary `azimuth-cargo`, and the project file says `azimuth-cargo`.** |
+| The core finds the command first in its own version's folder | The core finds a command of that name first in its own version's folder |
+| A copy of another version on the `PATH` is never taken | so that a copy of another version on the `PATH` is never taken |
+| `azimuth-cargo --version` prints the version and nothing else | `azimuth-cargo --version` prints the version and nothing else. |
+| Init recognizes the stack by a `Cargo.toml` with a `[package]` that has a `tests/` folder or a `#[cfg(test)]` module | a `Cargo.toml` with a `[package]` that has a `tests/` folder or a `#[cfg(test)]` module |
+| The marker form in the table is `/// Check: <id>` | `/// Check: <id>` |
+| The command and install line in the table are `azimuth-cargo` and the CLI's own install line | `azimuth-cargo`, and the CLI's own install line, because one script installs both |
+
 ## The release and the install script
 
 | Behavior | Quote from the design |
@@ -119,6 +159,16 @@ Status of this list: written, not yet read by a person.
 | When either download fails, the install changes nothing | When either fails, the install changes nothing |
 | The script puts the adapter in `~/.azimuth/versions/<version>/azimuth-cargo` | `~/.azimuth/versions/<version>/azimuth-cargo`, beside the CLI of the same version |
 
+## Where the code is, and the sample
+
+| Behavior | Quote from the design |
+| --- | --- |
+| Its code is in `adapters/cargo/` of the Azimuth repository | Its code is in `adapters/cargo/` of the Azimuth repository |
+| It is a crate of the workspace marked as not for publishing | a crate of the workspace marked as not for publishing |
+| Its Linux binary is linked statically as the CLI's is | its Linux binary is linked statically as the CLI's is |
+| The sample holds one small real Cargo package, run with the real adapter | one small real Cargo package in the sample, run with the real adapter |
+| That package needs only Rust | It needs only Rust, which every machine that builds Azimuth has |
+
 ## The conformance kit
 
 | Behavior | Quote from the design |
@@ -133,24 +183,10 @@ Status of this list: written, not yet read by a person.
 The design marks these as open. The adapter takes no side on them, and no test is written for them.
 
 - Whether the adapter follows `#[path]` on a `mod` declaration and modules that a macro generates, or reports a marker there as one it cannot place.
-- Whether a marked test with `#[ignore]` runs.
 - One process per binary as an option of a suite.
 - Whether the adapter's own crates are pinned and checked as the core's four are.
 - A context library for Rust.
 
 ## Questions for the maintainer
 
-Each is a point the adapter must settle and the design does not. The sentence that comes closest is named.
-
-1. Does the adapter run every marked test, or only the tests of the Check ids asked for? Closest: "It runs each marked test as `<binary> --exact <path>`."
-2. What does the report say about a marked test with `#[ignore]`, and does a listed `ignored` test count as `skipped` or `not_run`? Closest: "Open: one process per binary as an option of a suite; whether a marked test with `#[ignore]` runs; a context library for Rust."
-3. In which field of the report does the output of a failed test go, and is it cut at some size? Closest: "Anything else is a failure. The test's own output goes to standard error, as the runner's output does for every adapter."
-4. Which test targets does the adapter list (library, binaries, integration tests, examples, benches, doc tests), and which packages of a workspace does one suite cover? Closest: "whose messages name each test binary and its target"
-5. What is the written form of a path for a test in a nested module, and for a unit test inside a library target? Closest: "It then works out each test's path from the test target and its `mod` declarations."
-6. From which folder does each test process run, the suite's folder or the package's? Closest: "An adapter starts in its suite's folder so that each stack finds its own pin."
-7. Which cases does this adapter refuse, if any, beyond those the design names for Playwright? The list has no refusal row for lack of a trigger. Closest: "**A refusal is a launch with no report.**"
-8. The look before the start finds addresses only in a runner's configuration, and `cargo test` has none. Does the adapter make no look, and does the conformance kit for the look apply to it? Closest: "Each adapter finds only the addresses its own runner's configuration names"
-9. What does `azimuth-cargo --version` print, and what is the install line for it that the CLI prints? Closest: "The CLI refuses an adapter whose `--version` differs from its own, and prints the install line."
-10. What does the suite's `adapter` line in the project file say for this adapter, how does `azimuth init` recognize a Rust stack, and what is a test project for `discover`? Closest: "**The CLI carries a small table of the runners it knows.**"
-11. Does the sample repository gain a real Cargo project that the real adapter runs, as it has a real xUnit project? No row for it, because the design names only the xUnit project. Closest: "Tests of the .NET adapter | one real xUnit project in the sample, run with the real adapter"
-12. In which folder of the repository does the adapter's code live, and does its Linux build link statically like the CLI's? Closest: "Its code is in `adapters/playwright/` of the Azimuth repository."
+None remain. The maintainer answered the twelve of the first draft, and the design now states the answers.
