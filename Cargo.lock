@@ -13,6 +13,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "azimuth-cargo"
+version = "0.2.0-alpha.9"
+dependencies = [
+ "serde_json",
+ "syn",
+ "toml",
+]
+
+[[package]]
 name = "azimuth-tests"
 version = "0.0.0"
 dependencies = [
