@@ -798,7 +798,7 @@ fn append(file: &str, line: &str) {
     let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("records");
     std::fs::create_dir_all(&folder).unwrap();
     let mut out = std::fs::OpenOptions::new().create(true).append(true).open(folder.join(file)).unwrap();
-    writeln!(out, "{line}").unwrap();
+    out.write_all(format!("{line}\n").as_bytes()).unwrap();
 }
 
 fn summary(passed: u32, failed: u32) {
@@ -1752,7 +1752,7 @@ fn stamp(event: &str) {
     std::fs::create_dir_all(&folder).unwrap();
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
     let mut out = std::fs::OpenOptions::new().create(true).append(true).open(folder.join("stamps")).unwrap();
-    writeln!(out, "{now} {event}").unwrap();
+    out.write_all(format!("{now} {event}\n").as_bytes()).unwrap();
 }
 
 #[allow(dead_code)]

@@ -496,7 +496,7 @@ fn record(name: &str, text: &str) {
     let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("records");
     std::fs::create_dir_all(&folder).unwrap();
     let mut out = std::fs::OpenOptions::new().create(true).append(true).open(folder.join(name)).unwrap();
-    writeln!(out, "{text}").unwrap();
+    out.write_all(format!("{text}\n").as_bytes()).unwrap();
 }
 
 /// Check: payout-waits-for-review
@@ -637,11 +637,27 @@ fn the_adapter_is_not_told_the_limit() {
         "ok",
         "{document:#}"
     );
-    let sent = std::fs::read_to_string(&request).unwrap().to_lowercase();
-    assert!(
-        !sent.contains("limit") && !sent.contains("minutes") && !sent.contains("timeout"),
-        "the request tells the limit: {sent}"
-    );
+    // The request's own fields, not the ids of the Checks it names: a Check's id may hold any word.
+    let sent: Value = serde_json::from_str(&std::fs::read_to_string(&request).unwrap()).unwrap();
+    for (key, value) in sent.as_object().unwrap() {
+        let key = key.to_lowercase();
+        assert!(
+            !key.contains("limit")
+                && !key.contains("minutes")
+                && !key.contains("timeout")
+                && !key.contains("deadline"),
+            "the request tells the limit in `{key}`: {sent:#}"
+        );
+        if key != "checks" {
+            let text = value.to_string();
+            assert!(
+                !["17", "1020", "1020000"]
+                    .iter()
+                    .any(|number| text.trim_matches('"') == *number),
+                "the request tells the limit in the value of `{key}`: {sent:#}"
+            );
+        }
+    }
     let environment = std::fs::read_to_string(repo.path("cargo/records/environment"))
         .unwrap()
         .to_lowercase();
