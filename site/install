@@ -1,10 +1,12 @@
 #!/bin/sh
-# Installs the Azimuth CLI: curl -fsSL https://azimuth.sh/install | sh
+# Installs the Azimuth CLI and the adapter for `cargo test`: curl -fsSL https://azimuth.sh/install | sh
 #
 # The version is the `cli` pin in azimuth/project.toml at the root of the git repository this
 # runs in, or the latest release when there is no project file. Versions are kept side by side
-# in ~/.azimuth/versions/<version>/azimuth, and ~/.azimuth/bin/azimuth links to the one asked
-# for. Nothing else on the machine changes, and a failed install changes nothing at all.
+# in ~/.azimuth/versions/<version>/, the CLI as azimuth and the adapter as azimuth-cargo beside
+# it, and ~/.azimuth/bin/azimuth links to the CLI of the one asked for. The adapter takes the
+# CLI's pin and has none of its own. Both files are verified before either is placed. Nothing
+# else on the machine changes, and a failed install changes nothing at all.
 #
 # The script runs as standard input of `sh`, so no command in it may read standard input. Every
 # step is inside functions, and only the last line calls `main`, so a download that was cut off
@@ -71,11 +73,14 @@ choose_version() {
   check_version "$version"
 }
 
-download() {
-  file="azimuth-$version-$target"
-  fetch "$releases/download/v$version/$file" "$work/$file" || fail "azimuth $version has no release for $target at $releases/download/v$version"
-  fetch "$releases/download/v$version/SHA256SUMS" "$work/SHA256SUMS" || fail "the release of azimuth $version has no SHA256SUMS"
+# Downloads one file of the release into the work folder, under its release name.
+fetch_release_file() {
+  fetch "$releases/download/v$version/$1" "$work/$1" || fail "azimuth $version has no release file $1 for $target at $releases/download/v$version"
+}
 
+# Checks a downloaded file against the release's SHA256SUMS.
+verify() {
+  file="$1"
   expected=""
   # The last line counts also when the file does not end with a line end.
   while read -r sum name || [ -n "$sum" ]; do
@@ -93,19 +98,37 @@ download() {
     rm -f "$work/$file"
     fail "the download of $file does not match SHA256SUMS of azimuth $version, so nothing was installed"
   fi
-
   chmod +x "$work/$file"
+}
+
+# A file arrives under another name and is renamed in one step, so no partial binary has the
+# name that counts as installed.
+place() {
+  mv "$work/$1" "$2.download" && mv "$2.download" "$2" || {
+    rm -f "$2.download"
+    return 1
+  }
+}
+
+download() {
+  cli_file="azimuth-$version-$target"
+  adapter_file="azimuth-cargo-$version-$target"
+  fetch_release_file "$cli_file"
+  fetch_release_file "$adapter_file"
+  fetch "$releases/download/v$version/SHA256SUMS" "$work/SHA256SUMS" || fail "the release of azimuth $version has no SHA256SUMS"
+  verify "$cli_file"
+  verify "$adapter_file"
+
   fresh=""
   [ -d "$home/versions/$version" ] || fresh="yes"
   mkdir -p "$home/versions/$version" || fail "could not create $home/versions/$version"
-  # The file arrives under another name and is renamed in one step, so no partial binary has
-  # the name that counts as installed.
-  mv "$work/$file" "$binary.download" && mv "$binary.download" "$binary" || {
-    rm -f "$binary.download"
-    if [ -n "$fresh" ]; then rmdir "$home/versions/$version"; fi
-    fail "could not place the binary at $binary"
-  }
+  if ! place "$cli_file" "$binary" || ! place "$adapter_file" "$adapter"; then
+    rm -f "$binary.download" "$adapter.download"
+    if [ -n "$fresh" ]; then rm -rf "$home/versions/$version"; fi
+    fail "could not place the binaries of azimuth $version in $home/versions/$version"
+  fi
   echo "azimuth install: installed azimuth $version at $binary"
+  echo "azimuth install: installed the adapter for cargo test at $adapter"
 }
 
 main() {
@@ -134,7 +157,8 @@ main() {
 
   choose_version
   binary="$home/versions/$version/azimuth"
-  if [ -x "$binary" ]; then
+  adapter="$home/versions/$version/azimuth-cargo"
+  if [ -x "$binary" ] && [ -x "$adapter" ]; then
     echo "azimuth install: azimuth $version is already installed"
   else
     download

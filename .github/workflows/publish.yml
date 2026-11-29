@@ -42,33 +42,37 @@ jobs:
           persist-credentials: false
       - name: Build
         run: cargo build --release --locked --target "$TARGET" -p azimuth
+      - name: Build the adapter for cargo test
+        run: cargo build --release --locked --target "$TARGET" -p azimuth-cargo
       # The binary is proven here, on the machine that built it, before anything is handed on.
-      - name: Prove the binary
+      - name: Prove the binaries
         run: |
           version="${GITHUB_REF_NAME#v}"
-          binary="target/$TARGET/release/azimuth"
-          printed="$("$binary" --version)"
-          if [ "$printed" != "$version" ]; then
-            echo "the binary prints the version '$printed', not $version" >&2
-            exit 1
-          fi
-          if [ "$TARGET" = "x86_64-unknown-linux-musl" ]; then
-            file "$binary"
-            if file "$binary" | grep -q "dynamically linked"; then
-              echo "file says the Linux binary is linked dynamically" >&2
+          mkdir dist
+          for name in azimuth azimuth-cargo; do
+            binary="target/$TARGET/release/$name"
+            printed="$("$binary" --version)"
+            if [ "$printed" != "$version" ]; then
+              echo "$name prints the version '$printed', not $version" >&2
               exit 1
             fi
-            linked="$(ldd "$binary" 2>&1 || true)"
-            case "$linked" in
-              *"not a dynamic executable"* | *"statically linked"*) ;;
-              *)
-                echo "ldd says the Linux binary is linked dynamically: $linked" >&2
+            if [ "$TARGET" = "x86_64-unknown-linux-musl" ]; then
+              file "$binary"
+              if file "$binary" | grep -q "dynamically linked"; then
+                echo "file says the Linux binary $name is linked dynamically" >&2
                 exit 1
-                ;;
-            esac
-          fi
-          mkdir dist
-          cp "$binary" "dist/azimuth-$version-$TARGET"
+              fi
+              linked="$(ldd "$binary" 2>&1 || true)"
+              case "$linked" in
+                *"not a dynamic executable"* | *"statically linked"*) ;;
+                *)
+                  echo "ldd says the Linux binary $name is linked dynamically: $linked" >&2
+                  exit 1
+                  ;;
+              esac
+            fi
+            cp "$binary" "dist/$name-$version-$TARGET"
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: binary-${{ matrix.target }}
@@ -166,11 +170,15 @@ jobs:
             gh release upload "$GITHUB_REF_NAME" --clobber \
               "dist/azimuth-$version-aarch64-apple-darwin" \
               "dist/azimuth-$version-x86_64-unknown-linux-musl" \
+              "dist/azimuth-cargo-$version-aarch64-apple-darwin" \
+              "dist/azimuth-cargo-$version-x86_64-unknown-linux-musl" \
               dist/SHA256SUMS dist/VERSION
           else
             gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "azimuth $version" --notes "" \
               "dist/azimuth-$version-aarch64-apple-darwin" \
               "dist/azimuth-$version-x86_64-unknown-linux-musl" \
+              "dist/azimuth-cargo-$version-aarch64-apple-darwin" \
+              "dist/azimuth-cargo-$version-x86_64-unknown-linux-musl" \
               dist/SHA256SUMS dist/VERSION
           fi
 

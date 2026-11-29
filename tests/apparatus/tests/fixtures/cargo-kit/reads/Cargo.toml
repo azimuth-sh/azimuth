@@ -1,0 +1,8 @@
+[package]
+name = "kit-reads"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# A package of its own: a fixture of the conformance kit, copied into a folder of a test before it is built.
+[workspace]

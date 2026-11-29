@@ -1,0 +1,20 @@
+[package]
+name = "azimuth-cargo"
+# The CLI refuses an adapter whose version differs from its own, so this stays equal to core/Cargo.toml.
+version = "0.2.0-alpha.10"
+edition = "2021"
+license = "Apache-2.0"
+description = "Azimuth adapter for cargo test"
+# The adapter reaches users only as binaries on the CLI's release.
+publish = false
+
+[[bin]]
+name = "azimuth-cargo"
+path = "src/main.rs"
+
+# The adapter is a separate crate, so the core's list of crates does not grow with it. `syn` keeps
+# a doc comment on the item it documents, which is how a marker finds its test.
+[dependencies]
+serde_json = "1"
+syn = { version = "3", default-features = false, features = ["full", "parsing", "proc-macro", "clone-impls"] }
+toml = "0.8"

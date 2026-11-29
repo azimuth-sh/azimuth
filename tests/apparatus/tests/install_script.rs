@@ -43,6 +43,11 @@ fn binary(version: &str, target: &str) -> String {
     format!("#!/bin/sh\n# stand-in azimuth for {target}\nif [ \"$1\" = \"--version\" ]; then echo {version}; fi\n")
 }
 
+/// The bytes of a stand-in adapter, with a file of its own for each version and target.
+fn adapter(version: &str, target: &str) -> String {
+    format!("#!/bin/sh\n# stand-in azimuth-cargo for {target}\nif [ \"$1\" = \"--version\" ]; then echo {version}; fi\n")
+}
+
 /// Everything one test needs, inside one temporary folder. Only `home` may change when the
 /// script runs; `work` is where it is started.
 struct Machine {
@@ -127,6 +132,10 @@ impl Machine {
             let bytes = binary(version, target);
             fs::write(dir.join(&name), &bytes).unwrap();
             sums.push_str(&format!("{}  {name}\n", sha256_hex(bytes.as_bytes())));
+            let name = format!("azimuth-cargo-{version}-{target}");
+            let bytes = adapter(version, target);
+            fs::write(dir.join(&name), &bytes).unwrap();
+            sums.push_str(&format!("{}  {name}\n", sha256_hex(bytes.as_bytes())));
         }
         fs::write(dir.join("SHA256SUMS"), sums).unwrap();
         fs::write(dir.join("VERSION"), format!("{version}\n")).unwrap();
@@ -148,6 +157,27 @@ impl Machine {
             .map(|line| if line.ends_with(&name) { format!("{}  {name}\n", sha256_hex(b"another file")) } else { format!("{line}\n") })
             .collect();
         fs::write(path, broken).unwrap();
+    }
+
+    /// Writes into a release's sums file a sum that matches no file of that release, for the adapter.
+    fn break_adapter_sum(&self, version: &str, target: &str) {
+        let path = self.release_dir(version).join("SHA256SUMS");
+        let name = format!("azimuth-cargo-{version}-{target}");
+        let text = fs::read_to_string(&path).unwrap();
+        let broken: String = text
+            .lines()
+            .map(|line| if line.ends_with(&name) { format!("{}  {name}\n", sha256_hex(b"another file")) } else { format!("{line}\n") })
+            .collect();
+        fs::write(path, broken).unwrap();
+    }
+
+    /// Takes a file out of a release, as an address that answers "not found".
+    fn remove_from_release(&self, version: &str, name: &str) {
+        fs::remove_file(self.release_dir(version).join(name)).unwrap();
+    }
+
+    fn installed_adapter(&self, version: &str) -> PathBuf {
+        self.home.join(".azimuth/versions").join(version).join("azimuth-cargo")
     }
 
     fn address(&self) -> String {
@@ -307,14 +337,15 @@ fn no_partial_file(machine: &Machine) {
         let meta = fs::symlink_metadata(&full).unwrap();
         if meta.is_file() {
             let name = full.file_name().unwrap().to_string_lossy().to_string();
-            assert_eq!(name, "azimuth", "a file other than a binary is left: {}", full.display());
+            assert!(name == "azimuth" || name == "azimuth-cargo", "a file other than a binary is left: {}", full.display());
             let version = full.parent().unwrap().file_name().unwrap().to_string_lossy().to_string();
             let text = fs::read_to_string(&full).unwrap_or_default();
-            assert!(
-                text == binary(&version, MAC_TARGET) || text == binary(&version, LINUX_TARGET),
-                "{} is not a whole binary of its version",
-                full.display()
-            );
+            let whole = if name == "azimuth" {
+                text == binary(&version, MAC_TARGET) || text == binary(&version, LINUX_TARGET)
+            } else {
+                text == adapter(&version, MAC_TARGET) || text == adapter(&version, LINUX_TARGET)
+            };
+            assert!(whole, "{} is not a whole binary of its version", full.display());
         }
     }
 }
@@ -922,6 +953,7 @@ fn assemble(machine: &Machine, version: &str) {
     fs::create_dir_all(&folder).unwrap();
     for target in [MAC_TARGET, LINUX_TARGET] {
         fs::write(folder.join(format!("azimuth-{version}-{target}")), binary(version, target)).unwrap();
+        fs::write(folder.join(format!("azimuth-cargo-{version}-{target}")), adapter(version, target)).unwrap();
     }
     let script = repository_root().join("release/assemble.sh");
     assert!(script.is_file(), "the release script is not at {} yet", script.display());
@@ -965,5 +997,163 @@ fn the_assembled_release_is_one_the_script_installs_from() {
         succeeds(&unpinned.install());
         has_installed(&unpinned, FIRST, target);
         links_to(&unpinned, FIRST);
+    }
+}
+
+fn adapter_bytes(machine: &Machine, version: &str) -> Vec<u8> {
+    fs::read(machine.installed_adapter(version)).unwrap_or_else(|_| panic!("{} is not installed", machine.installed_adapter(version).display()))
+}
+
+/// Runs the release script on a folder that holds the files given, and returns what it said.
+fn assemble_files(machine: &Machine, version: &str, with_adapters: bool) -> (Output, PathBuf) {
+    let folder = machine.root.join("to-assemble");
+    fs::create_dir_all(&folder).unwrap();
+    for target in [MAC_TARGET, LINUX_TARGET] {
+        fs::write(folder.join(format!("azimuth-{version}-{target}")), binary(version, target)).unwrap();
+        if with_adapters {
+            fs::write(folder.join(format!("azimuth-cargo-{version}-{target}")), adapter(version, target)).unwrap();
+        }
+    }
+    let script = repository_root().join("release/assemble.sh");
+    assert!(script.is_file(), "the release script is not at {} yet", script.display());
+    let mut command = Command::new(&script);
+    command.args([version, folder.to_str().unwrap()]).current_dir(repository_root());
+    (run_with_time_limit(command, Duration::from_secs(60), None), folder)
+}
+
+// behavior-cargo: A release holds `azimuth-cargo-<version>-<target>` for the targets of the CLI
+#[test]
+fn a_release_holds_the_adapter_for_the_targets_of_the_cli() {
+    let machine = Machine::new();
+    let (output, folder) = assemble_files(&machine, FIRST, true);
+    assert_eq!(output.status, 0, "{}", output.text());
+    for target in [MAC_TARGET, LINUX_TARGET] {
+        assert!(folder.join(format!("azimuth-cargo-{FIRST}-{target}")).is_file());
+    }
+}
+
+// behavior-cargo: Its sum is in the same `SHA256SUMS` as the CLI's
+#[test]
+fn the_sum_of_the_adapter_is_in_the_same_sums_file_as_the_clis() {
+    let machine = Machine::new();
+    let (output, folder) = assemble_files(&machine, FIRST, true);
+    assert_eq!(output.status, 0, "{}", output.text());
+    let sums = fs::read_to_string(folder.join("SHA256SUMS")).unwrap();
+    for target in [MAC_TARGET, LINUX_TARGET] {
+        for (name, bytes) in [
+            (format!("azimuth-{FIRST}-{target}"), binary(FIRST, target)),
+            (format!("azimuth-cargo-{FIRST}-{target}"), adapter(FIRST, target)),
+        ] {
+            let line = format!("{}  {name}", sha256_hex(bytes.as_bytes()));
+            assert!(sums.lines().any(|found| found == line), "SHA256SUMS holds no line {line:?}:\n{sums}");
+        }
+    }
+}
+
+// behavior-cargo: The install script verifies both downloads before it moves the link
+#[test]
+fn the_script_verifies_both_downloads_before_it_moves_the_link() {
+    let first = two_releases_pinning(FIRST);
+    succeeds(&first.install());
+    for (broken, label) in [(true, "the adapter's sum"), (false, "the CLI's sum")] {
+        let machine = two_releases_pinning(FIRST);
+        succeeds(&machine.install());
+        machine.pin(SECOND);
+        if broken {
+            machine.break_adapter_sum(SECOND, MAC_TARGET);
+        } else {
+            machine.break_sum(SECOND, MAC_TARGET);
+        }
+        fails(&machine.install());
+        links_to(&machine, FIRST);
+        assert!(!machine.installed(SECOND).exists() && !machine.installed_adapter(SECOND).exists(), "{label} is wrong, and something of {SECOND} is installed");
+    }
+    // With both sums right, the link moves.
+    let both = two_releases_pinning(FIRST);
+    succeeds(&both.install());
+    both.pin(SECOND);
+    succeeds(&both.install());
+    links_to(&both, SECOND);
+}
+
+// behavior-cargo: When either download fails, the install changes nothing
+#[test]
+fn when_either_download_fails_the_install_changes_nothing() {
+    for file in ["azimuth", "azimuth-cargo"] {
+        let machine = two_releases_pinning(FIRST);
+        succeeds(&machine.install());
+        let before = machine.azimuth_folder();
+        machine.pin(SECOND);
+        machine.remove_from_release(SECOND, &format!("{file}-{SECOND}-{MAC_TARGET}"));
+        fails(&machine.install());
+        assert_eq!(machine.azimuth_folder(), before, "a failed download of {file} changed ~/.azimuth");
+        links_to(&machine, FIRST);
+    }
+    // The same on a first install: nothing is left behind.
+    let fresh = two_releases_pinning(FIRST);
+    fresh.remove_from_release(FIRST, &format!("azimuth-cargo-{FIRST}-{MAC_TARGET}"));
+    fails(&fresh.install());
+    installed_nothing(&fresh);
+    no_partial_file(&fresh);
+}
+
+// behavior-cargo: The script puts the adapter in `~/.azimuth/versions/<version>/azimuth-cargo`
+#[test]
+fn the_script_puts_the_adapter_beside_the_cli() {
+    let machine = two_releases_pinning(FIRST);
+    succeeds(&machine.install());
+    assert_eq!(adapter_bytes(&machine, FIRST), adapter(FIRST, MAC_TARGET).into_bytes());
+    let mode = fs::metadata(machine.installed_adapter(FIRST)).unwrap().permissions().mode();
+    assert_eq!(mode & 0o111, 0o111, "the adapter is not executable: {mode:o}");
+    let output = Command::new(machine.installed_adapter(FIRST)).arg("--version").output().unwrap();
+    assert_eq!(String::from_utf8_lossy(&output.stdout), format!("{FIRST}\n"));
+    assert_eq!(machine.installed_adapter(FIRST).parent(), machine.installed(FIRST).parent());
+
+    let linux = Machine::new();
+    linux.set_system(LINUX);
+    linux.publish(FIRST);
+    linux.git_repository();
+    linux.pin(FIRST);
+    succeeds(&linux.install());
+    assert_eq!(adapter_bytes(&linux, FIRST), adapter(FIRST, LINUX_TARGET).into_bytes());
+}
+
+// behavior-cargo: The adapter takes the CLI's pin and has no pin of its own
+#[test]
+fn the_adapter_takes_the_clis_pin() {
+    let machine = two_releases_pinning(FIRST);
+    succeeds(&machine.install());
+    assert!(machine.installed_adapter(FIRST).is_file());
+    assert!(!machine.installed_adapter(SECOND).exists(), "the adapter of another version came with the pin of {FIRST}");
+    machine.pin(SECOND);
+    succeeds(&machine.install());
+    assert_eq!(adapter_bytes(&machine, SECOND), adapter(SECOND, MAC_TARGET).into_bytes());
+    // With no project file the latest release gives both files, and no other file names a version.
+    let unpinned = two_releases();
+    succeeds(&unpinned.install());
+    assert!(unpinned.installed_adapter(SECOND).is_file());
+    assert!(!unpinned.work.join(".config").exists() && !unpinned.work.join("Cargo.toml").exists());
+}
+
+// behavior-cargo: When a binary of the CLI or of the adapter is missing for a target, the release script stops, names the file, and publishes nothing
+#[test]
+fn a_missing_binary_stops_the_release_script() {
+    for target in [MAC_TARGET, LINUX_TARGET] {
+        for prefix in ["azimuth", "azimuth-cargo"] {
+            let machine = Machine::new();
+            let (output, folder) = assemble_files(&machine, FIRST, true);
+            assert_eq!(output.status, 0, "{}", output.text());
+            let missing = format!("{prefix}-{FIRST}-{target}");
+            fs::remove_file(folder.join(&missing)).unwrap();
+            fs::remove_file(folder.join("SHA256SUMS")).unwrap();
+            fs::remove_file(folder.join("VERSION")).unwrap();
+            let script = repository_root().join("release/assemble.sh");
+            let mut command = Command::new(&script);
+            command.args([FIRST, folder.to_str().unwrap()]).current_dir(repository_root());
+            let output = run_with_time_limit(command, Duration::from_secs(60), None);
+            assert_ne!(output.status, 0, "the script went on without {missing}:\n{}", output.text());
+            assert!(output.text().contains(&missing), "the script does not name {missing}:\n{}", output.text());
+            assert!(!folder.join("SHA256SUMS").exists() && !folder.join("VERSION").exists(), "the script wrote release files without {missing}");
+        }
     }
 }

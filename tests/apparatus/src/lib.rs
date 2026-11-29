@@ -246,6 +246,17 @@ impl Repo {
         Repo::build(branch, |root| {
             fs::remove_dir_all(root.join("azimuth")).expect("the sample has azimuth/");
             fs::remove_dir_all(root.join(".azimuth")).expect("the harness wrote .azimuth/");
+            // The adapter for `cargo test` sits beside the CLI on every machine, so init would list
+            // this package. Only the tests of that adapter bring it back.
+            fs::remove_dir_all(root.join("cargo")).expect("the sample has cargo/");
+        })
+    }
+
+    /// The sample before Azimuth, with the package of the adapter for `cargo test` still in it.
+    pub fn sample_before_init_with_cargo(branch: &str) -> Repo {
+        Repo::build(branch, |root| {
+            fs::remove_dir_all(root.join("azimuth")).expect("the sample has azimuth/");
+            fs::remove_dir_all(root.join(".azimuth")).expect("the harness wrote .azimuth/");
         })
     }
 
@@ -373,6 +384,17 @@ impl Repo {
     pub fn azimuth_in(&self, dir: &Path, args: &[&str], env: &[(&str, &str)]) -> Output {
         let mut command = Command::new(binaries_dir().join("azimuth"));
         command.args(args).current_dir(dir);
+        self.base_env(&mut command);
+        for (name, value) in env {
+            command.env(name, value);
+        }
+        run_with_limit(command)
+    }
+
+    /// Runs a copy of the CLI that sits somewhere else, as one installed in a folder of its own version.
+    pub fn azimuth_from(&self, executable: &Path, args: &[&str], env: &[(&str, &str)]) -> Output {
+        let mut command = Command::new(executable);
+        command.args(args).current_dir(&self.root);
         self.base_env(&mut command);
         for (name, value) in env {
             command.env(name, value);
@@ -931,7 +953,7 @@ pub fn write_record(dir: &Path, value: &Value) -> PathBuf {
 }
 
 /// The lists of behaviors the tests are written from, under `docs/increments/`.
-pub const BEHAVIOR_LISTS: [&str; 16] = [
+pub const BEHAVIOR_LISTS: [&str; 17] = [
     "increments/1.md",
     "increments/2.md",
     "increments/2-follow-up.md",
@@ -948,6 +970,7 @@ pub const BEHAVIOR_LISTS: [&str; 16] = [
     "increments/contexts-in-process.md",
     "increments/contexts-libraries-release.md",
     "increments/contexts-launches-through-playwright.md",
+    "increments/cargo-test-adapter.md",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
