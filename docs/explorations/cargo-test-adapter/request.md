@@ -13,6 +13,9 @@ The maintainer's words, in the order they were said:
 - On starting the design change for the adapter, beginning with how a Rust test carries its marker: "Yes"
 - On a Rust test carrying its marker as a doc comment, `/// Check: <id>`, on a test function or a module: "Yes"
 - On the words of the note `a-rust-test-carries-its-marker-as-a-doc-comment`: "Yes"
+- On the adapter using plain `cargo`, building once with `cargo test --no-run --message-format=json` and running each marked test as its own process with `--exact`: "I think so. Do you see better options?"
+- On that way standing, with one process per test binary left as a possible later option of the suite: "Yes"
+- On the words of the note `the-adapter-runs-each-marked-test-as-its-own-process`: "Yes"
 
 This repository is built without Azimuth (`AGENTS.md`), so the exploration keeps its records in
 `docs/explorations/cargo-test-adapter/` and not in `azimuth/initiatives/`. What it decides becomes
