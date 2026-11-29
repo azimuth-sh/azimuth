@@ -19,6 +19,8 @@ The maintainer's words, in the order they were said:
 - On the adapter shipping as a binary on the CLI's own GitHub release, installed by the same script at the same version: "Why not B?" (B: a crate on crates.io, installed with `cargo install`)
 - After the agent named B's three costs: one version per machine, a build from source on every machine and CI run, and a new party in the release path: "A, agreed"
 - On the words of the note `the-cargo-adapter-ships-beside-the-cli`: "Yes"
+- On the adapter for `cargo test` being a rung of its own before increment 3, with increment 3 then changing three adapters: "Yes"
+- On the words of the note `the-cargo-adapter-comes-before-increment-3`: "Yes"
 
 This repository is built without Azimuth (`AGENTS.md`), so the exploration keeps its records in
 `docs/explorations/cargo-test-adapter/` and not in `azimuth/initiatives/`. What it decides becomes
