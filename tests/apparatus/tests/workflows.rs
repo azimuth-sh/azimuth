@@ -2177,7 +2177,9 @@ fn gh_records_empty_notes_and_the_exact_assembled_attachment_bytes() {
           version="${GITHUB_REF_NAME#v}"
           gh release create "$GITHUB_REF_NAME" --draft --title "azimuth $version" --notes "" \
             "dist/azimuth-$version-aarch64-apple-darwin" \
-            "dist/azimuth-$version-x86_64-unknown-linux-musl" dist/SHA256SUMS dist/VERSION
+            "dist/azimuth-$version-x86_64-unknown-linux-musl" \
+            "dist/azimuth-cargo-$version-aarch64-apple-darwin" \
+            "dist/azimuth-cargo-$version-x86_64-unknown-linux-musl" dist/SHA256SUMS dist/VERSION
 "#;
     let root = Node {
         key: String::new(),
@@ -2474,7 +2476,7 @@ fn publishing_an_already_public_release_is_a_successful_noop() {
 
 // behavior-2: The release is first made as a draft with every file attached
 #[test]
-fn rerunning_the_draft_job_replaces_the_four_assembled_attachments() {
+fn rerunning_the_draft_job_replaces_the_assembled_attachments() {
     let replay =
         release_replay::replay_existing_release(&release_workflow(), "0.2.0-alpha.73", true, false);
     assert_eq!(
@@ -2484,7 +2486,7 @@ fn rerunning_the_draft_job_replaces_the_four_assembled_attachments() {
     );
     assert_eq!(replay.state["isDraft"], true);
     let assets = replay.state["assets"].as_array().unwrap();
-    assert_eq!(assets.len(), 4);
+    assert_eq!(assets.len(), 6);
     let actual: std::collections::BTreeMap<String, Vec<u8>> = assets
         .iter()
         .map(|asset| {
@@ -2569,7 +2571,7 @@ fn the_release_recorder_handles_safe_draft_reruns_and_publication_noops() {
     let draft = release_replay::replay_existing_release(&root, "0.2.0-alpha.73", true, false);
     assert_eq!(draft.status, 0, "{}", draft.diagnostic);
     let assets = draft.state["assets"].as_array().unwrap();
-    assert_eq!(assets.len(), 4);
+    assert_eq!(assets.len(), 6);
     for asset in assets {
         let bytes: Vec<u8> = asset["bytes"]
             .as_array()
@@ -3755,4 +3757,193 @@ fn each_npm_staging_job_calls_the_retry_script() {
             .any(|n| n.value.as_deref().unwrap_or_default().contains(release_replay::STAGE_SCRIPT));
         assert!(calls, "{} does not call {}", job.key, release_replay::STAGE_SCRIPT);
     }
+}
+
+const TARGETS: [&str; 2] = ["aarch64-apple-darwin", "x86_64-unknown-linux-musl"];
+
+/// The job that builds the CLI for the release targets: the one whose steps run `cargo build -p azimuth`.
+fn build_job(root: &Node) -> &Node {
+    let found: Vec<&Node> = jobs(root)
+        .into_iter()
+        .filter(|job| {
+            job.descendants()
+                .into_iter()
+                .filter(|node| node.key == "run")
+                .flat_map(|node| expanded_commands(node.value.as_deref().unwrap_or_default()))
+                .any(|words| {
+                    shell::invokes(&words, &["cargo", "build"])
+                        && words.windows(2).any(|pair| (pair[0] == "-p" || pair[0] == "--package") && pair[1] == "azimuth")
+                })
+        })
+        .collect();
+    assert_eq!(found.len(), 1, "no unique job that builds the CLI");
+    found[0]
+}
+
+// behavior-cargo: The release workflow builds the adapter for the same targets as the CLI
+#[test]
+fn the_release_workflow_builds_the_adapter_for_the_same_targets_as_the_cli() {
+    let root = release_workflow();
+    let job = build_job(&root);
+    let builds: Vec<Vec<String>> = job
+        .descendants()
+        .into_iter()
+        .filter(|node| node.key == "run")
+        .flat_map(|node| expanded_commands(node.value.as_deref().unwrap_or_default()))
+        .filter(|words| {
+            shell::invokes(words, &["cargo", "build"])
+                && words.windows(2).any(|pair| (pair[0] == "-p" || pair[0] == "--package") && pair[1] == "azimuth-cargo")
+        })
+        .collect();
+    assert_eq!(builds.len(), 1, "the job that builds the CLI does not build azimuth-cargo once");
+    let words = &builds[0];
+    assert!(words.iter().any(|word| word == "--release") && words.iter().any(|word| word == "--locked"), "{words:?}");
+    // The job runs once for each entry of its matrix and builds for the entry's target.
+    assert!(words.windows(2).any(|pair| pair[0] == "--target" && (pair[1] == "$TARGET" || pair[1] == "${TARGET}")), "{words:?}");
+    let matrix = job.descendants().into_iter().filter(|node| node.key == "target").filter_map(|node| node.value.clone()).collect::<Vec<_>>();
+    for target in TARGETS {
+        assert!(matrix.iter().any(|entry| entry == target), "the matrix of the build has no {target}: {matrix:?}");
+    }
+}
+
+fn assembled_release(version: &str) -> (Vec<Value>, std::collections::BTreeMap<String, Vec<u8>>) {
+    release_replay::create_draft(&release_workflow(), version)
+}
+
+fn sums_of(assembled: &std::collections::BTreeMap<String, Vec<u8>>) -> std::collections::BTreeMap<String, String> {
+    String::from_utf8(assembled["SHA256SUMS"].clone())
+        .unwrap()
+        .lines()
+        .filter_map(|line| line.split_once("  "))
+        .map(|(sum, name)| (name.to_string(), sum.to_string()))
+        .collect()
+}
+
+// behavior-cargo: The workflow attaches it to the same release, with its sum in the same file
+#[test]
+fn the_workflow_attaches_the_adapter_to_the_same_release_with_its_sum_in_the_same_file() {
+    let version = "0.2.0-alpha.73";
+    let (calls, assembled) = assembled_release(version);
+    let creates: Vec<&Value> = calls.iter().filter(|call| call["verb"] == "create").collect();
+    assert_eq!(creates.len(), 1, "{calls:#?}");
+    let attached: Vec<&str> = creates[0]["attachments"].as_array().unwrap().iter().map(|file| file["name"].as_str().unwrap()).collect();
+    let sums = sums_of(&assembled);
+    for target in TARGETS {
+        let name = format!("azimuth-cargo-{version}-{target}");
+        assert!(attached.contains(&name.as_str()), "{name} is not attached to the release: {attached:?}");
+        assert_eq!(
+            sums.get(&name),
+            Some(&azimuth_tests::sha256_hex(&assembled[&name])),
+            "SHA256SUMS holds no right sum for {name}: {sums:?}"
+        );
+        // The CLI's own sum stays in the same file.
+        let cli = format!("azimuth-{version}-{target}");
+        assert!(sums.contains_key(&cli), "{sums:?}");
+    }
+}
+
+// behavior-cargo: The adapter is on the draft release with every other file
+#[test]
+fn the_adapter_is_on_the_draft_release_with_every_other_file() {
+    let version = "0.3.1-alpha.5";
+    let (calls, assembled) = assembled_release(version);
+    assert_draft_attachments(&calls, &assembled, version);
+    let call = calls.iter().find(|call| call["verb"] == "create").unwrap();
+    let attached: std::collections::BTreeSet<String> =
+        call["attachments"].as_array().unwrap().iter().map(|file| file["name"].as_str().unwrap().to_string()).collect();
+    let mut expected: std::collections::BTreeSet<String> = ["VERSION".to_string(), "SHA256SUMS".to_string()].into();
+    for target in TARGETS {
+        expected.insert(format!("azimuth-{version}-{target}"));
+        expected.insert(format!("azimuth-cargo-{version}-{target}"));
+    }
+    assert_eq!(attached, expected, "{call:#}");
+}
+
+// behavior-cargo: The workflow sends the adapter to no registry
+#[test]
+fn the_workflow_sends_the_adapter_to_no_registry() {
+    let mut built_somewhere = false;
+    for (name, _, root) in workflows() {
+        for job in jobs(&root) {
+            built_somewhere |= job_text(job).contains("azimuth-cargo");
+            let mentions_adapter = job_text(job).contains("azimuth-cargo") || job_text(job).contains("adapters/cargo");
+            let registry = job.descendants().into_iter().filter(|node| node.key == "run").flat_map(|node| expanded_commands(node.value.as_deref().unwrap_or_default())).any(|words| {
+                words.iter().any(|word| word == "publish" || word == "push" || word == "stage") && words.iter().any(|word| word == "cargo" || word.ends_with("/cargo") || word == "npm" || word == "dotnet" || word == "nuget")
+            });
+            assert!(!(mentions_adapter && registry), "{name}/{} sends the adapter to a registry", job.key);
+        }
+    }
+    assert!(built_somewhere, "no workflow builds the adapter");
+    // The adapter is packed by no package manager of a registry: no job packs a crate.
+    for (name, text, _) in workflows() {
+        assert!(!text.contains("cargo package"), "{name} packs a crate");
+    }
+}
+
+// behavior-cargo: Its crate is marked as not for publishing, so `cargo publish` refuses it
+#[test]
+fn the_adapters_crate_is_marked_as_not_for_publishing() {
+    let package = workspace_package("azimuth-cargo");
+    assert_eq!(package["publish"], serde_json::json!([]), "azimuth-cargo may be published (its `publish` is {}); it needs `publish = false`", package["publish"]);
+}
+
+fn workspace_package(name: &str) -> Value {
+    let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_string());
+    let output = Command::new(cargo)
+        .args(["metadata", "--no-deps", "--format-version", "1", "--offline"])
+        .current_dir(repository_root())
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "cargo metadata failed:\n{}", String::from_utf8_lossy(&output.stderr));
+    let metadata: Value = serde_json::from_slice(&output.stdout).unwrap();
+    metadata["packages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|package| package["name"] == name)
+        .unwrap_or_else(|| panic!("no package {name} among the members of the workspace"))
+        .clone()
+}
+
+// behavior-cargo: Its code is in `adapters/cargo/` of the Azimuth repository
+#[test]
+fn the_adapters_code_is_in_adapters_cargo() {
+    let manifest = repository_root().join("adapters/cargo/Cargo.toml");
+    assert!(manifest.is_file(), "no {}", manifest.display());
+    let package = workspace_package("azimuth-cargo");
+    assert_eq!(
+        fs::canonicalize(package["manifest_path"].as_str().unwrap()).unwrap(),
+        fs::canonicalize(&manifest).unwrap()
+    );
+    let binaries: Vec<&Value> = package["targets"].as_array().unwrap().iter().filter(|target| target["kind"] == serde_json::json!(["bin"])).collect();
+    assert!(binaries.iter().any(|target| target["name"] == "azimuth-cargo"), "the crate has no binary `azimuth-cargo`: {binaries:?}");
+}
+
+// behavior-cargo: It is a crate of the workspace marked as not for publishing
+#[test]
+fn it_is_a_crate_of_the_workspace_marked_as_not_for_publishing() {
+    // `cargo metadata --no-deps` lists the members of the workspace only.
+    let package = workspace_package("azimuth-cargo");
+    assert_eq!(package["publish"], serde_json::json!([]));
+    let root = parse_toml(&fs::read_to_string(repository_root().join("Cargo.toml")).unwrap());
+    let members: Vec<&str> = root["workspace"]["members"].as_array().unwrap().iter().filter_map(|member| member.as_str()).collect();
+    assert!(members.contains(&"adapters/cargo"), "the workspace lists {members:?}");
+}
+
+// behavior-cargo: Its Linux binary is linked statically as the CLI's is
+#[test]
+fn its_linux_binary_is_linked_statically_as_the_clis_is() {
+    let root = release_workflow();
+    let job = build_job(&root);
+    // The step that proves the CLI's Linux binary static proves the adapter's in the same way.
+    let steps: Vec<&str> = job
+        .descendants()
+        .into_iter()
+        .filter(|node| node.key == "run")
+        .filter_map(|node| node.value.as_deref())
+        .filter(|text| text.contains("dynamically linked"))
+        .collect();
+    assert!(!steps.is_empty(), "no step of the build job checks that the Linux binary is static");
+    assert!(steps.iter().any(|text| text.contains("azimuth-cargo")), "no static check names azimuth-cargo:\n{}", steps.join("\n"));
+    assert!(steps.iter().all(|text| text.contains("musl")));
 }

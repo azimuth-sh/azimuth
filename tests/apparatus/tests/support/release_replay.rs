@@ -683,9 +683,13 @@ pub fn create_draft(root: &Node, version: &str) -> (Vec<Value>, BTreeMap<String,
         let name = format!("azimuth-{version}-{target}");
         let bytes = format!("binary of {version} for {target}\n").into_bytes();
         built.insert(name.clone(), bytes.clone());
+        // The build job of a target uploads the adapter beside the CLI, in the same artifact.
+        let adapter = format!("azimuth-cargo-{version}-{target}");
+        let adapter_bytes = format!("adapter binary of {version} for {target}\n").into_bytes();
+        built.insert(adapter.clone(), adapter_bytes.clone());
         artifacts.insert(
             format!("binary-{target}"),
-            vec![(PathBuf::from(name), bytes)],
+            vec![(PathBuf::from(name), bytes), (PathBuf::from(adapter), adapter_bytes)],
         );
     }
     replay_job(
@@ -802,11 +806,17 @@ fn replay_existing_release_options(
     for target in ["aarch64-apple-darwin", "x86_64-unknown-linux-musl"] {
         let name = format!("azimuth-{version}-{target}");
         let bytes = format!("binary of {version} for {target}\n").into_bytes();
+        let adapter = format!("azimuth-cargo-{version}-{target}");
+        let adapter_bytes = format!("adapter binary of {version} for {target}\n").into_bytes();
         artifacts.insert(
             format!("binary-{target}"),
-            vec![(PathBuf::from(&name), bytes.clone())],
+            vec![
+                (PathBuf::from(&name), bytes.clone()),
+                (PathBuf::from(&adapter), adapter_bytes.clone()),
+            ],
         );
         assembled.insert(name, bytes);
+        assembled.insert(adapter, adapter_bytes);
     }
     let mut names: Vec<_> = assembled.keys().cloned().collect();
     names.extend(["VERSION".into(), "SHA256SUMS".into()]);
