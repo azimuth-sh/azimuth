@@ -33,6 +33,7 @@ The maintainer's words, in the order they were said:
 - On the note `a-cargo-suite-is-a-package-and-the-adapter-is-found-beside-the-cli` and three edits of `docs/design.md` for it: "Yes"
 - On the sample gaining one small real Cargo package, run with the real adapter: "Yes"
 - On the words of the note `the-sample-gains-a-real-cargo-package` and its row in `docs/design.md`: "Yes"
+- After reading the list of behaviors `docs/increments/cargo-test-adapter.md`: "The list stands"
 
 This repository is built without Azimuth (`AGENTS.md`), so the exploration keeps its records in
 `docs/explorations/cargo-test-adapter/` and not in `azimuth/initiatives/`. What it decides becomes

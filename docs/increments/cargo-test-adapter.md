@@ -2,7 +2,7 @@
 
 A row is one observable fact, and a test shows it. This list has no rows of prose. The second cell is copied exactly from `docs/design.md`. A plain test fails when a quoted sentence is no longer in that file. A behavior with no sentence to quote is not built, so each such point would be a question at the end. This list is built after the lists of execution contexts, because the adapter keeps their contract for `AZIMUTH_CONTEXT` and for reads, and after the list of the second adapter (`2.md`), whose rules of the contract it meets for the third time. The design leaves four points open for this rung. They are not rows and not built here.
 
-Status of this list: written, not yet read by a person.
+Status of this list: read and accepted by a person on 2026-11-29.
 
 ## The marker
 
