@@ -1,0 +1,8 @@
+[package]
+name = "payout-limits"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# A package of its own: the sample sits inside Azimuth's repository but is no member of its workspace.
+[workspace]
