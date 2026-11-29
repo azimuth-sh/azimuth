@@ -1,0 +1,28 @@
+# Request: the adapter for `cargo test`
+
+Date: 2026-11-29. Asked by: the maintainer.
+
+The request came up while a project planned a command-line tool written in Rust whose tests must
+stand as evidence in Azimuth, in a project that Azimuth already tracks. Words in brackets replace
+names of that project.
+
+The maintainer's words, in the order they were said:
+
+- "Then could we implement [the adapter for `cargo test`] and the first [change of the project] in parallel?"
+- Asked how tests in Rust work and how the project's tool should be tested: "Tell me how tests in Rust work and what mechanism would you propose for [the tool's] testing?"
+- On starting the design change for the adapter, beginning with how a Rust test carries its marker: "Yes"
+- On a Rust test carrying its marker as a doc comment, `/// Check: <id>`, on a test function or a module: "Yes"
+- On the words of the note `a-rust-test-carries-its-marker-as-a-doc-comment`: "Yes"
+
+This repository is built without Azimuth (`AGENTS.md`), so the exploration keeps its records in
+`docs/explorations/cargo-test-adapter/` and not in `azimuth/initiatives/`. What it decides becomes
+a change of `docs/design.md`, then a list of behaviors, as `AGENTS.md` says.
+
+What the design says today:
+
+- "Open until a Rust adapter is built: how it reaches a team. Cargo has no tool manifest inside a
+  repository, so the pin needs an answer there. The adapter is a crate of its own, and the rule
+  that the CLI goes to no registry does not decide its channel."
+- The table of markers names xUnit, Jest, Playwright, pytest and commands, and no form for Rust.
+- "The cost. One more adapter, for `cargo test`, which serves the core and the server, because
+  both are written in Rust."
