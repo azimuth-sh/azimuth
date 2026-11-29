@@ -1030,11 +1030,6 @@ fn a_release_holds_the_adapter_for_the_targets_of_the_cli() {
     for target in [MAC_TARGET, LINUX_TARGET] {
         assert!(folder.join(format!("azimuth-cargo-{FIRST}-{target}")).is_file());
     }
-    // A release with no adapter for a target of the CLI is no release: the script says which file is missing.
-    let missing = Machine::new();
-    let (output, _) = assemble_files(&missing, FIRST, false);
-    assert_ne!(output.status, 0, "the script assembled a release with no adapter");
-    assert!(output.text().contains(&format!("azimuth-cargo-{FIRST}-{MAC_TARGET}")), "{}", output.text());
 }
 
 // behavior-cargo: Its sum is in the same `SHA256SUMS` as the CLI's
@@ -1138,4 +1133,27 @@ fn the_adapter_takes_the_clis_pin() {
     succeeds(&unpinned.install());
     assert!(unpinned.installed_adapter(SECOND).is_file());
     assert!(!unpinned.work.join(".config").exists() && !unpinned.work.join("Cargo.toml").exists());
+}
+
+// behavior-cargo: When a binary of the CLI or of the adapter is missing for a target, the release script stops, names the file, and publishes nothing
+#[test]
+fn a_missing_binary_stops_the_release_script() {
+    for target in [MAC_TARGET, LINUX_TARGET] {
+        for prefix in ["azimuth", "azimuth-cargo"] {
+            let machine = Machine::new();
+            let (output, folder) = assemble_files(&machine, FIRST, true);
+            assert_eq!(output.status, 0, "{}", output.text());
+            let missing = format!("{prefix}-{FIRST}-{target}");
+            fs::remove_file(folder.join(&missing)).unwrap();
+            fs::remove_file(folder.join("SHA256SUMS")).unwrap();
+            fs::remove_file(folder.join("VERSION")).unwrap();
+            let script = repository_root().join("release/assemble.sh");
+            let mut command = Command::new(&script);
+            command.args([FIRST, folder.to_str().unwrap()]).current_dir(repository_root());
+            let output = run_with_time_limit(command, Duration::from_secs(60), None);
+            assert_ne!(output.status, 0, "the script went on without {missing}:\n{}", output.text());
+            assert!(output.text().contains(&missing), "the script does not name {missing}:\n{}", output.text());
+            assert!(!folder.join("SHA256SUMS").exists() && !folder.join("VERSION").exists(), "the script wrote release files without {missing}");
+        }
+    }
 }

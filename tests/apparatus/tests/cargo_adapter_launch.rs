@@ -595,6 +595,8 @@ fn the_one_limit_covers_every_test_process_and_a_timed_out_launch_gives_no_resul
     let mut repo = Repo::sample();
     cargo_sample::add_suite(&mut repo);
     limited(&repo, 1);
+    // One process at a time is what this test asks for: no test takes the minute, and together they do.
+    repo.set_env("RUST_TEST_THREADS", "1");
     repo.write("cargo/tests/payouts.rs", &SLEEPS.replace("SECONDS", "22"));
     let document = repo.run_json(&[], 1);
     assert_nothing_was_stored(

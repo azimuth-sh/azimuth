@@ -1459,13 +1459,16 @@ fn one_folder_serves_the_whole_launch() {
 // behavior-cargo: The adapter collects the reads after the last process ends
 #[test]
 fn the_adapter_collects_the_reads_after_the_last_process_ends() {
-    // The last test to run writes the last read; a report that lacks it was made too early.
+    // With one process at a time, the last test to run writes the last read; a report that lacks it was made too early.
     let package = with_target(&format!(
         "{READS}{}{}",
         "/// Check: payout-waits-for-review\n#[test]\nfn a_writes() { write_read(\"api-built.json\", \"api\", \"built\", \"first\"); }\n",
         "/// Check: payout-is-sent\n#[test]\nfn z_writes() { write_read(\"api-disposing.json\", \"api\", \"disposing\", \"last\"); }\n"
     ));
-    let report = package.report(&with_components(&package, &BOTH));
+    let report = package.report_with(
+        &with_components(&package, &BOTH),
+        &[("RUST_TEST_THREADS", "1")],
+    );
     let notes: BTreeSet<String> = report
         .reads_of("api")
         .iter()
@@ -1739,4 +1742,92 @@ fn a_fixture_with_a_test_passed_under_a_condition_gives_the_reads_of_its_compone
     let seen: Value =
         serde_json::from_str(reads[0]["report"]["context"].as_str().unwrap()).unwrap();
     assert_eq!(seen, json!({ "payouts.instant": "true" }), "{report:#}");
+}
+
+const OVERLAPS: &str = r#"
+#[allow(dead_code)]
+fn stamp(event: &str) {
+    use std::io::Write;
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("records");
+    std::fs::create_dir_all(&folder).unwrap();
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+    let mut out = std::fs::OpenOptions::new().create(true).append(true).open(folder.join("stamps")).unwrap();
+    writeln!(out, "{now} {event}").unwrap();
+}
+
+#[allow(dead_code)]
+fn takes_a_moment() {
+    stamp("start");
+    std::thread::sleep(std::time::Duration::from_millis(1500));
+    stamp("end");
+}
+"#;
+
+/// A package of six marked tests that each take a moment and stamp their start and their end.
+fn overlapping_package() -> Package {
+    let tests: String = (1..=6)
+        .map(|n| {
+            marked_test(
+                &format!("payout-check-{n}"),
+                &format!("takes_a_moment_{n}"),
+                "takes_a_moment();",
+            )
+        })
+        .collect();
+    with_target(&format!("{OVERLAPS}{tests}"))
+}
+
+/// The most test processes that were running at one moment, from the stamps they wrote.
+fn most_at_once(package: &Package) -> usize {
+    let text = package.recorded("stamps").unwrap_or_default();
+    let mut events: Vec<(u128, i32)> = text
+        .lines()
+        .map(|line| {
+            let (time, event) = line.split_once(' ').unwrap();
+            (time.parse().unwrap(), if event == "start" { 1 } else { -1 })
+        })
+        .collect();
+    assert_eq!(events.len(), 12, "not every test stamped: {text}");
+    // An end that shares a moment with a start comes first.
+    events.sort();
+    let (mut running, mut most) = (0, 0);
+    for (_, change) in events {
+        running += change;
+        most = most.max(running);
+    }
+    most as usize
+}
+
+// behavior-cargo: Several test processes run at once, at most as many as `RUST_TEST_THREADS` names, or else as many as the machine has CPUs
+#[test]
+fn several_test_processes_run_at_once_at_most_as_many_as_the_threads() {
+    let one = overlapping_package();
+    one.report_with(&one.request(&[]), &[("RUST_TEST_THREADS", "1")]);
+    assert_eq!(
+        most_at_once(&one),
+        1,
+        "RUST_TEST_THREADS=1 allows one process at a time"
+    );
+
+    let two = overlapping_package();
+    two.report_with(&two.request(&[]), &[("RUST_TEST_THREADS", "2")]);
+    assert_eq!(
+        most_at_once(&two),
+        2,
+        "RUST_TEST_THREADS=2 allows two at once, and six tests fill both"
+    );
+
+    // With no variable the count is the machine's CPUs.
+    let cpus = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(1);
+    let free = overlapping_package();
+    free.report(&free.request(&[]));
+    let most = most_at_once(&free);
+    assert!(most <= cpus, "{most} processes ran at once on {cpus} CPUs");
+    assert_eq!(
+        most,
+        cpus.min(6),
+        "fewer processes ran at once than the machine has CPUs"
+    );
 }
