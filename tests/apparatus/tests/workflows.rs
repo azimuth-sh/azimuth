@@ -2476,7 +2476,7 @@ fn publishing_an_already_public_release_is_a_successful_noop() {
 
 // behavior-2: The release is first made as a draft with every file attached
 #[test]
-fn rerunning_the_draft_job_replaces_the_assembled_attachments() {
+fn rerunning_the_draft_job_replaces_the_six_assembled_attachments() {
     let replay =
         release_replay::replay_existing_release(&release_workflow(), "0.2.0-alpha.73", true, false);
     assert_eq!(
