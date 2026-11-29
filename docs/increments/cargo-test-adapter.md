@@ -51,9 +51,9 @@ Status of this list: written, not yet read by a person.
 | --- | --- |
 | Each marked test runs as the process `<binary> --exact <path>` | It runs each marked test as `<binary> --exact <path>`. |
 | The test passed when its process exits 0 and its summary says that exactly one test passed | The test passed when the process exits 0 and its summary says that exactly one test passed. |
-| A process that exits 0 with a summary of no test passed is a failure | Anything else is a failure, and its output goes into the report. |
-| A process that exits with a status other than 0 is a failure | Anything else is a failure, and its output goes into the report. |
-| The output of a failed test goes into the report | Anything else is a failure, and its output goes into the report. |
+| A process that exits 0 with a summary of no test passed is a failure | Anything else is a failure. The test's own output goes to standard error, as the runner's output does for every adapter. |
+| A process that exits with a status other than 0 is a failure | Anything else is a failure. The test's own output goes to standard error, as the runner's output does for every adapter. |
+| The output of a failed test goes to standard error | Anything else is a failure. The test's own output goes to standard error, as the runner's output does for every adapter. |
 | A test that fails is run once, and its first attempt is what the report says | **An adapter reports the first attempt of each test and turns the runner's own retries off.** |
 | The report is one document on standard output, and the output of the processes goes to standard error | one JSON document on its standard output. The runner's own output goes to standard error |
 | The adapter ends with status 0 when it wrote a report, also when tests failed | 0 when a report was written, also when tests failed. |
@@ -144,7 +144,7 @@ Each is a point the adapter must settle and the design does not. The sentence th
 
 1. Does the adapter run every marked test, or only the tests of the Check ids asked for? Closest: "It runs each marked test as `<binary> --exact <path>`."
 2. What does the report say about a marked test with `#[ignore]`, and does a listed `ignored` test count as `skipped` or `not_run`? Closest: "Open: one process per binary as an option of a suite; whether a marked test with `#[ignore]` runs; a context library for Rust."
-3. In which field of the report does the output of a failed test go, and is it cut at some size? Closest: "Anything else is a failure, and its output goes into the report."
+3. In which field of the report does the output of a failed test go, and is it cut at some size? Closest: "Anything else is a failure. The test's own output goes to standard error, as the runner's output does for every adapter."
 4. Which test targets does the adapter list (library, binaries, integration tests, examples, benches, doc tests), and which packages of a workspace does one suite cover? Closest: "whose messages name each test binary and its target"
 5. What is the written form of a path for a test in a nested module, and for a unit test inside a library target? Closest: "It then works out each test's path from the test target and its `mod` declarations."
 6. From which folder does each test process run, the suite's folder or the package's? Closest: "An adapter starts in its suite's folder so that each stack finds its own pin."

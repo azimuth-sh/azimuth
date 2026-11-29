@@ -25,6 +25,8 @@ The maintainer's words, in the order they were said:
 - After the agent answered that a component need not be long-running but must give a report through its stack's context library, and that the tool's test variables are not keys a Scenario states, and offered instead to give the tests an `AZIMUTH_READS` folder per launch as the xUnit adapter does: "Yes, A′"
 - On the words of the note `the-cargo-adapter-keeps-the-contract-for-contexts`: "Yes"
 - On the fourteen edits of `docs/design.md` that the agent drafted from the five notes: "Yes"
+- After the documents test showed that the accepted release list quotes five replaced rows, on keeping those rows and adding rows of the adapter beside them: "Yes, A"
+- On correcting the design's sentence on a failed test's output to standard error, and the list's row with it: "Yes"
 
 This repository is built without Azimuth (`AGENTS.md`), so the exploration keeps its records in
 `docs/explorations/cargo-test-adapter/` and not in `azimuth/initiatives/`. What it decides becomes
