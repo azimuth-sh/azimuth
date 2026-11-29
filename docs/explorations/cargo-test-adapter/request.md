@@ -16,6 +16,9 @@ The maintainer's words, in the order they were said:
 - On the adapter using plain `cargo`, building once with `cargo test --no-run --message-format=json` and running each marked test as its own process with `--exact`: "I think so. Do you see better options?"
 - On that way standing, with one process per test binary left as a possible later option of the suite: "Yes"
 - On the words of the note `the-adapter-runs-each-marked-test-as-its-own-process`: "Yes"
+- On the adapter shipping as a binary on the CLI's own GitHub release, installed by the same script at the same version: "Why not B?" (B: a crate on crates.io, installed with `cargo install`)
+- After the agent named B's three costs: one version per machine, a build from source on every machine and CI run, and a new party in the release path: "A, agreed"
+- On the words of the note `the-cargo-adapter-ships-beside-the-cli`: "Yes"
 
 This repository is built without Azimuth (`AGENTS.md`), so the exploration keeps its records in
 `docs/explorations/cargo-test-adapter/` and not in `azimuth/initiatives/`. What it decides becomes
