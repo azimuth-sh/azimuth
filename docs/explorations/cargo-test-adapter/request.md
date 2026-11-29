@@ -27,6 +27,10 @@ The maintainer's words, in the order they were said:
 - On the fourteen edits of `docs/design.md` that the agent drafted from the five notes: "Yes"
 - After the documents test showed that the accepted release list quotes five replaced rows, on keeping those rows and adding rows of the adapter beside them: "Yes, A"
 - On correcting the design's sentence on a failed test's output to standard error, and the list's row with it: "Yes"
+- On a suite of this adapter being one package, covering its library, binary and `tests/` targets without doc tests, with one suite per workspace member: "Yes"
+- On a marked `#[ignore]` test being reported as `skipped`, without running it: "Yes"
+- On six points of how the adapter is named, found and placed (the project-file line `azimuth-cargo` found first in the CLI's own version folder, `--version` and the CLI's install line, the table of known runners, each test process run from its package's folder, no refusal of its own, the code in `adapters/cargo/`): "Yes"
+- On the note `a-cargo-suite-is-a-package-and-the-adapter-is-found-beside-the-cli` and three edits of `docs/design.md` for it: "Yes"
 
 This repository is built without Azimuth (`AGENTS.md`), so the exploration keeps its records in
 `docs/explorations/cargo-test-adapter/` and not in `azimuth/initiatives/`. What it decides becomes

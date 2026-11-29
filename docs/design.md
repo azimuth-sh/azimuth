@@ -1248,7 +1248,9 @@ Example: `website-tests` requests `payout-is-sent-at-once` with `payouts.instant
 
 The cost. A setup that the tests of one binary share inside the process is repeated for every marked test. The listing depends on the text form of `--list`, which Rust does not promise. The other candidates were `cargo-nextest`, a second tool for every team to install and pin, and the JSON output of the test runner, which needs an unstable flag of the compiler.
 
-Open: one process per binary as an option of a suite; whether a marked test with `#[ignore]` runs; a context library for Rust.
+**A suite of the adapter for `cargo test` is one package.** It covers the package's library, binary and `tests/` targets, and not its doc tests, because a marker on a doc test cannot be placed. In a workspace each member package with tests is a suite of its own, which the adapter builds with `-p <package>`, and `discover` lists those packages. Each test process runs from its package's folder, as `cargo test` runs it. A marked test with `#[ignore]` is not run and is reported as `skipped`, the runner's own verdict, so its Check stays owed. The adapter has no refusal of its own: a build that fails is a report with the build's error.
+
+Open: one process per binary as an option of a suite; a context library for Rust.
 
 **A context that was not applied gives no result for any Check of that launch.** This comes before a failed test in the Check rule. The state is `owed`, the reason is `context not applied`, and the detail names the component, key, stated and reported values, and cause. Causes include applying being off, the context never reaching the component, an override by a named source, a reported value that differs from the stated value, a missing key or value, a value that cannot be read by its type, a wrong component name, an address already answering, a report missing or unreadable, and no started component reading a stated key. A wrong name names both the expected and reported component. Missing reports name their declared place. The local lane ends with status 1, as for a crash.
 
@@ -2611,6 +2613,12 @@ Example: a developer clones drim-dev on a new machine and runs `azimuth run` bef
 | The marker form | `[Trait("Check", "<id>")]` | lint |
 | The adapter's command and its install line | a local dotnet tool and the line that installs it | the message about a missing adapter |
 
+| For `cargo test` | Rule |
+| --- | --- |
+| How to recognize it in a tree | a `Cargo.toml` with a `[package]` that has a `tests/` folder or a `#[cfg(test)]` module |
+| The marker form | `/// Check: <id>` |
+| The adapter's command and its install line | `azimuth-cargo`, and the CLI's own install line, because one script installs both |
+
 Init knows nothing else about a stack.
 
 **`azimuth init` lists suites only for a stack whose adapter is installed.** For another stack it prints the install line and says that this stack's suites are not in the project file. They are added by hand, which is an edit of the project file and so class D. Init never guesses a suite from the names of files.
@@ -2630,6 +2638,8 @@ Example: drim-dev already pins one tool in `.config/dotnet-tools.json`. The .NET
 **The .NET adapter is the package `Azimuth.Xunit`, and its command is `azimuth-xunit`.** The tool manifest lists the package, and the project file says `dotnet azimuth-xunit`. The id follows the family of Azimuth's packages on nuget.org, so that a reserved prefix `Azimuth.` can cover it. Its code is in `adapters/xunit/` of the Azimuth repository. Azimuth's own tests pack it into a local folder feed and write the sample's tool manifest themselves, so they need no registry.
 
 **The Playwright adapter is the npm package `@azimuth-sh/playwright`, and the project file says `npx --no @azimuth-sh/playwright`.** The package is a development dependency of the application whose tests it runs, and it has one command. The scope belongs to the project, so nobody else can publish a package under it. The command line names the package and not the bare command, because a bare name is looked up in the registry, where anybody can own it. `--no` keeps `npx` from downloading a package, so a missing adapter ends with a message of `npx`: it may ask the registry about the name, and it downloads and runs nothing. Its code is in `adapters/playwright/` of the Azimuth repository. Azimuth's own tests pack it into a file and install it from that file, so they need no registry.
+
+**The adapter for `cargo test` is the binary `azimuth-cargo`, and the project file says `azimuth-cargo`.** The core finds a command of that name first in its own version's folder, so that a copy of another version on the `PATH` is never taken. `azimuth-cargo --version` prints the version and nothing else. Its code is in `adapters/cargo/` of the Azimuth repository, a crate of the workspace marked as not for publishing, and its Linux binary is linked statically as the CLI's is.
 
 **The Playwright adapter refuses to run from outside the application's installation.** `npx` also runs a copy that it kept in its own cache on the machine, after somebody once started the package without `--no`. Such a copy can have any version, while the pin in `package.json` is the input of the Checks. So the adapter looks at where its own code is. It runs only from a `node_modules` folder of the folder named in the request, or of a folder above it. Otherwise it ends with a failure and says that the package is not installed in this application, and the launch is `crashed`.
 
