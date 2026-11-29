@@ -34,6 +34,10 @@ The maintainer's words, in the order they were said:
 - On the sample gaining one small real Cargo package, run with the real adapter: "Yes"
 - On the words of the note `the-sample-gains-a-real-cargo-package` and its row in `docs/design.md`: "Yes"
 - After reading the list of behaviors `docs/increments/cargo-test-adapter.md`: "The list stands"
+- On the changed assertions in older tests of the release and the install script, with the test's name fixed to match: "Yes"
+- On the adapter running a launch's processes several at once, capped by `RUST_TEST_THREADS` or else the number of CPUs: "Yes"
+- On the release script stopping on a missing file of the CLI or of the adapter, with the row "A missing file" in the design: "Yes"
+- On the words of the note `the-cargo-adapter-runs-processes-at-once-and-a-release-needs-every-file` and its two edits of `docs/design.md`: "Yes"
 
 This repository is built without Azimuth (`AGENTS.md`), so the exploration keeps its records in
 `docs/explorations/cargo-test-adapter/` and not in `azimuth/initiatives/`. What it decides becomes
