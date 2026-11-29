@@ -2,7 +2,7 @@
 
 A row is one observable fact, and a test shows it. This list has no rows of prose. The second cell is copied exactly from `docs/design.md`. A plain test fails when a quoted sentence is no longer in that file. A behavior with no sentence to quote is not built, so each such point would be a question at the end. This list is built after the lists of execution contexts, because the adapter keeps their contract for `AZIMUTH_CONTEXT` and for reads, and after the list of the second adapter (`2.md`), whose rules of the contract it meets for the third time. The design leaves four points open for this rung. They are not rows and not built here.
 
-Status of this list: read and accepted by a person on 2026-11-29.
+Status of this list: read and accepted by a person on 2026-11-29. On 2026-11-29 the person agreed to two added rows for two new sentences of the design.
 
 ## The marker
 
@@ -77,6 +77,7 @@ Status of this list: read and accepted by a person on 2026-11-29.
 | Behavior | Quote from the design |
 | --- | --- |
 | Each marked test runs as the process `<binary> --exact <path>` | It runs each marked test as `<binary> --exact <path>`. |
+| Several test processes run at once, at most as many as `RUST_TEST_THREADS` names, or else as many as the machine has CPUs | It runs several of these processes at once, at most as many as `RUST_TEST_THREADS` names, or else as many as the machine has CPUs, as `cargo test` decides its threads. |
 | The test passed when its process exits 0 and its summary says that exactly one test passed | The test passed when the process exits 0 and its summary says that exactly one test passed. |
 | A process that exits 0 with a summary of no test passed is a failure | Anything else is a failure. The test's own output goes to standard error, as the runner's output does for every adapter. |
 | A process that exits with a status other than 0 is a failure | Anything else is a failure. The test's own output goes to standard error, as the runner's output does for every adapter. |
@@ -158,6 +159,7 @@ Status of this list: read and accepted by a person on 2026-11-29.
 | The install script verifies both downloads before it moves the link | the script verifies both the CLI and the adapter for `cargo test` before it moves the link |
 | When either download fails, the install changes nothing | When either fails, the install changes nothing |
 | The script puts the adapter in `~/.azimuth/versions/<version>/azimuth-cargo` | `~/.azimuth/versions/<version>/azimuth-cargo`, beside the CLI of the same version |
+| When a binary of the CLI or of the adapter is missing for a target, the release script stops, names the file, and publishes nothing | the release script stops and names the file when a binary of the CLI or of the adapter for `cargo test` is missing for a target, and nothing is published |
 
 ## Where the code is, and the sample
 
