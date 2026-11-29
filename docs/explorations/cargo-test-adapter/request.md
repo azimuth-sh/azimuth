@@ -31,6 +31,8 @@ The maintainer's words, in the order they were said:
 - On a marked `#[ignore]` test being reported as `skipped`, without running it: "Yes"
 - On six points of how the adapter is named, found and placed (the project-file line `azimuth-cargo` found first in the CLI's own version folder, `--version` and the CLI's install line, the table of known runners, each test process run from its package's folder, no refusal of its own, the code in `adapters/cargo/`): "Yes"
 - On the note `a-cargo-suite-is-a-package-and-the-adapter-is-found-beside-the-cli` and three edits of `docs/design.md` for it: "Yes"
+- On the sample gaining one small real Cargo package, run with the real adapter: "Yes"
+- On the words of the note `the-sample-gains-a-real-cargo-package` and its row in `docs/design.md`: "Yes"
 
 This repository is built without Azimuth (`AGENTS.md`), so the exploration keeps its records in
 `docs/explorations/cargo-test-adapter/` and not in `azimuth/initiatives/`. What it decides becomes

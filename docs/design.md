@@ -499,6 +499,7 @@ Example: the list for increment 1 has the line "`azimuth lint` runs no tests", w
 | Its model | two modules, two Requirements, four Checks |
 | Tests of the core | a suite whose tests are plain text files. Each holds its marker as a comment line and its outcome as a line. A small program in Azimuth's test code is the adapter for them |
 | Tests of the .NET adapter | one real xUnit project in the sample, run with the real adapter |
+| Tests of the adapter for `cargo test` | one small real Cargo package in the sample, run with the real adapter. It needs only Rust, which every machine that builds Azimuth has |
 
 In the text-file suite a test's outcome is a file's content. To make a Check fail, a test of Azimuth edits one line, and that also changes the fingerprint, as a real code change does. Tests of the core then need only Rust. The suite also exercises the comment-line marker, the form for runners without tags.
 
