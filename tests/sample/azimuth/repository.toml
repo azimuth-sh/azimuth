@@ -1,0 +1,6 @@
+model_repository = "library-desk"
+name = "library-desk"
+
+[[area]]
+name = "all"
+mounts = ["."]

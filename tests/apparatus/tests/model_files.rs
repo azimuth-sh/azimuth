@@ -145,7 +145,7 @@ fn another_word_with_a_colon_is_prose() {
 #[test]
 fn an_unknown_key_in_the_project_file_is_a_reading_error() {
     let repo = Repo::sample();
-    repo.replace(PROJECT_FILE, "[repository]\n", "colour = \"blue\"\n\n[repository]\n");
+    repo.replace(PROJECT_FILE, "[[repository]]\n", "colour = \"blue\"\n\n[[repository]]\n");
     let line = repo.line_of(PROJECT_FILE, "colour");
     repo.expect_reading_error(Some(PROJECT_FILE), Some(line));
 }

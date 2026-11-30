@@ -1,12 +1,12 @@
 cli = "0.2.0-alpha.2"
 
-[repository]
+[[repository]]
 name = "library-desk"
 target = "main"
 
 [[area]]
 name = "all"
-mounts = ["."]
+repository = "library-desk"
 
 [[suite]]
 name = "desk-checks"

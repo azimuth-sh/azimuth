@@ -50,7 +50,7 @@ fn an_edit_anywhere_makes_every_check_owed() {
 #[test]
 fn a_smaller_area_does_not_narrow_the_inputs() {
     let repo = Repo::sample();
-    repo.replace(PROJECT_FILE, "mounts = [\".\"]", "mounts = [\"azimuth\", \"suites\"]");
+    repo.replace(REPOSITORY_FILE, "mounts = [\".\"]", "mounts = [\"azimuth\", \"suites\"]");
     repo.commit_all("narrow the area");
     repo.run_json(&[], 0);
     repo.append(PRODUCT_FILE, "renewals do not count\n");
@@ -512,7 +512,7 @@ fn no_flag_chooses_a_scheme() {
 #[test]
 fn no_setting_chooses_a_scheme() {
     let repo = Repo::sample();
-    repo.replace(PROJECT_FILE, "[repository]\n", "scheme = \"parts-2\"\n\n[repository]\n");
+    repo.replace(PROJECT_FILE, "[[repository]]\n", "scheme = \"parts-2\"\n\n[[repository]]\n");
     repo.expect_reading_error(Some(PROJECT_FILE), None);
 }
 

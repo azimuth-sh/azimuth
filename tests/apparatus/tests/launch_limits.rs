@@ -465,8 +465,8 @@ fn the_optional_limit_belongs_to_each_suite() {
     let top = Repo::sample();
     top.replace(
         PROJECT_FILE,
-        "[repository]",
-        "time_limit_minutes = 1\n\n[repository]",
+        "[[repository]]",
+        "time_limit_minutes = 1\n\n[[repository]]",
     );
     let error = top.expect_reading_error(
         Some(PROJECT_FILE),
