@@ -292,3 +292,35 @@ impl Repo {
         );
     }
 }
+
+/// The one line of a printed text that holds `name` as a word of its own, such as `payouts` in
+/// "payouts: ../payouts, branch main" and not in "payouts-cli". Fails when no line or several do.
+pub fn line_of_repository(text: &str, name: &str) -> String {
+    let lines: Vec<&str> = text
+        .lines()
+        .filter(|line| {
+            line.split_whitespace().any(|word| word.trim_matches(|c: char| ",;:()\"'`".contains(c)) == name)
+        })
+        .collect();
+    assert_eq!(lines.len(), 1, "{} lines name the repository {name}:\n{text}", lines.len());
+    lines[0].to_string()
+}
+
+/// The entry of `repositories` in a document that holds `name` as one of its strings.
+pub fn repository_entry(document: &serde_json::Value, name: &str) -> serde_json::Value {
+    let entries = document["repositories"].as_array().unwrap_or_else(|| panic!("no `repositories` list:\n{document:#}"));
+    let found: Vec<&serde_json::Value> =
+        entries.iter().filter(|entry| crate::all_strings(entry).iter().any(|text| text == name)).collect();
+    assert_eq!(found.len(), 1, "{} entries name {name}:\n{document:#}", found.len());
+    found[0].clone()
+}
+
+/// Whether a JSON value holds `true` anywhere.
+pub fn holds_true(value: &serde_json::Value) -> bool {
+    match value {
+        serde_json::Value::Bool(flag) => *flag,
+        serde_json::Value::Array(items) => items.iter().any(holds_true),
+        serde_json::Value::Object(map) => map.values().any(holds_true),
+        _ => false,
+    }
+}
