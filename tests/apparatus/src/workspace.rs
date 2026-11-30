@@ -98,6 +98,22 @@ impl Workspace {
         deploy
     }
 
+    /// The workspace as it stands before the code repository joins the project: `payouts-cli` holds
+    /// a Cargo package at `cargo/`, no `azimuth/repository.toml` and no `.azimuth/checkouts.toml`,
+    /// and runs on a machine with no .NET and no npm, so that only the Cargo suite can be found.
+    pub fn before_joining() -> Workspace {
+        let mut workspace = Workspace::new();
+        let cli = &mut workspace.cli;
+        cli.remove(REPOSITORY_FILE);
+        cli.remove(CHECKOUTS_FILE);
+        cli.remove("suites");
+        crate::copy_tree(&crate::sample_source().join("cargo"), &cli.path("cargo"));
+        cli.commit_all("the cli before it joins");
+        let path = cli.path_without_programs(&["dotnet", "npx"]);
+        cli.set_env("PATH", &path);
+        workspace
+    }
+
     /// Declares one more area of `payouts-cli` in the project file of the model.
     pub fn declare_cli_area(&self, area: &str) {
         self.model.append(
