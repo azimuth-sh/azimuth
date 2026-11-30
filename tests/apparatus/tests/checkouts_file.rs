@@ -172,6 +172,29 @@ fn such_an_entry_ends_the_command_with_status_two() {
     assert!(output.text().contains("payouts-other"), "{}", output.text());
 }
 
+/// The model checkout holds an entry for the code repository whose folder does not exist.
+fn entry_for_a_folder_that_does_not_exist() -> Workspace {
+    let workspace = Workspace::new();
+    workspace.model.write(CHECKOUTS_FILE, &format!("{CODE_REPOSITORY} = \"../nowhere\"\n"));
+    workspace
+}
+
+// behavior-several-repositories: An entry whose folder does not exist ends the command with status 2
+#[test]
+fn an_entry_whose_folder_does_not_exist_ends_the_command_with_status_two() {
+    let workspace = entry_for_a_folder_that_does_not_exist();
+    let output = workspace.model.azimuth(&["status"]);
+    output.expect_status(2);
+    assert!(output.text().contains(CODE_REPOSITORY) && output.text().contains("../nowhere"), "{}", output.text());
+}
+
+// behavior-several-repositories: An entry whose folder does not exist ends the command with status 2
+#[test]
+fn the_error_of_a_missing_folder_names_the_entry_and_the_folder() {
+    let workspace = entry_for_a_folder_that_does_not_exist();
+    workspace.model.expect_reading_error_naming(CHECKOUTS_FILE, &[CODE_REPOSITORY, "../nowhere"]);
+}
+
 // behavior-several-repositories: A checkout read as the model must name the same `model_repository`
 #[test]
 fn a_model_checkout_must_name_the_same_model_repository() {
