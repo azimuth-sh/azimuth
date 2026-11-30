@@ -18,6 +18,8 @@ The maintainer's words, in the order they were said:
 - On the draft `a-code-repository-names-the-model-repository-and-itself`, quoting its line "A repository holding both azimuth/project.toml and this file is a reading error.": "Shouldn't we have repository.toml in the model repo as well and move repo-specific parts there? Or doesn't the model have such parts?"
 - After the agent agreed that every repository, the model one included, holds `azimuth/repository.toml`, proposed removing `model_repository` from the project file, and kept the topology in the project file because a Check names its suite, on the words of the note `every-repository-names-the-model-repository-and-itself`: "Yes"
 - On each worktree naming its other checkouts in `.azimuth/checkouts.toml`, written by a person or an agent (form A), in the words of the note `each-worktree-names-its-other-checkouts`: "Yes"
+- On the draft `the-cli-reads-each-checkout-as-it-is-and-says-what-it-read`: "So for a multi-repo change we would create a folder and create each repo worktree in it and it would work as long as we have relative paths in checkouts.toml?"
+- After the agent said yes, that each code repository's worktree there needs its own file with the same line, and that folder names only have to match the paths: on the CLI reading each checkout as it is and printing what it read (form A), in the words of the note `the-cli-reads-each-checkout-as-it-is-and-says-what-it-read`: "Yes"
 
 This repository is built without Azimuth (`AGENTS.md`), so the exploration keeps its records in
 `docs/explorations/several-repositories/` and not in `azimuth/initiatives/`. What it decides becomes
