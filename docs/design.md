@@ -97,13 +97,13 @@ Example: on the first rung drim-dev marks its component tests and runs them thro
 
 The target branch it writes is the remote's default branch as the clone already knows it. With no remote it is the current branch.
 
-**In a repository with neither `azimuth/repository.toml` nor a project file, `azimuth init` starts a project.** It writes `repository.toml` with the repository's own name in both keys, and the project file with this repository, one area for all of it, and its suites. In a repository that has `azimuth/repository.toml`, plain `azimuth init` refuses, because init never changes a file that exists. A command other than `azimuth init` and `--version` in a repository with neither file stops with status 2 and names both ways out: `azimuth init` to start a project, and `azimuth init --model <folder>` to join one.
+**In a repository with neither `azimuth/repository.toml` nor a project file, `azimuth init` starts a project.** It writes `repository.toml` with the repository's own name in both keys and one `[[area]]` that mounts all of the repository, and the project file with this repository, one area for all of it, and its suites. The area in the project file holds its `name` and `repository` only. In a repository that has `azimuth/repository.toml`, plain `azimuth init` refuses, because init never changes a file that exists. A command other than `azimuth init` and `--version` in a repository with neither file stops with status 2 and names both ways out: `azimuth init` to start a project, and `azimuth init --model <folder>` to join one.
 
-In a repository that holds a project file and no `azimuth/repository.toml`, plain `azimuth init` writes only `repository.toml`, with the repository's own name in both keys, and leaves the project file as it is. A project of one repository from before projects of several repositories moves on this way. Lint then refuses its single table `[repository]` and shows the new form.
+In a repository that holds a project file and no `azimuth/repository.toml`, plain `azimuth init` writes only `repository.toml`, with the repository's own name in both keys, and leaves the project file as it is. A project of one repository from before projects of several repositories moves on this way. Lint then refuses its single table `[repository]` and shows the new form. Init copies the mounts that the project file holds for the areas of this repository, and for every area when the project file has the single table `[repository]`, into the new `repository.toml`, as `[[area]]` entries, and lint then refuses `mounts` in the project file and names `repository.toml`.
 
-**`azimuth init --model <folder>` joins a project.** It reads the `repository.toml` of the model checkout in that folder, writes this repository's `repository.toml` and the model's line in `.azimuth/checkouts.toml`, and prints the `[[repository]]`, one `[[area]]` that mounts all of this repository, and its suites, for a person to add to the project file of the model. It never edits the model checkout. In a repository that already has `azimuth/repository.toml` it refuses, for the same reason. A folder whose `azimuth/repository.toml` is missing, or that is not the checkout of its own model repository, is refused with status 2, and nothing is written. Init does not ask the model's project file to list this repository, because a person adds it after. The folder goes into `.azimuth/checkouts.toml` as it was given when it is absolute, and otherwise relative to the worktree's root.
+**`azimuth init --model <folder>` joins a project.** It reads the `repository.toml` of the model checkout in that folder, writes this repository's `repository.toml` and the model's line in `.azimuth/checkouts.toml`, and prints the `[[repository]]`, one `[[area]]` with its `name` and `repository`, and its suites, for a person to add to the project file of the model. The `repository.toml` it writes holds one `[[area]]` that mounts all of this repository. It never edits the model checkout. In a repository that already has `azimuth/repository.toml` it refuses, for the same reason. A folder whose `azimuth/repository.toml` is missing, or that is not the checkout of its own model repository, is refused with status 2, and nothing is written. Init does not ask the model's project file to list this repository, because a person adds it after. The folder goes into `.azimuth/checkouts.toml` as it was given when it is absolute, and otherwise relative to the worktree's root.
 
-Example: in `payouts-cli`, `azimuth init --model ../payouts` writes `azimuth/repository.toml` and `payouts = "../payouts"`, and prints an area `payouts-cli` that mounts `["."]`, with the suite of its Cargo package. A person pastes it into `../payouts/azimuth/project.toml` in a change of the model.
+Example: in `payouts-cli`, `azimuth init --model ../payouts` writes `azimuth/repository.toml`, which holds an area `payouts-cli` that mounts `["."]`, and `payouts = "../payouts"`. It prints the area `payouts-cli` with `repository = "payouts-cli"`, and the suite of its Cargo package. A person pastes them into `../payouts/azimuth/project.toml` in a change of the model.
 
 After `azimuth init` nothing is visible. No Requirement exists, so `azimuth status` prints one line. Existing code and tests are untouched, and Azimuth says nothing about them.
 
@@ -666,18 +666,18 @@ Example: in drim-dev the area `deployment` is owned by the repository that owns 
 | Rule | What it means |
 | --- | --- |
 | Every file belongs to an area of its own repository | a file of this repository under no mount of an area that names this repository is a lint finding. A mount of an area of this repository that matches no file in it is a lint finding |
-| Areas do not overlap | within one repository no folder is mounted twice, and no mount lies inside another. An overlap in the project file is a reading error. A suite whose `path` lies outside the mounts of its area is a reading error too |
+| Areas do not overlap | within one repository no folder is mounted twice, and no mount lies inside another. An overlap in the `repository.toml` that holds the mounts is a reading error. A suite whose `path` lies outside the mounts of its area is a reading error too. Both are found in the repository that holds the mounts |
 | A mount is a folder or a single file | the files at the top of a folder can then be placed |
 
-An area's declaration alone says what the area contains. Nothing has to be subtracted, and no area can say "the rest". An area is what a grant names, and a grant lets a change merge with no person looking, so its borders must be exact. A new folder that nobody placed fails lint, and the change that brings it must place it. That is an edit of the project file, so class D, and a person sees it.
+An area's declaration alone says what the area contains. Nothing has to be subtracted, and no area can say "the rest". An area is what a grant names, and a grant lets a change merge with no person looking, so its borders must be exact. A new folder that nobody placed fails lint, and the change that brings it must place it. That is an edit of the areas in `repository.toml`, so class D, and a person sees it.
 
 The cost. The first split is real work: `azimuth init` writes one area that mounts everything, and to add a second area a person replaces that mount with explicit lists and sorts every top folder and every root file once. After that every new top folder and every new root file is a class D change. Folders that have nothing to do with the product need a home too. And the rules do not see a file in the right folder with the wrong role. That takes a rule about the code's structure, which is a profile's enforcer.
 
-**Lint checks the files of the repository it runs in, and no others.** The files are the committed ones and the new ones that git does not ignore. A committed file that is deleted in the worktree is not one of them. `azimuth/repository.toml` and the model in `azimuth/` are files of their repository like any other, so they lie under a mount too. Lint never checks the files of another checkout. A folder in which no file is placed is reported once, as that folder, and not file by file.
+**Lint checks the files of the repository it runs in, and no others.** The files are the committed ones and the new ones that git does not ignore. A committed file that is deleted in the worktree is not one of them. `azimuth/repository.toml` and the model in `azimuth/` are files of their repository like any other, so they lie under a mount too. Lint never checks the files of another checkout. It reads the mounts of the areas from the `repository.toml` of this repository, and the names of the areas from the project file of its model checkout. A folder in which no file is placed is reported once, as that folder, and not file by file.
 
-Example: drim-dev's `frontend/` has eleven folders at its top. The area `bff` mounts some paths inside it, and `web` mounts the others. An agent creates `frontend/services/`. Lint reports it as in no area, so the commit lane fails. The agent adds the folder to `web` in the project file, and a person sees that change before it merges.
+Example: drim-dev's `frontend/` has eleven folders at its top. The area `bff` mounts some paths inside it, and `web` mounts the others. An agent creates `frontend/services/`. Lint reports it as in no area, so the commit lane fails. The agent adds the folder to `web` in the mounts of `azimuth/repository.toml`, and a person sees that change before it merges.
 
-Example: an agent adds `tools/` to `payouts-cli`. Lint in `payouts-cli` reports it as in no area, so its commit lane fails. The change adds `tools` to the mounts of the area `cli` in the project file in `payouts`, and a person sees that edit.
+Example: an agent adds `tools/` to `payouts-cli`. Lint in `payouts-cli` reports it as in no area, so its commit lane fails. The change adds `tools` to the mounts of the area `cli` in `azimuth/repository.toml` of `payouts-cli`, and a person sees that edit. Nothing changes in `payouts`. When `payouts-cli` later splits `tools/` into an area of its own, the project file in `payouts` gains the name `tools`.
 
 ## Checks
 
@@ -1731,19 +1731,19 @@ Measured on 2026-11-15 with Codex CLI 0.167.0: under its workspace sandbox a com
 
 | Place | Tracked | What is there |
 | --- | --- | --- |
-| `azimuth/project.toml`, the project file, in the model repository only | yes | the topology: repositories, areas with mounts, components, reference environments |
+| `azimuth/project.toml`, the project file, in the model repository only | yes | the topology: repositories, areas with the repository each names, components, reference environments |
 | `azimuth/execution-context.toml`, beside the project file | yes | product keys, their types and the components that must read them; no values |
 | `azimuth/model/<module>/, with README.md, specification.md, realization.md and verification.md` | yes | Requirements, Scenarios, terms, roots, decisions |
 | `azimuth/changes/<name>/` | yes | `proposal.md`, `sources/`, and `plan.md` when the change needs a plan. Finished ones move to `changes/finished/<date>-<name>/` |
 | `azimuth/initiatives/<name>/` | yes | `map.md` and `sources/`, with the decision notes |
-| `azimuth/repository.toml`, in every repository, the model repository too | yes | `model_repository`, the name of the repository that holds the model, and `name`, its own name. Nothing else |
+| `azimuth/repository.toml`, in every repository, the model repository too | yes | `model_repository`, the name of the repository that holds the model, `name`, its own name, and the `[[area]]` entries of this repository with their mounts. Nothing else |
 | `.azimuth/` in the worktree | no, ignored by git | the outbox, and `checkouts.toml`, the local paths to the other checkouts |
 | `azimuth/` inside the clone's shared git directory | no | the store that `azimuth sync` fills |
 | the home directory | no | the credential for the server |
 
 **Why the model is visible.** A hidden folder tells a reviewer that its content is tooling. The model is what a person reads to understand the system.
 
-**The project file is TOML.** It has comments, clean diffs and no indentation rules. Every change to this file is class D, so a person reads it and wants the reason beside the line, which rules out JSON. YAML lets indentation decide meaning and changes the type of an unquoted value silently. The model's own form of headings and `Word: value` lines is made for prose, and this file is nested data.
+**The project file is TOML.** It has comments, clean diffs and no indentation rules. Every change to this file is class D, as is every edit of the areas in a `repository.toml`. So a person reads them and wants the reason beside the line, which rules out JSON. YAML lets indentation decide meaning and changes the type of an unquoted value silently. The model's own form of headings and `Word: value` lines is made for prose, and this file is nested data.
 
 Its content in the first increment of the core:
 
@@ -1781,14 +1781,18 @@ proof = "docker info"
 
 The adapter's command in the example is a placeholder.
 
-**Projects of several repositories change the form of the project file and add `azimuth/repository.toml`.** Every repository holds `azimuth/repository.toml` with two keys: `model_repository`, the name of the repository that holds the model, and `name`, its own name. Nothing else is in it. The model repository is the one whose `name` equals its `model_repository`. It alone holds the project file. The name of the model repository stands for the project until a server gives a project an id of its own.
+**Projects of several repositories change the form of the project file and add `azimuth/repository.toml`.** Every repository holds `azimuth/repository.toml` with two keys: `model_repository`, the name of the repository that holds the model, and `name`, its own name. Besides these two keys it holds only `[[area]]` entries, each with `name` and `mounts`, paths from that repository's root. The areas of this repository are declared by name in the project file and mounted here. The model repository is the one whose `name` equals its `model_repository`. It alone holds the project file. The name of the model repository stands for the project until a server gives a project an id of its own.
 
 ```toml
 model_repository = "payouts"
 name = "payouts-cli"
+
+[[area]]
+name = "cli"
+mounts = ["."]
 ```
 
-**The project file lists every repository as `[[repository]]`, each with `name` and `target`, and each `[[area]]` names its own with `repository = "<name>"`.** Its mounts are paths from that repository's root. A suite's `path` is counted from the root of the repository its area names, as the mounts are. The single table `[repository]` is no longer read. The topology stays in the project file, because a Check names its suite, and lint in the model repository must check that name without the other checkouts.
+**The project file lists every repository as `[[repository]]`, each with `name` and `target`, and each `[[area]]` names its own with `repository = "<name>"`.** It holds no mounts. The mounts of an area are in the `repository.toml` of the repository it names, as paths from that repository's root. A suite's `path` is counted from the root of the repository its area names, as the mounts are. The single table `[repository]` is no longer read. The topology stays in the project file, because a Check names its suite, and lint in the model repository must check that name without the other checkouts.
 
 | Reading error | Message |
 | --- | --- |
@@ -1796,7 +1800,12 @@ name = "payouts-cli"
 | A project file in a repository that is not the model repository, a model repository with no project file | names the repository |
 | A `model_repository` that names no declared repository | names both |
 | The single table `[repository]` | the table is no longer read. The message shows the new form: one `[[repository]]` for each repository and `repository = "<name>"` in each area |
-| `azimuth/repository.toml` with a missing key, a key besides the two, or text that is not TOML | names the file and the key |
+| `azimuth/repository.toml` with a missing key, a key besides the two or a table besides `[[area]]`, or text that is not TOML | names the file and the key |
+| An area in a repository's `repository.toml` that the project file does not declare for that repository | names the area and the repository |
+| An area that the project file declares for a repository, with no entry in its `repository.toml` | names the area and the repository |
+| `mounts` in the project file | the key is no longer read there. The message names `repository.toml` |
+
+Lint finds the two mismatches of an area in the repository whose `repository.toml` is concerned, because that repository reads the project file from its model checkout. Overlapping mounts, and a suite whose `path` lies outside the mounts of its area, are found in the repository that holds the mounts.
 
 Example: the payouts project has the repositories `payouts`, which holds the model, `payouts-cli` and `payouts-deploy`. The top of `payouts` holds only two folders, `azimuth` and `backend`, so its one area places every file, the model included.
 
@@ -1818,20 +1827,37 @@ target = "main"
 [[area]]
 name = "api"
 repository = "payouts"
-mounts = ["azimuth", "backend"]
 
 [[area]]
 name = "cli"
 repository = "payouts-cli"
-mounts = ["."]
 
 [[area]]
 name = "deployment"
 repository = "payouts-deploy"
+```
+
+The `repository.toml` of `payouts` holds the area `api` with the mounts of the two folders. The one of `payouts-deploy` holds `deployment`.
+
+```toml
+model_repository = "payouts"
+name = "payouts"
+
+[[area]]
+name = "api"
+mounts = ["azimuth", "backend"]
+```
+
+```toml
+model_repository = "payouts"
+name = "payouts-deploy"
+
+[[area]]
+name = "deployment"
 mounts = ["."]
 ```
 
-`payouts` holds `model_repository = "payouts"` and `name = "payouts"`, and the project file. `payouts-cli` holds `model_repository = "payouts"` and `name = "payouts-cli"`, and no project file. If the CLI later moves into `payouts`, the area `cli` says `repository = "payouts"` and mounts `["cli"]`, and `payouts-cli` leaves the list of repositories. Nothing overlaps, because `api` mounts only `azimuth` and `backend`.
+`payouts` holds the project file. `payouts-cli` holds no project file. If the CLI later moves into `payouts`, the area `cli` says `repository = "payouts"` in the project file and mounts `["cli"]` in the `repository.toml` of `payouts`, and `payouts-cli` leaves the list of repositories. Nothing overlaps, because `api` mounts only `azimuth` and `backend`. When `payouts-cli` only adds a folder to `cli`, nothing outside `payouts-cli` changes.
 
 **Execution contexts add components to the project file and `starts` to each suite.**
 
@@ -2358,7 +2384,7 @@ Example: a grant for agent-written fixes is scoped to area `gateway`, mount `sou
 
 | Rule | Why |
 | --- | --- |
-| Every repository holds `azimuth/repository.toml`: the name of the model repository and its own name | everything else, including the areas, is declared in the project file of the model repository |
+| Every repository holds `azimuth/repository.toml`: the name of the model repository and its own name | the topology is declared in the project file of the model repository, and the mounts of its areas in the repository's own file |
 | On a developer's machine the rest of the project tree comes from local checkouts | it works on the core rung and with no network |
 | The paths to those checkouts are in `.azimuth/checkouts.toml`, local and never in the tree | they differ on every machine |
 | The CLI reads the files of each other checkout as they are in its folder, committed or not | a change in two worktrees is read as it stands |
@@ -3762,8 +3788,8 @@ The cost. One reading error anywhere blinds every command for the whole project,
 | --- | --- |
 | `specification.md` | a review declaration with a value other than `reviewed`. A Scenario heading with no Requirement heading above it. A Scenario id used twice in one Requirement. A Requirement id used twice in the project |
 | `verification.md` | a Check that stands under no Scenario heading. A second `Reuse:` line on one Check. A Check id used twice in the project |
-| The project file | a missing required key. A suite that names an area no entry declares. An area that names no declared repository. A repository declared twice. The single table `[repository]`. A marker form that does not hold `<id>` exactly once. Two entries of one table with the same name. A suite path outside the repository, or outside the mounts of its area. Two mounts of one repository that are the same or one inside the other |
-| `azimuth/repository.toml` and the project file together | a project file in a repository that is not the model repository. A model repository with no project file. A `model_repository` that names no declared repository. `repository.toml` with a missing key, a key besides the two, or text that is not TOML |
+| The project file | a missing required key. A suite that names an area no entry declares. An area that names no declared repository. A repository declared twice. The single table `[repository]`. A marker form that does not hold `<id>` exactly once. Two entries of one table with the same name. A suite path outside the repository. `mounts` in the project file |
+| `azimuth/repository.toml` and the project file together | a project file in a repository that is not the model repository. A model repository with no project file. A `model_repository` that names no declared repository. `repository.toml` with a missing key, a key besides the two or a table besides `[[area]]`, or text that is not TOML. An `[[area]]` with an empty `mounts`. An area in a repository's `repository.toml` that the project file does not declare for that repository. An area that the project file declares for a repository, with no entry in its `repository.toml`. Two mounts of one repository that are the same or one inside the other. A suite whose `path` lies outside the mounts of its area |
 | The model read from a checkout | a checkout whose `repository.toml` names another `model_repository`, or whose project file does not list this repository. An entry of `.azimuth/checkouts.toml` whose folder's `repository.toml` names another repository, or another model repository. The message names both. The status is 2 |
 | The project file's components and `starts` | a missing component `name`, `areas` or `report`; an undeclared area; a report path that does not start with `/`; a field of the wrong TOML type, including `starts` other than a list of names |
 | `execution-context.toml` | malformed TOML, an unknown field, an invalid dotted key, a missing `type` or `components`, an unknown type, `values` missing for `one of` or present for another type, an empty one-of list or repeated value after NFC normalization, or a field of the wrong TOML type. Intermediate tables hold only nested key tables |
@@ -4149,7 +4175,7 @@ Example: a grant covers `Features/CliAuth/` in drim-dev with ceiling A. A fix to
 
 Every file inside a suite's folder is part of the judge, with or without a marker. The reference graph only adds to this: it finds apparatus that lives outside the suite's folder and raises those files to class C. It never lowers a file.
 
-The project file is class D. It says which suites exist and which command judges them.
+The project file is class D. It says which suites exist and which command judges them. The areas in each `repository.toml` are class D too, because they say which files an area holds.
 
 The suite's folder is a hand-written list. It is allowed here because it can only raise a class. A hand-written list is forbidden only where it narrows.
 

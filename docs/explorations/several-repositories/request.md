@@ -38,6 +38,7 @@ The maintainer's words, in the order they were said:
 - On areas following B, the area's name and repository in the project file and its mounts in its own repository's `repository.toml`: "Yes"
 - On the draft `each-repository-mounts-its-own-areas`, quoting its line on overlapping mounts and a suite's `path` outside the mounts of its area: "So would each suite require its own area?"
 - After the agent said that an area can hold any number of suites, and that the rule asks only that a suite's folder lies inside the mounts of the area it names: on the words of the note `each-repository-mounts-its-own-areas`: "Yes"
+- On the twenty-two edits of `docs/design.md` that the agent drafted from that note, with four repairs (the copy of mounts from a project file with the single table `[repository]`, a grammar fix, "the two mismatches of an area", and an empty `mounts` as a reading error): "Yes"
 
 This repository is built without Azimuth (`AGENTS.md`), so the exploration keeps its records in
 `docs/explorations/several-repositories/` and not in `azimuth/initiatives/`. What it decides becomes
