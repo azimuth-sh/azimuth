@@ -367,7 +367,7 @@ fn the_result_of_check_run_goes_into_the_store_of_the_repository_of_the_check() 
     assert_eq!(state_in_status(&workspace.model, CLI_SHOWS_A_PAYOUT), "kept");
 }
 
-// behavior-several-repositories: Without the repository's entry it runs nothing, names the repository and the line to add, and ends with status 2
+// behavior-several-repositories: Without a marker read here and without an entry, it runs nothing, names each repository not read with the line to add, and ends with status 2
 #[test]
 fn without_the_entry_check_run_runs_nothing_and_prints_the_line_to_add() {
     let workspace = Workspace::new();
