@@ -519,12 +519,34 @@ fn launch_duration_excludes_slow_replay_of_large_held_output() {
         let mut payload_bytes = 0;
         let mut replay_start = None;
         let mut replay_end = 0;
+        let mut head = Vec::new();
+        let mut head_done = false;
         loop {
             let count = pipe.read(&mut buffer).unwrap();
             if count == 0 {
                 break;
             }
-            let payload = buffer[..count].iter().filter(|byte| **byte == b'X').count();
+            let mut chunk = &buffer[..count];
+            let mut payload = 0;
+            // The first line of stderr is the line for each repository read, which prints a
+            // folder that can hold an `X`; it is not payload and must not set the replay time.
+            if !head_done {
+                match chunk.iter().position(|byte| *byte == b'\n') {
+                    None => {
+                        head.extend_from_slice(chunk);
+                        chunk = &[];
+                    }
+                    Some(newline) => {
+                        head.extend_from_slice(&chunk[..=newline]);
+                        chunk = &chunk[newline + 1..];
+                        head_done = true;
+                        if !is_repository_line(String::from_utf8_lossy(&head).trim_end()) {
+                            payload += head.iter().filter(|byte| **byte == b'X').count();
+                        }
+                    }
+                }
+            }
+            payload += chunk.iter().filter(|byte| **byte == b'X').count();
             if payload != 0 {
                 let now = azimuth_tests::process::monotonic_ns();
                 replay_start.get_or_insert(now);
