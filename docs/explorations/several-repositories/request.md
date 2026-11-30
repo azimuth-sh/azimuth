@@ -29,6 +29,8 @@ The maintainer's words, in the order they were said:
 - On `azimuth init --model <folder>` joining a code repository and printing what the model needs, the one area named after its repository, and lint reporting an unplaced folder once (form A), in the words of the note `init-joins-a-code-repository-and-prints-what-the-model-needs`: "Yes"
 - On this change standing on the ladder of increments as "Before 3", after the adapter for `cargo test`: "Yes. So can we implement it now?"
 - On the words of the note `several-repositories-come-before-increment-3`: "Yes"
+- On the sixteen edits of `docs/design.md` that the agent drafted from the nine notes: "Yes"
+- After the documents test showed that the accepted lists quote three replaced rows, on keeping those rows and adding the new rows beside them (A): "Yes"
 
 This repository is built without Azimuth (`AGENTS.md`), so the exploration keeps its records in
 `docs/explorations/several-repositories/` and not in `azimuth/initiatives/`. What it decides becomes
