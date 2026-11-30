@@ -44,6 +44,7 @@ The maintainer's words, in the order they were said:
 - After the agent said that each repository plans and runs only the Checks of its own areas, and proposed rows and one sentence on a Check's coarse inputs: "Could we to run all suites of all repos with one command?"
 - On this change taking B, `azimuth run --all`, which runs the Checks of this repository and of every repository that `.azimuth/checkouts.toml` names, each result in its own repository's store: "Yes"
 - On the words of the note `run-all-runs-every-repository-it-can-see`: "Yes. The simital question is if we could lint the whole project?"
+- On the words of the note `lint-all-lints-every-repository-it-can-see`: "Yes"
 
 This repository is built without Azimuth (`AGENTS.md`), so the exploration keeps its records in
 `docs/explorations/several-repositories/` and not in `azimuth/initiatives/`. What it decides becomes
