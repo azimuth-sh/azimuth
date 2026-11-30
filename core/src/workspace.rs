@@ -235,6 +235,9 @@ fn line_of(name: &str, folder: &str, git: &Git, own_branch: Option<&str>) -> Rep
 fn open_checkout(root: &std::path::Path, repository: &RepositoryFile, entry: &checkouts::Entry) -> Result<Checkout, Vec<ReadingError>> {
     let error = |message: String| vec![ReadingError::new("checkouts file", CHECKOUTS_FILE, 1, message)];
     let named = format!("the entry `{}` of {CHECKOUTS_FILE}", entry.repository);
+    if !entry.folder(root).is_dir() {
+        return Err(error(format!("{named} names the folder `{}`, which does not exist", entry.written)));
+    }
     let git = Git::open_at(&entry.folder(root)).map_err(|message| error(format!("{named} names the folder `{}`: {message}", entry.written)))?;
     let label = format!("{}/{REPOSITORY_FILE}", entry.written);
     let file = match repository::read(&Disk { root: git.root() }, &label) {
