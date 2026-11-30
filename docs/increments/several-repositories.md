@@ -234,7 +234,7 @@ Status of this list: read and accepted by a person on 2026-11-30. On 2026-11-30 
 | `--all` on `azimuth run` widens the command to every repository that `.azimuth/checkouts.toml` names | `--all` on `azimuth run` and on `azimuth lint` widens the command from this repository to every repository of the project that `.azimuth/checkouts.toml` names. |
 | `azimuth check run <id>` runs a Check of another repository in that repository's checkout | `azimuth check run <id>` runs a Check of another repository in that repository's checkout, and its result goes into that repository's store. |
 | Its result goes into that repository's store | `azimuth check run <id>` runs a Check of another repository in that repository's checkout, and its result goes into that repository's store. |
-| Without the repository's entry it runs nothing, names the repository and the line to add, and ends with status 2 | When `.azimuth/checkouts.toml` names no checkout of that repository, the command runs nothing, names the repository and the line to add, and ends with status 2. |
+| Without a marker read here and without an entry, it runs nothing, names each repository not read with the line to add, and ends with status 2 | When no repository read here marks the Check and `.azimuth/checkouts.toml` names no checkout of a repository that has suites, the command runs nothing, names each such repository with the line to add, and ends with status 2. |
 
 ## What the inputs of a Check are
 

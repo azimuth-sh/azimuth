@@ -62,6 +62,7 @@ The maintainer's words, in the order they were said:
 - On the quotes of the four rows under "The line for each repository read" following the changed sentence, and the list's status line saying so: "Yes"
 - On an entry of `.azimuth/checkouts.toml` whose folder does not exist being an error that names the entry and its folder and ends with status 2, with a row in the design's table, a row in the list and the status line saying so: "Yes, it should"
 - On `azimuth check run <id>` running a Check of another repository in that repository's checkout, its result going into that repository's store, and, with no checkout of that repository named, running nothing, naming the repository and the line to add and ending with status 2, with two sentences in the design, three rows in the list and the status line saying so: "Yes"
+- On rewording that sentence, because a Check's suite is known only from a marker, so that with no marker read here and no entry the command names each repository not read that has suites, with the line to add for each, and the third row following it: "Yes"
 
 This repository is built without Azimuth (`AGENTS.md`), so the exploration keeps its records in
 `docs/explorations/several-repositories/` and not in `azimuth/initiatives/`. What it decides becomes
