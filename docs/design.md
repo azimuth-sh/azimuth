@@ -2419,7 +2419,7 @@ Later: the server supplies the model to a code repository's CI, so a public repo
 
 **Under `--all` the text output puts the repository's name before each suite, Check and finding of another repository,** as in "payouts-cli: tools/ is in no area".
 
-Example: `azimuth run --all --json` in `payouts` prints the Cargo suite with `"repository": "payouts-cli"`, and each of its Checks with the same key. `azimuth lint --all --json` prints the `tools/` finding with `"repository": "payouts-cli"` and `"file": "tools/"`.
+Example: `azimuth run --all --json` in `payouts` prints the Cargo suite with `"repository": "payouts-cli"`, and each of its Checks with the same key. `azimuth lint --all --json` prints the `tools/` finding with `"repository": "payouts-cli"` and `"file": "tools"`.
 
 **Under `--all` the command reads one model, and goes one step.** The model is this repository's own, or the model checkout that this repository's `.azimuth/checkouts.toml` names. The markers of every repository it reads are checked against that model, and every suite runs under its pin. `--all` reads only the repositories that this repository's `.azimuth/checkouts.toml` names, and not the `.azimuth/checkouts.toml` of another repository.
 

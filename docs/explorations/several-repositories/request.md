@@ -55,6 +55,9 @@ The maintainer's words, in the order they were said:
 - During the build, on the tests session changing nine assertions of `init.rs` that check the single table `[repository]`, mounts in the project file and the two files init wrote, so that each reads the new form and keeps what it proves: "Yes"
 - On A, the line for each repository read going to standard error, in the words "The line for each repository read goes to standard error, so standard output holds only the result: the lines the command printed before, or with `--json` exactly one document.": "Yes"
 - On the list gaining the row "The line for each repository read goes to standard error", with the tests session adding its test and making the new tests read only standard error: "Yes"
+- On three earlier tests of `runner_output.rs` that count the lines on standard error removing the line for each repository read before they count, so that each keeps its count of progress lines: "Yes"
+- On going through the code session's five readings where the design is silent before the pull request, rather than settling them afterwards as rows: "1", which chose before the pull request
+- On the design's example of `lint --all --json` showing `"file": "tools"`, with no slash, as the earlier finding about a suite folder does: "Yes"
 
 This repository is built without Azimuth (`AGENTS.md`), so the exploration keeps its records in
 `docs/explorations/several-repositories/` and not in `azimuth/initiatives/`. What it decides becomes
