@@ -53,6 +53,7 @@ The maintainer's words, in the order they were said:
 - Reading the list of behaviors: "Explain me why we specify branches for repositories?"
 - After the agent explained `target` on each repository and the branch in the printed line: "Yes. I've read the list and it stands"
 - During the build, on the tests session changing nine assertions of `init.rs` that check the single table `[repository]`, mounts in the project file and the two files init wrote, so that each reads the new form and keeps what it proves: "Yes"
+- On A, the line for each repository read going to standard error, in the words "The line for each repository read goes to standard error, so standard output holds only the result: the lines the command printed before, or with `--json` exactly one document.": "Yes"
 
 This repository is built without Azimuth (`AGENTS.md`), so the exploration keeps its records in
 `docs/explorations/several-repositories/` and not in `azimuth/initiatives/`. What it decides becomes
