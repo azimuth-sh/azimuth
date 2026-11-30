@@ -337,3 +337,45 @@ fn an_edit_of_the_areas_in_repository_toml_is_class_d() {
     let document = output.json();
     assert_eq!(document["class"], "D", "{document:#}");
 }
+
+fn check_run_in_the_model(workspace: &Workspace) -> Output {
+    workspace.model.azimuth(&["check", "run", CLI_SHOWS_A_PAYOUT, "--json"])
+}
+
+// behavior-several-repositories: `azimuth check run <id>` runs a Check of another repository in that repository's checkout
+#[test]
+fn check_run_runs_a_check_of_another_repository_in_that_repositorys_checkout() {
+    let workspace = wired();
+    check_run_in_the_model(&workspace).expect_status(0);
+    let runs = workspace.model.adapter_runs();
+    assert_eq!(runs.len(), 1, "{runs:#?}");
+    assert_eq!(
+        canonical(std::path::Path::new(runs[0]["cwd"].as_str().unwrap_or_default())),
+        canonical(&workspace.cli.path("suites/cli-checks"))
+    );
+    assert_eq!(workspace.model.requested_checks(), set_of(&[CLI_SHOWS_A_PAYOUT]));
+}
+
+// behavior-several-repositories: Its result goes into that repository's store
+#[test]
+fn the_result_of_check_run_goes_into_the_store_of_the_repository_of_the_check() {
+    let workspace = wired();
+    check_run_in_the_model(&workspace).expect_status(0);
+    assert_eq!(workspace.cli.results_of(CLI_SHOWS_A_PAYOUT).len(), 1);
+    assert!(workspace.model.results_of(CLI_SHOWS_A_PAYOUT).is_empty());
+    assert_eq!(state_in_status(&workspace.cli, CLI_SHOWS_A_PAYOUT), "kept");
+    assert_eq!(state_in_status(&workspace.model, CLI_SHOWS_A_PAYOUT), "kept");
+}
+
+// behavior-several-repositories: Without the repository's entry it runs nothing, names the repository and the line to add, and ends with status 2
+#[test]
+fn without_the_entry_check_run_runs_nothing_and_prints_the_line_to_add() {
+    let workspace = Workspace::new();
+    let output = check_run_in_the_model(&workspace);
+    output.expect_status(2);
+    let line_to_add = format!("{CODE_REPOSITORY} = \"<the folder of a checkout of {CODE_REPOSITORY}>\"");
+    assert!(output.text().contains(&line_to_add), "{}", output.text());
+    assert!(workspace.model.adapter_starts().is_empty() && workspace.cli.adapter_starts().is_empty());
+    assert!(workspace.model.results_of(CLI_SHOWS_A_PAYOUT).is_empty());
+    assert!(workspace.cli.results_of(CLI_SHOWS_A_PAYOUT).is_empty());
+}
