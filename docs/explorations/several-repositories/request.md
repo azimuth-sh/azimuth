@@ -1,0 +1,33 @@
+# Request: projects of several repositories
+
+Date: 2026-11-30. Asked by: the maintainer.
+
+The request came up after a project that Azimuth tracks decided that a second repository, which
+holds a command-line tool written in Rust, joins its Azimuth project. Its model stays in the first
+repository. Words in brackets replace names of that project.
+
+The maintainer's words, in the order they were said:
+
+- "Can we next turn to the Azimuth change for multi-repo support? I think we should support areas in the same change since one area cannot span multiple repos"
+- Asked whether this change takes areas only as the link to repositories, or also the split of one repository into several areas: "Split of one repository into several areas. The [first repository] contains at least api, bff and web-app areas"
+- After the agent said that today the core checks an area's mounts and keeps nothing of them, and asked what Azimuth should do with those areas once they are declared: "Just linting. Btw, there is also the `argocd` (`deployment`) area in [the deployment repository]"
+- Asked what Azimuth should do in [the deployment repository]: "Just linting, the same as the other areas. How would you name that area?"
+- On naming the area of [the deployment repository] `deployment`, after what its files are for and not after the tool that reads them, as the design's example already names it: "Yes"
+- On the eight points the change decides (the project file's form, `azimuth/repository`, how a code repository finds the other checkouts, which branch is read in each, lint's two area rules across repositories, the pinned version in a code repository, the CI of a code repository, `azimuth init` in a code repository and the first split): "It is the list"
+- On the project file taking form A (flat lists, `model_repository`, each area naming its repository, the single table `[repository]` no longer read and with no backward compatibility), in the words of the note `the-project-file-lists-repositories-and-each-area-names-its-own`: "Yes"
+
+This repository is built without Azimuth (`AGENTS.md`), so the exploration keeps its records in
+`docs/explorations/several-repositories/` and not in `azimuth/initiatives/`. What it decides becomes
+a change of `docs/design.md`, then a list of behaviors, as `AGENTS.md` says.
+
+What the design says today:
+
+- "One chain. A Check belongs to one suite. A suite belongs to one area. An area belongs to one
+  repository. So no rule about repositories is needed."
+- "Neither rule can fire while one area mounts the whole repository, so they are built in the
+  increment that first needs a second area." (The rules: every file belongs to an area, and areas
+  do not overlap.)
+- "The form for a project of several repositories, and the format of `azimuth/repository`, are
+  decided by the increment that first reads them."
+- The part "Across repositories" says how one repository sees the rest of the project tree, how a
+  change that spans repositories has one verdict, and that the model repository merges first.
