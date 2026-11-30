@@ -26,6 +26,7 @@ The maintainer's words, in the order they were said:
 - After the agent said yes, except a person who only builds or tests that repository without Azimuth, on form A in the words of the note `a-code-repository-takes-the-pin-from-its-model-checkout`: "Yes"
 - On the draft `a-code-repository-checks-out-the-model-in-its-own-ci`: "Would A work for a real-life microservices project where a team works with a bunch of microservices with no access to other?"
 - After the agent said that A needs access to the model and never to other services, that a project is as wide as the set of people who can read its model, and that a project per team joins the others by contracts, on form A in the words of the note `a-code-repository-checks-out-the-model-in-its-own-ci`: "Yes"
+- On `azimuth init --model <folder>` joining a code repository and printing what the model needs, the one area named after its repository, and lint reporting an unplaced folder once (form A), in the words of the note `init-joins-a-code-repository-and-prints-what-the-model-needs`: "Yes"
 
 This repository is built without Azimuth (`AGENTS.md`), so the exploration keeps its records in
 `docs/explorations/several-repositories/` and not in `azimuth/initiatives/`. What it decides becomes
