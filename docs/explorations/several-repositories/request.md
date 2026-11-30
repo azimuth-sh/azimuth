@@ -49,6 +49,7 @@ The maintainer's words, in the order they were said:
 - After the agent said yes, and advised keeping suites in the model's project file because a Check names its suite and a new suite rarely comes without a change of the model: on suites staying in the model's project file: "Yes"
 - On the words of the note `all-names-the-repository-of-each-entry`: "Yes"
 - On the words of the note `all-reads-one-model-from-this-checkout`: "Yes"
+- On the fifteen edits of `docs/design.md` that the agent drafted from the notes on `--all`, with the JSON example moved to follow the paragraph on text output: "Yes"
 
 This repository is built without Azimuth (`AGENTS.md`), so the exploration keeps its records in
 `docs/explorations/several-repositories/` and not in `azimuth/initiatives/`. What it decides becomes
