@@ -144,6 +144,7 @@ fn only_a_manifest_dependency_identifies_a_missing_playwright_stack() {
         );
         assert!(suites(&repo).is_empty());
         repo.remove(PROJECT_FILE);
+        repo.remove(REPOSITORY_FILE);
         manifest(
             &repo,
             APPLICATION,
