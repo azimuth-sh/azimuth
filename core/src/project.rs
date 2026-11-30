@@ -17,25 +17,36 @@ const KIND: &str = "project file";
 #[derive(Debug)]
 pub struct Project {
     pub cli: String,
-    pub repository: Repository,
+    pub repositories: Vec<Repository>,
+    pub areas: Vec<Area>,
     pub suites: Vec<Suite>,
     pub facilities: Vec<Facility>,
     pub components: Vec<Component>,
 }
 
-/// The repository's own line. Its `name` and every `[[area]]` are read so that a wrong one is a
-/// reading error now; no command of this increment uses them yet.
+/// One repository of the project and the branch its changes are compared with.
 #[derive(Debug)]
 pub struct Repository {
+    pub name: String,
     pub target: String,
+}
+
+/// An area is declared here by name and by the repository that owns it. Its mounts are in the
+/// `azimuth/repository.toml` of that repository.
+#[derive(Debug)]
+pub struct Area {
+    pub name: String,
+    pub repository: String,
 }
 
 #[derive(Debug)]
 pub struct Suite {
     pub name: String,
     pub area: String,
-    /// A folder from the repository root, without a trailing slash.
+    /// A folder from the root of the repository its area names, without a trailing slash.
     pub path: String,
+    /// The line of the `path` key, for a reading error found after the project file was read.
+    pub path_line: u64,
     pub adapter: String,
     pub marker: String,
     pub marker_key: Option<String>,
@@ -72,6 +83,19 @@ pub struct Facility {
 }
 
 impl Project {
+    pub fn repository(&self, name: &str) -> Option<&Repository> {
+        self.repositories.iter().find(|repository| repository.name == name)
+    }
+
+    pub fn area(&self, name: &str) -> Option<&Area> {
+        self.areas.iter().find(|area| area.name == name)
+    }
+
+    /// The suites whose area names the repository.
+    pub fn suites_of<'p>(&'p self, repository: &'p str) -> impl Iterator<Item = &'p Suite> + 'p {
+        self.suites.iter().filter(move |suite| self.area(&suite.area).is_some_and(|area| area.repository == repository))
+    }
+
     pub fn component(&self, name: &str) -> Option<&Component> {
         self.components.iter().find(|component| component.name == name)
     }
@@ -109,7 +133,7 @@ fn parse(text: &str) -> Result<Project, Vec<ReadingError>> {
             return Err(vec![ReadingError::new(KIND, PROJECT_FILE, line, message)]);
         }
     };
-    let mut reader = Reader { locator: Locator::new(text), errors: Vec::new() };
+    let mut reader = Reader::new(text, KIND, PROJECT_FILE, "the project file");
     let project = reader.project(&table);
     if reader.errors.is_empty() {
         Ok(project)
@@ -120,39 +144,52 @@ fn parse(text: &str) -> Result<Project, Vec<ReadingError>> {
 
 /// Where a key stands: at the top of the file, in a table, or in one entry of an array of tables.
 #[derive(Clone, Copy, PartialEq)]
-enum Place<'a> {
+pub enum Place<'a> {
     Top,
-    Table(&'a str),
     Entry(&'a str, usize),
 }
 
 impl Place<'_> {
-    fn describe(&self) -> String {
+    fn describe(&self, noun: &str) -> String {
         match self {
-            Place::Top => "the top of the project file".to_string(),
-            Place::Table(name) => format!("[{name}]"),
+            Place::Top => format!("the top of {noun}"),
             Place::Entry(name, index) => format!("entry {} of [[{name}]]", index + 1),
         }
     }
 }
 
-struct Reader {
+/// Reads a TOML file that is data, so a key or a table the CLI does not know is a reading error.
+pub struct Reader {
     locator: Locator,
-    errors: Vec<ReadingError>,
+    pub errors: Vec<ReadingError>,
+    kind: &'static str,
+    file: &'static str,
+    /// How a message calls the file, such as "the project file".
+    noun: &'static str,
 }
 
 impl Reader {
-    fn error(&mut self, place: Place, key: Option<&str>, message: String) {
-        let line = self.locator.line_of(place, key);
-        self.errors.push(ReadingError::new(KIND, PROJECT_FILE, line, message));
+    pub fn new(text: &str, kind: &'static str, file: &'static str, noun: &'static str) -> Reader {
+        Reader { locator: Locator::new(text), errors: Vec::new(), kind, file, noun }
     }
 
-    fn refuse_unknown_keys(&mut self, table: &Table, place: Place, known: &[&str]) {
+    pub fn line_of(&self, place: Place, key: Option<&str>) -> u64 {
+        self.locator.line_of(place, key)
+    }
+
+
+    pub fn error(&mut self, place: Place, key: Option<&str>, message: String) {
+        let line = self.locator.line_of(place, key);
+        self.errors.push(ReadingError::new(self.kind, self.file, line, message));
+    }
+
+    pub fn refuse_unknown_keys(&mut self, table: &Table, place: Place, known: &[&str]) {
         for key in table.keys() {
             if !known.contains(&key.as_str()) {
                 let message = format!(
-                    "the project file has the key `{key}` in {}, and the CLI does not know it. Remove it or correct its name; known keys there are {}",
-                    place.describe(),
+                    "{} has the key `{key}` in {}, and the CLI does not know it. Remove it or correct its name; known keys there are {}",
+                    self.noun,
+                    place.describe(self.noun),
                     known.iter().map(|known| format!("`{known}`")).collect::<Vec<_>>().join(", ")
                 );
                 self.error(place, Some(key), message);
@@ -163,33 +200,52 @@ impl Reader {
     fn project(&mut self, table: &Table) -> Project {
         self.refuse_unknown_keys(table, Place::Top, &["cli", "repository", "area", "suite", "facility", "component"]);
         let cli = self.cli(table);
-        let repository = match table.get("repository") {
-            Some(Value::Table(repository)) => self.repository(repository),
-            Some(_) => {
-                self.error(Place::Top, Some("repository"), "`repository` must be a table".to_string());
-                Repository { target: String::new() }
+        let single_table = matches!(table.get("repository"), Some(Value::Table(_)));
+        let repositories: Vec<Repository> = if single_table {
+            self.single_table(table);
+            Vec::new()
+        } else {
+            let repositories: Vec<Repository> =
+                self.entries(table, "repository").iter().map(|(index, entry)| self.repository(entry, *index)).collect();
+            if repositories.is_empty() {
+                self.error(Place::Top, None, "the project file declares no repository. Add one [[repository]] with `name` and `target`".to_string());
             }
-            None => {
-                self.error(Place::Top, None, "the project file has no [repository] table with `name` and `target`".to_string());
-                Repository { target: String::new() }
-            }
+            self.refuse_duplicates("repository", repositories.iter().map(|repository| repository.name.as_str()));
+            repositories
         };
-        let areas: Vec<String> = self.entries(table, "area").iter().map(|(index, entry)| self.area(entry, *index)).collect();
+        let errors_before_areas = self.errors.len();
+        let areas: Vec<Area> = self.entries(table, "area").iter().map(|(index, entry)| self.area(entry, *index, &repositories)).collect();
+        if single_table {
+            // The one error for the table says what to write, so each area of the old form adds nothing.
+            self.errors.truncate(errors_before_areas);
+        }
+        let area_names: Vec<String> = areas.iter().map(|area| area.name.clone()).collect();
         let suites: Vec<Suite> = self.entries(table, "suite").iter().map(|(index, entry)| self.suite(entry, *index)).collect();
         let facilities: Vec<Facility> = self.entries(table, "facility").iter().map(|(index, entry)| self.facility(entry, *index)).collect();
         let components: Vec<Component> =
-            self.entries(table, "component").iter().map(|(index, entry)| self.component(entry, *index, &areas)).collect();
-        self.refuse_duplicates("area", areas.iter().map(String::as_str));
+            self.entries(table, "component").iter().map(|(index, entry)| self.component(entry, *index, &area_names)).collect();
+        self.refuse_duplicates("area", areas.iter().map(|area| area.name.as_str()));
         self.refuse_duplicates("suite", suites.iter().map(|suite| suite.name.as_str()));
         self.refuse_duplicates("facility", facilities.iter().map(|facility| facility.name.as_str()));
         self.refuse_duplicates("component", components.iter().map(|component| component.name.as_str()));
         for (index, suite) in suites.iter().enumerate() {
-            if !suite.area.is_empty() && !areas.contains(&suite.area) {
+            if !suite.area.is_empty() && !area_names.contains(&suite.area) {
                 let message = format!("the suite `{}` names the area `{}`, which no [[area]] declares", suite.name, suite.area);
                 self.error(Place::Entry("suite", index), Some("area"), message);
             }
         }
-        Project { cli, repository, suites, facilities, components }
+        Project { cli, repositories, areas, suites, facilities, components }
+    }
+
+    fn single_table(&mut self, table: &Table) {
+        let name = match table.get("repository") {
+            Some(Value::Table(repository)) => repository.get("name").and_then(Value::as_str).unwrap_or("<name>").to_string(),
+            _ => "<name>".to_string(),
+        };
+        let message = format!(
+            "the table [repository] is no longer read. The project file lists every repository as [[repository]] with `name` and `target`, for example [[repository]] with name = \"{name}\", and each [[area]] names its own with repository = \"{name}\". The mounts of an area are in azimuth/repository.toml"
+        );
+        self.error(Place::Top, Some("repository"), message);
     }
 
     fn cli(&mut self, table: &Table) -> String {
@@ -215,20 +271,29 @@ impl Reader {
         }
     }
 
-    fn repository(&mut self, table: &Table) -> Repository {
-        let place = Place::Table("repository");
+    fn repository(&mut self, table: &Table, index: usize) -> Repository {
+        let place = Place::Entry("repository", index);
         self.refuse_unknown_keys(table, place, &["name", "target"]);
-        self.text(table, place, "name");
-        Repository { target: self.text(table, place, "target") }
+        Repository { name: self.text(table, place, "name"), target: self.text(table, place, "target") }
     }
 
-    /// The area's name. Its mounts are checked and not kept.
-    fn area(&mut self, table: &Table, index: usize) -> String {
+    fn area(&mut self, table: &Table, index: usize, repositories: &[Repository]) -> Area {
         let place = Place::Entry("area", index);
-        self.refuse_unknown_keys(table, place, &["name", "mounts"]);
+        self.refuse_unknown_keys(table, place, &["name", "repository", "mounts"]);
+        if table.contains_key("mounts") {
+            self.error(
+                place,
+                Some("mounts"),
+                "`mounts` is no longer read in the project file. The mounts of an area are in azimuth/repository.toml of the repository it names".to_string(),
+            );
+        }
         let name = self.text(table, place, "name");
-        self.texts(table, place, "mounts", true);
-        name
+        let repository = self.text(table, place, "repository");
+        if !repository.is_empty() && !repositories.iter().any(|declared| declared.name == repository) {
+            let message = format!("the area `{name}` names the repository `{repository}`, which no [[repository]] declares");
+            self.error(place, Some("repository"), message);
+        }
+        Area { name, repository }
     }
 
     fn suite(&mut self, table: &Table, index: usize) -> Suite {
@@ -266,6 +331,7 @@ impl Reader {
             }
         };
         Suite {
+            path_line: self.line_of(place, Some("path")),
             time_limit_minutes,
             name: self.text(table, place, "name"),
             area: self.text(table, place, "area"),
@@ -303,7 +369,7 @@ impl Reader {
         Facility { name: self.text(table, place, "name"), proof: self.text(table, place, "proof") }
     }
 
-    fn entries<'t>(&mut self, table: &'t Table, name: &str) -> Vec<(usize, &'t Table)> {
+    pub fn entries<'t>(&mut self, table: &'t Table, name: &str) -> Vec<(usize, &'t Table)> {
         match table.get(name) {
             None => Vec::new(),
             Some(Value::Array(items)) => {
@@ -323,43 +389,43 @@ impl Reader {
         }
     }
 
-    fn text(&mut self, table: &Table, place: Place, key: &str) -> String {
+    pub fn text(&mut self, table: &Table, place: Place, key: &str) -> String {
         match table.get(key) {
             Some(Value::String(text)) if !text.is_empty() => text.clone(),
             Some(_) => {
-                self.error(place, Some(key), format!("`{key}` in {} must be text that is not empty", place.describe()));
+                self.error(place, Some(key), format!("`{key}` in {} must be text that is not empty", place.describe(self.noun)));
                 String::new()
             }
             None => {
-                self.error(place, None, format!("{} has no `{key}`", place.describe()));
+                self.error(place, None, format!("{} has no `{key}`", place.describe(self.noun)));
                 String::new()
             }
         }
     }
 
-    fn texts(&mut self, table: &Table, place: Place, key: &str, required: bool) -> Vec<String> {
+    pub fn texts(&mut self, table: &Table, place: Place, key: &str, required: bool) -> Vec<String> {
         match table.get(key) {
             Some(Value::Array(items)) => {
                 let texts: Vec<String> = items.iter().filter_map(|item| item.as_str().map(str::to_string)).collect();
                 if texts.len() != items.len() {
-                    self.error(place, Some(key), format!("`{key}` in {} must be a list of text", place.describe()));
+                    self.error(place, Some(key), format!("`{key}` in {} must be a list of text", place.describe(self.noun)));
                 }
                 texts
             }
             Some(_) => {
-                self.error(place, Some(key), format!("`{key}` in {} must be a list of text", place.describe()));
+                self.error(place, Some(key), format!("`{key}` in {} must be a list of text", place.describe(self.noun)));
                 Vec::new()
             }
             None => {
                 if required {
-                    self.error(place, None, format!("{} has no `{key}`", place.describe()));
+                    self.error(place, None, format!("{} has no `{key}`", place.describe(self.noun)));
                 }
                 Vec::new()
             }
         }
     }
 
-    fn refuse_duplicates<'n>(&mut self, table: &str, names: impl Iterator<Item = &'n str>) {
+    pub fn refuse_duplicates<'n>(&mut self, table: &str, names: impl Iterator<Item = &'n str>) {
         let mut seen: Vec<&str> = Vec::new();
         for (index, name) in names.enumerate() {
             if name.is_empty() {
@@ -388,7 +454,7 @@ fn is_exact_version(version: &str) -> bool {
     numbers_ok && rest_ok
 }
 
-fn normalize_folder(path: &str) -> String {
+pub fn normalize_folder(path: &str) -> String {
     let trimmed = path.trim_start_matches("./").trim_end_matches('/');
     if trimmed.is_empty() {
         ".".to_string()
@@ -460,7 +526,6 @@ impl Locator {
     fn line_of(&self, place: Place, key: Option<&str>) -> u64 {
         let wanted = match place {
             Place::Top => OwnedPlace::Top,
-            Place::Table(name) => OwnedPlace::Table(name.to_string()),
             Place::Entry(name, index) => OwnedPlace::Entry(name.to_string(), index),
         };
         let found = self.lines.iter().position(|(line_place, holds)| {

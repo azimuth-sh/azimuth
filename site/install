@@ -2,7 +2,9 @@
 # Installs the Azimuth CLI and the adapter for `cargo test`: curl -fsSL https://azimuth.sh/install | sh
 #
 # The version is the `cli` pin in azimuth/project.toml at the root of the git repository this
-# runs in, or the latest release when there is no project file. Versions are kept side by side
+# runs in. A repository that is not the model repository has no project file, and its
+# azimuth/repository.toml names the model repository, whose checkout the line of .azimuth/checkouts.toml
+# gives: the pin is read at the root of that checkout. With neither file, the latest release. Versions are kept side by side
 # in ~/.azimuth/versions/<version>/, the CLI as azimuth and the adapter as azimuth-cargo beside
 # it, and ~/.azimuth/bin/azimuth links to the CLI of the one asked for. The adapter takes the
 # CLI's pin and has none of its own. Both files are verified before either is placed. Nothing
@@ -56,12 +58,50 @@ check_version() {
   esac
 }
 
+# The top-level key of a TOML file, as text. The search stops at the first table, so a key of
+# an entry never counts. A key that is not there gives nothing.
+top_level_text() {
+  sed -n -e '/^[[:space:]]*\[/q' -e "s/^[[:space:]]*\"\{0,1\}$1\"\{0,1\}[[:space:]]*=[[:space:]]*\"\([^\"]*\)\".*/\1/p" "$2"
+}
+
+# A code repository holds azimuth/repository.toml and no project file. Its pin is in the project
+# file of the model checkout, which only .azimuth/checkouts.toml names, because the script never guesses a folder.
+model_project() {
+  repository_file="$1/azimuth/repository.toml"
+  model="$(top_level_text model_repository "$repository_file")"
+  [ -n "$model" ] || fail "$repository_file names no model repository: it has no line model_repository = \"<name>\""
+  case "$model" in
+    *[!0-9A-Za-z._-]*) fail "the model repository \"$model\" holds a character other than letters, digits, '.', '_' and '-'" ;;
+  esac
+  folder=""
+  if [ -f "$1/.azimuth/checkouts.toml" ]; then
+    folder="$(top_level_text "$model" "$1/.azimuth/checkouts.toml")"
+  fi
+  if [ -z "$folder" ]; then
+    echo "azimuth install: this repository is not the model repository, so .azimuth/checkouts.toml must name the checkout of $model. Add this line to it:" >&2
+    echo "  $model = \"<the folder of a checkout of $model>\"" >&2
+    exit 1
+  fi
+  # A relative folder is counted from the root of this repository, wherever the script was started.
+  case "$folder" in
+    /*) ;;
+    *) folder="$1/$folder" ;;
+  esac
+  echo "$folder/azimuth/project.toml"
+}
+
 choose_version() {
   root="$(find_root)"
-  project="$root/azimuth/project.toml"
-  if [ -n "$root" ] && [ -f "$project" ]; then
+  project=""
+  if [ -n "$root" ] && [ -f "$root/azimuth/project.toml" ]; then
+    project="$root/azimuth/project.toml"
+  elif [ -n "$root" ] && [ -f "$root/azimuth/repository.toml" ]; then
+    project="$(model_project "$root")" || exit 1
+  fi
+  if [ -n "$project" ]; then
+    [ -f "$project" ] || fail "$project does not exist, so there is no pin to read"
     # The pin is the top-level key `cli`, so the search stops at the first table.
-    version="$(sed -n -e '/^[[:space:]]*\[/q' -e 's/^[[:space:]]*cli[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$project")"
+    version="$(top_level_text cli "$project")"
     [ -n "$version" ] || fail "$project pins no version: it has no line cli = \"<version>\""
     echo "azimuth install: $project pins azimuth $version"
   else

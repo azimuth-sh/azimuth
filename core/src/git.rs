@@ -51,8 +51,39 @@ impl Git {
         Ok(Git { root: PathBuf::from(root) })
     }
 
+    /// The repository that holds a folder, opened at its root.
+    pub fn open_at(folder: &Path) -> Result<Git, String> {
+        let output = git_command()
+            .args(["rev-parse", "--show-toplevel"])
+            .current_dir(folder)
+            .stderr(Stdio::null())
+            .output()
+            .map_err(|error| format!("git could not be started: {error}"))?;
+        if !output.status.success() {
+            return Err(format!("{} is not inside a git repository", folder.display()));
+        }
+        Ok(Git { root: PathBuf::from(String::from_utf8_lossy(&output.stdout).trim()) })
+    }
+
     pub fn root(&self) -> &Path {
         &self.root
+    }
+
+    /// Whether a tracked file differs from the commit, staged or not. A new file that no commit
+    /// holds yet is not counted.
+    pub fn has_uncommitted_changes(&self) -> bool {
+        self.text(&["status", "--porcelain", "--untracked-files=no", "--ignored=no"]).is_ok_and(|text| !text.is_empty())
+    }
+
+    /// Whether this clone has a branch of that name, its own or one it tracks from a remote.
+    pub fn has_branch(&self, name: &str) -> bool {
+        let Ok(refs) = self.text(&["for-each-ref", "--format=%(refname)", "refs/heads", "refs/remotes"]) else {
+            return false;
+        };
+        refs.lines().any(|reference| {
+            reference.strip_prefix("refs/heads/") == Some(name)
+                || reference.strip_prefix("refs/remotes/").and_then(|rest| rest.split_once('/')).is_some_and(|(_, branch)| branch == name)
+        })
     }
 
     pub fn ignores(&self, path: &str) -> Result<bool, String> {

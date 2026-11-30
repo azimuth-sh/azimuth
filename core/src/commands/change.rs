@@ -19,7 +19,8 @@ pub fn run(target: Option<String>, json: bool) -> i32 {
     };
     output::warn_on_other_version(&workspace);
     let git = &workspace.git;
-    let target = target.unwrap_or_else(|| workspace.project.repository.target.clone());
+    let own = workspace.repository.name.as_str();
+    let target = target.unwrap_or_else(|| workspace.project.repository(&workspace.repository.name).map(|repository| repository.target.clone()).unwrap_or_default());
     let base = match common_commit(git, &target) {
         Ok(base) => base,
         Err(message) => return output::could_not(&message),
@@ -40,15 +41,15 @@ pub fn run(target: Option<String>, json: bool) -> i32 {
     // A model that the target cannot read compares as what could be read of it; the working
     // tree, which this change is about, reads without errors or the command stopped above.
     let (base_model, _) = model::read(&stored);
-    let base_markers = markers::scan(&stored, base_project.as_ref().unwrap_or(&workspace.project), &base_files);
+    let base_markers = markers::scan(&stored, base_project.as_ref().unwrap_or(&workspace.project), own, &base_files);
     if let Some(message) = stored.error() {
         return output::could_not(&message);
     }
-    let markers_now = markers::scan(&Disk { root: git.root() }, &workspace.project, &tree.files);
+    let markers_now = markers::scan(&Disk { root: git.root() }, &workspace.project, own, &tree.files);
 
     let change = change::compare(
-        &Side { files: &base_files, project: base_project.as_ref(), model: &base_model, markers: &base_markers },
-        &Side { files: &tree.files, project: Some(&workspace.project), model: &workspace.model, markers: &markers_now },
+        &Side { repository: own, files: &base_files, project: base_project.as_ref(), model: &base_model, markers: &base_markers },
+        &Side { repository: own, files: &tree.files, project: Some(&workspace.project), model: &workspace.model, markers: &markers_now },
     );
 
     if json {

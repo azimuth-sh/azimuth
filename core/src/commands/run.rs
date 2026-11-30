@@ -16,8 +16,9 @@ use crate::output::{self, status};
 use crate::project::Suite;
 use crate::result::{EnrolledTest, NewResult, Outcome};
 use crate::state::{reason, Evaluation, State};
-use crate::store::WORKTREE_FOLDER;
-use crate::survey::Survey;
+use crate::survey::{Home, Place, Survey};
+use crate::workspace::Workspace;
+use crate::commands::{self, lint::Failure};
 use crate::tree::Tree;
 
 pub enum Selection {
@@ -32,15 +33,31 @@ struct Entry {
     detail: Option<String>,
     failing_tests: Vec<String>,
     duration_ms: Option<u64>,
+    /// The other repository whose suites hold the Check, for a Check this plan does not run.
+    lives_in: Option<String>,
 }
+
+const LIVES_ELSEWHERE: &str = "lives elsewhere";
 
 impl Entry {
     fn from_evaluation(evaluation: &Evaluation) -> Entry {
-        Entry { state: evaluation.state.as_str(), reason: evaluation.reason, detail: evaluation.detail.clone(), failing_tests: Vec::new(), duration_ms: None }
+        Entry {
+            state: evaluation.state.as_str(),
+            reason: evaluation.reason,
+            detail: evaluation.detail.clone(),
+            failing_tests: Vec::new(),
+            duration_ms: None,
+            lives_in: None,
+        }
     }
 
     fn owed(reason: &'static str, detail: String) -> Entry {
-        Entry { state: State::Owed.as_str(), reason: Some(reason), detail: Some(detail), failing_tests: Vec::new(), duration_ms: None }
+        Entry { state: State::Owed.as_str(), reason: Some(reason), detail: Some(detail), failing_tests: Vec::new(), duration_ms: None, lives_in: None }
+    }
+
+    /// A Check of another repository's area is neither owed nor kept in this plan.
+    fn lives_elsewhere(repository: &str) -> Entry {
+        Entry { state: LIVES_ELSEWHERE, reason: None, detail: None, failing_tests: Vec::new(), duration_ms: None, lives_in: Some(repository.to_string()) }
     }
 
     /// In the local lane success is defined, and everything else is a failure: the rest is kept,
@@ -48,14 +65,16 @@ impl Entry {
     /// that is kept or passed now.
     fn fine_for(&self, lane: Lane) -> bool {
         match (self.state, lane) {
-            ("kept" | "passed", _) => true,
+            ("kept" | "passed" | LIVES_ELSEWHERE, _) => true,
+            (state, _) if state == State::NotReadHere.as_str() => true,
             ("owed", Lane::Local) => matches!(self.reason, Some(reason::CANNOT_RUN_HERE) | Some(reason::RUNS_IN_CI)),
             _ => false,
         }
     }
 
-    fn to_json(&self, id: &str) -> Value {
+    fn to_json(&self, id: &str, repository: Option<&str>) -> Value {
         let mut entry = json!({ "id": id, "state": self.state });
+        output::set_present(&mut entry, "repository", repository.or(self.lives_in.as_deref()));
         if self.state == "owed" {
             output::set_present(&mut entry, "reason", self.reason);
             output::set_present(&mut entry, "detail", self.detail.clone());
@@ -70,7 +89,10 @@ impl Entry {
     }
 
     fn to_text(&self, id: &str) -> String {
-        let mut line = format!("{id}  {}", self.state);
+        let mut line = match &self.lives_in {
+            Some(repository) => return format!("{id}  lives in {repository}"),
+            None => format!("{id}  {}", self.state),
+        };
         if let Some(reason) = self.reason.filter(|_| self.state == "owed") {
             line.push_str(&format!(": {reason}"));
         }
@@ -87,7 +109,7 @@ impl Entry {
     }
 }
 
-pub fn run(selection: Selection, json: bool) -> i32 {
+pub fn run(selection: Selection, json: bool, all: bool) -> i32 {
     let workspace = match output::open_workspace(json) {
         Ok(workspace) => workspace,
         Err(status) => return status,
@@ -104,6 +126,19 @@ pub fn run(selection: Selection, json: bool) -> i32 {
             return output::could_not(&format!("no Check has the id `{id}`"));
         }
     }
+    let lines = workspace.all_lines();
+    output::print_lines(&lines);
+    if all {
+        output::print_unread(&workspace);
+        let mut errors = Vec::new();
+        for checkout in &workspace.checkouts {
+            let label = format!("{}/{}", checkout.written, crate::repository::REPOSITORY_FILE);
+            errors.extend(crate::repository::check_against_project(&checkout.file, &workspace.project, &label));
+        }
+        if !errors.is_empty() {
+            return output::reading_errors(&errors, json);
+        }
+    }
     let survey = match Survey::take(&workspace) {
         Ok(survey) => survey,
         Err(message) => return output::could_not(&message),
@@ -113,20 +148,28 @@ pub fn run(selection: Selection, json: bool) -> i32 {
         Selection::One(_) => Lane::Local,
     };
     let mut findings = match lane {
-        Lane::Commit => match lint_step(&survey, json) {
+        Lane::Commit => match lint_step(&workspace, json) {
             Ok(findings) => Some(findings),
-            Err(message) => return output::could_not(&message),
+            Err(Failure::Reading(errors)) => return output::reading_errors(&errors, json),
+            Err(Failure::Message(message)) => return output::could_not(&message),
         },
         Lane::Local => None,
     };
 
+    // A repository plans only the Checks of its own areas, and `--all` widens that to the
+    // repositories whose checkouts the worktree names.
+    let plans = |id: &str| match survey.place(id) {
+        Place::Here => true,
+        Place::Elsewhere(_) => all,
+        Place::Unread => false,
+    };
     let shown: Vec<&str> = match &selection {
         Selection::Lane(_) => workspace.model.checks.iter().map(|check| check.id.as_str()).collect(),
         Selection::One(id) => vec![id.as_str()],
     };
     let planned: Vec<&str> = match &selection {
-        Selection::Lane(Lane::Local) => shown.iter().copied().filter(|id| runs_in_the_local_lane(&survey.evaluations[*id])).collect(),
-        Selection::Lane(Lane::Commit) => shown.clone(),
+        Selection::Lane(Lane::Local) => shown.iter().copied().filter(|id| plans(id) && runs_in_the_local_lane(&survey.evaluations[*id])).collect(),
+        Selection::Lane(Lane::Commit) => shown.iter().copied().filter(|id| plans(id)).collect(),
         Selection::One(id) => vec![id.as_str()],
     };
     // A faulty condition is not run under, and lint names it. Only a Check about to run is owed for it,
@@ -146,9 +189,13 @@ pub fn run(selection: Selection, json: bool) -> i32 {
     let mut entries: BTreeMap<String, Entry> = shown
         .iter()
         .map(|id| {
-            let entry = match lane {
-                Lane::Commit => Entry::owed(reason::NO_RESULT, "no test is marked for this Check in any suite".to_string()),
-                Lane::Local => Entry::from_evaluation(&survey.evaluations[*id]),
+            let entry = match (survey.place(id), &selection) {
+                (Place::Elsewhere(repository), Selection::Lane(_)) if !all => Entry::lives_elsewhere(repository),
+                (Place::Unread, Selection::Lane(_)) => Entry::from_evaluation(&survey.evaluations[*id]),
+                _ => match lane {
+                    Lane::Commit => Entry::owed(reason::NO_RESULT, "no test is marked for this Check in any suite".to_string()),
+                    Lane::Local => Entry::from_evaluation(&survey.evaluations[*id]),
+                },
             };
             (id.to_string(), entry)
         })
@@ -169,13 +216,17 @@ pub fn run(selection: Selection, json: bool) -> i32 {
         }
     }
 
-    let commit = workspace.git.head_commit();
     let mut suites = Vec::new();
     let mut write_errors = Vec::new();
+    let mut written_homes: BTreeSet<&str> = BTreeSet::new();
     for suite in &workspace.project.suites {
         let Some(asked) = by_suite.get(suite.name.as_str()) else {
             continue;
         };
+        let Some(home) = workspace.project.area(&suite.area).and_then(|area| survey.home(&area.repository)) else {
+            continue;
+        };
+        let commit = home.git.head_commit();
         // Checks are grouped by the keys their condition states and the normalized values of those
         // keys, so two spellings of one value share a launch.
         let mut groups: BTreeMap<BTreeMap<String, String>, (Condition, Vec<String>)> = BTreeMap::new();
@@ -189,13 +240,13 @@ pub fn run(selection: Selection, json: bool) -> i32 {
                 context_not_applied(&mut entries, ids, &detail);
                 continue;
             }
-            if let Err(detail) = prove_needs(&survey, suite) {
+            if let Err(detail) = prove_needs(&workspace, home, suite) {
                 for id in ids {
                     entries.insert(id.clone(), Entry::owed(reason::CANNOT_RUN_HERE, detail.clone()));
                 }
                 continue;
             }
-            let (launch, duration_ms) = match launch::run_suite(workspace.git.root(), &workspace.project, suite, &condition, ids) {
+            let (launch, duration_ms) = match launch::run_suite(home.git.root(), &workspace.project, suite, &condition, ids) {
                 Ok(result) => result,
                 Err(message) => return output::could_not(&message),
             };
@@ -208,6 +259,9 @@ pub fn run(selection: Selection, json: bool) -> i32 {
                 "components": components,
             });
             output::set_present(&mut entry, "duration_ms", duration_ms);
+            if all {
+                entry["repository"] = json!(home.repository);
+            }
             suites.push(entry);
             match launch {
                 Launch::NotStarted { detail } | Launch::Crashed { detail } => {
@@ -217,7 +271,7 @@ pub fn run(selection: Selection, json: bool) -> i32 {
                 Launch::TimedOut => no_result(&mut entries, ids, "the launch timed out"),
                 Launch::BuildFailed => no_result(&mut entries, ids, "the suite did not build"),
                 Launch::Ran(report) => {
-                    if !inputs_unchanged(&survey) {
+                    if !inputs_unchanged(home) {
                         no_result(&mut entries, ids, "an input changed during the launch");
                         continue;
                     }
@@ -255,9 +309,9 @@ pub fn run(selection: Selection, json: bool) -> i32 {
                             check: &id,
                             outcome,
                             fingerprint: &survey.fingerprints[&id],
-                            base: &survey.tree.base,
-                            edits: &survey.tree.edits,
-                            object_format: &survey.object_format,
+                            base: &home.tree.base,
+                            edits: &home.tree.edits,
+                            object_format: &home.object_format,
                             adapter_name: &report.adapter_name,
                             adapter_version: &report.adapter_version,
                             tests: &enrolled,
@@ -267,7 +321,8 @@ pub fn run(selection: Selection, json: bool) -> i32 {
                             components: components.clone(),
                         }
                         .to_record();
-                        if let Err(error) = survey.store.write_to_outbox(&record) {
+                        written_homes.insert(home.repository);
+                        if let Err(error) = home.store.write_to_outbox(&record) {
                             write_errors.push(error);
                         }
                         entries.insert(
@@ -278,6 +333,7 @@ pub fn run(selection: Selection, json: bool) -> i32 {
                                 detail: None,
                                 failing_tests: enrolled.iter().filter(|test| test.outcome == "failed").map(|test| test.name.clone()).collect(),
                                 duration_ms: Some(enrolled.iter().map(|test| test.duration_ms).sum()),
+                                lives_in: None,
                             },
                         );
                     }
@@ -286,30 +342,41 @@ pub fn run(selection: Selection, json: bool) -> i32 {
         }
     }
 
-    report_waiting(survey.store.sync().waiting);
+    // A result goes into the store of the repository that plans its Check, and nowhere else.
+    for home in &survey.homes {
+        if home.repository == survey.here().repository || written_homes.contains(home.repository) {
+            report_waiting(home.store.sync().waiting);
+        }
+    }
     for error in &write_errors {
         eprintln!("azimuth: a result could not be written: {error}");
     }
 
     let fine = entries.values().all(|entry| entry.fine_for(lane)) && findings.as_ref().is_none_or(Vec::is_empty);
+    let own = workspace.repository.name.as_str();
     if json {
         let mut document = json!({
             "format": "run-1",
             "lane": lane.as_str(),
             "outcome": if fine { "success" } else { "failure" },
             "suites": suites,
-            "checks": shown.iter().map(|id| entries[*id].to_json(id)).collect::<Vec<_>>(),
+            "checks": shown.iter().map(|id| entries[*id].to_json(id, all.then(|| survey.repository_of(id)).flatten())).collect::<Vec<_>>(),
+            "repositories": output::lines_json(&lines),
         });
         if let Some(findings) = &findings {
-            document["findings"] = findings.iter().map(Finding::to_json).collect();
+            document["findings"] = findings.iter().map(|finding| finding.to_json(false)).collect();
         }
         output::document(&document);
     } else {
+        let prefix = |repository: Option<&str>| match repository {
+            Some(repository) if all && repository != own => format!("{repository}: "),
+            _ => String::new(),
+        };
         for launch in &suites {
-            println!("{}", launch_line(launch));
+            println!("{}{}", prefix(launch["repository"].as_str()), launch_line(launch));
         }
         for id in &shown {
-            println!("{}", entries[*id].to_text(id));
+            println!("{}{}", prefix(all.then(|| survey.repository_of(id)).flatten()), entries[*id].to_text(id));
         }
         println!("{} lane: {}", lane.as_str(), if fine { "success" } else { "failure" });
     }
@@ -333,16 +400,14 @@ fn launch_line(launch: &Value) -> String {
 
 /// The first step of the commit lane. Its output comes first and names lint, on standard output
 /// for text and on standard error beside a document.
-fn lint_step(survey: &Survey, json: bool) -> Result<Vec<Finding>, String> {
-    let git = &survey.workspace.git;
-    let tracked = git.tracked_under(WORKTREE_FOLDER)?;
-    let findings = lint::findings(&survey.workspace.model, &survey.workspace.project, &survey.markers, &tracked);
+fn lint_step(workspace: &Workspace, json: bool) -> Result<Vec<Finding>, Failure> {
+    let findings = commands::lint::collect(workspace, false)?;
     let mut lines = vec![match findings.len() {
         0 => "lint: no finding".to_string(),
         1 => "lint: 1 finding".to_string(),
         count => format!("lint: {count} findings"),
     }];
-    lines.extend(findings.iter().map(Finding::to_text));
+    lines.extend(findings.iter().map(|finding| finding.to_text(None)));
     for line in lines {
         if json {
             eprintln!("{line}");
@@ -362,6 +427,7 @@ fn mismatch_finding(survey: &Survey, suite: &Suite, id: &str, detail: &str) -> F
         None => (suite.path.clone(), None),
     };
     Finding {
+        repository: survey.workspace.repository.model_repository.clone(),
         kind: "report and markers disagree",
         file,
         line,
@@ -380,16 +446,16 @@ fn runs_in_the_local_lane(evaluation: &Evaluation) -> bool {
 
 /// Every facility the suite needs, proven before the launch. The error says why the suite
 /// cannot run here.
-fn prove_needs(survey: &Survey, suite: &Suite) -> Result<(), String> {
+fn prove_needs(workspace: &Workspace, home: &Home, suite: &Suite) -> Result<(), String> {
     for need in &suite.needs {
-        launch::prove(&survey.workspace.project, need, survey.workspace.git.root())?;
+        launch::prove(&workspace.project, need, home.git.root())?;
     }
     Ok(())
 }
 
 /// The inputs hashed again after the launch, compared with the fingerprints the plan computed.
-fn inputs_unchanged(survey: &Survey) -> bool {
-    Tree::current(&survey.workspace.git).is_ok_and(|tree| tree.files_digest() == survey.tree.files_digest())
+fn inputs_unchanged(home: &Home) -> bool {
+    Tree::current(home.git).is_ok_and(|tree| tree.files_digest() == home.tree.files_digest())
 }
 
 fn context_not_applied(entries: &mut BTreeMap<String, Entry>, asked: &[String], detail: &str) {

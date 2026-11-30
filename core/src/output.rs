@@ -4,7 +4,7 @@
 use serde_json::{json, Value};
 
 use crate::reading::ReadingError;
-use crate::workspace::{Stop, Workspace};
+use crate::workspace::{RepositoryLine, Stop, Workspace};
 
 /// The three statuses a command ends with.
 pub mod status {
@@ -49,8 +49,28 @@ pub fn open_workspace(json: bool) -> Result<Workspace, i32> {
     match Workspace::open() {
         Ok(workspace) => Ok(workspace),
         Err(Stop::Reading(errors)) => Err(reading_errors(&errors, json)),
-        Err(Stop::Environment(message)) => Err(could_not(&message)),
+        Err(Stop::Environment(message) | Stop::Message(message)) => Err(could_not(&message)),
     }
+}
+
+/// The line for each repository read goes to standard error, so standard output holds only the
+/// result.
+pub fn print_lines(lines: &[RepositoryLine]) {
+    for line in lines {
+        eprintln!("{}", line.to_text());
+    }
+}
+
+/// A repository of the project that no entry of `.azimuth/checkouts.toml` names is skipped by
+/// `--all`, and the command says so.
+pub fn print_unread(workspace: &Workspace) {
+    for name in workspace.unread_repositories() {
+        eprintln!("{name}: not read here");
+    }
+}
+
+pub fn lines_json(lines: &[RepositoryLine]) -> Value {
+    Value::Array(lines.iter().map(RepositoryLine::to_json).collect())
 }
 
 /// Lint and the reading commands work under another CLI version and say so in one line.

@@ -27,6 +27,8 @@ pub mod reason {
 pub enum State {
     Kept,
     Owed,
+    /// The Check's suite is in a repository whose checkout this worktree does not name.
+    NotReadHere,
 }
 
 impl State {
@@ -34,6 +36,7 @@ impl State {
         match self {
             State::Kept => "kept",
             State::Owed => "owed",
+            State::NotReadHere => "not read here",
         }
     }
 }
@@ -52,6 +55,18 @@ pub struct Evaluation {
 }
 
 impl Evaluation {
+    pub fn not_read_here() -> Evaluation {
+        Evaluation {
+            state: State::NotReadHere,
+            reason: None,
+            detail: None,
+            parts_changed: Vec::new(),
+            files_changed: Vec::new(),
+            failing_tests: Vec::new(),
+            reference: None,
+        }
+    }
+
     fn owed(reason: &'static str, detail: Option<String>, reference: Option<StoredResult>) -> Evaluation {
         Evaluation {
             state: State::Owed,
