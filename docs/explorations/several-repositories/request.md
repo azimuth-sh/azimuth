@@ -45,6 +45,9 @@ The maintainer's words, in the order they were said:
 - On this change taking B, `azimuth run --all`, which runs the Checks of this repository and of every repository that `.azimuth/checkouts.toml` names, each result in its own repository's store: "Yes"
 - On the words of the note `run-all-runs-every-repository-it-can-see`: "Yes. The simital question is if we could lint the whole project?"
 - On the words of the note `lint-all-lints-every-repository-it-can-see`: "Yes"
+- "How would a repo know what suites it has? Always from the model repo including in CI?"
+- After the agent said yes, and advised keeping suites in the model's project file because a Check names its suite and a new suite rarely comes without a change of the model: on suites staying in the model's project file: "Yes"
+- On the words of the note `all-names-the-repository-of-each-entry`: "Yes"
 
 This repository is built without Azimuth (`AGENTS.md`), so the exploration keeps its records in
 `docs/explorations/several-repositories/` and not in `azimuth/initiatives/`. What it decides becomes
