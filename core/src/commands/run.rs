@@ -143,6 +143,21 @@ pub fn run(selection: Selection, json: bool, all: bool) -> i32 {
         Ok(survey) => survey,
         Err(message) => return output::could_not(&message),
     };
+    // Only a checkout can run a Check of another repository. Whether the Check is marked in an
+    // unread repository is not visible from here, so every unread repository with suites is named.
+    if let Selection::One(id) = &selection {
+        if matches!(survey.place(id), Place::Unread) {
+            let unread = workspace.unread_repositories_with_suites();
+            let lines: Vec<String> = unread.iter().map(|name| format!("  {name} = \"<the folder of a checkout of {name}>\"")).collect();
+            return output::could_not(&format!(
+                "no test marks the Check `{id}` in a repository that this worktree reads, and {} has no checkout in {}. Nothing ran. Add the line of the repository that holds the Check to {}:\n{}",
+                unread.join(", "),
+                crate::checkouts::CHECKOUTS_FILE,
+                crate::checkouts::CHECKOUTS_FILE,
+                lines.join("\n")
+            ));
+        }
+    }
     let lane = match &selection {
         Selection::Lane(lane) => *lane,
         Selection::One(_) => Lane::Local,
