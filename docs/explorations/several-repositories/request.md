@@ -59,6 +59,7 @@ The maintainer's words, in the order they were said:
 - On going through the code session's five readings where the design is silent before the pull request, rather than settling them afterwards as rows: "1", which chose before the pull request
 - On the design's example of `lint --all --json` showing `"file": "tools"`, with no slash, as the earlier finding about a suite folder does: "Yes"
 - On "uncommitted changes" counting paths that are edited, new or deleted, as a run counts its edits, and none that git ignores, with the earlier test of empty key declarations committing its file in its setup and a new test for a new file: "Yes"
+- On the quotes of the four rows under "The line for each repository read" following the changed sentence, and the list's status line saying so: "Yes"
 
 This repository is built without Azimuth (`AGENTS.md`), so the exploration keeps its records in
 `docs/explorations/several-repositories/` and not in `azimuth/initiatives/`. What it decides becomes
