@@ -69,10 +69,10 @@ impl Git {
         &self.root
     }
 
-    /// Whether a tracked file differs from the commit, staged or not. A new file that no commit
-    /// holds yet is not counted.
+    /// Whether the working tree has any path that `working_changes` lists, so the repository line
+    /// and a run count the same edits.
     pub fn has_uncommitted_changes(&self) -> bool {
-        self.text(&["status", "--porcelain", "--untracked-files=no", "--ignored=no"]).is_ok_and(|text| !text.is_empty())
+        self.working_changes().is_ok_and(|changes| !changes.is_empty())
     }
 
     /// Whether this clone has a branch of that name, its own or one it tracks from a remote.
