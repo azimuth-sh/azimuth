@@ -61,6 +61,7 @@ The maintainer's words, in the order they were said:
 - On "uncommitted changes" counting paths that are edited, new or deleted, as a run counts its edits, and none that git ignores, with the earlier test of empty key declarations committing its file in its setup and a new test for a new file: "Yes"
 - On the quotes of the four rows under "The line for each repository read" following the changed sentence, and the list's status line saying so: "Yes"
 - On an entry of `.azimuth/checkouts.toml` whose folder does not exist being an error that names the entry and its folder and ends with status 2, with a row in the design's table, a row in the list and the status line saying so: "Yes, it should"
+- On `azimuth check run <id>` running a Check of another repository in that repository's checkout, its result going into that repository's store, and, with no checkout of that repository named, running nothing, naming the repository and the line to add and ending with status 2, with two sentences in the design, three rows in the list and the status line saying so: "Yes"
 
 This repository is built without Azimuth (`AGENTS.md`), so the exploration keeps its records in
 `docs/explorations/several-repositories/` and not in `azimuth/initiatives/`. What it decides becomes

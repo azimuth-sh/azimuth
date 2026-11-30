@@ -2003,7 +2003,7 @@ Commands are grouped by noun.
 | `azimuth run` | the whole tree | runs a lane: it plans and runs what is owed |
 | `azimuth check run <id>` | one named Check | runs it on request, also when it is kept or a known fail |
 
-A lane is wider than Checks. Later it also runs Challenges and the start-up guard. `azimuth check run` with no id is an error, so nobody has two ways to say the same thing. `--all` on `azimuth run` and on `azimuth lint` widens the command from this repository to every repository of the project that `.azimuth/checkouts.toml` names.
+A lane is wider than Checks. Later it also runs Challenges and the start-up guard. `azimuth check run` with no id is an error, so nobody has two ways to say the same thing. `azimuth check run <id>` runs a Check of another repository in that repository's checkout, and its result goes into that repository's store. When `.azimuth/checkouts.toml` names no checkout of that repository, the command runs nothing, names the repository and the line to add, and ends with status 2. `--all` on `azimuth run` and on `azimuth lint` widens the command from this repository to every repository of the project that `.azimuth/checkouts.toml` names.
 
 **Four commands are for reading, from the widest to the narrowest.**
 
