@@ -32,6 +32,12 @@ The maintainer's words, in the order they were said:
 - On the sixteen edits of `docs/design.md` that the agent drafted from the nine notes: "Yes"
 - After the documents test showed that the accepted lists quote three replaced rows, on keeping those rows and adding the new rows beside them (A): "Yes"
 - On ten sentences that answer the questions of the list of behaviors (how a project of one repository moves on with plain `azimuth init`, a wrong folder for `init --model`, the listing it does not ask for, the path it writes, the field `repositories` under `--json`, "not read here" in status, the install script's refusal on standard error with status 1, a deleted file, a suite's path, and the files of `azimuth/` under a mount): "Yes"
+- After the agent said that the install script's row kept "as the CLI does", which the words it had shown left out: "Keep it"
+- Reading the list of behaviors, quoting its row "In a repository with neither azimuth/repository.toml nor a project file, azimuth init starts a project": "Shouldn't the command support a flag to init a repository?"
+- After the agent advised keeping plain `azimuth init` starting a project, because the mistake it guards against is cheap and a flag costs every new project a word: "Yes. Now about areas. Shouldn't each repository list its own areas? Or would it hurt?"
+- On areas following B, the area's name and repository in the project file and its mounts in its own repository's `repository.toml`: "Yes"
+- On the draft `each-repository-mounts-its-own-areas`, quoting its line on overlapping mounts and a suite's `path` outside the mounts of its area: "So would each suite require its own area?"
+- After the agent said that an area can hold any number of suites, and that the rule asks only that a suite's folder lies inside the mounts of the area it names: on the words of the note `each-repository-mounts-its-own-areas`: "Yes"
 
 This repository is built without Azimuth (`AGENTS.md`), so the exploration keeps its records in
 `docs/explorations/several-repositories/` and not in `azimuth/initiatives/`. What it decides becomes
