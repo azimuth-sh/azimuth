@@ -8,7 +8,7 @@ fn lint_in_the_model_repository_prints_one_line() {
     let workspace = Workspace::new();
     let output = workspace.model.azimuth(&["lint"]);
     output.expect_status(0);
-    line_of_repository(&output.text(), MODEL_REPOSITORY);
+    line_of_repository(&output.stderr, MODEL_REPOSITORY);
 }
 
 // behavior-several-repositories: Run prints one line for each repository read
@@ -17,7 +17,7 @@ fn run_in_the_model_repository_prints_one_line() {
     let workspace = Workspace::new();
     let output = workspace.model.azimuth(&["run"]);
     output.expect_status(0);
-    line_of_repository(&output.text(), MODEL_REPOSITORY);
+    line_of_repository(&output.stderr, MODEL_REPOSITORY);
 }
 
 // behavior-several-repositories: Status prints one line for each repository read
@@ -26,7 +26,7 @@ fn status_in_the_model_repository_prints_one_line() {
     let workspace = Workspace::new();
     let output = workspace.model.azimuth(&["status"]);
     output.expect_status(0);
-    line_of_repository(&output.text(), MODEL_REPOSITORY);
+    line_of_repository(&output.stderr, MODEL_REPOSITORY);
 }
 
 // behavior-several-repositories: In a code repository the line is printed for the code repository and for the model checkout
@@ -35,21 +35,21 @@ fn in_a_code_repository_there_is_a_line_for_the_code_repository_and_one_for_the_
     let workspace = Workspace::new();
     let output = workspace.cli.azimuth(&["lint"]);
     output.expect_status(0);
-    let code = line_of_repository(&output.text(), CODE_REPOSITORY);
-    let model = line_of_repository(&output.text(), MODEL_REPOSITORY);
+    let code = line_of_repository(&output.stderr, CODE_REPOSITORY);
+    let model = line_of_repository(&output.stderr, MODEL_REPOSITORY);
     assert_ne!(code, model);
 }
 
 fn model_line(workspace: &Workspace) -> String {
     let output = workspace.cli.azimuth(&["lint"]);
     output.expect_status(0);
-    line_of_repository(&output.text(), MODEL_REPOSITORY)
+    line_of_repository(&output.stderr, MODEL_REPOSITORY)
 }
 
 fn code_line(workspace: &Workspace) -> String {
     let output = workspace.cli.azimuth(&["lint"]);
     output.expect_status(0);
-    line_of_repository(&output.text(), CODE_REPOSITORY)
+    line_of_repository(&output.stderr, CODE_REPOSITORY)
 }
 
 // behavior-several-repositories: The line has the repository's name and its folder
@@ -204,4 +204,30 @@ fn each_entry_holds_the_branch_it_could_have_been_on() {
     let document = status_document(&workspace);
     let model = all_strings(&repository_entry(&document, MODEL_REPOSITORY));
     assert!(model.iter().any(|text| text == "main") && model.iter().any(|text| text == "instant-payouts"), "{model:?}");
+}
+
+// behavior-several-repositories: The line for each repository read goes to standard error
+#[test]
+fn the_line_goes_to_standard_error_and_not_to_standard_output() {
+    let workspace = Workspace::new();
+    let output = workspace.cli.azimuth(&["status"]);
+    output.expect_status(0);
+    line_of_repository(&output.stderr, CODE_REPOSITORY);
+    line_of_repository(&output.stderr, MODEL_REPOSITORY);
+    for line in output.stdout.lines() {
+        let words: Vec<&str> = line.split_whitespace().map(|word| word.trim_matches(|c: char| ",;:()".contains(c))).collect();
+        assert!(!words.contains(&CODE_REPOSITORY) && !words.contains(&MODEL_REPOSITORY) && !line.contains("../payouts"), "{line}");
+    }
+}
+
+// behavior-several-repositories: The line for each repository read goes to standard error
+#[test]
+fn with_json_standard_output_holds_exactly_one_document() {
+    let workspace = Workspace::new();
+    for args in [&["status", "--json"][..], &["lint", "--json"], &["run", "--json"]] {
+        let output = workspace.cli.azimuth(args);
+        output.expect_status(0);
+        output.json();
+        line_of_repository(&output.stderr, MODEL_REPOSITORY);
+    }
 }
