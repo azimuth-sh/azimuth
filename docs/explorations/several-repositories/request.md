@@ -64,6 +64,7 @@ The maintainer's words, in the order they were said:
 - On `azimuth check run <id>` running a Check of another repository in that repository's checkout, its result going into that repository's store, and, with no checkout of that repository named, running nothing, naming the repository and the line to add and ending with status 2, with two sentences in the design, three rows in the list and the status line saying so: "Yes"
 - On rewording that sentence, because a Check's suite is known only from a marker, so that with no marker read here and no entry the command names each repository not read that has suites, with the line to add for each, and the third row following it: "Yes"
 - On the earlier test `launch_duration_excludes_slow_replay_of_large_held_output` removing the line for each repository read before it counts the bytes `X` on standard error, because the line prints a temporary folder whose random name may hold an `X`, with its assertion as it is: "Yes"
+- On pushing `several-repositories` to the public repository and opening its pull request: "Yes"
 
 This repository is built without Azimuth (`AGENTS.md`), so the exploration keeps its records in
 `docs/explorations/several-repositories/` and not in `azimuth/initiatives/`. What it decides becomes
