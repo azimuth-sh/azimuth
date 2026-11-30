@@ -52,6 +52,7 @@ The maintainer's words, in the order they were said:
 - On the fifteen edits of `docs/design.md` that the agent drafted from the notes on `--all`, with the JSON example moved to follow the paragraph on text output: "Yes"
 - Reading the list of behaviors: "Explain me why we specify branches for repositories?"
 - After the agent explained `target` on each repository and the branch in the printed line: "Yes. I've read the list and it stands"
+- During the build, on the tests session changing nine assertions of `init.rs` that check the single table `[repository]`, mounts in the project file and the two files init wrote, so that each reads the new form and keeps what it proves: "Yes"
 
 This repository is built without Azimuth (`AGENTS.md`), so the exploration keeps its records in
 `docs/explorations/several-repositories/` and not in `azimuth/initiatives/`. What it decides becomes

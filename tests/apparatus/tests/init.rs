@@ -97,16 +97,19 @@ fn init_declares_this_repository_and_one_area_for_all_of_it() {
     let repo = fresh("main");
     init(&repo);
     let project = project(&repo);
-    let repository = project["repository"]
-        .as_table()
-        .expect("a [repository] table");
+    let repositories = project["repository"]
+        .as_array()
+        .expect("a list of [[repository]]");
+    assert_eq!(repositories.len(), 1, "{repositories:?}");
     assert!(
-        !repository["name"].as_str().unwrap_or_default().is_empty(),
-        "{repository:?}"
+        !repositories[0]["name"].as_str().unwrap_or_default().is_empty(),
+        "{repositories:?}"
     );
     let areas = project["area"].as_array().expect("an [[area]] list");
     assert_eq!(areas.len(), 1, "{areas:?}");
-    let mounts = areas[0]["mounts"]
+    assert_eq!(areas[0]["repository"], repositories[0]["name"], "{areas:?}");
+    let own = parse_toml(&repo.read(REPOSITORY_FILE));
+    let mounts = own["area"][0]["mounts"]
         .as_array()
         .expect("the area mounts folders");
     assert_eq!(mounts, &vec![toml::Value::String(".".into())]);
@@ -154,19 +157,19 @@ fn init_a_second_time_changes_nothing() {
 
 // behavior: It writes no skill file
 #[test]
-fn init_writes_only_the_project_file_and_the_ignore_file() {
+fn init_writes_only_the_project_file_repository_toml_and_the_ignore_file() {
     let repo = fresh("main");
     let before: BTreeSet<String> = repo.snapshot().into_keys().collect();
     init(&repo);
     let after: BTreeSet<String> = repo.snapshot().into_keys().collect();
     let added: BTreeSet<String> = after.difference(&before).cloned().collect();
-    let expected: BTreeSet<String> = [PROJECT_FILE, ".azimuth/.gitignore"]
+    let expected: BTreeSet<String> = [PROJECT_FILE, REPOSITORY_FILE, ".azimuth/.gitignore"]
         .iter()
         .map(|path| path.to_string())
         .collect();
     assert_eq!(
         added, expected,
-        "init wrote more than the project file and the ignore file"
+        "init wrote more than the project file, repository.toml and the ignore file"
     );
 }
 
@@ -311,7 +314,7 @@ fn init_writes_no_facility() {
 
 fn target_in(dir: &std::path::Path) -> Option<String> {
     let project = parse_toml(&std::fs::read_to_string(dir.join(PROJECT_FILE)).unwrap());
-    project["repository"]["target"].as_str().map(str::to_string)
+    project["repository"][0]["target"].as_str().map(str::to_string)
 }
 
 /// A clone of a remote whose default branch is `trunk`, checked out on a feature branch.
@@ -449,7 +452,7 @@ fn init_names_the_repository_from_its_remote_address() {
         init_in(&origin, &clone);
         let written = parse_toml(&std::fs::read_to_string(clone.join(PROJECT_FILE)).unwrap());
         assert_eq!(
-            written["repository"]["name"].as_str(),
+            written["repository"][0]["name"].as_str(),
             Some(name),
             "remote {address}: {written:#?}"
         );
@@ -484,7 +487,7 @@ fn init_uses_the_same_remote_name_in_a_linked_worktree() {
     init_in(&origin, &worktree);
     let written = parse_toml(&std::fs::read_to_string(worktree.join(PROJECT_FILE)).unwrap());
     assert_eq!(
-        written["repository"]["name"].as_str(),
+        written["repository"][0]["name"].as_str(),
         Some("borrowers-index")
     );
 }
@@ -498,7 +501,7 @@ fn init_without_a_remote_uses_the_name_of_a_renamed_root() {
     repo.azimuth_in(&root, &["init"], &[]).expect_status(0);
     let written = parse_toml(&std::fs::read_to_string(root.join(PROJECT_FILE)).unwrap());
     assert_eq!(
-        written["repository"]["name"].as_str(),
+        written["repository"][0]["name"].as_str(),
         Some("neighborhood-lending")
     );
 }
@@ -512,5 +515,5 @@ fn a_colon_in_a_local_remote_filename_is_part_of_the_repository_name() {
     );
     init_in(&origin, &clone);
     let written = parse_toml(&std::fs::read_to_string(clone.join(PROJECT_FILE)).unwrap());
-    assert_eq!(written["repository"]["name"].as_str(), Some("project:west"));
+    assert_eq!(written["repository"][0]["name"].as_str(), Some("project:west"));
 }
