@@ -17,6 +17,7 @@ The maintainer's words, in the order they were said:
 - On the project file taking form A (flat lists, `model_repository`, each area naming its repository, the single table `[repository]` no longer read and with no backward compatibility), in the words of the note `the-project-file-lists-repositories-and-each-area-names-its-own`: "Yes"
 - On the draft `a-code-repository-names-the-model-repository-and-itself`, quoting its line "A repository holding both azimuth/project.toml and this file is a reading error.": "Shouldn't we have repository.toml in the model repo as well and move repo-specific parts there? Or doesn't the model have such parts?"
 - After the agent agreed that every repository, the model one included, holds `azimuth/repository.toml`, proposed removing `model_repository` from the project file, and kept the topology in the project file because a Check names its suite, on the words of the note `every-repository-names-the-model-repository-and-itself`: "Yes"
+- On each worktree naming its other checkouts in `.azimuth/checkouts.toml`, written by a person or an agent (form A), in the words of the note `each-worktree-names-its-other-checkouts`: "Yes"
 
 This repository is built without Azimuth (`AGENTS.md`), so the exploration keeps its records in
 `docs/explorations/several-repositories/` and not in `azimuth/initiatives/`. What it decides becomes
