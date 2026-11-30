@@ -2,7 +2,7 @@
 
 A row is one observable fact, and a test shows it. This list has no rows of prose. The second cell is copied exactly from `docs/design.md`. A plain test fails when a quoted sentence is no longer in that file. A behavior with no sentence to quote is not built, so each such point would be a question at the end. This list is built after the list of the first increment (`1.md`), whose `azimuth init`, project file, lint of areas and exit statuses it changes, after the list of the release (`release.md`), whose install script it changes, and after the list of the adapter for `cargo test`, whose rung the design puts before this one. A test of this rung shows each row on the sample repository, with a second sample repository beside it, or on the install script, and never on another project's names, paths or checkout. Several sentences of the design are not rows. The steps of the CI job for GitHub Actions are an example, and Azimuth ships no action or job for them. What the job decides, the branch of the model that it checks out and the credential it uses, happens outside the CLI and the install script, so no test of this rung can show it. The CI layout still gives rows for what the CLI and the install script do when two checkouts stand in one workspace. The sentences on the name of the model repository standing for the project until a server gives a project an id, and on the model repository's branch for an open change, belong to the server rung. The ladder row "Before 3" only orders the work. The design leaves no point open for this rung. Where the design does not say what a command does, the point is a question at the end and has no row.
 
-Status of this list: read and accepted by a person on 2026-11-30.
+Status of this list: read and accepted by a person on 2026-11-30. On 2026-11-30 the person agreed to one added row for one new sentence of the design.
 
 ## The file `azimuth/repository.toml`
 
@@ -152,6 +152,7 @@ Status of this list: read and accepted by a person on 2026-11-30.
 | Each entry holds the branch or the commit | With `--json`, the document holds the same facts in `repositories`: for each one its name, folder, branch or commit, whether it has uncommitted changes, and the branch it could have been on. |
 | Each entry says whether the repository has uncommitted changes | With `--json`, the document holds the same facts in `repositories`: for each one its name, folder, branch or commit, whether it has uncommitted changes, and the branch it could have been on. |
 | Each entry holds the branch it could have been on | With `--json`, the document holds the same facts in `repositories`: for each one its name, folder, branch or commit, whether it has uncommitted changes, and the branch it could have been on. |
+| The line for each repository read goes to standard error | The line for each repository read goes to standard error, so standard output holds only the result: the lines the command printed before, or with `--json` exactly one document. |
 
 ## Lint checks the files of its own repository
 
