@@ -22,6 +22,8 @@ The maintainer's words, in the order they were said:
 - After the agent said yes, that each code repository's worktree there needs its own file with the same line, and that folder names only have to match the paths: on the CLI reading each checkout as it is and printing what it read (form A), in the words of the note `the-cli-reads-each-checkout-as-it-is-and-says-what-it-read`: "Yes"
 - After the agent said that it had written into that note a second example the maintainer had not seen, the folder that holds a worktree of each repository: "Keep"
 - On each repository linting only its own files against its own areas (form A), in the words of the note `each-repository-lints-its-own-files-against-its-own-areas`: "Yes"
+- On the draft `a-code-repository-takes-the-pin-from-its-model-checkout`: "Any person working on a project requires the model repo anyway, right? So it makes sense to use its version"
+- After the agent said yes, except a person who only builds or tests that repository without Azimuth, on form A in the words of the note `a-code-repository-takes-the-pin-from-its-model-checkout`: "Yes"
 
 This repository is built without Azimuth (`AGENTS.md`), so the exploration keeps its records in
 `docs/explorations/several-repositories/` and not in `azimuth/initiatives/`. What it decides becomes
