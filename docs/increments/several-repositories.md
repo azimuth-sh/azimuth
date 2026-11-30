@@ -2,7 +2,7 @@
 
 A row is one observable fact, and a test shows it. This list has no rows of prose. The second cell is copied exactly from `docs/design.md`. A plain test fails when a quoted sentence is no longer in that file. A behavior with no sentence to quote is not built, so each such point would be a question at the end. This list is built after the list of the first increment (`1.md`), whose `azimuth init`, project file, lint of areas and exit statuses it changes, after the list of the release (`release.md`), whose install script it changes, and after the list of the adapter for `cargo test`, whose rung the design puts before this one. A test of this rung shows each row on the sample repository, with a second sample repository beside it, or on the install script, and never on another project's names, paths or checkout. Several sentences of the design are not rows. The steps of the CI job for GitHub Actions are an example, and Azimuth ships no action or job for them. What the job decides, the branch of the model that it checks out and the credential it uses, happens outside the CLI and the install script, so no test of this rung can show it. The CI layout still gives rows for what the CLI and the install script do when two checkouts stand in one workspace. The sentences on the name of the model repository standing for the project until a server gives a project an id, and on the model repository's branch for an open change, belong to the server rung. The ladder row "Before 3" only orders the work. The design leaves no point open for this rung. Where the design does not say what a command does, the point is a question at the end and has no row.
 
-Status of this list: read and accepted by a person on 2026-11-30.
+Status of this list: read and accepted by a person on 2026-11-30. On 2026-11-30 the person agreed to one added row for one new sentence of the design. On 2026-11-30 the person agreed to the quote of four rows following one changed sentence of the design. On 2026-11-30 the person agreed to one added row for one new row of the design's table. On 2026-11-30 the person agreed to three added rows for two new sentences of the design.
 
 ## The file `azimuth/repository.toml`
 
@@ -127,6 +127,7 @@ Status of this list: read and accepted by a person on 2026-11-30.
 | An entry whose folder's `repository.toml` names another repository is an error that names both | An entry whose folder's `repository.toml` names another repository, or another model repository |
 | An entry whose folder's `repository.toml` names another model repository is an error that names both | An entry whose folder's `repository.toml` names another repository, or another model repository |
 | Such an entry ends the command with status 2 | An entry of `.azimuth/checkouts.toml` whose folder's `repository.toml` names another repository, or another model repository. The message names both. The status is 2 |
+| An entry whose folder does not exist ends the command with status 2 | an error that names the entry and its folder, and ends with status 2 |
 | A checkout read as the model must name the same `model_repository` | its `repository.toml` must name the same `model_repository`, and its project file must list this repository. Otherwise lint names both and stops |
 | A checkout read as the model must list this repository in its project file | its `repository.toml` must name the same `model_repository`, and its project file must list this repository. Otherwise lint names both and stops |
 | When it does not, lint names both and stops | its `repository.toml` must name the same `model_repository`, and its project file must list this repository. Otherwise lint names both and stops |
@@ -141,10 +142,10 @@ Status of this list: read and accepted by a person on 2026-11-30.
 | Run prints one line for each repository read | Lint, run and status print one line for each repository read |
 | Status prints one line for each repository read | Lint, run and status print one line for each repository read |
 | In a code repository the line is printed for the code repository and for the model checkout | Lint, run and status print one line for each repository read |
-| The line has the repository's name and its folder | its name, its folder, its branch, or its commit on a detached head, and "uncommitted changes" when it has them. |
-| The line has the branch the repository is on | its name, its folder, its branch, or its commit on a detached head, and "uncommitted changes" when it has them. |
-| On a detached head the line has the commit | its name, its folder, its branch, or its commit on a detached head, and "uncommitted changes" when it has them. |
-| The line says "uncommitted changes" when the repository has them | its name, its folder, its branch, or its commit on a detached head, and "uncommitted changes" when it has them. |
+| The line has the repository's name and its folder | its name, its folder, its branch, or its commit on a detached head, and "uncommitted changes" when it has them: paths that are edited, new or deleted, as a run counts its edits, and none that git ignores. |
+| The line has the branch the repository is on | its name, its folder, its branch, or its commit on a detached head, and "uncommitted changes" when it has them: paths that are edited, new or deleted, as a run counts its edits, and none that git ignores. |
+| On a detached head the line has the commit | its name, its folder, its branch, or its commit on a detached head, and "uncommitted changes" when it has them: paths that are edited, new or deleted, as a run counts its edits, and none that git ignores. |
+| The line says "uncommitted changes" when the repository has them | its name, its folder, its branch, or its commit on a detached head, and "uncommitted changes" when it has them: paths that are edited, new or deleted, as a run counts its edits, and none that git ignores. |
 | When this repository is on a branch that the clone of the other checkout also has, and that checkout is on another branch, the line says so | When this repository is on a branch that the other checkout's clone also has, and that checkout is on another branch, the line says so. |
 | That line is not a finding | It is not a finding. |
 | With `--json` the document holds `repositories`, one entry for each repository read | With `--json`, the document holds the same facts in `repositories`: for each one its name, folder, branch or commit, whether it has uncommitted changes, and the branch it could have been on. |
@@ -152,6 +153,7 @@ Status of this list: read and accepted by a person on 2026-11-30.
 | Each entry holds the branch or the commit | With `--json`, the document holds the same facts in `repositories`: for each one its name, folder, branch or commit, whether it has uncommitted changes, and the branch it could have been on. |
 | Each entry says whether the repository has uncommitted changes | With `--json`, the document holds the same facts in `repositories`: for each one its name, folder, branch or commit, whether it has uncommitted changes, and the branch it could have been on. |
 | Each entry holds the branch it could have been on | With `--json`, the document holds the same facts in `repositories`: for each one its name, folder, branch or commit, whether it has uncommitted changes, and the branch it could have been on. |
+| The line for each repository read goes to standard error | The line for each repository read goes to standard error, so standard output holds only the result: the lines the command printed before, or with `--json` exactly one document. |
 
 ## Lint checks the files of its own repository
 
@@ -230,6 +232,9 @@ Status of this list: read and accepted by a person on 2026-11-30.
 | The text output puts the repository's name before each suite of another repository | Under `--all` the text output puts the repository's name before each suite, Check and finding of another repository, |
 | The text output puts the repository's name before each Check of another repository | Under `--all` the text output puts the repository's name before each suite, Check and finding of another repository, |
 | `--all` on `azimuth run` widens the command to every repository that `.azimuth/checkouts.toml` names | `--all` on `azimuth run` and on `azimuth lint` widens the command from this repository to every repository of the project that `.azimuth/checkouts.toml` names. |
+| `azimuth check run <id>` runs a Check of another repository in that repository's checkout | `azimuth check run <id>` runs a Check of another repository in that repository's checkout, and its result goes into that repository's store. |
+| Its result goes into that repository's store | `azimuth check run <id>` runs a Check of another repository in that repository's checkout, and its result goes into that repository's store. |
+| Without a marker read here and without an entry, it runs nothing, names each repository not read with the line to add, and ends with status 2 | When no repository read here marks the Check and `.azimuth/checkouts.toml` names no checkout of a repository that has suites, the command runs nothing, names each such repository with the line to add, and ends with status 2. |
 
 ## What the inputs of a Check are
 

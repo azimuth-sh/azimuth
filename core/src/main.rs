@@ -2,6 +2,7 @@
 
 mod canonical;
 mod change;
+mod checkouts;
 mod cli;
 mod clock;
 mod commands;
@@ -16,6 +17,7 @@ mod model;
 mod output;
 mod project;
 mod reading;
+mod repository;
 mod result;
 mod runners;
 mod skills;
@@ -51,15 +53,15 @@ fn main() {
 
 fn dispatch(command: Command) -> i32 {
     match command {
-        Command::Run { lane, json } => commands::run::run(Selection::Lane(lane), json),
-        Command::CheckRun { id, json } => commands::run::run(Selection::One(id), json),
+        Command::Run { lane, json, all } => commands::run::run(Selection::Lane(lane), json, all),
+        Command::CheckRun { id, json } => commands::run::run(Selection::One(id), json, false),
         Command::CheckShow { id, json } => commands::show::check(&id, json),
         Command::RequirementShow { id, json } => commands::show::requirement(&id, json),
         Command::Status { json } => commands::status::run(json),
-        Command::Lint { json } => commands::lint::run(json),
+        Command::Lint { json, all } => commands::lint::run(json, all),
         Command::ChangeDiff { target, json } => commands::change::run(target, json),
         Command::SkillsInstall { harness } => commands::skills::install(&harness),
-        Command::Init => commands::init::run(),
+        Command::Init { model } => commands::init::run(model),
         Command::Sync => commands::sync::run(),
         Command::Version => {
             println!("{VERSION}");

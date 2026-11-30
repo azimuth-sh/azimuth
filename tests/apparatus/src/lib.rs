@@ -18,9 +18,11 @@ use serde_json::Value;
 use tempfile::TempDir;
 
 pub mod process;
+pub mod workspace;
 
 pub use serde_json;
 pub use serde_json::json;
+pub use workspace::*;
 
 /// The four Checks of the sample, in the order the model declares them.
 pub const SIXTH_LOAN: &str = "sixth-loan-is-refused";
@@ -33,6 +35,7 @@ pub const LOAN_LIMIT: &str = "loan-limit-holds";
 pub const LATE_FINE: &str = "late-return-owes-a-fine";
 
 pub const PROJECT_FILE: &str = "azimuth/project.toml";
+pub const REPOSITORY_FILE: &str = "azimuth/repository.toml";
 pub const LENDING_SPEC: &str = "azimuth/model/lending/specification.md";
 pub const LENDING_VERIFICATION: &str = "azimuth/model/lending/verification.md";
 pub const RETURNS_SPEC: &str = "azimuth/model/desk/returns/specification.md";
@@ -221,9 +224,9 @@ impl Output {
 /// A copy of the sample in a temporary folder, with the places around it that a test needs:
 /// a home folder, a git configuration, and a log of every start of the apparatus programs.
 pub struct Repo {
-    temp: TempDir,
-    root: PathBuf,
-    extra_env: Vec<(String, String)>,
+    pub(crate) temp: std::sync::Arc<TempDir>,
+    pub(crate) root: PathBuf,
+    pub(crate) extra_env: Vec<(String, String)>,
 }
 
 impl Repo {
@@ -283,7 +286,7 @@ impl Repo {
             "[user]\n\tname = Sample Author\n\temail = author@library-desk.invalid\n[init]\n\tdefaultBranch = main\n[advice]\n\tdetachedHead = false\n[protocol \"file\"]\n\tallow = always\n",
         )
         .unwrap();
-        let repo = Repo { root, temp, extra_env: Vec::new() };
+        let repo = Repo { root, temp: std::sync::Arc::new(temp), extra_env: Vec::new() };
         prepare(&repo.root);
         repo.git(&["init", "--quiet", "-b", branch]);
         repo.commit_all("sample");
@@ -953,7 +956,7 @@ pub fn write_record(dir: &Path, value: &Value) -> PathBuf {
 }
 
 /// The lists of behaviors the tests are written from, under `docs/increments/`.
-pub const BEHAVIOR_LISTS: [&str; 17] = [
+pub const BEHAVIOR_LISTS: [&str; 18] = [
     "increments/1.md",
     "increments/2.md",
     "increments/2-follow-up.md",
@@ -971,6 +974,7 @@ pub const BEHAVIOR_LISTS: [&str; 17] = [
     "increments/contexts-libraries-release.md",
     "increments/contexts-launches-through-playwright.md",
     "increments/cargo-test-adapter.md",
+    "increments/several-repositories.md",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

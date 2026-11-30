@@ -52,6 +52,19 @@ The maintainer's words, in the order they were said:
 - On the fifteen edits of `docs/design.md` that the agent drafted from the notes on `--all`, with the JSON example moved to follow the paragraph on text output: "Yes"
 - Reading the list of behaviors: "Explain me why we specify branches for repositories?"
 - After the agent explained `target` on each repository and the branch in the printed line: "Yes. I've read the list and it stands"
+- During the build, on the tests session changing nine assertions of `init.rs` that check the single table `[repository]`, mounts in the project file and the two files init wrote, so that each reads the new form and keeps what it proves: "Yes"
+- On A, the line for each repository read going to standard error, in the words "The line for each repository read goes to standard error, so standard output holds only the result: the lines the command printed before, or with `--json` exactly one document.": "Yes"
+- On the list gaining the row "The line for each repository read goes to standard error", with the tests session adding its test and making the new tests read only standard error: "Yes"
+- On three earlier tests of `runner_output.rs` that count the lines on standard error removing the line for each repository read before they count, so that each keeps its count of progress lines: "Yes"
+- On going through the code session's five readings where the design is silent before the pull request, rather than settling them afterwards as rows: "1", which chose before the pull request
+- On the design's example of `lint --all --json` showing `"file": "tools"`, with no slash, as the earlier finding about a suite folder does: "Yes"
+- On "uncommitted changes" counting paths that are edited, new or deleted, as a run counts its edits, and none that git ignores, with the earlier test of empty key declarations committing its file in its setup and a new test for a new file: "Yes"
+- On the quotes of the four rows under "The line for each repository read" following the changed sentence, and the list's status line saying so: "Yes"
+- On an entry of `.azimuth/checkouts.toml` whose folder does not exist being an error that names the entry and its folder and ends with status 2, with a row in the design's table, a row in the list and the status line saying so: "Yes, it should"
+- On `azimuth check run <id>` running a Check of another repository in that repository's checkout, its result going into that repository's store, and, with no checkout of that repository named, running nothing, naming the repository and the line to add and ending with status 2, with two sentences in the design, three rows in the list and the status line saying so: "Yes"
+- On rewording that sentence, because a Check's suite is known only from a marker, so that with no marker read here and no entry the command names each repository not read that has suites, with the line to add for each, and the third row following it: "Yes"
+- On the earlier test `launch_duration_excludes_slow_replay_of_large_held_output` removing the line for each repository read before it counts the bytes `X` on standard error, because the line prints a temporary folder whose random name may hold an `X`, with its assertion as it is: "Yes"
+- On pushing `several-repositories` to the public repository and opening its pull request: "Yes"
 
 This repository is built without Azimuth (`AGENTS.md`), so the exploration keeps its records in
 `docs/explorations/several-repositories/` and not in `azimuth/initiatives/`. What it decides becomes

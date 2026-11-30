@@ -2003,7 +2003,7 @@ Commands are grouped by noun.
 | `azimuth run` | the whole tree | runs a lane: it plans and runs what is owed |
 | `azimuth check run <id>` | one named Check | runs it on request, also when it is kept or a known fail |
 
-A lane is wider than Checks. Later it also runs Challenges and the start-up guard. `azimuth check run` with no id is an error, so nobody has two ways to say the same thing. `--all` on `azimuth run` and on `azimuth lint` widens the command from this repository to every repository of the project that `.azimuth/checkouts.toml` names.
+A lane is wider than Checks. Later it also runs Challenges and the start-up guard. `azimuth check run` with no id is an error, so nobody has two ways to say the same thing. `azimuth check run <id>` runs a Check of another repository in that repository's checkout, and its result goes into that repository's store. When no repository read here marks the Check and `.azimuth/checkouts.toml` names no checkout of a repository that has suites, the command runs nothing, names each such repository with the line to add, and ends with status 2. `--all` on `azimuth run` and on `azimuth lint` widens the command from this repository to every repository of the project that `.azimuth/checkouts.toml` names.
 
 **Four commands are for reading, from the widest to the narrowest.**
 
@@ -2413,13 +2413,14 @@ Later: the server supplies the model to a code repository's CI, so a public repo
 | The entry of the model repository | required. Without it every command except `azimuth init` and `--version` stops and prints the line to add, `payouts = "<the folder of a checkout of payouts>"`, and ends with status 2 |
 | The entry of another repository | optional. Without it the Checks of that repository's suites are listed as living there and not read here, and status says so, and status prints "not read here" beside each such Check. `azimuth run --all` and `azimuth lint --all` skip such a repository and print it as "not read here" |
 | An entry whose folder's `repository.toml` names another repository, or another model repository | an error that names both |
+| An entry whose folder does not exist | an error that names the entry and its folder, and ends with status 2 |
 | A checkout that is read as the model | its `repository.toml` must name the same `model_repository`, and its project file must list this repository. Otherwise lint names both and stops |
 
-**Lint, run and status print one line for each repository read:** its name, its folder, its branch, or its commit on a detached head, and "uncommitted changes" when it has them. When this repository is on a branch that the other checkout's clone also has, and that checkout is on another branch, the line says so. It is not a finding. With `--json`, the document holds the same facts in `repositories`: for each one its name, folder, branch or commit, whether it has uncommitted changes, and the branch it could have been on.
+**Lint, run and status print one line for each repository read:** its name, its folder, its branch, or its commit on a detached head, and "uncommitted changes" when it has them: paths that are edited, new or deleted, as a run counts its edits, and none that git ignores. When this repository is on a branch that the other checkout's clone also has, and that checkout is on another branch, the line says so. It is not a finding. With `--json`, the document holds the same facts in `repositories`: for each one its name, folder, branch or commit, whether it has uncommitted changes, and the branch it could have been on. The line for each repository read goes to standard error, so standard output holds only the result: the lines the command printed before, or with `--json` exactly one document.
 
 **Under `--all` the text output puts the repository's name before each suite, Check and finding of another repository,** as in "payouts-cli: tools/ is in no area".
 
-Example: `azimuth run --all --json` in `payouts` prints the Cargo suite with `"repository": "payouts-cli"`, and each of its Checks with the same key. `azimuth lint --all --json` prints the `tools/` finding with `"repository": "payouts-cli"` and `"file": "tools/"`.
+Example: `azimuth run --all --json` in `payouts` prints the Cargo suite with `"repository": "payouts-cli"`, and each of its Checks with the same key. `azimuth lint --all --json` prints the `tools/` finding with `"repository": "payouts-cli"` and `"file": "tools"`.
 
 **Under `--all` the command reads one model, and goes one step.** The model is this repository's own, or the model checkout that this repository's `.azimuth/checkouts.toml` names. The markers of every repository it reads are checked against that model, and every suite runs under its pin. `--all` reads only the repositories that this repository's `.azimuth/checkouts.toml` names, and not the `.azimuth/checkouts.toml` of another repository.
 

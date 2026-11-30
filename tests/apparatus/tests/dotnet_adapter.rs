@@ -1085,12 +1085,12 @@ public class HangingTests {
         PROJECT_FILE,
         &format!(
             r#"cli = "{}"
-[repository]
+[[repository]]
 name = "library-desk"
 target = "main"
 [[area]]
 name = "all"
-mounts = ["."]
+repository = "library-desk"
 [[suite]]
 name = "dotnet-checks"
 area = "all"

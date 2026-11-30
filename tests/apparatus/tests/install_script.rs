@@ -100,9 +100,10 @@ impl Machine {
         fs::create_dir_all(self.work.join("azimuth")).unwrap();
         fs::write(
             self.work.join("azimuth/project.toml"),
-            format!("cli = \"{version}\"\n\n[repository]\nname = \"library-desk\"\ntarget = \"main\"\n"),
+            format!("cli = \"{version}\"\n\n[[repository]]\nname = \"library-desk\"\ntarget = \"main\"\n"),
         )
         .unwrap();
+        fs::write(self.work.join("azimuth/repository.toml"), "model_repository = \"library-desk\"\nname = \"library-desk\"\n").unwrap();
     }
 
     /// The stand-in `uname`: `-s` gives the system and `-m` or `-p` the processor.
@@ -620,7 +621,8 @@ fn pinning_text(pin: &str) -> Machine {
     let machine = two_releases();
     machine.git_repository();
     fs::create_dir_all(machine.work.join("azimuth")).unwrap();
-    fs::write(machine.work.join("azimuth/project.toml"), format!("cli = \"{pin}\"\n\n[repository]\nname = \"library-desk\"\n")).unwrap();
+    fs::write(machine.work.join("azimuth/project.toml"), format!("cli = \"{pin}\"\n\n[[repository]]\nname = \"library-desk\"\n")).unwrap();
+    fs::write(machine.work.join("azimuth/repository.toml"), "model_repository = \"library-desk\"\nname = \"library-desk\"\n").unwrap();
     machine
 }
 

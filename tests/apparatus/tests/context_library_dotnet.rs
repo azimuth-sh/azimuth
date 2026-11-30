@@ -392,7 +392,7 @@ fn decoy_project() -> PathBuf {
     std::fs::create_dir_all(dir.join("azimuth")).unwrap();
     std::fs::write(
         dir.join("azimuth/project.toml"),
-        "cli = \"0.2.0-alpha.2\"\n\n[repository]\nname = \"payouts\"\ntarget = \"main\"\n",
+        "cli = \"0.2.0-alpha.2\"\n\n[[repository]]\nname = \"payouts\"\ntarget = \"main\"\n",
     )
     .unwrap();
     std::fs::write(

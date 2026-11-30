@@ -482,10 +482,10 @@ fn deleting_the_store_makes_every_check_owed() {
 // behavior: No setting anywhere names a rung
 #[test]
 fn no_setting_names_a_rung() {
-    for (table, line) in [("", "rung = \"core\"\n"), ("[repository]\n", "rung = \"core\"\n")] {
+    for (table, line) in [("", "rung = \"core\"\n"), ("[[repository]]\n", "rung = \"core\"\n")] {
         let repo = Repo::sample();
         if table.is_empty() {
-            repo.replace(PROJECT_FILE, "[repository]\n", &format!("{line}\n[repository]\n"));
+            repo.replace(PROJECT_FILE, "[[repository]]\n", &format!("{line}\n[[repository]]\n"));
         } else {
             repo.replace(PROJECT_FILE, table, &format!("{table}{line}"));
         }

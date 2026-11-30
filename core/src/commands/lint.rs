@@ -1,39 +1,95 @@
 //! `azimuth lint`: is the description consistent with itself and with the code?
 
+use std::collections::BTreeSet;
+
 use serde_json::json;
 
-use crate::source::Disk;
-use crate::lint::{self, Finding};
-use crate::markers;
+use crate::lint::{self, Finding, Reach};
+use crate::markers::{self, Marker};
 use crate::output::{self, status};
+use crate::reading::ReadingError;
+use crate::repository::{self, REPOSITORY_FILE};
+use crate::source::Disk;
 use crate::store::WORKTREE_FOLDER;
 use crate::tree::Tree;
+use crate::workspace::Workspace;
 
-pub fn run(json: bool) -> i32 {
+pub enum Failure {
+    Reading(Vec<ReadingError>),
+    Message(String),
+}
+
+impl From<String> for Failure {
+    fn from(message: String) -> Failure {
+        Failure::Message(message)
+    }
+}
+
+/// The findings of this repository, and under `--all` of each repository its checkouts file
+/// names, each against its own areas and its markers against the one model.
+pub fn collect(workspace: &Workspace, all: bool) -> Result<Vec<Finding>, Failure> {
+    let mut repositories = vec![(workspace.repository.name.as_str(), &workspace.git, &workspace.repository)];
+    if all {
+        let mut errors = Vec::new();
+        for checkout in &workspace.checkouts {
+            let label = format!("{}/{REPOSITORY_FILE}", checkout.written);
+            errors.extend(repository::check_against_project(&checkout.file, &workspace.project, &label));
+            repositories.push((checkout.repository.as_str(), &checkout.git, &checkout.file));
+        }
+        if !errors.is_empty() {
+            return Err(Failure::Reading(errors));
+        }
+    }
+    let mut markers: Vec<Marker> = Vec::new();
+    let mut findings_of_files = Vec::new();
+    for (name, git, file) in &repositories {
+        let tree = Tree::current(git)?;
+        markers.extend(markers::scan(&Disk { root: git.root() }, &workspace.project, name, &tree.files));
+        findings_of_files.extend(lint::placement_findings(name, &tree.files, file));
+        findings_of_files.extend(lint::tracked_findings(name, &git.tracked_under(WORKTREE_FOLDER)?));
+    }
+    let read: BTreeSet<&str> = repositories.iter().map(|(name, _, _)| *name).collect();
+    let every_suite_read = workspace
+        .project
+        .repositories
+        .iter()
+        .filter(|repository| workspace.project.suites_of(&repository.name).next().is_some())
+        .all(|repository| read.contains(repository.name.as_str()));
+    let reach = Reach { model_repository: &workspace.repository.model_repository, model_linted: all || workspace.repository.is_model(), every_suite_read };
+    let mut findings = lint::findings(&workspace.model, &workspace.project, &markers, &reach);
+    findings.extend(findings_of_files);
+    Ok(findings)
+}
+
+pub fn run(json: bool, all: bool) -> i32 {
     let workspace = match output::open_workspace(json) {
         Ok(workspace) => workspace,
         Err(status) => return status,
     };
     output::warn_on_other_version(&workspace);
-    let git = &workspace.git;
-    let tree = match Tree::current(git) {
-        Ok(tree) => tree,
-        Err(message) => return output::could_not(&message),
+    let lines = if all { workspace.all_lines() } else { workspace.model_lines() };
+    output::print_lines(&lines);
+    if all {
+        output::print_unread(&workspace);
+    }
+    let findings = match collect(&workspace, all) {
+        Ok(findings) => findings,
+        Err(Failure::Reading(errors)) => return output::reading_errors(&errors, json),
+        Err(Failure::Message(message)) => return output::could_not(&message),
     };
-    let tracked = match git.tracked_under(WORKTREE_FOLDER) {
-        Ok(tracked) => tracked,
-        Err(message) => return output::could_not(&message),
-    };
-    let markers = markers::scan(&Disk { root: git.root() }, &workspace.project, &tree.files);
-    let findings = lint::findings(&workspace.model, &workspace.project, &markers, &tracked);
 
     if json {
-        output::document(&json!({ "format": "lint-1", "findings": findings.iter().map(Finding::to_json).collect::<Vec<_>>() }));
+        output::document(&json!({
+            "format": "lint-1",
+            "findings": findings.iter().map(|finding| finding.to_json(all)).collect::<Vec<_>>(),
+            "repositories": output::lines_json(&lines),
+        }));
     } else if findings.is_empty() {
         println!("lint: no finding");
     } else {
+        let own = all.then_some(workspace.repository.name.as_str());
         for finding in &findings {
-            println!("{}", finding.to_text());
+            println!("{}", finding.to_text(own));
         }
         println!("lint: {} finding{}", findings.len(), if findings.len() == 1 { "" } else { "s" });
     }

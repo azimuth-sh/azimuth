@@ -110,8 +110,13 @@ pub fn omit_starts(repo: &Repo) {
 pub fn split_areas(repo: &Repo) {
     repo.replace(
         PROJECT_FILE,
+        "[[area]]\nname = \"all\"\nrepository = \"library-desk\"\n",
+        "[[area]]\nname = \"api\"\nrepository = \"library-desk\"\n\n[[area]]\nname = \"website\"\nrepository = \"library-desk\"\n",
+    );
+    repo.replace(
+        REPOSITORY_FILE,
         "[[area]]\nname = \"all\"\nmounts = [\".\"]\n",
-        "[[area]]\nname = \"api\"\nmounts = [\".gitignore\", \"README.md\", \"azimuth\", \"desk\", \"dotnet\", \"reading-room\", \"suites\"]\n\n[[area]]\nname = \"website\"\nmounts = [\"playwright\"]\n",
+        "[[area]]\nname = \"api\"\nmounts = [\".gitignore\", \"README.md\", \"azimuth\", \"cargo\", \"desk\", \"dotnet\", \"payouts\", \"reading-room\", \"suites\"]\n\n[[area]]\nname = \"website\"\nmounts = [\"playwright\"]\n",
     );
     repo.replace(PROJECT_FILE, "area = \"all\"", "area = \"api\"");
 }

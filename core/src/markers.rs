@@ -9,6 +9,8 @@ use crate::source::Source;
 
 #[derive(Debug)]
 pub struct Marker {
+    /// The repository whose suite holds the marker, and whose root `file` is counted from.
+    pub repository: String,
     pub suite: String,
     pub file: String,
     pub line: u64,
@@ -48,11 +50,12 @@ impl<'a> MarkerForm<'a> {
     }
 }
 
-/// Every marker in the files of the tree that lie inside a suite's folder. Only the files of the
-/// tree are read, so build output that git ignores holds no marker.
-pub fn scan(source: &dyn Source, project: &Project, files: &BTreeMap<String, Entry>) -> Vec<Marker> {
+/// Every marker in the files of the tree that lie inside the folder of a suite of the
+/// repository. Only the files of the tree are read, so build output that git ignores holds no
+/// marker.
+pub fn scan(source: &dyn Source, project: &Project, repository: &str, files: &BTreeMap<String, Entry>) -> Vec<Marker> {
     let mut markers = Vec::new();
-    for suite in &project.suites {
+    for suite in project.suites_of(repository) {
         let Some(form) = MarkerForm::new(&suite.marker) else {
             continue;
         };
@@ -63,7 +66,7 @@ pub fn scan(source: &dyn Source, project: &Project, files: &BTreeMap<String, Ent
             let text = String::from_utf8_lossy(&bytes);
             for (index, line) in text.lines().enumerate() {
                 for check in form.ids_in(line) {
-                    markers.push(Marker { suite: suite.name.clone(), file: path.clone(), line: index as u64 + 1, check });
+                    markers.push(Marker { repository: repository.to_string(), suite: suite.name.clone(), file: path.clone(), line: index as u64 + 1, check });
                 }
             }
         }

@@ -145,7 +145,7 @@ fn another_word_with_a_colon_is_prose() {
 #[test]
 fn an_unknown_key_in_the_project_file_is_a_reading_error() {
     let repo = Repo::sample();
-    repo.replace(PROJECT_FILE, "[repository]\n", "colour = \"blue\"\n\n[repository]\n");
+    repo.replace(PROJECT_FILE, "[[repository]]\n", "colour = \"blue\"\n\n[[repository]]\n");
     let line = repo.line_of(PROJECT_FILE, "colour");
     repo.expect_reading_error(Some(PROJECT_FILE), Some(line));
 }
@@ -822,8 +822,10 @@ fn absent_key_declarations_need_no_components() {
 #[test]
 fn empty_key_declarations_are_the_same_answer_as_absent_declarations() {
     let repo = Repo::sample();
+    assert_eq!(repo.git(&["status", "--porcelain"]), "");
     let absent = status(&repo);
     repo.write(KEY_FILE, "");
+    repo.commit_all("an empty key declaration");
     lint_is_clean(&repo);
     assert_eq!(status(&repo), absent);
 }

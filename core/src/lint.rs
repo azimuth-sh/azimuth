@@ -5,8 +5,12 @@ use std::collections::BTreeMap;
 
 use serde_json::{json, Value};
 
+use std::collections::BTreeSet;
+
+use crate::git::Entry;
 use crate::markers::{self, Marker};
 use crate::project::{Project, PROJECT_FILE};
+use crate::repository::{covers, RepositoryFile};
 use crate::model::{Check, ContextLine, Key, KeyType, Literal, Model, Requirement, Scenario, KEY_FILE};
 use unicode_normalization::UnicodeNormalization;
 use crate::output;
@@ -14,6 +18,8 @@ use crate::store::WORKTREE_FOLDER;
 
 #[derive(Debug)]
 pub struct Finding {
+    /// The repository whose root `file` is counted from.
+    pub repository: String,
     pub kind: &'static str,
     pub file: String,
     /// `None` for a finding about a whole file.
@@ -22,27 +28,72 @@ pub struct Finding {
 }
 
 impl Finding {
-    pub fn to_json(&self) -> Value {
+    /// Under `--all` a finding names its repository.
+    pub fn to_json(&self, under_all: bool) -> Value {
         let mut finding = json!({ "kind": self.kind, "file": self.file, "message": self.message });
         output::set_present(&mut finding, "line", self.line);
+        if under_all {
+            finding["repository"] = json!(self.repository);
+        }
         finding
     }
 
-    pub fn to_text(&self) -> String {
-        match self.line {
-            Some(line) => format!("{}:{line}: {}", self.file, self.message),
-            None => format!("{}: {}", self.file, self.message),
+    /// Under `--all` the text names the repository before a finding of another repository.
+    pub fn to_text(&self, own_repository: Option<&str>) -> String {
+        let place = match self.line {
+            Some(line) => format!("{}:{line}", self.file),
+            None => self.file.clone(),
+        };
+        match own_repository {
+            Some(own) if own != self.repository => format!("{}: {place}: {}", self.repository, self.message),
+            _ => format!("{place}: {}", self.message),
         }
     }
 }
 
-/// Every finding of the model against the markers in source and the tracked files.
-pub fn findings(model: &Model, project: &Project, markers: &[Marker], tracked_in_worktree_folder: &[String]) -> Vec<Finding> {
-    let mut findings = Vec::new();
+/// What a lint reaches: which repositories it reads decides which findings it can state.
+pub struct Reach<'a> {
+    pub model_repository: &'a str,
+    /// Whether the files of the model repository are linted, so findings about the model count.
+    pub model_linted: bool,
+    /// Whether every repository that declares a suite is read, so a Check that no marker names
+    /// is known to have none.
+    pub every_suite_read: bool,
+}
 
+/// The findings about the model and about the markers in source.
+pub fn findings(model: &Model, project: &Project, markers: &[Marker], reach: &Reach) -> Vec<Finding> {
+    let mut findings = Vec::new();
+    if reach.model_linted {
+        model_findings(model, project, markers, reach, &mut findings);
+    }
+    for marker in markers {
+        if model.check(&marker.check).is_none() {
+            findings.push(Finding {
+                repository: marker.repository.clone(),
+                kind: "unknown check",
+                file: marker.file.clone(),
+                line: Some(marker.line),
+                message: format!(
+                    "the marker names the Check `{}`, which no verification.md declares. Correct the id in the marker, or declare the Check under its Scenario",
+                    marker.check
+                ),
+            });
+        }
+    }
+    for finding in &mut findings {
+        if finding.repository.is_empty() {
+            finding.repository = reach.model_repository.to_string();
+        }
+    }
+    findings
+}
+
+fn model_findings(model: &Model, project: &Project, markers: &[Marker], reach: &Reach, findings: &mut Vec<Finding>) {
     for key in &model.keys {
         if key.components.is_empty() {
             findings.push(Finding {
+                repository: String::new(),
                 kind: "key without components",
                 file: KEY_FILE.to_string(),
                 line: None,
@@ -51,6 +102,7 @@ pub fn findings(model: &Model, project: &Project, markers: &[Marker], tracked_in
         }
         for component in key.components.iter().filter(|component| project.component(component).is_none()) {
             findings.push(Finding {
+                repository: String::new(),
                 kind: "key lists undeclared component",
                 file: KEY_FILE.to_string(),
                 line: None,
@@ -63,6 +115,7 @@ pub fn findings(model: &Model, project: &Project, markers: &[Marker], tracked_in
         let prefix = format!("{}.", key.name);
         for other in model.keys.iter().filter(|other| other.name.starts_with(&prefix)) {
             findings.push(Finding {
+                repository: String::new(),
                 kind: "key prefix",
                 file: KEY_FILE.to_string(),
                 line: None,
@@ -74,26 +127,13 @@ pub fn findings(model: &Model, project: &Project, markers: &[Marker], tracked_in
     for suite in &project.suites {
         for component in suite.starts.iter().filter(|component| project.component(component).is_none()) {
             findings.push(Finding {
+                repository: String::new(),
                 kind: "suite starts undeclared component",
                 file: PROJECT_FILE.to_string(),
                 line: None,
                 message: format!(
                     "the suite `{}` starts the component `{component}`, which no [[component]] declares. Declare the component, or correct its name",
                     suite.name
-                ),
-            });
-        }
-    }
-
-    for marker in markers {
-        if model.check(&marker.check).is_none() {
-            findings.push(Finding {
-                kind: "unknown check",
-                file: marker.file.clone(),
-                line: Some(marker.line),
-                message: format!(
-                    "the marker names the Check `{}`, which no verification.md declares. Correct the id in the marker, or declare the Check under its Scenario",
-                    marker.check
                 ),
             });
         }
@@ -108,7 +148,9 @@ pub fn findings(model: &Model, project: &Project, markers: &[Marker], tracked_in
     }
     for check in &model.checks {
         match suites_of.get(check.id.as_str()).map(Vec::as_slice) {
+            None | Some([]) if !reach.every_suite_read => {}
             None | Some([]) => findings.push(Finding {
+                repository: String::new(),
                 kind: "no marked test",
                 file: check.file.clone(),
                 line: Some(check.line),
@@ -119,6 +161,7 @@ pub fn findings(model: &Model, project: &Project, markers: &[Marker], tracked_in
             }),
             Some([_]) => {}
             Some(suites) => findings.push(Finding {
+                repository: String::new(),
                 kind: "marked in two suites",
                 file: check.file.clone(),
                 line: Some(check.line),
@@ -135,6 +178,7 @@ pub fn findings(model: &Model, project: &Project, markers: &[Marker], tracked_in
         let Some(requirement) = model.requirement(&heading.requirement) else {
             if heading.scenario.is_none() {
                 findings.push(Finding {
+                    repository: String::new(),
                     kind: "unknown requirement",
                     file: heading.file.clone(),
                     line: Some(heading.line),
@@ -149,6 +193,7 @@ pub fn findings(model: &Model, project: &Project, markers: &[Marker], tracked_in
         if let Some(scenario) = &heading.scenario {
             if !requirement.has_scenario(scenario) {
                 findings.push(Finding {
+                    repository: String::new(),
                     kind: "unknown scenario",
                     file: heading.file.clone(),
                     line: Some(heading.line),
@@ -161,11 +206,12 @@ pub fn findings(model: &Model, project: &Project, markers: &[Marker], tracked_in
         }
     }
 
-    condition_findings(model, &mut findings);
-    unproved_condition_findings(model, project, markers, &mut findings);
+    condition_findings(model, findings);
+    unproved_condition_findings(model, project, markers, findings);
 
     for slip in &model.slips {
         findings.push(Finding {
+            repository: String::new(),
             kind: "near declaration word",
             file: slip.file.clone(),
             line: Some(slip.line),
@@ -176,18 +222,6 @@ pub fn findings(model: &Model, project: &Project, markers: &[Marker], tracked_in
         });
     }
 
-    for path in tracked_in_worktree_folder {
-        findings.push(Finding {
-            kind: "tracked under .azimuth",
-            file: path.clone(),
-            line: None,
-            message: format!(
-                "the file is tracked by git, and everything under {WORKTREE_FOLDER}/ is written by a machine for itself. Remove it from git with `git rm --cached {path}`"
-            ),
-        });
-    }
-
-    findings
 }
 
 /// A Check whose condition states a key that none of the components its suite starts is listed
@@ -203,6 +237,7 @@ fn unproved_condition_findings(model: &Model, project: &Project, markers: &[Mark
             };
             if !suite.starts.iter().any(|started| key.components.contains(started)) {
                 findings.push(Finding {
+                    repository: String::new(),
                     kind: "condition no started component serves",
                     file: check.file.clone(),
                     line: Some(check.line),
@@ -323,5 +358,79 @@ fn disagreement_with(key: &Key, value: &Literal) -> Option<String> {
 }
 
 fn condition_finding(kind: &'static str, requirement: &Requirement, line: &ContextLine, message: String) -> Finding {
-    Finding { kind, file: requirement.file.clone(), line: Some(line.line), message }
+    Finding { repository: String::new(), kind, file: requirement.file.clone(), line: Some(line.line), message }
+}
+
+/// Files under `.azimuth/` are written by a machine for itself, so none may be tracked.
+pub fn tracked_findings(repository: &str, tracked_in_worktree_folder: &[String]) -> Vec<Finding> {
+    tracked_in_worktree_folder
+        .iter()
+        .map(|path| Finding {
+            repository: repository.to_string(),
+            kind: "tracked under .azimuth",
+            file: path.clone(),
+            line: None,
+            message: format!(
+                "the file is tracked by git, and everything under {WORKTREE_FOLDER}/ is written by a machine for itself. Remove it from git with `git rm --cached {path}`"
+            ),
+        })
+        .collect()
+}
+
+/// A file of the repository under no mount, and a mount that matches no file. A folder in which
+/// no file is placed is one finding, so a new folder is named once.
+pub fn placement_findings(repository: &str, files: &BTreeMap<String, Entry>, mounts: &RepositoryFile) -> Vec<Finding> {
+    let mut findings = Vec::new();
+    // For every folder: how many files lie under it and how many of those are placed.
+    let mut folders: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
+    let mut unplaced: Vec<&str> = Vec::new();
+    for path in files.keys() {
+        let placed = mounts.mount_of(path).is_some();
+        if !placed {
+            unplaced.push(path);
+        }
+        for (index, _) in path.match_indices('/') {
+            let counts = folders.entry(&path[..index]).or_default();
+            counts.0 += 1;
+            counts.1 += usize::from(placed);
+        }
+    }
+    let mut reported: BTreeSet<&str> = BTreeSet::new();
+    for path in unplaced {
+        let top = path
+            .match_indices('/')
+            .map(|(index, _)| &path[..index])
+            .find(|folder| folders[folder].1 == 0)
+            .unwrap_or(path);
+        if reported.insert(top) {
+            let noun = if top == path { "file" } else { "folder" };
+            let shown = if top == path { top.to_string() } else { format!("{top}/") };
+            findings.push(Finding {
+                repository: repository.to_string(),
+                kind: "file in no area",
+                file: top.to_string(),
+                line: None,
+                message: format!(
+                    "the {noun} `{shown}` is in no area of {repository}. Add it to the mounts of an area in azimuth/repository.toml"
+                ),
+            });
+        }
+    }
+    for area in &mounts.areas {
+        for mount in &area.mounts {
+            if !files.keys().any(|path| covers(mount, path)) {
+                findings.push(Finding {
+                    repository: repository.to_string(),
+                    kind: "mount matches no file",
+                    file: mount.clone(),
+                    line: Some(area.line),
+                    message: format!(
+                        "the area `{}` mounts `{mount}`, which matches no file in {repository}. Remove the mount from azimuth/repository.toml, or add the files",
+                        area.name
+                    ),
+                });
+            }
+        }
+    }
+    findings
 }

@@ -13,6 +13,8 @@ pub fn run(json: bool) -> i32 {
         Err(status) => return status,
     };
     output::warn_on_other_version(&workspace);
+    let lines = workspace.all_lines();
+    output::print_lines(&lines);
     let survey = match Survey::take(&workspace) {
         Ok(survey) => survey,
         Err(message) => return output::could_not(&message),
@@ -20,7 +22,7 @@ pub fn run(json: bool) -> i32 {
     let requirements = &workspace.model.requirements;
     let edited_skills = skills::edited_files(workspace.git.root());
     let process = if edited_skills.is_empty() { "default" } else { "differs" };
-    let skipped = survey.records.skipped;
+    let skipped = survey.here().records.skipped;
 
     if json {
         output::document(&json!({
@@ -28,6 +30,7 @@ pub fn run(json: bool) -> i32 {
             "requirements": requirements.iter().map(|requirement| views::requirement_entry(&survey, requirement)).collect::<Vec<_>>(),
             "skipped_records": skipped,
             "process": process,
+            "repositories": output::lines_json(&lines),
         }));
         return status::FINE;
     }

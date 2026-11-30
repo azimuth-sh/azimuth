@@ -8,10 +8,13 @@ use crate::git::Entry;
 use crate::markers::Marker;
 use crate::model::{Model, KEY_FILE, MODEL_FOLDER};
 use crate::project::{Project, PROJECT_FILE};
+use crate::repository::REPOSITORY_FILE;
 use crate::skills;
 
 /// One side of the comparison.
 pub struct Side<'a> {
+    /// The repository whose files these are, so only its suites hold a path of them.
+    pub repository: &'a str,
     pub files: &'a BTreeMap<String, Entry>,
     /// `None` when the project file of that tree cannot be read.
     pub project: Option<&'a Project>,
@@ -65,7 +68,7 @@ pub fn compare(before: &Side, after: &Side) -> Change {
     let not_compared = differing.iter().filter(|path| before.files.contains_key(*path) && marked_files.contains(path.as_str())).cloned().collect();
     let class_reasons = differing
         .iter()
-        .filter(|path| path.as_str() == KEY_FILE || (path.as_str() == PROJECT_FILE && topology_changed(before.project, after.project)))
+        .filter(|path| path.as_str() == KEY_FILE || path.as_str() == REPOSITORY_FILE || (path.as_str() == PROJECT_FILE && topology_changed(before.project, after.project)))
         .cloned()
         .collect();
     Change { class, class_reasons, requirements, scenarios, checks, markers_removed, not_compared, rigor_lowered }
@@ -115,13 +118,13 @@ fn rigor_lowered(before: &Model, after: &Model) -> Vec<Lowered> {
 fn file_class(path: &str, marked_files: &BTreeSet<&str>, before: &Side, after: &Side) -> char {
     let in_model = path.starts_with(&format!("{MODEL_FOLDER}/"));
     let name = path.rsplit('/').next().unwrap_or(path);
-    if path == PROJECT_FILE || path == KEY_FILE || (in_model && name == "specification.md") || skills::is_installed_path(path) {
+    if path == PROJECT_FILE || path == REPOSITORY_FILE || path == KEY_FILE || (in_model && name == "specification.md") || skills::is_installed_path(path) {
         return 'D';
     }
-    let in_a_suite = [before.project, after.project]
+    let in_a_suite = [before, after]
         .into_iter()
-        .flatten()
-        .any(|project| project.suites.iter().any(|suite| suite.contains(path)));
+        .filter_map(|side| side.project.map(|project| (project, side.repository)))
+        .any(|(project, repository)| project.suites_of(repository).any(|suite| suite.contains(path)));
     if (in_model && name == "verification.md") || marked_files.contains(path) || in_a_suite {
         return 'C';
     }

@@ -434,7 +434,7 @@ fn decoy_project() -> TempDir {
     std::fs::create_dir_all(dir.path().join("azimuth")).unwrap();
     std::fs::write(
         dir.path().join("azimuth/project.toml"),
-        "cli = \"0.2.0-alpha.2\"\n\n[repository]\nname = \"payouts\"\ntarget = \"main\"\n",
+        "cli = \"0.2.0-alpha.2\"\n\n[[repository]]\nname = \"payouts\"\ntarget = \"main\"\n",
     )
     .unwrap();
     std::fs::write(
