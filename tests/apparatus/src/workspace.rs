@@ -1,0 +1,220 @@
+//! A workspace of the invented payouts product: one folder that holds a checkout of each of its
+//! repositories side by side, as a developer's machine or a CI job does.
+//!
+//! - `payouts` is the model repository. It holds the project file, the model, the area `api` and
+//!   its suite `api-checks`.
+//! - `payouts-cli` is a code repository. It holds the area `cli` and its suite `cli-checks`, and
+//!   its `.azimuth/checkouts.toml` names `payouts = "../payouts"`.
+//! - `payouts-deploy` joins on request, with the area `deployment` and a suite `deploy-checks`.
+//!
+//! Every suite runs under the text adapter of Azimuth's test code, and every repository has one
+//! commit on `main`. Nothing here depends on any other project's names.
+
+use std::fs;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use crate::{cli_version, Repo};
+
+pub const MODEL_REPOSITORY: &str = "payouts";
+pub const CODE_REPOSITORY: &str = "payouts-cli";
+pub const DEPLOY_REPOSITORY: &str = "payouts-deploy";
+
+/// The Checks of the payouts model: one in each repository's suite.
+pub const API_LISTS_PAYOUTS: &str = "api-lists-payouts";
+pub const CLI_SHOWS_A_PAYOUT: &str = "cli-shows-a-payout";
+pub const DEPLOY_DECLARES_SERVICE: &str = "deployment-declares-the-service";
+
+pub const CHECKOUTS_FILE: &str = ".azimuth/checkouts.toml";
+pub const PAYOUTS_MODEL_SPEC: &str = "azimuth/model/payouts/specification.md";
+pub const PAYOUTS_MODEL_VERIFICATION: &str = "azimuth/model/payouts/verification.md";
+
+/// A folder that holds the checkouts of one project.
+pub struct Workspace {
+    pub model: Repo,
+    pub cli: Repo,
+}
+
+impl Workspace {
+    /// The model repository and one code repository, both on `main`, the code repository naming
+    /// the model checkout in its `.azimuth/checkouts.toml`.
+    pub fn new() -> Workspace {
+        let model = Repo::in_new_folder(MODEL_REPOSITORY, "main");
+        model.write("azimuth/project.toml", &project_file(&[MODEL_REPOSITORY, CODE_REPOSITORY]));
+        model.write("azimuth/repository.toml", &repository_file(MODEL_REPOSITORY, MODEL_REPOSITORY, &[("api", &["."])]));
+        model.write(PAYOUTS_MODEL_SPEC, &specification(&[("payouts-are-listed", "api-lists-payouts"), ("payouts-are-shown", "cli-shows-a-payout")]));
+        model.write(PAYOUTS_MODEL_VERIFICATION, &verification(&[("payouts-are-listed", API_LISTS_PAYOUTS), ("payouts-are-shown", CLI_SHOWS_A_PAYOUT)]));
+        model.write("suites/api-checks/list.test", &text_test(API_LISTS_PAYOUTS));
+        model.write("api/payouts.txt", "the payouts the api lists\n");
+        model.commit_all("the model of payouts");
+
+        let cli = model.neighbor(CODE_REPOSITORY);
+        cli.write("azimuth/repository.toml", &repository_file(MODEL_REPOSITORY, CODE_REPOSITORY, &[("cli", &["."])]));
+        cli.write("suites/cli-checks/show.test", &text_test(CLI_SHOWS_A_PAYOUT));
+        cli.write("cli/main.txt", "the command that shows a payout\n");
+        cli.write(CHECKOUTS_FILE, &format!("{MODEL_REPOSITORY} = \"../{MODEL_REPOSITORY}\"\n"));
+        cli.commit_all("the cli of payouts");
+        Workspace { model, cli }
+    }
+
+    /// A third repository that holds the area `deployment` and a suite of one Check, declared in
+    /// the project file and in the model. Its `.azimuth/checkouts.toml` names the model checkout.
+    /// The model repository is committed again with the declarations.
+    pub fn add_deploy(&self) -> Repo {
+        let deploy = self.model.neighbor(DEPLOY_REPOSITORY);
+        deploy.write("azimuth/repository.toml", &repository_file(MODEL_REPOSITORY, DEPLOY_REPOSITORY, &[("deployment", &["."])]));
+        deploy.write("suites/deploy-checks/service.test", &text_test(DEPLOY_DECLARES_SERVICE));
+        deploy.write("deploy/service.txt", "the service the deployment declares\n");
+        deploy.write(CHECKOUTS_FILE, &format!("{MODEL_REPOSITORY} = \"../{MODEL_REPOSITORY}\"\n"));
+        deploy.commit_all("the deployment of payouts");
+
+        self.model.replace(
+            "azimuth/project.toml",
+            &format!("[[repository]]\nname = \"{CODE_REPOSITORY}\"\ntarget = \"main\"\n"),
+            &format!(
+                "[[repository]]\nname = \"{CODE_REPOSITORY}\"\ntarget = \"main\"\n\n[[repository]]\nname = \"{DEPLOY_REPOSITORY}\"\ntarget = \"main\"\n"
+            ),
+        );
+        self.model.replace(
+            "azimuth/project.toml",
+            &format!("[[area]]\nname = \"cli\"\nrepository = \"{CODE_REPOSITORY}\"\n"),
+            &format!(
+                "[[area]]\nname = \"cli\"\nrepository = \"{CODE_REPOSITORY}\"\n\n[[area]]\nname = \"deployment\"\nrepository = \"{DEPLOY_REPOSITORY}\"\n"
+            ),
+        );
+        self.model.append(
+            "azimuth/project.toml",
+            &format!("\n{}", suite_table("deploy-checks", "deployment")),
+        );
+        self.model.append(
+            PAYOUTS_MODEL_SPEC,
+            "\n### Requirement: deployment-runs-the-service\nThe deployment declares the service of payouts.\n\n#### Scenario: deployment-declares-the-service\nThe deployment names the service.\n",
+        );
+        self.model.append(
+            PAYOUTS_MODEL_VERIFICATION,
+            &format!("\n### Requirement: deployment-runs-the-service\n#### Scenario: deployment-declares-the-service\n- Check: {DEPLOY_DECLARES_SERVICE}\n  The deployment names the service.\n"),
+        );
+        self.model.commit_all("the deployment joins the project");
+        deploy
+    }
+
+    /// The folder of a checkout in the workspace, as a person would write it in a path.
+    pub fn folder(&self, name: &str) -> PathBuf {
+        self.model.beside(name)
+    }
+}
+
+impl Default for Workspace {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Repo {
+    /// A repository of its own in a new temporary folder with a home folder and a git
+    /// configuration, on `branch`, holding only `.azimuth/.gitignore`. The caller writes the files
+    /// and commits.
+    pub fn in_new_folder(name: &str, branch: &str) -> Repo {
+        let temp = tempfile::Builder::new().prefix("azimuth-workspace-").tempdir().expect("a temporary folder");
+        fs::create_dir_all(temp.path().join("home")).unwrap();
+        fs::write(
+            temp.path().join("gitconfig"),
+            "[user]\n\tname = Sample Author\n\temail = author@payouts.invalid\n[init]\n\tdefaultBranch = main\n[advice]\n\tdetachedHead = false\n[protocol \"file\"]\n\tallow = always\n",
+        )
+        .unwrap();
+        let root = temp.path().join(name);
+        fs::create_dir_all(&root).unwrap();
+        let repo = Repo { root, temp: Arc::new(temp), extra_env: Vec::new() };
+        repo.git(&["init", "--quiet", "-b", branch]);
+        repo.write(".azimuth/.gitignore", "*\n");
+        repo
+    }
+
+    /// Another repository in the same temporary folder, on `main`, holding only `.azimuth/.gitignore`.
+    pub fn neighbor(&self, name: &str) -> Repo {
+        let root = self.temp.path().join(name);
+        fs::create_dir_all(&root).unwrap();
+        let repo = Repo { root, temp: Arc::clone(&self.temp), extra_env: self.extra_env.clone() };
+        repo.git(&["init", "--quiet", "-b", "main"]);
+        repo.write(".azimuth/.gitignore", "*\n");
+        repo
+    }
+
+    /// A git worktree of this repository in a folder of the workspace, on a new branch.
+    pub fn worktree_beside(&self, name: &str, branch: &str) -> Repo {
+        let root = self.temp.path().join(name);
+        self.git(&["worktree", "add", "--quiet", "-b", branch, root.to_str().unwrap()]);
+        let repo = Repo { root, temp: Arc::clone(&self.temp), extra_env: self.extra_env.clone() };
+        repo.write(".azimuth/.gitignore", "*\n");
+        repo
+    }
+}
+
+/// The project file of the payouts model for the given repositories. Each repository but the model
+/// repository gets an area of its own, `cli` for `payouts-cli` and `deployment` for
+/// `payouts-deploy`.
+pub fn project_file(repositories: &[&str]) -> String {
+    let mut text = format!("cli = \"{}\"\n", cli_version());
+    for name in repositories {
+        text.push_str(&format!("\n[[repository]]\nname = \"{name}\"\ntarget = \"main\"\n"));
+    }
+    for name in repositories {
+        let area = area_of(name);
+        text.push_str(&format!("\n[[area]]\nname = \"{area}\"\nrepository = \"{name}\"\n"));
+    }
+    for name in repositories {
+        text.push('\n');
+        text.push_str(&suite_table(&format!("{}-checks", area_of(name)), area_of(name)));
+    }
+    text
+}
+
+fn area_of(repository: &str) -> &'static str {
+    match repository {
+        MODEL_REPOSITORY => "api",
+        CODE_REPOSITORY => "cli",
+        DEPLOY_REPOSITORY => "deployment",
+        other => panic!("no area of {other} in the payouts workspace"),
+    }
+}
+
+/// A suite of the text adapter in `suites/<name>/`, a path from the root of its area's repository.
+pub fn suite_table(name: &str, area: &str) -> String {
+    format!(
+        "[[suite]]\nname = \"{name}\"\narea = \"{area}\"\npath = \"suites/{name}\"\nadapter = \"text-suite-adapter\"\nmarker = \"# Check: <id>\"\nneeds = []\n"
+    )
+}
+
+/// The `azimuth/repository.toml` of a repository: the model repository, its own name, and its
+/// areas with their mounts.
+pub fn repository_file(model_repository: &str, name: &str, areas: &[(&str, &[&str])]) -> String {
+    let mut text = format!("model_repository = \"{model_repository}\"\nname = \"{name}\"\n");
+    for (area, mounts) in areas {
+        let mounts: Vec<String> = mounts.iter().map(|mount| format!("\"{mount}\"")).collect();
+        text.push_str(&format!("\n[[area]]\nname = \"{area}\"\nmounts = [{}]\n", mounts.join(", ")));
+    }
+    text
+}
+
+/// A `specification.md` of Requirements, each with one Scenario.
+pub fn specification(pairs: &[(&str, &str)]) -> String {
+    let mut text = String::from("# Payouts\n");
+    for (requirement, scenario) in pairs {
+        text.push_str(&format!("\n### Requirement: {requirement}\nThe product keeps this promise.\n\n#### Scenario: {scenario}\nThe promise holds in one case.\n"));
+    }
+    text
+}
+
+/// A `verification.md` with one Check under the Scenario of the same name as the Check.
+pub fn verification(pairs: &[(&str, &str)]) -> String {
+    let mut text = String::new();
+    for (requirement, check) in pairs {
+        text.push_str(&format!("### Requirement: {requirement}\n#### Scenario: {check}\n- Check: {check}\n  The promise holds in one case.\n\n"));
+    }
+    text
+}
+
+/// A text test of the apparatus that passes and carries the marker of one Check.
+pub fn text_test(check: &str) -> String {
+    format!("# Check: {check}\noutcome: passed\n")
+}

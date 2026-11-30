@@ -15,6 +15,7 @@
 //! The libraries in the release use `// behavior-contexts-libraries-release:` for their accepted list.
 //! Launches through Playwright use `// behavior-contexts-launches-through-playwright:` for theirs.
 //! The adapter for `cargo test` uses `// behavior-cargo:` for its accepted list.
+//! Projects of several repositories use `// behavior-several-repositories:` for their accepted list.
 //! Rows of prose need no annotation, and an annotation naming one is an error.
 
 use std::collections::BTreeSet;
@@ -44,6 +45,9 @@ fn every_behavior_of_the_increment_has_a_test() {
                     || line.trim_start().starts_with("// behavior-2-initiative-skill:")
                     || line.trim_start().starts_with("// behavior-2-exploration-skill:")
                     || line.trim_start().starts_with("// behavior-cargo:")
+                    || line
+                        .trim_start()
+                        .starts_with("// behavior-several-repositories:")
                     || line.trim_start().starts_with("// behavior-contexts-keys:")
                     || line.trim_start().starts_with("// behavior-contexts-conditions:")
                     || line.trim_start().starts_with("// behavior-contexts-components:")
@@ -75,6 +79,9 @@ fn every_behavior_of_the_increment_has_a_test() {
                             || lines[next]
                                 .trim_start()
                                 .starts_with("// behavior-cargo:")
+                            || lines[next]
+                                .trim_start()
+                                .starts_with("// behavior-several-repositories:")
                             || lines[next]
                                 .trim_start()
                                 .starts_with("// behavior-contexts-keys:")
@@ -211,6 +218,14 @@ fn every_behavior_of_the_increment_has_a_test() {
                 {
                     named.insert((
                         "increments/2-follow-up.md".to_string(),
+                        behavior.trim_end().to_string(),
+                    ));
+                } else if let Some(behavior) = line
+                    .trim_start()
+                    .strip_prefix("// behavior-several-repositories: ")
+                {
+                    named.insert((
+                        "increments/several-repositories.md".to_string(),
                         behavior.trim_end().to_string(),
                     ));
                 } else if let Some(behavior) = line.trim_start().strip_prefix("// behavior-cargo: ") {
