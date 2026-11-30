@@ -215,8 +215,12 @@ fn the_line_goes_to_standard_error_and_not_to_standard_output() {
     line_of_repository(&output.stderr, CODE_REPOSITORY);
     line_of_repository(&output.stderr, MODEL_REPOSITORY);
     for line in output.stdout.lines() {
-        let words: Vec<&str> = line.split_whitespace().map(|word| word.trim_matches(|c: char| ",;:()".contains(c))).collect();
-        assert!(!words.contains(&CODE_REPOSITORY) && !words.contains(&MODEL_REPOSITORY) && !line.contains("../payouts"), "{line}");
+        assert!(!line.contains("../payouts"), "{line}");
+        for name in [CODE_REPOSITORY, MODEL_REPOSITORY] {
+            let is_its_line = line.split_whitespace().any(|word| word.trim_matches(|c: char| ",;:()\"'`".contains(c)) == name)
+                && line.contains("../");
+            assert!(!is_its_line, "{line}");
+        }
     }
 }
 

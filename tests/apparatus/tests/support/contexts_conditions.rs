@@ -116,7 +116,7 @@ pub fn split_areas(repo: &Repo) {
     repo.replace(
         REPOSITORY_FILE,
         "[[area]]\nname = \"all\"\nmounts = [\".\"]\n",
-        "[[area]]\nname = \"api\"\nmounts = [\".gitignore\", \"README.md\", \"azimuth\", \"desk\", \"dotnet\", \"reading-room\", \"suites\"]\n\n[[area]]\nname = \"website\"\nmounts = [\"playwright\"]\n",
+        "[[area]]\nname = \"api\"\nmounts = [\".gitignore\", \"README.md\", \"azimuth\", \"cargo\", \"desk\", \"dotnet\", \"payouts\", \"reading-room\", \"suites\"]\n\n[[area]]\nname = \"website\"\nmounts = [\"playwright\"]\n",
     );
     repo.replace(PROJECT_FILE, "area = \"all\"", "area = \"api\"");
 }

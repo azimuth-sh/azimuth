@@ -300,7 +300,12 @@ fn lint_uses_the_playwright_tag_form_and_reports_its_absence() {
     assert_eq!(generated.len(), 2, "{generated:#?}");
     let sample = Repo::sample();
     let mut project = parse_toml(&sample.read(PROJECT_FILE));
-    project.insert("suite".into(), toml::Value::Array(generated.clone()));
+    let sample_area = project["suite"][0]["area"].clone();
+    let mut copied = generated.clone();
+    for suite in copied.iter_mut() {
+        suite.as_table_mut().unwrap().insert("area".into(), sample_area.clone());
+    }
+    project.insert("suite".into(), toml::Value::Array(copied));
     sample.write(PROJECT_FILE, &toml::to_string(&project).unwrap());
     assert!(sample.lint_findings(0).is_empty());
     for id in ALL_CHECKS {

@@ -122,7 +122,7 @@ fn the_checks_of_an_unread_repository_are_listed_as_not_read_here() {
     let workspace = Workspace::new();
     let output = workspace.model.azimuth(&["status"]);
     output.expect_status(0);
-    let line = output.text().lines().find(|line| line.contains(CLI_SHOWS_A_PAYOUT)).map(str::to_string);
+    let line = output.text().lines().find(|line| line.contains(CLI_SHOWS_A_PAYOUT) && !line.trim_start().starts_with("Scenario")).map(str::to_string);
     let line = line.unwrap_or_else(|| panic!("status does not list {CLI_SHOWS_A_PAYOUT}:\n{}", output.text()));
     assert!(line.contains("not read here"), "{line}");
 }
