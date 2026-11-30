@@ -99,7 +99,9 @@ The target branch it writes is the remote's default branch as the clone already 
 
 **In a repository with neither `azimuth/repository.toml` nor a project file, `azimuth init` starts a project.** It writes `repository.toml` with the repository's own name in both keys, and the project file with this repository, one area for all of it, and its suites. In a repository that has `azimuth/repository.toml`, plain `azimuth init` refuses, because init never changes a file that exists. A command other than `azimuth init` and `--version` in a repository with neither file stops with status 2 and names both ways out: `azimuth init` to start a project, and `azimuth init --model <folder>` to join one.
 
-**`azimuth init --model <folder>` joins a project.** It reads the `repository.toml` of the model checkout in that folder, writes this repository's `repository.toml` and the model's line in `.azimuth/checkouts.toml`, and prints the `[[repository]]`, one `[[area]]` that mounts all of this repository, and its suites, for a person to add to the project file of the model. It never edits the model checkout. In a repository that already has `azimuth/repository.toml` it refuses, for the same reason.
+In a repository that holds a project file and no `azimuth/repository.toml`, plain `azimuth init` writes only `repository.toml`, with the repository's own name in both keys, and leaves the project file as it is. A project of one repository from before projects of several repositories moves on this way. Lint then refuses its single table `[repository]` and shows the new form.
+
+**`azimuth init --model <folder>` joins a project.** It reads the `repository.toml` of the model checkout in that folder, writes this repository's `repository.toml` and the model's line in `.azimuth/checkouts.toml`, and prints the `[[repository]]`, one `[[area]]` that mounts all of this repository, and its suites, for a person to add to the project file of the model. It never edits the model checkout. In a repository that already has `azimuth/repository.toml` it refuses, for the same reason. A folder whose `azimuth/repository.toml` is missing, or that is not the checkout of its own model repository, is refused with status 2, and nothing is written. Init does not ask the model's project file to list this repository, because a person adds it after. The folder goes into `.azimuth/checkouts.toml` as it was given when it is absolute, and otherwise relative to the worktree's root.
 
 Example: in `payouts-cli`, `azimuth init --model ../payouts` writes `azimuth/repository.toml` and `payouts = "../payouts"`, and prints an area `payouts-cli` that mounts `["."]`, with the suite of its Cargo package. A person pastes it into `../payouts/azimuth/project.toml` in a change of the model.
 
@@ -301,7 +303,7 @@ The cost. Piping a download into a shell means trusting the host, and the file i
 | Which version | the pin in the project file of the repository it is run in. With no project file, the latest release |
 | Where the pin is read | `azimuth/project.toml` at the root of the git repository, also when the script is started in a subfolder |
 | Where a code repository's pin is read | at the root of the model checkout that `.azimuth/checkouts.toml` names, also when the script is started in a subfolder |
-| A repository with `azimuth/repository.toml` and no project file | the script never takes the latest release. Without the model repository's entry in `.azimuth/checkouts.toml` it stops and prints the line to add, as the CLI does |
+| A repository with `azimuth/repository.toml` and no project file | the script never takes the latest release. Without the model repository's entry in `.azimuth/checkouts.toml` it stops and prints the line to add, as the CLI does, on standard error, with status 1, as its other refusals do |
 | A pin with no release | it stops, names the version and installs nothing |
 | A version | starts with a digit and holds only letters, digits, `.`, `+` and `-`. The pin comes from whatever repository a person stands in, so it is untrusted text and never chooses a path |
 | The latest release | each release holds a file `VERSION`, and the script reads it at the "latest release" address of the repository. A release is published as a normal release, also while its version says `alpha`, because that address skips a pre-release |
@@ -671,7 +673,7 @@ An area's declaration alone says what the area contains. Nothing has to be subtr
 
 The cost. The first split is real work: `azimuth init` writes one area that mounts everything, and to add a second area a person replaces that mount with explicit lists and sorts every top folder and every root file once. After that every new top folder and every new root file is a class D change. Folders that have nothing to do with the product need a home too. And the rules do not see a file in the right folder with the wrong role. That takes a rule about the code's structure, which is a profile's enforcer.
 
-**Lint checks the files of the repository it runs in, and no others.** The files are the committed ones and the new ones that git does not ignore. Lint never checks the files of another checkout. A folder in which no file is placed is reported once, as that folder, and not file by file.
+**Lint checks the files of the repository it runs in, and no others.** The files are the committed ones and the new ones that git does not ignore. A committed file that is deleted in the worktree is not one of them. `azimuth/repository.toml` and the model in `azimuth/` are files of their repository like any other, so they lie under a mount too. Lint never checks the files of another checkout. A folder in which no file is placed is reported once, as that folder, and not file by file.
 
 Example: drim-dev's `frontend/` has eleven folders at its top. The area `bff` mounts some paths inside it, and `web` mounts the others. An agent creates `frontend/services/`. Lint reports it as in no area, so the commit lane fails. The agent adds the folder to `web` in the project file, and a person sees that change before it merges.
 
@@ -1786,7 +1788,7 @@ model_repository = "payouts"
 name = "payouts-cli"
 ```
 
-**The project file lists every repository as `[[repository]]`, each with `name` and `target`, and each `[[area]]` names its own with `repository = "<name>"`.** Its mounts are paths from that repository's root. The single table `[repository]` is no longer read. The topology stays in the project file, because a Check names its suite, and lint in the model repository must check that name without the other checkouts.
+**The project file lists every repository as `[[repository]]`, each with `name` and `target`, and each `[[area]]` names its own with `repository = "<name>"`.** Its mounts are paths from that repository's root. A suite's `path` is counted from the root of the repository its area names, as the mounts are. The single table `[repository]` is no longer read. The topology stays in the project file, because a Check names its suite, and lint in the model repository must check that name without the other checkouts.
 
 | Reading error | Message |
 | --- | --- |
@@ -2375,11 +2377,11 @@ Later: the server supplies the model to a code repository's CI, so a public repo
 | Question | Rule |
 | --- | --- |
 | The entry of the model repository | required. Without it every command except `azimuth init` and `--version` stops and prints the line to add, `payouts = "<the folder of a checkout of payouts>"`, and ends with status 2 |
-| The entry of another repository | optional. Without it the Checks of that repository's suites are listed as living there and not read here, and status says so |
+| The entry of another repository | optional. Without it the Checks of that repository's suites are listed as living there and not read here, and status says so, and status prints "not read here" beside each such Check |
 | An entry whose folder's `repository.toml` names another repository, or another model repository | an error that names both |
 | A checkout that is read as the model | its `repository.toml` must name the same `model_repository`, and its project file must list this repository. Otherwise lint names both and stops |
 
-**Lint, run and status print one line for each repository read:** its name, its folder, its branch, or its commit on a detached head, and "uncommitted changes" when it has them. When this repository is on a branch that the other checkout's clone also has, and that checkout is on another branch, the line says so. It is not a finding.
+**Lint, run and status print one line for each repository read:** its name, its folder, its branch, or its commit on a detached head, and "uncommitted changes" when it has them. When this repository is on a branch that the other checkout's clone also has, and that checkout is on another branch, the line says so. It is not a finding. With `--json`, the document holds the same facts in `repositories`: for each one its name, folder, branch or commit, whether it has uncommitted changes, and the branch it could have been on.
 
 Example: in `payouts-cli` on the branch `instant-payouts`, lint prints "payouts: ../payouts, branch main, while a branch instant-payouts exists there". The marker of a new Check then names a Check that this model does not have, and the line explains why.
 

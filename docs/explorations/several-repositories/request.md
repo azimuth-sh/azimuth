@@ -31,6 +31,7 @@ The maintainer's words, in the order they were said:
 - On the words of the note `several-repositories-come-before-increment-3`: "Yes"
 - On the sixteen edits of `docs/design.md` that the agent drafted from the nine notes: "Yes"
 - After the documents test showed that the accepted lists quote three replaced rows, on keeping those rows and adding the new rows beside them (A): "Yes"
+- On ten sentences that answer the questions of the list of behaviors (how a project of one repository moves on with plain `azimuth init`, a wrong folder for `init --model`, the listing it does not ask for, the path it writes, the field `repositories` under `--json`, "not read here" in status, the install script's refusal on standard error with status 1, a deleted file, a suite's path, and the files of `azimuth/` under a mount): "Yes"
 
 This repository is built without Azimuth (`AGENTS.md`), so the exploration keeps its records in
 `docs/explorations/several-repositories/` and not in `azimuth/initiatives/`. What it decides becomes
