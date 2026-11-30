@@ -93,9 +93,17 @@ Example: on the first rung drim-dev marks its component tests and runs them thro
 | 3. First Requirement | a person or an agent writes one Requirement, marks a test, then runs `azimuth lint`, `azimuth run` and `azimuth status` |
 | 4. CI | one job that runs `azimuth run --lane commit`. The lane lints first and fails on a finding, a failed Check or an owed Check. It reads no stored result, so it runs every Check |
 
-`azimuth init` writes only what it cannot get wrong. One area for the whole repository is always true, and a person splits it into real areas later. It never changes a file that exists. It installs no process: the skills of the default process come from a separate command, `azimuth skills install`, for a named agent harness.
+`azimuth init` writes only what it cannot get wrong. One area for the whole repository is always true, and a person splits it into real areas later. The area is named after its repository. It never changes a file that exists. It installs no process: the skills of the default process come from a separate command, `azimuth skills install`, for a named agent harness.
 
 The target branch it writes is the remote's default branch as the clone already knows it. With no remote it is the current branch.
+
+**In a repository with neither `azimuth/repository.toml` nor a project file, `azimuth init` starts a project.** It writes `repository.toml` with the repository's own name in both keys and one `[[area]]` that mounts all of the repository, and the project file with this repository, one area for all of it, and its suites. The area in the project file holds its `name` and `repository` only. In a repository that has `azimuth/repository.toml`, plain `azimuth init` refuses, because init never changes a file that exists. A command other than `azimuth init` and `--version` in a repository with neither file stops with status 2 and names both ways out: `azimuth init` to start a project, and `azimuth init --model <folder>` to join one.
+
+In a repository that holds a project file and no `azimuth/repository.toml`, plain `azimuth init` writes only `repository.toml`, with the repository's own name in both keys, and leaves the project file as it is. A project of one repository from before projects of several repositories moves on this way. Lint then refuses its single table `[repository]` and shows the new form. Init copies the mounts that the project file holds for the areas of this repository, and for every area when the project file has the single table `[repository]`, into the new `repository.toml`, as `[[area]]` entries, and lint then refuses `mounts` in the project file and names `repository.toml`.
+
+**`azimuth init --model <folder>` joins a project.** It reads the `repository.toml` of the model checkout in that folder, writes this repository's `repository.toml` and the model's line in `.azimuth/checkouts.toml`, and prints the `[[repository]]`, one `[[area]]` with its `name` and `repository`, and its suites, for a person to add to the project file of the model. The `repository.toml` it writes holds one `[[area]]` that mounts all of this repository. It never edits the model checkout. In a repository that already has `azimuth/repository.toml` it refuses, for the same reason. A folder whose `azimuth/repository.toml` is missing, or that is not the checkout of its own model repository, is refused with status 2, and nothing is written. Init does not ask the model's project file to list this repository, because a person adds it after. The folder goes into `.azimuth/checkouts.toml` as it was given when it is absolute, and otherwise relative to the worktree's root.
+
+Example: in `payouts-cli`, `azimuth init --model ../payouts` writes `azimuth/repository.toml`, which holds an area `payouts-cli` that mounts `["."]`, and `payouts = "../payouts"`. It prints the area `payouts-cli` with `repository = "payouts-cli"`, and the suite of its Cargo package. A person pastes them into `../payouts/azimuth/project.toml` in a change of the model.
 
 After `azimuth init` nothing is visible. No Requirement exists, so `azimuth status` prints one line. Existing code and tests are untouched, and Azimuth says nothing about them.
 
@@ -156,6 +164,7 @@ The cost. Until an input provider is added, almost any edit makes every Check ow
 | 2 | a second test adapter, for Playwright; time limits for a launch | the next real work needs a browser test. A second runner tests the adapter contract before anything else changes it |
 | Before 3: execution contexts | conditions in the model, declared keys and started components, both context libraries and their publication, launches on the sample, reports from hosts inside the test process, and launches through Playwright | the next real work needs Checks with a flag off and Checks with it on. The accepted list of increment 3 waits |
 | Before 3: the adapter for `cargo test` | the marker as a doc comment, the adapter `azimuth-cargo` with its build, its listing and one process per marked test, contexts and reads as for xUnit, and its place on the release and in the install script | the next real work is a command-line tool written in Rust whose Checks are marked Rust tests. A third runner tests the adapter contract before increment 3 changes it |
+| Before 3: projects of several repositories | the form of the project file for several repositories, `azimuth/repository.toml` in every repository, `.azimuth/checkouts.toml`, areas that split a repository and name their repository, lint of each repository against its own areas, the pin read from the model checkout, `azimuth init --model`, and the CI job of a code repository | a command-line tool written in Rust, kept in a repository of its own, joins a project that Azimuth already tracks as its second repository. It cannot join before the project file can list it |
 | 3 | the step library with controls and the outcome "inconclusive" | it changes the adapter's report, so it comes once and for both adapters |
 | 4 | work records, authorship, `azimuth work`, local reviews with their issues and remarks | a Verification Review judges whether controls are adequate, so it needs steps. The first change that edits working code gives a review something to find |
 | 5 | the first input provider, the build closure, together with isolation | a second module exists, so change tracking has something to tell apart. The increment changes one thing, the list of files, so a fault in it is easy to see. Closure cannot see a file read at run time, and isolation is the mechanical test that the list is complete |
@@ -173,6 +182,10 @@ Example: the payouts product needs its operator pages to show both an instant pa
 **The adapter for `cargo test` is built after execution contexts and before increment 3.** A command-line tool written in Rust, in a project that Azimuth already tracks, pulls it. It is the adapter that serves the core and the server once Azimuth comes under Azimuth, so no other adapter for `cargo test` is built. Increment 3 then changes the report of three adapters. Its accepted list gains what the third one needs, by a change that a person accepts when increment 3 starts.
 
 The cost. Increment 3 waits once more, and its accepted list is opened again for one adapter.
+
+**Projects of several repositories are built after the adapter for `cargo test` and before increment 3.** A command-line tool written in Rust, in a repository of its own, joins a project that Azimuth already tracks, and that work pulls this one, as it pulled the adapter for `cargo test`. Areas are split inside a repository in the same change, because one area cannot span several repositories.
+
+The cost. Increment 3 waits once more.
 
 **The server rung is built after increment 4.** A provider only changes which files are on a list, and the server stores fingerprints and never computes them, so it does not need increments 5 and 6. The adoption ladder stays as it is: Challenges remain part of the core rung, and only the build order of the rewrite changes.
 
@@ -275,9 +288,11 @@ Open: a skill file that nobody edited and that an earlier version shipped. Statu
 | --- | --- |
 | Its version equals the pin | works |
 | Its version differs | the reading commands and lint work and print a warning. `azimuth run` refuses, and prints the command that installs the pinned version |
-| CI | the install script reads the pin from the project file, so CI and developers cannot drift apart |
+| CI | the install script reads the pin from the project file of the model checkout, so CI and developers cannot drift apart |
 
-**The command that installs the CLI is one line, and it names no version:** `curl -fsSL https://azimuth.sh/install | sh`. The script takes the version from the pin in the project file of the repository it is run in. A developer and a CI job use the same line, and the line does not change with an upgrade. The pin stays the only place that names a version.
+**The pin stays one line, `cli` in the project file of the model repository. No other repository holds a copy.** In a repository that is not the model repository, the CLI reads the pin from the project file of the model checkout that `.azimuth/checkouts.toml` names. The rules of the table above hold there as in the model repository.
+
+**The command that installs the CLI is one line, and it names no version:** `curl -fsSL https://azimuth.sh/install | sh`. The script takes the version from the pin in the project file of the repository it is run in, or, in a repository that is not the model repository, from the model checkout that `.azimuth/checkouts.toml` names. A developer and a CI job use the same line, and the line does not change with an upgrade. The pin stays the only place that names a version.
 
 The cost. Piping a download into a shell means trusting the host, and the file it installs is the judge. The host name is compiled into the CLI, so moving it takes a new version.
 
@@ -287,6 +302,8 @@ The cost. Piping a download into a shell means trusting the host, and the file i
 | --- | --- |
 | Which version | the pin in the project file of the repository it is run in. With no project file, the latest release |
 | Where the pin is read | `azimuth/project.toml` at the root of the git repository, also when the script is started in a subfolder |
+| Where a code repository's pin is read | at the root of the model checkout that `.azimuth/checkouts.toml` names, also when the script is started in a subfolder |
+| A repository with `azimuth/repository.toml` and no project file | the script never takes the latest release. Without the model repository's entry in `.azimuth/checkouts.toml` it stops and prints the line to add, as the CLI does, on standard error, with status 1, as its other refusals do |
 | A pin with no release | it stops, names the version and installs nothing |
 | A version | starts with a digit and holds only letters, digits, `.`, `+` and `-`. The pin comes from whatever repository a person stands in, so it is untrusted text and never chooses a path |
 | The latest release | each release holds a file `VERSION`, and the script reads it at the "latest release" address of the repository. A release is published as a normal release, also while its version says `alpha`, because that address skips a pre-release |
@@ -317,6 +334,8 @@ Open: a launcher that reads the pin and picks the version by itself.
 Example: drim-dev's CI job runs the install line. The script sees `GITHUB_PATH` and appends `~/.azimuth/bin`, and the next step calls `azimuth run --lane commit` by name. On a developer's Mac the printed line goes into `~/.zshrc` once.
 
 Example: drim-dev's project file pins `0.2.0-alpha.2` and a developer still has `alpha.1`. `azimuth run` refuses, names both versions and prints the line. The developer runs it at the root of drim-dev, and the script installs `alpha.2`. The CI job of drim-dev holds the same line.
+
+Example: in `payouts-cli`, `curl -fsSL https://azimuth.sh/install | sh` reads `payouts = "../payouts"`, finds `cli = "0.3.0"` in `../payouts/azimuth/project.toml`, and installs 0.3.0.
 
 **A release of Azimuth is one workflow, started by a version tag that a person pushes.** It is built after the code of increment 1 and before the first real work, because the project file pins a released CLI.
 
@@ -632,7 +651,7 @@ A kind should exist only if an enforcer, the planner or a review uses it.
 
 **One chain.** A Check belongs to one suite. A suite belongs to one area. An area belongs to one repository. So no rule about repositories is needed.
 
-**A repository plans only the Checks of its own areas.** A Check of another area is listed as living there. It is neither owed nor kept in this plan.
+**A repository plans only the Checks of its own areas.** A Check of another area is listed as living there. It is neither owed nor kept in this plan. `azimuth run --all` is the one way to plan the Checks of other repositories, see "Across repositories".
 
 **Neither an area nor a repository is an input boundary.** Input lists may cross both. See "Across repositories".
 
@@ -646,17 +665,19 @@ Example: in drim-dev the area `deployment` is owned by the repository that owns 
 
 | Rule | What it means |
 | --- | --- |
-| Every file belongs to an area | a file under no mount is a lint finding |
-| Areas do not overlap | no folder is mounted twice, and no mount lies inside another. An overlap in the project file is a reading error |
+| Every file belongs to an area of its own repository | a file of this repository under no mount of an area that names this repository is a lint finding. A mount of an area of this repository that matches no file in it is a lint finding |
+| Areas do not overlap | within one repository no folder is mounted twice, and no mount lies inside another. An overlap in the `repository.toml` that holds the mounts is a reading error. A suite whose `path` lies outside the mounts of its area is a reading error too. Both are found in the repository that holds the mounts |
 | A mount is a folder or a single file | the files at the top of a folder can then be placed |
 
-An area's declaration alone says what the area contains. Nothing has to be subtracted, and no area can say "the rest". An area is what a grant names, and a grant lets a change merge with no person looking, so its borders must be exact. A new folder that nobody placed fails lint, and the change that brings it must place it. That is an edit of the project file, so class D, and a person sees it.
+An area's declaration alone says what the area contains. Nothing has to be subtracted, and no area can say "the rest". An area is what a grant names, and a grant lets a change merge with no person looking, so its borders must be exact. A new folder that nobody placed fails lint, and the change that brings it must place it. That is an edit of the areas in `repository.toml`, so class D, and a person sees it.
 
 The cost. The first split is real work: `azimuth init` writes one area that mounts everything, and to add a second area a person replaces that mount with explicit lists and sorts every top folder and every root file once. After that every new top folder and every new root file is a class D change. Folders that have nothing to do with the product need a home too. And the rules do not see a file in the right folder with the wrong role. That takes a rule about the code's structure, which is a profile's enforcer.
 
-Neither rule can fire while one area mounts the whole repository, so they are built in the increment that first needs a second area.
+**Without `--all`, lint checks the files of the repository it runs in, and no others.** The files are the committed ones and the new ones that git does not ignore. A committed file that is deleted in the worktree is not one of them. `azimuth/repository.toml` and the model in `azimuth/` are files of their repository like any other, so they lie under a mount too. Without `--all`, lint never checks the files of another checkout. It reads the mounts of the areas from the `repository.toml` of this repository, and the names of the areas from the project file of its model checkout. `azimuth lint --all` lints, in any repository of the project, this repository and each repository named in `.azimuth/checkouts.toml`, each as its own lint would: its files against its own areas, and its markers against the model. Each finding names its repository. The command ends with status 1 when any repository has a finding. A repository of the project with no entry is skipped, and lint prints it as "not read here". A folder in which no file is placed is reported once, as that folder, and not file by file.
 
-Example: drim-dev's `frontend/` has eleven folders at its top. The area `bff` mounts some paths inside it, and `web` mounts the others. An agent creates `frontend/services/`. Lint reports it as in no area, so the commit lane fails. The agent adds the folder to `web` in the project file, and a person sees that change before it merges.
+Example: drim-dev's `frontend/` has eleven folders at its top. The area `bff` mounts some paths inside it, and `web` mounts the others. An agent creates `frontend/services/`. Lint reports it as in no area, so the commit lane fails. The agent adds the folder to `web` in the mounts of `azimuth/repository.toml`, and a person sees that change before it merges.
+
+Example: an agent adds `tools/` to `payouts-cli`. Lint in `payouts-cli` reports it as in no area, so its commit lane fails. In `payouts`, which names `payouts-cli = "../payouts-cli"`, plain `azimuth lint` reports nothing about `tools/`, and `azimuth lint --all` reports "payouts-cli: tools/ is in no area" and ends with status 1. The change adds `tools` to the mounts of the area `cli` in `azimuth/repository.toml` of `payouts-cli`, and a person sees that edit. Nothing changes in `payouts`. When `payouts-cli` later splits `tools/` into an area of its own, the project file in `payouts` gains the name `tools`.
 
 ## Checks
 
@@ -1407,6 +1428,10 @@ Example: a project has API Checks and frontend Checks, and a developer edits one
 
 Nothing is detected from the environment. A wrong guess would make a CI job trust the store, silently. The default is the lane for a desk, and the CI job asks for the commit lane. Anyone may run the commit lane on their own machine as a rehearsal of CI, and its results stay local results.
 
+**`azimuth run --all` runs every repository it can see, in the local lane.** Without `--all`, `azimuth run` plans and runs only the Checks of the areas of its own repository. With it, any repository of the project runs the Checks that this repository plans and the Checks that each repository named in `.azimuth/checkouts.toml` plans, each in its own repository's folders, under the pin of the model. Each result goes into the local store of the repository that plans its Check, so status in either repository sees it. A repository of the project with no entry is skipped, and the run prints it as "not read here". `--all` belongs to the local lane. `--lane commit` with `--all` is a wrong argument and ends with status 2, because the commit lane judges one repository.
+
+Example: a folder holds worktrees of `payouts` and `payouts-cli` on the branch `instant-payouts`, and `payouts` names `payouts-cli = "../payouts-cli"`. `azimuth run --all` in `payouts` runs its xUnit suites and the Cargo suite of `payouts-cli`, keeps each result in its own repository's store, and status in either worktree shows both.
+
 **A run never stops at the first failure.** It runs everything the lane planned and then reports every Check with its state. A build failure, crash, missing facility or context not applied stops only that launch; the next condition of the same suite still runs.
 
 **The status follows the state of the tree, never what happened to run this time.** A second run on unchanged content runs nothing, shows the known fail, and ends with failure again.
@@ -1674,6 +1699,8 @@ Whichever command first creates the folder writes that file.
 
 **Reading uses both places.** A sandboxed session can read the store even where it cannot write it.
 
+**A result is kept in the store of the repository that plans its Check.** Under `azimuth run --all` a result of a Check of another repository goes into that repository's store, and status reads it there when an entry of `.azimuth/checkouts.toml` names its checkout.
+
 **No command empties the store.**
 
 | Situation | What happens |
@@ -1710,19 +1737,19 @@ Measured on 2026-11-15 with Codex CLI 0.167.0: under its workspace sandbox a com
 
 | Place | Tracked | What is there |
 | --- | --- | --- |
-| `azimuth/project.toml`, the project file, in the model repository | yes | the topology: repositories, areas with mounts, components, reference environments |
+| `azimuth/project.toml`, the project file, in the model repository only | yes | the topology: repositories, areas with the repository each names, components, reference environments |
 | `azimuth/execution-context.toml`, beside the project file | yes | product keys, their types and the components that must read them; no values |
 | `azimuth/model/<module>/, with README.md, specification.md, realization.md and verification.md` | yes | Requirements, Scenarios, terms, roots, decisions |
 | `azimuth/changes/<name>/` | yes | `proposal.md`, `sources/`, and `plan.md` when the change needs a plan. Finished ones move to `changes/finished/<date>-<name>/` |
 | `azimuth/initiatives/<name>/` | yes | `map.md` and `sources/`, with the decision notes |
-| `azimuth/repository` file, in a code repository | yes | the project id and the repository's own name. Nothing else |
-| `.azimuth/` in the worktree | no, ignored by git | the outbox, and the local paths to the other checkouts |
+| `azimuth/repository.toml`, in every repository, the model repository too | yes | `model_repository`, the name of the repository that holds the model, `name`, its own name, and the `[[area]]` entries of this repository with their mounts. Nothing else |
+| `.azimuth/` in the worktree | no, ignored by git | the outbox, and `checkouts.toml`, the local paths to the other checkouts |
 | `azimuth/` inside the clone's shared git directory | no | the store that `azimuth sync` fills |
 | the home directory | no | the credential for the server |
 
 **Why the model is visible.** A hidden folder tells a reviewer that its content is tooling. The model is what a person reads to understand the system.
 
-**The project file is TOML.** It has comments, clean diffs and no indentation rules. Every change to this file is class D, so a person reads it and wants the reason beside the line, which rules out JSON. YAML lets indentation decide meaning and changes the type of an unquoted value silently. The model's own form of headings and `Word: value` lines is made for prose, and this file is nested data.
+**The project file is TOML.** It has comments, clean diffs and no indentation rules. Every change to this file is class D, as is every edit of the areas in a `repository.toml`. So a person reads them and wants the reason beside the line, which rules out JSON. YAML lets indentation decide meaning and changes the type of an unquoted value silently. The model's own form of headings and `Word: value` lines is made for prose, and this file is nested data.
 
 Its content in the first increment of the core:
 
@@ -1753,12 +1780,90 @@ proof = "docker info"
 | Key | Holds |
 | --- | --- |
 | `cli` | the one exact CLI version |
-| `repository` | the name of this repository and its target branch |
-| `area` | a name and the folders and single files it mounts |
+| `repository` | in the first increment: the name of this repository and its target branch. From the change of several repositories: see below |
+| `area` | in the first increment: a name and the folders and single files it mounts. From the change of several repositories: see below |
 | `suite` | a name, its area, its folder, the command of its adapter, its marker form, and the facilities it needs. Optionally `marker_key` |
 | `facility` | a name and its proof command |
 
 The adapter's command in the example is a placeholder.
+
+**Projects of several repositories change the form of the project file and add `azimuth/repository.toml`.** Every repository holds `azimuth/repository.toml` with two keys: `model_repository`, the name of the repository that holds the model, and `name`, its own name. Besides these two keys it holds only `[[area]]` entries, each with `name` and `mounts`, paths from that repository's root. The areas of this repository are declared by name in the project file and mounted here. The model repository is the one whose `name` equals its `model_repository`. It alone holds the project file. The name of the model repository stands for the project until a server gives a project an id of its own.
+
+```toml
+model_repository = "payouts"
+name = "payouts-cli"
+
+[[area]]
+name = "cli"
+mounts = ["."]
+```
+
+**The project file lists every repository as `[[repository]]`, each with `name` and `target`, and each `[[area]]` names its own with `repository = "<name>"`.** It holds no mounts. The mounts of an area are in the `repository.toml` of the repository it names, as paths from that repository's root. A suite's `path` is counted from the root of the repository its area names, as the mounts are. The single table `[repository]` is no longer read. The topology stays in the project file, because a Check names its suite, and lint in the model repository must check that name without the other checkouts.
+
+| Reading error | Message |
+| --- | --- |
+| An area that names no declared repository, a repository declared twice | names the area or the repository |
+| A project file in a repository that is not the model repository, a model repository with no project file | names the repository |
+| A `model_repository` that names no declared repository | names both |
+| The single table `[repository]` | the table is no longer read. The message shows the new form: one `[[repository]]` for each repository and `repository = "<name>"` in each area |
+| `azimuth/repository.toml` with a missing key, a key besides the two or a table besides `[[area]]`, or text that is not TOML | names the file and the key |
+| An area in a repository's `repository.toml` that the project file does not declare for that repository | names the area and the repository |
+| An area that the project file declares for a repository, with no entry in its `repository.toml` | names the area and the repository |
+| `mounts` in the project file | the key is no longer read there. The message names `repository.toml` |
+
+Lint finds the two mismatches of an area in the repository whose `repository.toml` is concerned, because that repository reads the project file from its model checkout. Overlapping mounts, and a suite whose `path` lies outside the mounts of its area, are found in the repository that holds the mounts.
+
+Example: the payouts project has the repositories `payouts`, which holds the model, `payouts-cli` and `payouts-deploy`. The top of `payouts` holds only two folders, `azimuth` and `backend`, so its one area places every file, the model included.
+
+```toml
+cli = "0.3.0"
+
+[[repository]]
+name = "payouts"
+target = "main"
+
+[[repository]]
+name = "payouts-cli"
+target = "main"
+
+[[repository]]
+name = "payouts-deploy"
+target = "main"
+
+[[area]]
+name = "api"
+repository = "payouts"
+
+[[area]]
+name = "cli"
+repository = "payouts-cli"
+
+[[area]]
+name = "deployment"
+repository = "payouts-deploy"
+```
+
+The `repository.toml` of `payouts` holds the area `api` with the mounts of the two folders. The one of `payouts-deploy` holds `deployment`.
+
+```toml
+model_repository = "payouts"
+name = "payouts"
+
+[[area]]
+name = "api"
+mounts = ["azimuth", "backend"]
+```
+
+```toml
+model_repository = "payouts"
+name = "payouts-deploy"
+
+[[area]]
+name = "deployment"
+mounts = ["."]
+```
+
+`payouts` holds the project file. `payouts-cli` holds no project file. If the CLI later moves into `payouts`, the area `cli` says `repository = "payouts"` in the project file and mounts `["cli"]` in the `repository.toml` of `payouts`, and `payouts-cli` leaves the list of repositories. Nothing overlaps, because `api` mounts only `azimuth` and `backend`. When `payouts-cli` only adds a folder to `cli`, nothing outside `payouts-cli` changes.
 
 **Execution contexts add components to the project file and `starts` to each suite.**
 
@@ -1828,11 +1933,11 @@ The cost. Retiring a widely used key is one large change. Only review catches a 
 
 Example: `payouts.instant` becomes a rollout for one user in ten. The change removes its declaration and mappings. The Scenario of `payout-is-sent-at-once` arranges a user who gets instant payouts in its setup and keeps its Requirement's other conditions. Its Checks run again.
 
-The cost. Later content, such as components and reference environments, nests deeper, and TOML gets wordy there. The form for a project of several repositories, and the format of `azimuth/repository`, are decided by the increment that first reads them.
+The cost. Later content, such as components and reference environments, nests deeper, and TOML gets wordy there.
 
 **The cost.** Two folders with nearly the same name in one repository. Lint refuses a tracked file under `.azimuth/`.
 
-Example: after adoption, `azimuth/` in drim-dev holds the project file, the model, and `initiatives/first-lab/` with its map and sources. The first change adds `changes/<name>/proposal.md` and the first `specification.md`. The local paths to the other checkouts, which are a git-ignored file under `azimuth/` today, become an entry in `.azimuth/`.
+Example: after adoption, `azimuth/` in drim-dev holds the project file, the model, and `initiatives/first-lab/` with its map and sources. The first change adds `changes/<name>/proposal.md` and the first `specification.md`. The local paths to the other checkouts, which are a git-ignored file under `azimuth/` today, become `.azimuth/checkouts.toml`.
 
 ### The commit record
 
@@ -1898,7 +2003,7 @@ Commands are grouped by noun.
 | `azimuth run` | the whole tree | runs a lane: it plans and runs what is owed |
 | `azimuth check run <id>` | one named Check | runs it on request, also when it is kept or a known fail |
 
-A lane is wider than Checks. Later it also runs Challenges and the start-up guard. `azimuth check run` with no id is an error, so nobody has two ways to say the same thing.
+A lane is wider than Checks. Later it also runs Challenges and the start-up guard. `azimuth check run` with no id is an error, so nobody has two ways to say the same thing. `--all` on `azimuth run` and on `azimuth lint` widens the command from this repository to every repository of the project that `.azimuth/checkouts.toml` names.
 
 **Four commands are for reading, from the widest to the narrowest.**
 
@@ -1995,8 +2100,8 @@ Example: `azimuth status --json` for one Requirement whose Check is kept.
 | `requirement-1` | `azimuth requirement show` | `format`, and beside it the fields of one Requirement entry of `status-1` |
 | `check-1` | `azimuth check show` | `id`, `requirement`, `scenario`, `suite`, `claim`, `reuse`, `state`, `reason`, `detail`, `parts_changed`, `files_changed`, `failing_tests`, and `result` with `where`, `commit`, `edited_paths` and `at`. Also `markers` with `file` and `line`, and `tests` with `name`, `outcome` and `duration_ms` |
 | `change-1` | `azimuth change diff` | `target`, `base`, `class`, then `requirements`, `scenarios` and `checks`, each with `added`, `changed` and `removed`. Then `markers_removed`, `not_compared` and `rigor_lowered` |
-| `lint-1` | `azimuth lint` | `findings`, each with `kind`, `file`, `line` and `message` |
-| `run-1` | `azimuth run` and `azimuth check run` | `lane`, `outcome`, `suites` with `name`, `launch` and `duration_ms`, `checks` with `id`, `state`, `reason`, `detail`, `failing_tests` and `duration_ms`, and `findings` in the commit lane |
+| `lint-1` | `azimuth lint` | `findings`, each with `kind`, `file`, `line` and `message`. Under `--all` each finding also has `repository`, the name of its repository |
+| `run-1` | `azimuth run` and `azimuth check run` | `lane`, `outcome`, `suites` with `name`, `launch` and `duration_ms`, `checks` with `id`, `state`, `reason`, `detail`, `failing_tests` and `duration_ms`, and `findings` in the commit lane. Under `--all` each entry of `suites` and of `checks` also has `repository`, the name of the repository that plans it |
 | `error-1` | any command, on a reading error | `errors`, each with `kind`, `file`, `line` and `message` |
 
 **In `run-1`, `suites` has one entry per launch, so a suite's name can occur more than once.** Each entry gains `condition`, `checks`, the ids requested for that launch, and `components`, the collected reads. Its `launch` and `duration_ms` describe that launch. The top-level `checks` still holds each Check's state once. Text shows the suite, condition, duration and requested Checks for each launch, including a launch that failed before the next one ran. The start and end lines name the condition too. These are added fields, and the format keeps its number.
@@ -2036,6 +2141,7 @@ Names are lowercase with underscores. Ids and states are this document's own wor
 | `result.commit`, `reuse` in `check-1` | the full commit id, of which text shows 7 characters. `reuse` is absent, or holds `value` and `reason` |
 | `change-1` | `class` is one letter. Lists hold ids, a Scenario as `requirement/scenario`. `markers_removed` is a number. `rigor_lowered` is a list whose entries hold `kind` and either `check` or `requirement`. With nothing to show, the text is one line and the document says class `A` with empty lists |
 | `error-1` | `file` is a path from the repository root, `line` counts from 1, and for the project file it is the line of the key |
+| `file` of a finding in `lint-1` | a path from the root of the repository that its `repository` names. Without `--all` it is a path from the root of this repository |
 
 A launch with no result stores nothing, so a later `azimuth status` shows such a Check with the reason it had before the run.
 
@@ -2068,11 +2174,11 @@ A second run on the same content prints both Checks without running them: the fi
 | --- | --- | --- |
 | 0 | the command did its job, and what it judged is fine | a lane that ends with success, lint with no finding, any reading command that could answer |
 | 1 | the command did its job, and the tree is not fine | a failed Check, an owed Check in the commit lane, a lint finding |
-| 2 | the command could not do its job | a reading error, a wrong argument, `azimuth run` under a CLI version other than the pinned one, a missing common ancestor |
+| 2 | the command could not do its job | a reading error, a wrong argument, `azimuth run` under a CLI version other than the pinned one, a missing common ancestor, a missing entry for the model repository in `.azimuth/checkouts.toml` |
 
 Only `azimuth lint` and `azimuth run` judge the tree. The reading commands end with 0 whenever they could answer, also when the answer is "failed". The two failures ask for different actions: after 1 an agent fixes the code or the tests, and after 2 it fixes the model, the command line or the installation. CI needs no knowledge of this, because any value other than 0 fails the job.
 
-A wrong argument is anything the CLI does not know: a command, a flag, a lane, or the id of a Check or a Requirement.
+A wrong argument is anything the CLI does not know: a command, a flag, a lane, or the id of a Check or a Requirement. `azimuth run --lane commit --all` is a wrong argument too, because the commit lane judges one repository.
 
 The cost. A script that only looks at the status cannot tell a failed Check from an owed one in the commit lane. It has to read the document.
 
@@ -2235,7 +2341,7 @@ What `drim` has today is different, and the examples of this section that start 
 
 **A hand-written list may never narrow an input.** A wrong narrow is silent, because it only keeps a result that should be owed. Only a recorded or computed list may narrow.
 
-**An area is a hand-written list, so an area never narrows an input by itself.** Without an input provider, every file of the repository is an input of every Check. Only a provider narrows, because it computes its list from the build.
+**An area is a hand-written list, so an area never narrows an input by itself.** Without an input provider, every file of the repository is an input of every Check. Only a provider narrows, because it computes its list from the build. While the fingerprint is coarse, the inputs of a Check are its claim and every file of the repository its suite lives in. A file of another repository is not an input until a build record names it.
 
 Example: in drim-dev the area `api` mounts the API project and its test project. The API project references `Aspire.ServiceDefaults`, which sits at the repository root, and `global.json` at the root chooses the SDK. A fingerprint cut to the area would keep a result after an edit to either one, and nothing would show it. The MSBuild provider finds the reference by itself.
 
@@ -2285,12 +2391,14 @@ Example: a grant for agent-written fixes is scoped to area `gateway`, mount `sou
 
 | Rule | Why |
 | --- | --- |
-| A code repository holds one small file: the project id and its own repository name | everything else, including the areas, is declared in the model repository |
+| Every repository holds `azimuth/repository.toml`: the name of the model repository and its own name | the topology is declared in the project file of the model repository, and the mounts of its areas in the repository's own file |
 | On a developer's machine the rest of the project tree comes from local checkouts | it works on the core rung and with no network |
-| The paths to those checkouts are local configuration and never in the tree | they differ on every machine |
-| For an open change every repository uses the same branch name | the CLI and the CI job template then pick that branch where it exists, and the target branch elsewhere |
-| Status and lint always say which project tree was read: per repository, the path and the branch | a wrong checkout is visible at once |
+| The paths to those checkouts are in `.azimuth/checkouts.toml`, local and never in the tree | they differ on every machine |
+| The CLI reads the files of each other checkout as they are in its folder, committed or not | a change in two worktrees is read as it stands |
+| For an open change every repository uses the same branch name | the CI job of a code repository then checks out the model on that branch where it exists, and on the target branch elsewhere |
+| Lint, run and status print one line for each repository read | a wrong checkout is visible at once |
 | The CLI reads the local stores of all those clones | a change in two clones has its records in two stores |
+| Status reads the results of another repository from that repository's local store when an entry of `.azimuth/checkouts.toml` names its checkout | the store is the one place where a repository's results live. A result of `azimuth run --all` is not copied |
 | In CI the model comes from a checkout of the model repository, and the content of another component comes from its build record | no other channel between repositories is needed |
 | The model repository merges first | the other order leaves markers that name unknown Checks, and lint in the code repository fails for everyone |
 
@@ -2298,7 +2406,69 @@ Example: a grant for agent-written fixes is scoped to area `gateway`, mount `sou
 
 Later: the server supplies the model to a code repository's CI, so a public repository needs no access to a private one.
 
-Example: for the change `cli-login`, both drim-dev and `drim` have a branch `cli-login`. Lint in `drim` reads the model from the local drim-dev checkout and prints "model read from drim-dev, branch cli-login". If that checkout is on `main`, the line says so, and a marker for an unknown Check is explained.
+**A worktree of a repository that is not the model repository names the model checkout in `.azimuth/checkouts.toml`.** The file is untracked. It maps a repository name to the folder of a local checkout of it, and a relative path is counted from the worktree's root. Only a person or an agent writes it. The CLI never guesses a folder.
+
+| Question | Rule |
+| --- | --- |
+| The entry of the model repository | required. Without it every command except `azimuth init` and `--version` stops and prints the line to add, `payouts = "<the folder of a checkout of payouts>"`, and ends with status 2 |
+| The entry of another repository | optional. Without it the Checks of that repository's suites are listed as living there and not read here, and status says so, and status prints "not read here" beside each such Check. `azimuth run --all` and `azimuth lint --all` skip such a repository and print it as "not read here" |
+| An entry whose folder's `repository.toml` names another repository, or another model repository | an error that names both |
+| A checkout that is read as the model | its `repository.toml` must name the same `model_repository`, and its project file must list this repository. Otherwise lint names both and stops |
+
+**Lint, run and status print one line for each repository read:** its name, its folder, its branch, or its commit on a detached head, and "uncommitted changes" when it has them. When this repository is on a branch that the other checkout's clone also has, and that checkout is on another branch, the line says so. It is not a finding. With `--json`, the document holds the same facts in `repositories`: for each one its name, folder, branch or commit, whether it has uncommitted changes, and the branch it could have been on.
+
+**Under `--all` the text output puts the repository's name before each suite, Check and finding of another repository,** as in "payouts-cli: tools/ is in no area".
+
+Example: `azimuth run --all --json` in `payouts` prints the Cargo suite with `"repository": "payouts-cli"`, and each of its Checks with the same key. `azimuth lint --all --json` prints the `tools/` finding with `"repository": "payouts-cli"` and `"file": "tools/"`.
+
+**Under `--all` the command reads one model, and goes one step.** The model is this repository's own, or the model checkout that this repository's `.azimuth/checkouts.toml` names. The markers of every repository it reads are checked against that model, and every suite runs under its pin. `--all` reads only the repositories that this repository's `.azimuth/checkouts.toml` names, and not the `.azimuth/checkouts.toml` of another repository.
+
+Example: `payouts-cli` names `payouts = "../payouts"` and `payouts-deploy = "../payouts-deploy"`. `payouts-deploy` names a different model checkout, `payouts = "../../main/payouts"`. `azimuth lint --all` in `payouts-cli` checks the markers of all three against `../payouts`, and never reads `../../main/payouts`.
+
+Example: in `payouts-cli` on the branch `instant-payouts`, lint prints "payouts: ../payouts, branch main, while a branch instant-payouts exists there". The marker of a new Check then names a Check that this model does not have, and the line explains why.
+
+Example: a change across both repositories is a folder that holds a worktree of each, on the change's branch. The worktree of `payouts-cli` holds `payouts = "../payouts"` in `.azimuth/checkouts.toml`, and the next change's folder of the same shape takes the same line.
+
+**The CI job of a code repository checks out the model repository beside its own checkout, before it installs Azimuth.** It takes the branch of the same name when the model repository has one, and the model repository's target otherwise. The job writes the model repository's line into `.azimuth/checkouts.toml`, then runs the install line and `azimuth run --lane commit`, as the job of the model repository does. Where the CI cannot read the model repository by default, it gets a read-only credential of the host, kept as a secret of the code repository. Azimuth reads no credential. Azimuth ships no action or job for this.
+
+The steps for GitHub Actions, in the job of `payouts-cli`. Both checkouts stand inside the workspace: the code repository in `payouts-cli` and the model in `payouts`, so `../payouts` is true from the code repository's root. The secret `MODEL_READ_TOKEN` is a read-only token of the host, kept as a secret of the code repository. It is needed only when the job's own token cannot read the model repository. On a push there is no `GITHUB_HEAD_REF`, and the job takes the target without a lookup.
+
+```yaml
+steps:
+  - uses: actions/checkout@<commit id>
+    with:
+      path: payouts-cli
+  - name: Choose the branch of the model
+    id: model
+    env:
+      MODEL_READ_TOKEN: ${{ secrets.MODEL_READ_TOKEN }}
+    run: |
+      ref=main
+      if [ -n "$GITHUB_HEAD_REF" ] && git ls-remote --exit-code --heads \
+        "https://x-access-token:${MODEL_READ_TOKEN}@github.com/payouts-org/payouts" \
+        "$GITHUB_HEAD_REF" >/dev/null 2>&1; then
+        ref="$GITHUB_HEAD_REF"
+      fi
+      echo "ref=$ref" >> "$GITHUB_OUTPUT"
+  - uses: actions/checkout@<commit id>
+    with:
+      repository: payouts-org/payouts
+      ref: ${{ steps.model.outputs.ref }}
+      path: payouts
+      token: ${{ secrets.MODEL_READ_TOKEN }}
+  - run: |
+      mkdir -p .azimuth
+      echo 'payouts = "../payouts"' > .azimuth/checkouts.toml
+    working-directory: payouts-cli
+  - run: curl -fsSL https://azimuth.sh/install | sh
+    working-directory: payouts-cli
+  - run: azimuth run --lane commit
+    working-directory: payouts-cli
+```
+
+Example: a pull request of `payouts-cli` from the branch `instant-payouts` checks out `payouts` on `instant-payouts`. After `payouts` merges that branch and deletes it, a new run of the job checks out `main` of `payouts`.
+
+Example: for the change `cli-login`, both drim-dev and `drim` have a branch `cli-login`. Lint in `drim` reads the model from the local drim-dev checkout and prints "drim-dev: ../drim-dev, branch cli-login". If that checkout is on `main`, the line says "branch main, while a branch cli-login exists there", and a marker for an unknown Check is explained.
 
 **A change that spans repositories has one verdict.**
 
@@ -2625,7 +2795,7 @@ Init knows nothing else about a stack.
 
 **`azimuth init` lists suites only for a stack whose adapter is installed.** For another stack it prints the install line and says that this stack's suites are not in the project file. They are added by hand, which is an edit of the project file and so class D. Init never guesses a suite from the names of files.
 
-**`azimuth init` takes the target from the remote's default branch and the repository's name from the remote's address.** The name is the last part of the address, without `.git`. With no remote it takes the current branch, and on a detached head it ends with status 2. With no remote the name is the one of the root folder. Both are a first proposal in a file that a person reads before the first commit.
+**`azimuth init` takes the target from the remote's default branch and the repository's name from the remote's address.** The name is the last part of the address, without `.git`. With no remote it takes the current branch, and on a detached head it ends with status 2. With no remote the name is the one of the root folder. The name goes into `repository.toml` and, in the model repository, into the project file. Both are a first proposal in files that a person reads before the first commit.
 
 The folder is the wrong source where a remote exists. A git worktree and a clone into a folder of another name are the same repository, and the name on the host is the one thing all of them agree on. On the server rung the name tells the repositories of a project apart, so a wrong first proposal that is committed is a wrong identity.
 
@@ -3584,6 +3754,7 @@ Example: the planned model of the lab engine has `labs/platform/catalog`, `labs/
 | A key that begins another at a segment boundary, or a key listed for no component | `execution-context.toml` alone |
 | An undeclared component in a key's `components` or a suite's `starts` | The declarations with `project.toml` |
 | A Check whose condition has a key that no started component is listed for | The condition, key declaration and suite's `starts` |
+| A file of this repository under no mount of an area that names it, or a mount of an area of this repository that matches no file in it | The files of this repository with the areas in `project.toml` |
 
 **An unreadable condition is a reading error; a readable condition that disagrees with declarations is lint.** `Context:` without exactly one `key=value` assignment, an invalid key spelling, an unfinished JSON string or malformed number is a reading error. An unknown key, a well-formed value of the wrong declared type, a one-of value not listed, and contradicting assignments are findings. Both running commands leave affected Checks owed with "context not applied" until their condition can be applied. Checks without the faulty condition can still run.
 
@@ -3633,7 +3804,9 @@ The cost. One reading error anywhere blinds every command for the whole project,
 | --- | --- |
 | `specification.md` | a review declaration with a value other than `reviewed`. A Scenario heading with no Requirement heading above it. A Scenario id used twice in one Requirement. A Requirement id used twice in the project |
 | `verification.md` | a Check that stands under no Scenario heading. A second `Reuse:` line on one Check. A Check id used twice in the project |
-| The project file | a missing required key. A suite that names an area no entry declares. A marker form that does not hold `<id>` exactly once. Two entries of one table with the same name. A suite path outside the repository |
+| The project file | a missing required key. A suite that names an area no entry declares. An area that names no declared repository. A repository declared twice. The single table `[repository]`. A marker form that does not hold `<id>` exactly once. Two entries of one table with the same name. A suite path outside the repository. `mounts` in the project file |
+| `azimuth/repository.toml` and the project file together | a project file in a repository that is not the model repository. A model repository with no project file. A `model_repository` that names no declared repository. `repository.toml` with a missing key, a key besides the two or a table besides `[[area]]`, or text that is not TOML. An `[[area]]` with an empty `mounts`. An area in a repository's `repository.toml` that the project file does not declare for that repository. An area that the project file declares for a repository, with no entry in its `repository.toml`. Two mounts of one repository that are the same or one inside the other. A suite whose `path` lies outside the mounts of its area |
+| The model read from a checkout | a checkout whose `repository.toml` names another `model_repository`, or whose project file does not list this repository. An entry of `.azimuth/checkouts.toml` whose folder's `repository.toml` names another repository, or another model repository. The message names both. The status is 2 |
 | The project file's components and `starts` | a missing component `name`, `areas` or `report`; an undeclared area; a report path that does not start with `/`; a field of the wrong TOML type, including `starts` other than a list of names |
 | `execution-context.toml` | malformed TOML, an unknown field, an invalid dotted key, a missing `type` or `components`, an unknown type, `values` missing for `one of` or present for another type, an empty one-of list or repeated value after NFC normalization, or a field of the wrong TOML type. Intermediate tables hold only nested key tables |
 
@@ -4018,7 +4191,7 @@ Example: a grant covers `Features/CliAuth/` in drim-dev with ceiling A. A fix to
 
 Every file inside a suite's folder is part of the judge, with or without a marker. The reference graph only adds to this: it finds apparatus that lives outside the suite's folder and raises those files to class C. It never lowers a file.
 
-The project file is class D. It says which suites exist and which command judges them.
+The project file is class D. It says which suites exist and which command judges them. The areas in each `repository.toml` are class D too, because they say which files an area holds.
 
 The suite's folder is a hand-written list. It is allowed here because it can only raise a class. A hand-written list is forbidden only where it narrows.
 
