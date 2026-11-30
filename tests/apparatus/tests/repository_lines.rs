@@ -90,6 +90,27 @@ fn the_line_says_uncommitted_changes() {
 
 // behavior-several-repositories: The line says "uncommitted changes" when the repository has them
 #[test]
+fn a_new_file_that_no_commit_holds_makes_the_line_say_uncommitted_changes() {
+    let workspace = Workspace::new();
+    workspace.cli.write("cli/new.txt", "a file that no commit holds\n");
+    let line = code_line(&workspace);
+    assert!(line.contains("uncommitted changes"), "{line}");
+}
+
+// behavior-several-repositories: The line says "uncommitted changes" when the repository has them
+#[test]
+fn a_new_file_that_git_ignores_does_not_make_the_line_say_uncommitted_changes() {
+    let workspace = Workspace::new();
+    workspace.cli.write(".gitignore", "*.cache\n");
+    workspace.cli.commit_all("ignore caches");
+    workspace.cli.write("cli/build.cache", "a file that git ignores\n");
+    assert_eq!(workspace.cli.git(&["status", "--porcelain"]), "");
+    let line = code_line(&workspace);
+    assert!(!line.contains("uncommitted changes"), "{line}");
+}
+
+// behavior-several-repositories: The line says "uncommitted changes" when the repository has them
+#[test]
 fn the_line_of_the_model_checkout_says_uncommitted_changes() {
     let workspace = Workspace::new();
     workspace.model.append("api/payouts.txt", "an edit that is not committed\n");
