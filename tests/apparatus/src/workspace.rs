@@ -324,3 +324,49 @@ pub fn holds_true(value: &serde_json::Value) -> bool {
         _ => false,
     }
 }
+
+impl Workspace {
+    /// Lets the model repository name the code repository's checkout, so that `--all` and status
+    /// in `payouts` see it.
+    pub fn model_names_cli(&self) {
+        self.model.write(CHECKOUTS_FILE, &format!("{CODE_REPOSITORY} = \"../{CODE_REPOSITORY}\"\n"));
+    }
+
+    /// `payouts-cli` mounts only these folders, so a file elsewhere is in no area.
+    pub fn cli_mounts_only_its_folders(&self) {
+        self.mount_in_cli(&[("cli", &["cli", "suites", "azimuth"])]);
+    }
+
+    /// `payouts` mounts only these folders, so a file elsewhere is in no area.
+    pub fn model_mounts_only_its_folders(&self) {
+        self.mount_in_model(&[("api", &["api", "suites", "azimuth"])]);
+    }
+}
+
+/// Findings of a lint document whose `file` is the path, with or without a closing slash.
+pub fn findings_of_path<'a>(findings: &'a [serde_json::Value], path: &str) -> Vec<&'a serde_json::Value> {
+    findings
+        .iter()
+        .filter(|finding| finding["file"].as_str().is_some_and(|file| file.trim_end_matches('/') == path.trim_end_matches('/')))
+        .collect()
+}
+
+impl Workspace {
+    /// The project of three repositories as `payouts-cli` sees it: it names the model and the
+    /// deployment, and the deployment names another checkout of the model, in the folder `main`,
+    /// as a model checkout that is older than the one beside it and pins another CLI version.
+    /// Returns the deployment and that other model checkout.
+    pub fn deploy_with_another_model(&self) -> (Repo, Repo) {
+        let deploy = self.add_deploy();
+        self.cli.append(CHECKOUTS_FILE, &format!("{DEPLOY_REPOSITORY} = \"../{DEPLOY_REPOSITORY}\"\n"));
+        let other_root = self.model.beside("main").join(MODEL_REPOSITORY);
+        std::fs::create_dir_all(other_root.parent().unwrap()).unwrap();
+        self.model.git(&["clone", "--quiet", self.model.root().to_str().unwrap(), other_root.to_str().unwrap()]);
+        let other = Repo { root: other_root, temp: Arc::clone(&self.model.temp), extra_env: self.model.extra_env.clone() };
+        other.git(&["reset", "--quiet", "--hard", "HEAD~1"]);
+        other.replace(PROJECT_FILE, &format!("cli = \"{}\"", cli_version()), &format!("cli = \"{}\"", crate::OTHER_CLI));
+        other.write(".azimuth/.gitignore", "*\n");
+        deploy.write(CHECKOUTS_FILE, &format!("{MODEL_REPOSITORY} = \"../main/{MODEL_REPOSITORY}\"\n"));
+        (deploy, other)
+    }
+}
