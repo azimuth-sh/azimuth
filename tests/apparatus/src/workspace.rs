@@ -14,7 +14,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use crate::{cli_version, Repo};
+use crate::{cli_version, Repo, PROJECT_FILE, REPOSITORY_FILE};
 
 pub const MODEL_REPOSITORY: &str = "payouts";
 pub const CODE_REPOSITORY: &str = "payouts-cli";
@@ -96,6 +96,24 @@ impl Workspace {
         );
         self.model.commit_all("the deployment joins the project");
         deploy
+    }
+
+    /// Declares one more area of `payouts-cli` in the project file of the model.
+    pub fn declare_cli_area(&self, area: &str) {
+        self.model.append(
+            PROJECT_FILE,
+            &format!("\n[[area]]\nname = \"{area}\"\nrepository = \"{CODE_REPOSITORY}\"\n"),
+        );
+    }
+
+    /// Writes the `repository.toml` of `payouts-cli` with these areas and mounts.
+    pub fn mount_in_cli(&self, areas: &[(&str, &[&str])]) {
+        self.cli.write(REPOSITORY_FILE, &repository_file(MODEL_REPOSITORY, CODE_REPOSITORY, areas));
+    }
+
+    /// Writes the `repository.toml` of `payouts` with these areas and mounts.
+    pub fn mount_in_model(&self, areas: &[(&str, &[&str])]) {
+        self.model.write(REPOSITORY_FILE, &repository_file(MODEL_REPOSITORY, MODEL_REPOSITORY, areas));
     }
 
     /// The folder of a checkout in the workspace, as a person would write it in a path.
@@ -217,4 +235,44 @@ pub fn verification(pairs: &[(&str, &str)]) -> String {
 /// A text test of the apparatus that passes and carries the marker of one Check.
 pub fn text_test(check: &str) -> String {
     format!("# Check: {check}\noutcome: passed\n")
+}
+
+impl Repo {
+    /// Runs `azimuth status --json`, which must stop on a reading error with status 2, and returns
+    /// the entries of `error-1`, each with `kind`, `file` and `message`.
+    pub fn reading_errors(&self) -> Vec<serde_json::Value> {
+        let output = self.azimuth(&["status", "--json"]);
+        output.expect_status(2);
+        let document = output.json();
+        assert_eq!(document["format"], "error-1", "{document:#}");
+        let errors = document["errors"].as_array().cloned().unwrap_or_default();
+        assert!(!errors.is_empty(), "error-1 lists no error: {document:#}");
+        for error in &errors {
+            crate::entry_has_kind_file_line_message(error);
+        }
+        errors
+    }
+
+    /// The messages of the reading errors, one per line.
+    pub fn reading_error_messages(&self) -> String {
+        self.reading_errors()
+            .iter()
+            .map(|error| error["message"].as_str().unwrap_or_default().to_string())
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    /// Asserts that the reading errors name `file` and that one message holds every word.
+    pub fn expect_reading_error_naming(&self, file: &str, words: &[&str]) {
+        let errors = self.reading_errors();
+        let named: Vec<_> = errors.iter().filter(|error| error["file"] == file).collect();
+        assert!(!named.is_empty(), "no error names {file}: {errors:#?}");
+        assert!(
+            named.iter().any(|error| {
+                let message = error["message"].as_str().unwrap_or_default();
+                words.iter().all(|word| message.contains(word))
+            }),
+            "no error of {file} holds {words:?}: {errors:#?}"
+        );
+    }
 }
