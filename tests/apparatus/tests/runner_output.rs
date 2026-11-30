@@ -27,6 +27,16 @@ fn gated(two: bool) -> Repo {
     }
     repo
 }
+/// The line for each repository read: its name, its folder, and its branch or its commit.
+fn is_repository_line(line: &str) -> bool {
+    line.split_once(": ")
+        .is_some_and(|(_, facts)| facts.contains(", branch ") || facts.contains(", commit "))
+}
+
+fn without_repository_lines(text: &str) -> String {
+    text.lines().filter(|line| !is_repository_line(line)).map(|line| format!("{line}\n")).collect()
+}
+
 fn payload(suite: &str, phase: &str) -> String {
     format!("AZIMUTH-OUTPUT-{suite}-{phase}-731")
 }
@@ -305,16 +315,14 @@ fn progress_has_a_start_line_before_exit_and_an_end_line_after_it() {
         if json {
             output.json();
             assert_eq!(
-                output
-                    .stderr
+                without_repository_lines(&output.stderr)
                     .lines()
                     .filter(|line| !line.trim().is_empty())
                     .count(),
                 4
             );
         } else {
-            let progress: Vec<_> = output
-                .text()
+            let progress: Vec<_> = without_repository_lines(&output.text())
                 .lines()
                 .filter(|line| !line.trim().is_empty())
                 .filter(|line| !ALL_CHECKS.iter().any(|id| line.contains(id)))
@@ -474,7 +482,10 @@ fn end_progress_is_a_separate_line_after_runner_output_without_a_newline() {
         .stderr
         .lines()
         .filter(|line| {
-            !line.is_empty() && *line != tail && !line.starts_with("text-suite-adapter:")
+            !line.is_empty()
+                && *line != tail
+                && !line.starts_with("text-suite-adapter:")
+                && !is_repository_line(line)
         })
         .collect();
     assert_eq!(
@@ -753,7 +764,7 @@ fn unterminated_trouble_output_does_not_join_the_next_launch_line() {
         assert_eq!(output.stderr.matches(tail).count(), 2);
         let desk = format!("text-suite-adapter: loan-limit.refuses-sixth-loan failed\ntext-suite-adapter: loan-limit.lends-after-a-return passed\n{tail}");
         let returns = format!("text-suite-adapter: free-return.returned-on-due-date passed\ntext-suite-adapter: free-return.returned-early passed\ntext-suite-adapter: late-fine failed\n{tail}");
-        let mut progress = output.stderr.clone();
+        let mut progress = without_repository_lines(&output.stderr);
         for block in [desk, returns] {
             assert_eq!(output.stderr.matches(&block).count(), 1);
             progress = progress.replace(&block, "");
