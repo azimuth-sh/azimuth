@@ -24,6 +24,8 @@ The maintainer's words, in the order they were said:
 - On each repository linting only its own files against its own areas (form A), in the words of the note `each-repository-lints-its-own-files-against-its-own-areas`: "Yes"
 - On the draft `a-code-repository-takes-the-pin-from-its-model-checkout`: "Any person working on a project requires the model repo anyway, right? So it makes sense to use its version"
 - After the agent said yes, except a person who only builds or tests that repository without Azimuth, on form A in the words of the note `a-code-repository-takes-the-pin-from-its-model-checkout`: "Yes"
+- On the draft `a-code-repository-checks-out-the-model-in-its-own-ci`: "Would A work for a real-life microservices project where a team works with a bunch of microservices with no access to other?"
+- After the agent said that A needs access to the model and never to other services, that a project is as wide as the set of people who can read its model, and that a project per team joins the others by contracts, on form A in the words of the note `a-code-repository-checks-out-the-model-in-its-own-ci`: "Yes"
 
 This repository is built without Azimuth (`AGENTS.md`), so the exploration keeps its records in
 `docs/explorations/several-repositories/` and not in `azimuth/initiatives/`. What it decides becomes
