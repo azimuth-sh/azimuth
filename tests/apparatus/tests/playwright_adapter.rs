@@ -373,6 +373,7 @@ fn spec(repo: &Repo, text: &str) {
 
 fn core_suites(repo: &Repo) {
     let mut project = parse_toml(&repo.read(PROJECT_FILE));
+    let sample_repository = repo.read(REPOSITORY_FILE);
     repo.remove(PROJECT_FILE);
     repo.remove(REPOSITORY_FILE);
     // The adapter for `cargo test` sits beside the CLI on every machine, so init would list
@@ -409,6 +410,7 @@ fn core_suites(repo: &Repo) {
     }
     project.insert("suite".into(), toml::Value::Array(suites));
     repo.write(PROJECT_FILE, &toml::to_string(&project).unwrap());
+    repo.write(REPOSITORY_FILE, &sample_repository);
     assert!(
         repo.lint_findings(0).is_empty(),
         "the generated form did not assign the sample's ordinary tags"
