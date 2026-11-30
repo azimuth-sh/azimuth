@@ -39,6 +39,11 @@ The maintainer's words, in the order they were said:
 - On the draft `each-repository-mounts-its-own-areas`, quoting its line on overlapping mounts and a suite's `path` outside the mounts of its area: "So would each suite require its own area?"
 - After the agent said that an area can hold any number of suites, and that the rule asks only that a suite's folder lies inside the mounts of the area it names: on the words of the note `each-repository-mounts-its-own-areas`: "Yes"
 - On the twenty-two edits of `docs/design.md` that the agent drafted from that note, with four repairs (the copy of mounts from a project file with the single table `[repository]`, a grammar fix, "the two mismatches of an area", and an empty `mounts` as a reading error): "Yes"
+- Reading the list of behaviors, quoting its row "The model repository's own worktree needs no .azimuth/checkouts.toml": "Why?"
+- After the agent's answer: "How would `azimuth run` work?"
+- After the agent said that each repository plans and runs only the Checks of its own areas, and proposed rows and one sentence on a Check's coarse inputs: "Could we to run all suites of all repos with one command?"
+- On this change taking B, `azimuth run --all`, which runs the Checks of this repository and of every repository that `.azimuth/checkouts.toml` names, each result in its own repository's store: "Yes"
+- On the words of the note `run-all-runs-every-repository-it-can-see`: "Yes. The simital question is if we could lint the whole project?"
 
 This repository is built without Azimuth (`AGENTS.md`), so the exploration keeps its records in
 `docs/explorations/several-repositories/` and not in `azimuth/initiatives/`. What it decides becomes
