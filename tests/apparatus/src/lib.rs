@@ -956,7 +956,7 @@ pub fn write_record(dir: &Path, value: &Value) -> PathBuf {
 }
 
 /// The lists of behaviors the tests are written from, under `docs/increments/`.
-pub const BEHAVIOR_LISTS: [&str; 18] = [
+pub const BEHAVIOR_LISTS: [&str; 19] = [
     "increments/1.md",
     "increments/2.md",
     "increments/2-follow-up.md",
@@ -975,6 +975,7 @@ pub const BEHAVIOR_LISTS: [&str; 18] = [
     "increments/contexts-launches-through-playwright.md",
     "increments/cargo-test-adapter.md",
     "increments/several-repositories.md",
+    "increments/check-names-its-suite.md",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1372,13 +1373,15 @@ impl Repo {
         }
     }
 
-    /// Moves two text tests into a second suite, so a test can break one suite and watch the other.
+    /// Moves two text tests into a second suite, and the Checks they mark with them, so a test can break one suite and watch the other.
     pub fn split_returns_suite(&self, needs: &str) {
         self.add_text_suite("returns-checks", needs);
         for name in ["late-fine.test", "free-return.test"] {
             fs::create_dir_all(self.path("suites/returns-checks")).unwrap();
             fs::rename(self.path(&format!("suites/desk-checks/{name}")), self.path(&format!("suites/returns-checks/{name}"))).unwrap();
         }
+        let declarations = self.read(RETURNS_VERIFICATION).replace("Suite: desk-checks", "Suite: returns-checks");
+        self.write(RETURNS_VERIFICATION, &declarations);
     }
 }
 

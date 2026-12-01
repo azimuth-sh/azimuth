@@ -358,7 +358,7 @@ fn one_check_id_in_two_modules_is_a_reading_error() {
     repo.replace(
         RETURNS_VERIFICATION,
         "- Check: on-time-return-is-free\n",
-        "- Check: sixth-loan-is-refused\n  The same id as a Check of the lending module.\n\n- Check: on-time-return-is-free\n",
+        "- Check: sixth-loan-is-refused\n  Suite: desk-checks\n  The same id as a Check of the lending module.\n\n- Check: on-time-return-is-free\n",
     );
     repo.expect_reading_error(None, None);
 }
@@ -370,7 +370,7 @@ fn one_check_id_twice_in_one_file_is_a_reading_error() {
     repo.replace(
         LENDING_VERIFICATION,
         "- Check: returned-book-frees-a-slot\n",
-        "- Check: sixth-loan-is-refused\n  A second declaration of the same id.\n\n- Check: returned-book-frees-a-slot\n",
+        "- Check: sixth-loan-is-refused\n  Suite: desk-checks\n  A second declaration of the same id.\n\n- Check: returned-book-frees-a-slot\n",
     );
     repo.expect_reading_error(Some(LENDING_VERIFICATION), None);
 }

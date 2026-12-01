@@ -162,7 +162,7 @@ fn add_check(repo: &Repo, id: &str) {
     repo.replace(
         LENDING_VERIFICATION,
         "  After one return the desk lends again to a borrower who held five loans.\n",
-        &format!("  After one return the desk lends again to a borrower who held five loans.\n\n- Check: {id}\n  A claim of the new Check {id}.\n"),
+        &format!("  After one return the desk lends again to a borrower who held five loans.\n\n- Check: {id}\n  Suite: desk-checks\n  A claim of the new Check {id}.\n"),
     );
     repo.write(
         &format!("suites/desk-checks/{id}.test"),
@@ -173,7 +173,7 @@ fn add_check(repo: &Repo, id: &str) {
 fn remove_returned_book_check(repo: &Repo) {
     repo.replace(
         LENDING_VERIFICATION,
-        "- Check: returned-book-frees-a-slot\n  After one return the desk lends again to a borrower who held five loans.\n",
+        "- Check: returned-book-frees-a-slot\n  Suite: desk-checks\n  After one return the desk lends again to a borrower who held five loans.\n",
         "",
     );
     repo.replace(
@@ -371,7 +371,7 @@ fn change_diff_uses_the_last_fetched_target_and_never_fetches() {
     write(
         LENDING_VERIFICATION,
         &format!(
-            "{verification}\n- Check: local-main-only\n  A Check committed to local main only.\n"
+            "{verification}\n- Check: local-main-only\n  Suite: desk-checks\n  A Check committed to local main only.\n"
         ),
     );
     write(
@@ -1041,7 +1041,7 @@ fn a_removed_requirement_or_check_is_not_listed_as_lowered() {
     on_branch(&check);
     check.replace(
         RETURNS_VERIFICATION,
-        "- Check: on-time-return-is-free\n  A return on the due date or earlier records no fine.\n  Reuse: never, the desk reads today's date\n",
+        "- Check: on-time-return-is-free\n  Suite: desk-checks\n  A return on the due date or earlier records no fine.\n  Reuse: never, the desk reads today's date\n",
         "",
     );
     check.remove(FREE_RETURN_TESTS);
@@ -1123,7 +1123,7 @@ fn change_document_values_have_their_fixed_forms() {
     );
     repo.append(
         RETURNS_VERIFICATION,
-        "\n#### Scenario: lost-book-is-charged\n- Check: lost-book-is-charged\n  A lost book is charged at its price.\n",
+        "\n#### Scenario: lost-book-is-charged\n- Check: lost-book-is-charged\n  Suite: desk-checks\n  A lost book is charged at its price.\n",
     );
     repo.write(
         "suites/desk-checks/lost-book.test",
@@ -1247,7 +1247,7 @@ fn plain_diff_gives_every_model_id_its_own_line_under_its_kind() {
         format!("\n### Requirement: {id}\nThe shelf keeps its order.\n\n#### Scenario: {id}-scenario\nThe shelf is read in order.\n")
     };
     let verification = |id: &str| {
-        format!("\n### Requirement: {id}\n#### Scenario: {id}-scenario\n- Check: {id}-check\n  The shelf is read in order.\n")
+        format!("\n### Requirement: {id}\n#### Scenario: {id}-scenario\n- Check: {id}-check\n  Suite: desk-checks\n  The shelf is read in order.\n")
     };
     for id in ["catalog-order-holds", "shelf-order-holds"] {
         repo.append(LENDING_SPEC, &declaration(id));

@@ -919,10 +919,10 @@ fn intent_names_exactly_the_two_findings_that_may_remain_at_the_stop() {
 #[test]
 fn lint_still_reports_both_intent_findings_and_accepts_no_step_option() {
     let repo = Repo::sample();
-    repo.replace(LENDING_VERIFICATION, "- Check: returned-book-frees-a-slot\n  After one return the desk lends again to a borrower who held five loans.\n", "");
+    repo.replace(LENDING_VERIFICATION, "- Check: returned-book-frees-a-slot\n  Suite: desk-checks\n  After one return the desk lends again to a borrower who held five loans.\n", "");
     repo.append(
         LENDING_VERIFICATION,
-        "\n- Check: renewal-keeps-the-count\n  A renewal keeps the count.\n",
+        "\n- Check: renewal-keeps-the-count\n  Suite: desk-checks\n  A renewal keeps the count.\n",
     );
     let findings = repo.lint_findings(1);
     assert_eq!(findings.len(), 2, "{findings:#?}");
