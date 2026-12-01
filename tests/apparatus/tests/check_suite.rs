@@ -110,8 +110,10 @@ fn line_of_check_in_text(text: &str, id: &str) -> String {
 /// Writes a declaration line after the given text and returns the one `error-1` entry that names
 /// the line.
 fn misplaced(repo: &Repo, file: &str, after: &str, line: &str) -> Value {
+    let text = repo.read(file);
+    let end = text.find(after).unwrap_or_else(|| panic!("{file} does not contain {after:?}")) + after.len();
+    let number = text[..end].matches('\n').count() as u64 + 1;
     repo.replace(file, after, &format!("{after}{line}\n"));
-    let number = repo.line_of(file, line);
     let document = repo.expect_reading_error(Some(file), Some(number));
     let entries: Vec<Value> = document["errors"]
         .as_array()

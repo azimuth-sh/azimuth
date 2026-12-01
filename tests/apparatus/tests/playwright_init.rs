@@ -307,6 +307,20 @@ fn lint_uses_the_playwright_tag_form_and_reports_its_absence() {
     }
     project.insert("suite".into(), toml::Value::Array(copied));
     sample.write(PROJECT_FILE, &toml::to_string(&project).unwrap());
+    for (file, path) in [
+        (LENDING_VERIFICATION, "playwright/lending"),
+        (RETURNS_VERIFICATION, "playwright/returns"),
+    ] {
+        let suite = generated
+            .iter()
+            .find(|s| s["path"].as_str().unwrap().trim_end_matches('/') == path)
+            .unwrap();
+        let declarations = sample.read(file).replace(
+            "Suite: desk-checks",
+            &format!("Suite: {}", suite["name"].as_str().unwrap()),
+        );
+        sample.write(file, &declarations);
+    }
     assert!(sample.lint_findings(0).is_empty());
     for id in ALL_CHECKS {
         let path = if [SIXTH_LOAN, RETURNED_BOOK].contains(&id) {
