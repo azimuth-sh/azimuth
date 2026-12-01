@@ -79,7 +79,7 @@ Status of this list: not yet read by a person.
 | --- | --- |
 | A Check that moves to another suite is named with both suites | `azimuth change diff` names it with both suites |
 | A Check that moves to another suite is not an entry of `rigor_lowered` in `change-1` | In `change-1`, `rigor_lowered` is a list with one entry for each removed declaration. |
-| `change-1` lists a Check whose `Suite:` line changed as changed | A Check | its claim, its Requirement, its Scenario, its `Suite:` line or its `Reuse:` line changed |
+| `change-1` lists a Check whose `Suite:` line changed as changed | its claim, its Requirement, its Scenario, its `Suite:` line or its `Reuse:` line changed |
 | `change-1` holds `suites_moved` | Then `markers_removed`, `not_compared`, `rigor_lowered` and `suites_moved` |
 | Each entry of `suites_moved` holds `check`, `from` and `to` | `suites_moved` is a list whose entries hold `check`, `from` and `to`. |
 | A change with no move has an empty `suites_moved` | With nothing to show, the text is one line and the document says class `A` with empty lists |
