@@ -2,9 +2,9 @@
 
 A row is of one of two kinds. A row of behavior is one observable fact, and a test shows it. A row of prose says what a text tells its reader; its section begins with the words "Rows of prose", and no test reads the words of the text for it. The second cell is copied exactly from `docs/design.md`. A plain test fails when a quoted sentence is no longer in that file. A behavior with no sentence to quote is not built, so each such point is a question at the end and has no row.
 
-This list is built after the list of the first increment (`1.md`), whose declaration of a Check and whose lint finding for a Check marked in two suites this increment changes, and after the list of projects of several repositories, whose "not read here" it relies on. The two rows of `1.md` already quote the new sentences. The finding for a Check marked in two suites is replaced by a wider one. A marker in any suite other than the one `Suite:` names is a finding, and a Check marked in two suites has at least one such marker, so the earlier finding is the same finding in a case. A test of this rung shows each row on the sample repository, with the invented payouts product in the examples: a Check `instant-payout-over-the-limit-is-refused` with `Suite: api-tests`, and a second suite `api-image`.
+This list is built after the list of the first increment (`1.md`), whose declaration of a Check and whose lint finding for a Check marked in two suites this increment changes, and after the list of projects of several repositories, whose "not read here" it relies on. Five rows of `1.md` already quote the new sentences. The finding for a Check marked in two suites is replaced by a wider one. A marker in any suite other than the one `Suite:` names is a finding, and a Check marked in two suites has at least one such marker, so the earlier finding is the same finding in a case. A test of this rung shows each row on the sample repository, with the invented payouts product in the examples: a Check `instant-payout-over-the-limit-is-refused` with `Suite: api-tests`, and a second suite `api-image`.
 
-Status of this list: not yet read by a person.
+Status of this list: read and accepted by a person on 2026-12-01.
 
 ## `Suite:` in `verification.md`
 
@@ -82,7 +82,7 @@ Status of this list: not yet read by a person.
 | `change-1` lists a Check whose `Suite:` line changed as changed | its claim, its Requirement, its Scenario, its `Suite:` line or its `Reuse:` line changed |
 | `change-1` holds `suites_moved` | Then `markers_removed`, `not_compared`, `rigor_lowered` and `suites_moved` |
 | Each entry of `suites_moved` holds `check`, `from` and `to` | `suites_moved` is a list whose entries hold `check`, `from` and `to`. |
-| A change with no move has an empty `suites_moved` | With nothing to show, the text is one line and the document says class `A` with empty lists |
+| With nothing to show, `suites_moved` is an empty list | With nothing to show, the text is one line and the document says class `A` with empty lists |
 
 ## Rows of prose: the skill `azimuth-change`
 
@@ -96,4 +96,4 @@ Rows of prose: a person reads the text, and one test compares the whole text wit
 
 ## Questions
 
-None remain. The maintainer answered those the design had no words for: a suite move is class C, because `verification.md` is class C, so no class follows from the move alone; `about` is not added to `check-1`; a Check whose suite is in a repository not read here reads fine and is placed by its `Suite:`; a marker of another repository is seen only by `lint --all`.
+None remain. These follow from the design as it stands: a suite move is class C, because `verification.md` is class C, so no class follows from the move alone; `about` is not added to `check-1`; a Check whose suite is in a repository not read here reads fine and is placed by its `Suite:`; a marker of another repository is seen only by `lint --all`.
