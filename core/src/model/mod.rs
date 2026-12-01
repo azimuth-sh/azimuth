@@ -15,7 +15,7 @@ pub const MODEL_FOLDER: &str = "azimuth/model";
 pub const KEY_FILE: &str = "azimuth/execution-context.toml";
 
 /// The words that make a line a declaration when they start it, followed by a colon.
-pub const DECLARATION_WORDS: [&str; 4] = ["Context", "Realization", "Verification", "Reuse"];
+pub const DECLARATION_WORDS: [&str; 5] = ["Context", "Realization", "Verification", "Reuse", "Suite"];
 
 #[derive(Debug, Default)]
 pub struct Model {
@@ -75,7 +75,16 @@ pub struct Check {
     pub scenario: String,
     pub claim: String,
     pub reuse: Option<Reuse>,
+    /// `None` only until the project file is compared with the model, which makes it a reading error.
+    pub suite: Option<DeclaredSuite>,
     pub file: String,
+    pub line: u64,
+}
+
+/// The suite a Check's `Suite:` line names, and the line it stands on.
+#[derive(Debug, Clone)]
+pub struct DeclaredSuite {
+    pub name: String,
     pub line: u64,
 }
 

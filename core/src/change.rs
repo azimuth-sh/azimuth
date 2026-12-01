@@ -38,6 +38,15 @@ pub struct Change {
     pub markers_removed: usize,
     pub not_compared: Vec<String>,
     pub rigor_lowered: Vec<Lowered>,
+    pub suites_moved: Vec<SuiteMoved>,
+}
+
+/// A Check that kept its id and named another suite. The core cannot rank suites, so it is not
+/// rigor lowered; the Verification Review or a person judges it.
+pub struct SuiteMoved {
+    pub check: String,
+    pub from: String,
+    pub to: String,
 }
 
 /// One rigor declaration that the change removed from a Requirement or a Check it kept.
@@ -58,6 +67,7 @@ pub fn compare(before: &Side, after: &Side) -> Change {
     let checks = check_lists(before.model, after.model);
     let markers_removed = markers_removed(before, after);
     let rigor_lowered = rigor_lowered(before.model, after.model);
+    let suites_moved = suites_moved(before.model, after.model);
 
     let mut class = differing.iter().map(|path| file_class(path, &marked_files, before, after)).max().unwrap_or('A');
     // Removing proof and loosening rigor are changes of intent, whatever file they sit in.
@@ -71,7 +81,7 @@ pub fn compare(before: &Side, after: &Side) -> Change {
         .filter(|path| path.as_str() == KEY_FILE || path.as_str() == REPOSITORY_FILE || (path.as_str() == PROJECT_FILE && topology_changed(before.project, after.project)))
         .cloned()
         .collect();
-    Change { class, class_reasons, requirements, scenarios, checks, markers_removed, not_compared, rigor_lowered }
+    Change { class, class_reasons, requirements, scenarios, checks, markers_removed, not_compared, rigor_lowered, suites_moved }
 }
 
 /// Whether the components or the `starts` of the suites differ. A project that cannot be read
@@ -112,6 +122,19 @@ fn rigor_lowered(before: &Model, after: &Model) -> Vec<Lowered> {
         }
     }
     lowered
+}
+
+fn suites_moved(before: &Model, after: &Model) -> Vec<SuiteMoved> {
+    let mut moved = Vec::new();
+    for check in &after.checks {
+        let (Some(new), Some(old)) = (&check.suite, before.check(&check.id).and_then(|old| old.suite.as_ref())) else {
+            continue;
+        };
+        if old.name != new.name {
+            moved.push(SuiteMoved { check: check.id.clone(), from: old.name.clone(), to: new.name.clone() });
+        }
+    }
+    moved
 }
 
 /// The class of one changed file comes from where it is, and a doubt counts as the judge.
@@ -198,6 +221,7 @@ fn check_lists(before: &Model, after: &Model) -> Lists {
                 let same = old.claim == check.claim
                     && old.requirement == check.requirement
                     && old.scenario == check.scenario
+                    && old.suite.as_ref().map(|suite| &suite.name) == check.suite.as_ref().map(|suite| &suite.name)
                     && old.reuse.as_ref().map(|reuse| (reuse.value, &reuse.reason)) == check.reuse.as_ref().map(|reuse| (reuse.value, &reuse.reason));
                 if !same {
                     lists.changed.push(check.id.clone());

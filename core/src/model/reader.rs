@@ -4,7 +4,7 @@
 
 use super::condition;
 use super::markdown::{self, StructureWord};
-use super::{Check, ContextLine, Model, Requirement, Reuse, ReuseValue, Scenario, Slip, VerificationHeading, MODEL_FOLDER};
+use super::{Check, ContextLine, DeclaredSuite, Model, Requirement, Reuse, ReuseValue, Scenario, Slip, VerificationHeading, MODEL_FOLDER};
 use crate::reading::ReadingError;
 use crate::source::Source;
 
@@ -167,6 +167,10 @@ impl Reader {
                     let verification = sibling(file, "verification.md");
                     self.misplaced(file, line, format!("`Reuse:` has a meaning only under a Check, so it does nothing in specification.md. Move the line under its Check in {verification}"));
                 }
+                Some(("Suite", _)) => {
+                    let verification = sibling(file, "verification.md");
+                    self.misplaced(file, line, format!("`Suite:` has a meaning only under a Check, so it does nothing in specification.md. Move the line under its Check in {verification}"));
+                }
                 Some(("Context", value)) => self.context(value, requirement, file, line),
                 Some(_) => self.note_slip(raw, file, line),
                 None => {}
@@ -256,6 +260,7 @@ impl Reader {
                         scenario: scenario.clone(),
                         claim: String::new(),
                         reuse: None,
+                        suite: None,
                         file: file.to_string(),
                         line,
                     },
@@ -294,6 +299,14 @@ impl Reader {
                     );
                     continue;
                 }
+                Some(("Suite", _)) if open.is_none() => {
+                    self.misplaced(
+                        file,
+                        line,
+                        "`Suite:` has a meaning only under a Check, and this line of verification.md stands under no Check. Move it below the `- Check:` line of the Check whose suite it names".to_string(),
+                    );
+                    continue;
+                }
                 _ => {}
             }
             let Some(check) = open.as_mut() else {
@@ -307,6 +320,15 @@ impl Reader {
                             self.errors.push(ReadingError::new("reuse", file, line, message));
                         }
                         check.check.reuse = Some(reuse);
+                    }
+                }
+                Some(("Suite", value)) => {
+                    let name = value.trim_matches([' ', '\t']);
+                    if check.check.suite.is_some() {
+                        let message = format!("the Check `{}` has a second `Suite:` line. A Check has exactly one; remove one", check.check.id);
+                        self.errors.push(ReadingError::new("suite", file, line, message));
+                    } else {
+                        check.check.suite = Some(DeclaredSuite { name: name.to_string(), line });
                     }
                 }
                 Some((word, _)) if markdown::is_declaration_word(word) => {}

@@ -50,6 +50,8 @@ pub struct Suite {
     pub adapter: String,
     pub marker: String,
     pub marker_key: Option<String>,
+    /// Prose on what holds for every test of the suite, printed above the claim of each of its Checks.
+    pub about: Option<String>,
     pub needs: Vec<String>,
     /// The names of the components the suite starts. Lint compares them with the declarations.
     pub starts: Vec<String>,
@@ -298,7 +300,7 @@ impl Reader {
 
     fn suite(&mut self, table: &Table, index: usize) -> Suite {
         let place = Place::Entry("suite", index);
-        self.refuse_unknown_keys(table, place, &["name", "area", "path", "adapter", "marker", "marker_key", "needs", "starts", "time_limit_minutes"]);
+        self.refuse_unknown_keys(table, place, &["name", "area", "path", "adapter", "marker", "marker_key", "about", "needs", "starts", "time_limit_minutes"]);
         let path = self.text(table, place, "path");
         let marker = self.text(table, place, "marker");
         if !marker.is_empty() && marker.matches("<id>").count() != 1 {
@@ -322,6 +324,14 @@ impl Reader {
                 None
             }
         };
+        let about = match table.get("about") {
+            None => None,
+            Some(Value::String(about)) => Some(about.clone()),
+            Some(_) => {
+                self.error(place, Some("about"), "`about` must be text, the prose on what holds for every test of the suite".to_string());
+                None
+            }
+        };
         let time_limit_minutes = match table.get("time_limit_minutes") {
             None => 30,
             Some(Value::Integer(minutes)) if *minutes >= 1 => *minutes as u64,
@@ -339,6 +349,7 @@ impl Reader {
             adapter: self.text(table, place, "adapter"),
             marker,
             marker_key,
+            about,
             needs: self.texts(table, place, "needs", false),
             starts: self.texts(table, place, "starts", false),
         }
