@@ -4,7 +4,7 @@ Azimuth lets people direct and review software work at the level of intent, and 
 
 ## Status
 
-Azimuth is being rewritten from its design. The CLI is built and released, and the current version is `0.2.0-alpha.12`.
+Azimuth is being rewritten from its design. The CLI is built and released.
 
 The CLI keeps the model of Requirements, Scenarios and Checks in the repository. It lints the model, runs the marked tests, and tells which Checks are owed, kept or failed. Everything works locally, with no server and no account.
 
