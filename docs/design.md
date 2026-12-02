@@ -165,8 +165,8 @@ The cost. Until an input provider is added, almost any edit makes every Check ow
 | Before 3: execution contexts | conditions in the model, declared keys and started components, both context libraries and their publication, launches on the sample, reports from hosts inside the test process, and launches through Playwright | the next real work needs Checks with a flag off and Checks with it on. The accepted list of increment 3 waits |
 | Before 3: the adapter for `cargo test` | the marker as a doc comment, the adapter `azimuth-cargo` with its build, its listing and one process per marked test, contexts and reads as for xUnit, and its place on the release and in the install script | the next real work is a command-line tool written in Rust whose Checks are marked Rust tests. A third runner tests the adapter contract before increment 3 changes it |
 | Before 3: projects of several repositories | the form of the project file for several repositories, `azimuth/repository.toml` in every repository, `.azimuth/checkouts.toml`, areas that split a repository and name their repository, lint of each repository against its own areas, the pin read from the model checkout, `azimuth init --model`, and the CI job of a code repository | a command-line tool written in Rust, kept in a repository of its own, joins a project that Azimuth already tracks as its second repository. It cannot join before the project file can list it |
-| 3 | the step library with controls and the outcome "inconclusive" | it changes the adapter's report, so it comes once and for both adapters |
-| 4 | work records, authorship, `azimuth work`, local reviews with their issues and remarks | a Verification Review judges whether controls are adequate, so it needs steps. The first change that edits working code gives a review something to find |
+| 3 | lint of the file roots in `realization.md`, of the paths and copies of a proposal's sources, and of finished initiatives, and the field of the adapter's report for marked code that enrolls no test | each one costs something before any review exists, and none changes what a test proves |
+| 4 | work records, authorship, `azimuth work`, local reviews with their issues and remarks | a Verification Review judges whether a test's controls are adequate by reading the test, until steps exist. The first change that edits working code gives a review something to find |
 | 5 | the first input provider, the build closure, together with isolation | a second module exists, so change tracking has something to tell apart. The increment changes one thing, the list of files, so a fault in it is easy to see. Closure cannot see a file read at run time, and isolation is the mechanical test that the list is complete |
 | 6 | the profile with its structure units and enforcers; the reference graph; ranking | it narrows the list inside one build. It is the largest, and it pays when the model is large |
 | 7 | Challenges | they are the most expensive part |
@@ -189,15 +189,21 @@ The cost. Increment 3 waits once more.
 
 **The server rung is built after increment 4.** A provider only changes which files are on a list, and the server stores fingerprints and never computes them, so it does not need increments 5 and 6. The adoption ladder stays as it is: Challenges remain part of the core rung, and only the build order of the rewrite changes.
 
-The cost. The server stands on a core that still changes three more times, and record kinds for Challenges are added to a running server. Until Challenges exist, a change can pass the gate with tests that prove nothing, unless the Verification Review or the person sees it. The first Requirements live through two increments with no control. Nothing narrows the fingerprint until increment 5, so on the server rung CI saves no time before it.
+The cost. The server stands on a core that still changes three more times, and record kinds for Challenges are added to a running server. Until Challenges exist, a change can pass the gate with tests that prove nothing, unless the Verification Review or the person sees it. Requirements of the core rung have no recorded control. Nothing narrows the fingerprint until increment 5, so on the server rung CI saves no time before it.
 
 Example: in drim-dev increment 1 serves the removal of the old lab code, 2 the lab's overview page, 3 lab access, and 4 the start of a session. Then the server is built and the first release goes through its gate.
+
+**Steps and controls come with the first running-system Check of the server rung, not in increment 3.** A Check of the core rung runs against a system that its own launch starts, and a test that claims an absence already asserts its positive case beside it, so a broken control fails the test instead of passing it. A probe against a running system can pass because the network or the environment is wrong, and only a control turns that into "inconclusive". The step library, the roles and the outcome are built then, for every adapter the project uses.
+
+The cost. Until then a failed control reads as a failed product, a reviewer finds the controls only by reading the test, and the core cannot count them.
+
+Example: a running-system Check of payouts claims that the operator port is closed from outside. Its control shows that the public port answers from the same place, so a network outage gives "inconclusive" and not a pass.
 
 The default process, as skills, grows with each increment.
 
 The scheduled lane and the referee wait for the server rung. They run kept Checks again in CI, and that only means something with reference results.
 
-Until increment 3 lands, a test has two outcomes only. Checks written before it get their steps and roles then. No review is recorded before increment 4, so no review becomes owed again for that.
+Until steps arrive with the server rung, a test has two outcomes only. A test written before them records no steps and counts as one measurement, so it keeps passing or failing as it did. A Check gets a control when its author or its review asks for one. No review is recorded before increment 4, so no review becomes owed again for that.
 
 **The second adapter is the one for Playwright.** The first Requirement that needs it has a Scenario about what a person sees in a browser. A unit runner cannot prove it where a page loads its data on the server, because such a runner does not render that kind of page. A browser run does not have to be end to end: the suite may start only the frontend, with a stand-in where the API would be. A project can then have two Playwright suites with different facilities.
 
@@ -834,6 +840,8 @@ Example: a Scenario says that a grant that cannot be is refused. One test sends 
 The cost. One fault early in a journey shows as several failed Checks. And the journey is run again whenever any of its Checks is owed.
 
 ### Steps and roles
+
+**Steps arrive with the first running-system Check of the server rung.** Until then this part describes what comes.
 
 **A test is made of steps, and each step has a role.**
 
