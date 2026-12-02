@@ -585,6 +585,7 @@ In `verification.md`:
 ### Requirement: private-api-admits-only-the-bff
 #### Scenario: other-service-credential-is-refused
 - Check: other-service-credential-is-refused
+  Suite: api-tests
   The API answers 403 to a valid credential of another service.
 ```
 
@@ -593,7 +594,7 @@ In `verification.md`:
 | A heading holds a structure word and an id | the id is the handle, and markers and the other two files name it |
 | The text under the heading is free prose, in any language | a person approves meaning, and lint cannot judge it |
 | No required Given, When, Then | fixed keywords make every Scenario look complete, including a vague one. Whoever wants that shape writes it as prose |
-| A line that starts with a declaration word and a colon is a declaration, wherever it stands under its heading | `Context:`, `Realization:`, `Verification:` and `Reuse:` all read the same way. Position cannot carry meaning in Markdown, because blank lines move when a file is formatted |
+| A line that starts with a declaration word and a colon is a declaration, wherever it stands under its heading | `Context:`, `Realization:`, `Verification:`, `Reuse:` and `Suite:` all read the same way. Position cannot carry meaning in Markdown, because blank lines move when a file is formatted |
 | `realization.md` and `verification.md` repeat the heading and add their part | each file keeps its one guard |
 | Lint reads the structure word, not the heading level | a module may nest its headings as it likes |
 
@@ -685,11 +686,23 @@ A Check states one claim about a Scenario, and it passes only when every enrolle
 
 ### Declaration
 
-**A Check's declaration states only the claim.** It carries no deployment line, no target kind and no list of configuration values.
+**A Check's declaration states the claim and the suite.** It carries no deployment line, no target kind and no list of configuration values.
+
+**`Suite:` names the suite that holds the Check's tests.** It is required, on its own line under the Check: `Suite: <name>`, where the name is a suite of the project file. A Check names its suite so that lint, status and a reader know where its evidence comes from without reading a test, also when its tests live in a checkout that is not read here.
 
 **One optional field: `Reuse:`.** It is described below.
 
-A Check is declared in `verification.md` of its module, under the Scenario it is about. The declaration is the id, the claim and `Reuse:` when present. See Modules.
+A Check is declared in `verification.md` of its module, under the Scenario it is about. The declaration is the id, the claim, `Suite:`, and `Reuse:` when present. See Modules.
+
+The cost. Every Check carries one more line, and a project that upgrades adds it to every Check it has. The claim says through which door its tests look and does not describe the suite. The suite's `about` says what its tests run against.
+
+Example:
+
+```markdown
+- Check: instant-payout-over-the-limit-is-refused
+  Suite: api-tests
+  Through the API, a payout above the account's limit answers 422 and moves no money.
+```
 
 ### Markers
 
@@ -869,7 +882,17 @@ Example: `Catalog_routes_are_absent_when_labs_are_off` measures that three route
 
 **A suite is declared.** It is one test project by default. It is split only along groupings the test runner itself knows.
 
-**A Check belongs to exactly one suite.** The same Check id marked in two suites is a lint finding.
+**A Check belongs to exactly one suite, the one its `Suite:` names.** A marker of the Check in any other suite is a lint finding, and the message names both suites. A Check with no marked test in its suite is owed, and status names that suite. A marker in another suite is not its test, so lint also reports the Check as having no marked test.
+
+**A suite may say in `about` what holds for every test in it.** It is prose about what no test can change: what the suite starts and from which build, and what never runs in it. What a test chooses for itself, such as a session, a stand-in's answer, or how it prepares and reads state, stays in the claim. `azimuth check show` prints `about` above the claim of each Check of the suite. `about` is part of the project file, so a change to it is class D, and a person sees when the description of a judge changes. A suite with no `about` prints nothing there.
+
+Example:
+
+```toml
+[[suite]]
+name = "api-tests"
+about = "The API from its build, on a real Postgres. The bank never runs; a stand-in answers in its place."
+```
 
 **Evidence from two suites means two Checks under one Scenario.** The Scenario is covered when both have valid results.
 
@@ -917,12 +940,15 @@ The cost. A reason is one line, however long.
 
 In `change-1`, `rigor_lowered` is a list with one entry for each removed declaration. An entry holds its `kind`, which is `reuse`, `verification` or `realization`, and the `check` or the `requirement` that lost it. A Requirement or a Check that the change removes whole is on its removed list and is not counted here.
 
+A Check that moves to another suite is not "rigor lowered", because the core cannot rank suites. `azimuth change diff` names it with both suites, and the Verification Review or the person judges it.
+
 Example: a Requirement in drim-dev declares `Verification: reviewed`. An agent rewrites one Scenario and deletes that line in the same change. `azimuth change diff` prints class D, one Scenario changed, and a line that says the Requirement lost its Verification Review.
 
 Example: drim-dev's API image is built from the moving tag `mcr.microsoft.com/dotnet/aspnet:10.0`. Either the launch resolves the tag to a digest and adds it to the fingerprint, or the Check says `Reuse: never` with its reason:
 
 ```markdown
 - Check: api-image-starts
+  Suite: api-image
   The built image answers on its health route.
   Reuse: never, the base image tag moves and the launch does not pin it
 ```
@@ -1782,7 +1808,7 @@ proof = "docker info"
 | `cli` | the one exact CLI version |
 | `repository` | in the first increment: the name of this repository and its target branch. From the change of several repositories: see below |
 | `area` | in the first increment: a name and the folders and single files it mounts. From the change of several repositories: see below |
-| `suite` | a name, its area, its folder, the command of its adapter, its marker form, and the facilities it needs. Optionally `marker_key` |
+| `suite` | a name, its area, its folder, the command of its adapter, its marker form, and the facilities it needs. Optionally `marker_key` and `about` |
 | `facility` | a name and its proof command |
 
 The adapter's command in the example is a placeholder.
@@ -2099,7 +2125,7 @@ Example: `azimuth status --json` for one Requirement whose Check is kept.
 | `status-1` | `azimuth status` | `requirements`, each with `id`, `module`, `state`, `verification`, `realization`, `approval` and `scenarios`. Each Scenario has `id` and `checks`. Each Check has `id`, `state`, `reason` and `detail`. Then `skipped_records` and `process` |
 | `requirement-1` | `azimuth requirement show` | `format`, and beside it the fields of one Requirement entry of `status-1` |
 | `check-1` | `azimuth check show` | `id`, `requirement`, `scenario`, `suite`, `claim`, `reuse`, `state`, `reason`, `detail`, `parts_changed`, `files_changed`, `failing_tests`, and `result` with `where`, `commit`, `edited_paths` and `at`. Also `markers` with `file` and `line`, and `tests` with `name`, `outcome` and `duration_ms` |
-| `change-1` | `azimuth change diff` | `target`, `base`, `class`, then `requirements`, `scenarios` and `checks`, each with `added`, `changed` and `removed`. Then `markers_removed`, `not_compared` and `rigor_lowered` |
+| `change-1` | `azimuth change diff` | `target`, `base`, `class`, then `requirements`, `scenarios` and `checks`, each with `added`, `changed` and `removed`. Then `markers_removed`, `not_compared`, `rigor_lowered` and `suites_moved` |
 | `lint-1` | `azimuth lint` | `findings`, each with `kind`, `file`, `line` and `message`. Under `--all` each finding also has `repository`, the name of its repository |
 | `run-1` | `azimuth run` and `azimuth check run` | `lane`, `outcome`, `suites` with `name`, `launch` and `duration_ms`, `checks` with `id`, `state`, `reason`, `detail`, `failing_tests` and `duration_ms`, and `findings` in the commit lane. Under `--all` each entry of `suites` and of `checks` also has `repository`, the name of the repository that plans it |
 | `error-1` | any command, on a reading error | `errors`, each with `kind`, `file`, `line` and `message` |
@@ -2139,7 +2165,7 @@ Names are lowercase with underscores. Ids and states are this document's own wor
 | `duration_ms` of a Check in `run-1` | the sum of the durations of its tests in this run. Absent when the Check did not run |
 | `duration_ms` of a suite in `run-1` | the wall time of the launch in this run, with the build. Absent when the adapter did not start. It is printed and not stored |
 | `result.commit`, `reuse` in `check-1` | the full commit id, of which text shows 7 characters. `reuse` is absent, or holds `value` and `reason` |
-| `change-1` | `class` is one letter. Lists hold ids, a Scenario as `requirement/scenario`. `markers_removed` is a number. `rigor_lowered` is a list whose entries hold `kind` and either `check` or `requirement`. With nothing to show, the text is one line and the document says class `A` with empty lists |
+| `change-1` | `class` is one letter. Lists hold ids, a Scenario as `requirement/scenario`. `markers_removed` is a number. `rigor_lowered` is a list whose entries hold `kind` and either `check` or `requirement`. `suites_moved` is a list whose entries hold `check`, `from` and `to`. With nothing to show, the text is one line and the document says class `A` with empty lists |
 | `error-1` | `file` is a path from the repository root, `line` counts from 1, and for the project file it is the line of the key |
 | `file` of a finding in `lint-1` | a path from the root of the repository that its `repository` names. Without `--all` it is a path from the root of this repository |
 
@@ -2194,7 +2220,7 @@ Example: on the branch of the first change in drim-dev, `azimuth change diff` pr
 | --- | --- |
 | A Requirement | its text above its first Scenario, its module or its review declarations changed. An edited Scenario does not put its Requirement on the list |
 | A Scenario | its text changed |
-| A Check | its claim, its Requirement, its Scenario or its `Reuse:` line changed |
+| A Check | its claim, its Requirement, its Scenario, its `Suite:` line or its `Reuse:` line changed |
 
 Blank lines at either end of a text do not count.
 
@@ -3655,7 +3681,7 @@ Open: which languages the pages of the server and the documentation are translat
 
 All of them are optional. A parent may hold Requirements of its own, which is the home for a rule that spans its children. A parent may also hold none and only group its children.
 
-**A module folder may also hold `verification.md`, where its Checks are declared.** It lists, per Scenario, the Checks: id, claim, and `Reuse:` with its reason when present. Nothing else goes in: no walk through the tests and no behavior said again.
+**A module folder may also hold `verification.md`, where its Checks are declared.** It lists, per Scenario, the Checks: id, claim, `Suite:`, and `Reuse:` with its reason when present. Nothing else goes in: no walk through the tests and no behavior said again.
 
 **Each file has exactly one guard.**
 
@@ -3804,18 +3830,21 @@ The cost. One reading error anywhere blinds every command for the whole project,
 | File | Reading error |
 | --- | --- |
 | `specification.md` | a review declaration with a value other than `reviewed`. A Scenario heading with no Requirement heading above it. A Scenario id used twice in one Requirement. A Requirement id used twice in the project |
-| `verification.md` | a Check that stands under no Scenario heading. A second `Reuse:` line on one Check. A Check id used twice in the project |
-| The project file | a missing required key. A suite that names an area no entry declares. An area that names no declared repository. A repository declared twice. The single table `[repository]`. A marker form that does not hold `<id>` exactly once. Two entries of one table with the same name. A suite path outside the repository. `mounts` in the project file |
+| `verification.md` | a Check that stands under no Scenario heading. A second `Reuse:` line on one Check. A Check id used twice in the project. A Check with no `Suite:` line, or with two. A `Suite:` that names no suite of the project file |
+| The project file | a missing required key. A suite that names an area no entry declares. An area that names no declared repository. A repository declared twice. The single table `[repository]`. A marker form that does not hold `<id>` exactly once. Two entries of one table with the same name. A suite path outside the repository. `mounts` in the project file. A field of a `[[suite]]` of the wrong TOML type, including `about` other than a string |
 | `azimuth/repository.toml` and the project file together | a project file in a repository that is not the model repository. A model repository with no project file. A `model_repository` that names no declared repository. `repository.toml` with a missing key, a key besides the two or a table besides `[[area]]`, or text that is not TOML. An `[[area]]` with an empty `mounts`. An area in a repository's `repository.toml` that the project file does not declare for that repository. An area that the project file declares for a repository, with no entry in its `repository.toml`. Two mounts of one repository that are the same or one inside the other. A suite whose `path` lies outside the mounts of its area |
 | The model read from a checkout | a checkout whose `repository.toml` names another `model_repository`, or whose project file does not list this repository. An entry of `.azimuth/checkouts.toml` whose folder's `repository.toml` names another repository, or another model repository. The message names both. The status is 2 |
 | The project file's components and `starts` | a missing component `name`, `areas` or `report`; an undeclared area; a report path that does not start with `/`; a field of the wrong TOML type, including `starts` other than a list of names |
 | `execution-context.toml` | malformed TOML, an unknown field, an invalid dotted key, a missing `type` or `components`, an unknown type, `values` missing for `one of` or present for another type, an empty one-of list or repeated value after NFC normalization, or a field of the wrong TOML type. Intermediate tables hold only nested key tables |
 
-**A declaration that stands where it has no meaning is a reading error.** Each of these lines raises rigor, so ignoring one would lower rigor without a word. The message names the file and the place where the line belongs.
+When a Check with no `Suite:` has markers in exactly one suite, the message names that suite, so the line can be written from the message. With markers in no suite, the message says the Check has no marked test. With markers in several, it names each of them.
+
+**A declaration that stands where it has no meaning is a reading error.** Each of these lines raises rigor or places evidence, so ignoring one would lower rigor or misplace evidence without a word. The message names the file and the place where the line belongs.
 
 | Line | Where it has a meaning |
 | --- | --- |
 | `Reuse:` | under a Check in `verification.md` |
+| `Suite:` | under a Check in `verification.md` |
 | `Verification:`, `Realization:` | under a Requirement in `specification.md` |
 | `Context:` | under a Requirement or Scenario in `specification.md` |
 

@@ -29,7 +29,7 @@ pub const REACHES_PROSE: &str = "The recipient sees it at once.\n";
 pub const REQUIREMENT_PROSE: &str = "A payout is sent to the card as soon as it is approved.\n";
 
 const SPEC: &str = "# Payouts\n\nMoney leaves the product only when a payout is approved.\n\n### Requirement: payout-is-sent-at-once\nA payout is sent to the card as soon as it is approved.\n\n#### Scenario: payout-reaches-the-card\nAn approved payout is sent to the card of its recipient.\nThe recipient sees it at once.\n\n#### Scenario: payout-waits-for-review\nAn approved payout of a recipient under review is held.\nThe recipient sees it after the review.\n";
-const VERIFICATION: &str = "### Requirement: payout-is-sent-at-once\n#### Scenario: payout-reaches-the-card\n- Check: payout-reaches-the-card\n  An approved payout reaches the card at once.\n\n#### Scenario: payout-waits-for-review\n- Check: payout-waits-for-review\n  A payout under review is held until the review ends.\n";
+const VERIFICATION: &str = "### Requirement: payout-is-sent-at-once\n#### Scenario: payout-reaches-the-card\n- Check: payout-reaches-the-card\n  Suite: desk-checks\n  An approved payout reaches the card at once.\n\n#### Scenario: payout-waits-for-review\n- Check: payout-waits-for-review\n  Suite: desk-checks\n  A payout under review is held until the review ends.\n";
 const TESTS: &str = "test: sends-at-once\n# Check: payout-reaches-the-card\noutcome: passed\n\ntest: holds-for-review\n# Check: payout-waits-for-review\noutcome: passed\n";
 
 /// The one-of values of `payouts.label`: spellings that a JSON string must escape, or that

@@ -6,12 +6,14 @@ use serde_json::{json, Value};
 
 use crate::checkouts::{self, CHECKOUTS_FILE};
 use crate::git::Git;
+use crate::markers::{self, Marker};
 use crate::model::{self, Model};
 use crate::output;
 use crate::project::{self, Project, PROJECT_FILE};
 use crate::reading::ReadingError;
 use crate::repository::{self, RepositoryFile, REPOSITORY_FILE};
 use crate::source::{Disk, Source};
+use crate::tree::Tree;
 
 /// The checkout of another repository of the project.
 pub struct Checkout {
@@ -158,6 +160,7 @@ impl Workspace {
             Ok(project) => {
                 errors.extend(repository::check_against_project(&repository, &project, REPOSITORY_FILE));
                 errors.extend(model_errors);
+                errors.extend(suite_errors(&model, &project, &repository.name, &git, &checkouts));
                 if errors.is_empty() {
                     Ok(Workspace { git, repository, project, model, checkouts })
                 } else {
@@ -182,12 +185,6 @@ impl Workspace {
             return None;
         }
         self.checkouts.iter().find(|checkout| checkout.repository == self.repository.model_repository)
-    }
-
-    /// The repositories of the project that declare a suite and that no checkout of this worktree
-    /// stands for, so their Checks cannot be placed here.
-    pub fn unread_repositories_with_suites(&self) -> Vec<&str> {
-        self.unread_repositories().into_iter().filter(|name| self.project.suites_of(name).next().is_some()).collect()
     }
 
     /// The repositories of the project that this worktree reads no checkout of.
@@ -217,6 +214,61 @@ impl Workspace {
     pub fn all_lines(&self) -> Vec<RepositoryLine> {
         self.repository_lines(self.checkouts.iter())
     }
+}
+
+/// A Check whose `Suite:` is missing or names no suite of the project file. The message of a
+/// missing line names the suites that mark the Check, so the line can be written from it.
+fn suite_errors(model: &Model, project: &Project, own: &str, git: &Git, checkouts: &[Checkout]) -> Vec<ReadingError> {
+    let mut errors = Vec::new();
+    let mut markers: Option<Vec<Marker>> = None;
+    for check in &model.checks {
+        match &check.suite {
+            Some(declared) if declared.name.is_empty() => {
+                let message = format!("the Check `{}` has a `Suite:` line with no name. Write `Suite: <name>`, with a suite of {PROJECT_FILE}", check.id);
+                errors.push(ReadingError::new("suite", &check.file, declared.line, message));
+            }
+            Some(declared) if project.suite(&declared.name).is_none() => {
+                let message = format!(
+                    "the Check `{}` names the suite `{}`, which no [[suite]] of {PROJECT_FILE} declares. Write the name of a declared suite",
+                    check.id, declared.name
+                );
+                errors.push(ReadingError::new("suite", &check.file, declared.line, message));
+            }
+            Some(_) => {}
+            None => {
+                let markers = markers.get_or_insert_with(|| marked_in_every_repository(project, own, git, checkouts));
+                let mut suites: Vec<&str> = Vec::new();
+                for marker in markers.iter().filter(|marker| marker.check == check.id) {
+                    if !suites.contains(&marker.suite.as_str()) {
+                        suites.push(&marker.suite);
+                    }
+                }
+                let advice = match suites.as_slice() {
+                    [] => "The Check has no marked test, so no suite marks it. Write `Suite: <name>` with the suite that will hold its tests".to_string(),
+                    [only] => format!("Its markers are in the suite `{only}`. Write `Suite: {only}` under the Check"),
+                    several => format!(
+                        "Its markers are in the suites {}. Write `Suite: <name>` with the one that holds its tests",
+                        several.iter().map(|suite| format!("`{suite}`")).collect::<Vec<_>>().join(" and ")
+                    ),
+                };
+                let message = format!("the Check `{}` has no `Suite:` line. A Check names the suite that holds its tests. {advice}", check.id);
+                errors.push(ReadingError::new("suite", &check.file, check.line, message));
+            }
+        }
+    }
+    errors
+}
+
+/// The markers of this repository and of every checkout, read only when a message needs them.
+fn marked_in_every_repository(project: &Project, own: &str, git: &Git, checkouts: &[Checkout]) -> Vec<Marker> {
+    let mut found = Vec::new();
+    let repositories = std::iter::once((own, git)).chain(checkouts.iter().map(|checkout| (checkout.repository.as_str(), &checkout.git)));
+    for (name, git) in repositories {
+        if let Ok(tree) = Tree::current(git) {
+            found.extend(markers::scan(&Disk { root: git.root() }, project, name, &tree.files));
+        }
+    }
+    found
 }
 
 fn line_of(name: &str, folder: &str, git: &Git, own_branch: Option<&str>) -> RepositoryLine {

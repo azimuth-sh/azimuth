@@ -523,24 +523,29 @@ The component reports how it was started.
     const VERIFICATION: &str = "### Requirement: payout-review-limit
 #### Scenario: payout-waits-for-review
 - Check: payout-waits-for-review
+  Suite: payout-limits
   A payout above the limit waits.
 
 #### Scenario: payout-at-the-limit-waits-for-review
 - Check: payout-at-the-limit-waits-for-review
+  Suite: payout-limits
   A payout at the limit waits.
 
 #### Scenario: payout-of-a-test-account-skips-review
 - Check: payout-of-a-test-account-skips-review
+  Suite: payout-limits
   A payout of a test account is released.
 
 ### Requirement: payout-amounts-are-whole-cents
 #### Scenario: payout-amounts-round-down
 - Check: payout-amounts-round-down
+  Suite: payout-limits
   Amounts drop a part of a cent.
 
 ### Requirement: payout-is-sent-through-components
 #### Scenario: payout-reads-its-component
 - Check: payout-reads-its-component
+  Suite: payout-limits
   The component writes its reads.
 ";
 

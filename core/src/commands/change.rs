@@ -100,6 +100,7 @@ fn document(target: &str, base: &str, change: &Change) -> Value {
         "markers_removed": change.markers_removed,
         "not_compared": change.not_compared,
         "rigor_lowered": change.rigor_lowered.iter().map(|lowered| json!({ "kind": lowered.kind, lowered.subject: lowered.id })).collect::<Vec<_>>(),
+        "suites_moved": change.suites_moved.iter().map(|moved| json!({ "check": moved.check, "from": moved.from, "to": moved.to })).collect::<Vec<_>>(),
     })
 }
 
@@ -130,6 +131,9 @@ fn text(target: &str, base: &str, change: &Change) -> String {
             _ => ("Check", "`Reuse:` line"),
         };
         text.push_str(&format!("rigor lowered: the {noun} {} lost its {line}\n", lowered.id));
+    }
+    for moved in &change.suites_moved {
+        text.push_str(&format!("suite moved: the Check {} went from the suite {} to the suite {}\n", moved.check, moved.from, moved.to));
     }
     for path in &change.not_compared {
         text.push_str(&format!("{path}: tests in this file were not compared\n"));

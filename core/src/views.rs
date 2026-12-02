@@ -172,8 +172,14 @@ pub fn check_text(survey: &Survey, id: &str) -> String {
         "  Requirement {}, Scenario {}, suite {}\n",
         check.requirement,
         check.scenario,
-        survey.suite_of(id).unwrap_or("none: no test is marked for this Check")
+        survey.suite_of(id).unwrap_or_default()
     ));
+    if let Some(about) = survey.suite_of(id).and_then(|name| survey.workspace.project.suite(name)).and_then(|suite| suite.about.as_deref()) {
+        text.push_str(&format!("  {about}\n"));
+    }
+    for line in check.claim.lines() {
+        text.push_str(&format!("  {line}\n"));
+    }
     if let Some(reuse) = &check.reuse {
         text.push_str(&format!("  Reuse: {}, {}\n", reuse.value.as_str(), reuse.reason));
     }

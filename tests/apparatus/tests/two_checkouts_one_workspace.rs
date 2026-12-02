@@ -53,7 +53,7 @@ fn a_change_across_both(model: &Repo, cli: &Repo) {
     );
     model.append(
         PAYOUTS_MODEL_VERIFICATION,
-        "\n### Requirement: payout-reversal-is-shown\n#### Scenario: payout-reversal-is-shown\n- Check: payout-reversal-is-shown\n  The cli shows a reversal.\n",
+        "\n### Requirement: payout-reversal-is-shown\n#### Scenario: payout-reversal-is-shown\n- Check: payout-reversal-is-shown\n  Suite: cli-checks\n  The cli shows a reversal.\n",
     );
     cli.write("suites/cli-checks/reverse.test", &text_test("payout-reversal-is-shown"));
 }

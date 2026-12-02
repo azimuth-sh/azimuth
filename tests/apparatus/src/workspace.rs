@@ -43,7 +43,7 @@ impl Workspace {
         model.write("azimuth/project.toml", &project_file(&[MODEL_REPOSITORY, CODE_REPOSITORY]));
         model.write("azimuth/repository.toml", &repository_file(MODEL_REPOSITORY, MODEL_REPOSITORY, &[("api", &["."])]));
         model.write(PAYOUTS_MODEL_SPEC, &specification(&[("payouts-are-listed", "api-lists-payouts"), ("payouts-are-shown", "cli-shows-a-payout")]));
-        model.write(PAYOUTS_MODEL_VERIFICATION, &verification(&[("payouts-are-listed", API_LISTS_PAYOUTS), ("payouts-are-shown", CLI_SHOWS_A_PAYOUT)]));
+        model.write(PAYOUTS_MODEL_VERIFICATION, &verification(&[("payouts-are-listed", API_LISTS_PAYOUTS, "api-checks"), ("payouts-are-shown", CLI_SHOWS_A_PAYOUT, "cli-checks")]));
         model.write("suites/api-checks/list.test", &text_test(API_LISTS_PAYOUTS));
         model.write("api/payouts.txt", "the payouts the api lists\n");
         model.commit_all("the model of payouts");
@@ -92,7 +92,7 @@ impl Workspace {
         );
         self.model.append(
             PAYOUTS_MODEL_VERIFICATION,
-            &format!("\n### Requirement: deployment-runs-the-service\n#### Scenario: deployment-declares-the-service\n- Check: {DEPLOY_DECLARES_SERVICE}\n  The deployment names the service.\n"),
+            &format!("\n### Requirement: deployment-runs-the-service\n#### Scenario: deployment-declares-the-service\n- Check: {DEPLOY_DECLARES_SERVICE}\n  Suite: deploy-checks\n  The deployment names the service.\n"),
         );
         self.model.commit_all("the deployment joins the project");
         deploy
@@ -239,11 +239,12 @@ pub fn specification(pairs: &[(&str, &str)]) -> String {
     text
 }
 
-/// A `verification.md` with one Check under the Scenario of the same name as the Check.
-pub fn verification(pairs: &[(&str, &str)]) -> String {
+/// A `verification.md` with one Check under the Scenario of the same name as the Check, each
+/// with the suite it names.
+pub fn verification(triples: &[(&str, &str, &str)]) -> String {
     let mut text = String::new();
-    for (requirement, check) in pairs {
-        text.push_str(&format!("### Requirement: {requirement}\n#### Scenario: {check}\n- Check: {check}\n  The promise holds in one case.\n\n"));
+    for (requirement, check, suite) in triples {
+        text.push_str(&format!("### Requirement: {requirement}\n#### Scenario: {check}\n- Check: {check}\n  Suite: {suite}\n  The promise holds in one case.\n\n"));
     }
     text
 }

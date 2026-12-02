@@ -8,7 +8,7 @@ use crate::fingerprint::{self, Fingerprint};
 use crate::git::Git;
 use crate::markers::{self, Marker};
 use crate::source::Disk;
-use crate::state::{Evaluation, Evaluator};
+use crate::state::{Evaluation, Evaluator, State};
 use crate::store::{Records, Store};
 use crate::tree::Tree;
 use crate::workspace::Workspace;
@@ -31,7 +31,7 @@ pub enum Place<'s> {
     Here,
     /// In the suites of another repository that a checkout stands for.
     Elsewhere(&'s str),
-    /// In no suite of a repository read here, while a repository that declares suites is not read.
+    /// In a suite of a repository whose checkout this worktree does not name.
     Unread,
 }
 
@@ -52,18 +52,22 @@ impl<'w> Survey<'w> {
         }
         let markers: Vec<Marker> = homes.iter().flat_map(|home| home.markers.iter().map(clone_marker)).collect();
         let mut survey = Survey { workspace, homes, markers, fingerprints: BTreeMap::new(), evaluations: BTreeMap::new() };
-        let unread = !workspace.unread_repositories_with_suites().is_empty();
         for check in &workspace.model.checks {
             let place = survey.place(&check.id);
             let index = survey.home_index_of(&check.id).unwrap_or(0);
             let home = &survey.homes[index];
             let fingerprint =
                 fingerprint::of_check(&check.claim, &workspace.model.condition_of(check), &home.tree.files_digest(), &home.object_format);
-            let evaluation = if place == Place::Unread && unread {
+            let evaluation = if place == Place::Unread {
                 Evaluation::not_read_here()
             } else {
                 let results: Vec<_> = home.records.of_check(&check.id).collect();
-                Evaluator::new(home.git, &home.tree).evaluate(check, &fingerprint, &results)
+                let mut evaluation = Evaluator::new(home.git, &home.tree).evaluate(check, &fingerprint, &results);
+                if evaluation.state == State::Owed && evaluation.detail.is_none() && !survey.is_marked(&check.id) {
+                    let suite = survey.suite_of(&check.id).unwrap_or_default();
+                    evaluation.detail = Some(format!("no test is marked for this Check in its suite `{suite}`"));
+                }
+                evaluation
             };
             survey.fingerprints.insert(check.id.clone(), fingerprint);
             survey.evaluations.insert(check.id.clone(), evaluation);
@@ -79,14 +83,29 @@ impl<'w> Survey<'w> {
         self.homes.iter().find(|home| home.repository == repository)
     }
 
+    /// The suite the Check's `Suite:` line names.
     pub fn suite_of(&self, check: &str) -> Option<&str> {
-        markers::suite_of(&self.markers, &self.workspace.project, check)
+        self.workspace.model.check(check)?.suite.as_ref().map(|declared| declared.name.as_str())
     }
 
-    /// The repository whose suite marks the Check.
-    pub fn repository_of(&self, check: &str) -> Option<&str> {
+    /// Whether a test in the Check's own suite is marked for it. A marker in another suite is
+    /// not the Check's test.
+    pub fn is_marked(&self, check: &str) -> bool {
+        let Some(suite) = self.suite_of(check) else {
+            return false;
+        };
+        self.markers.iter().any(|marker| marker.check == check && marker.suite == suite)
+    }
+
+    /// The repository of the suite the Check names, whether or not this worktree reads it.
+    pub fn suite_repository_of(&self, check: &str) -> Option<&str> {
         let suite = self.workspace.project.suite(self.suite_of(check)?)?;
         self.workspace.project.area(&suite.area).map(|area| area.repository.as_str())
+    }
+
+    /// The repository of the suite the Check names, when this worktree reads it.
+    pub fn repository_of(&self, check: &str) -> Option<&str> {
+        self.suite_repository_of(check).filter(|repository| self.home(repository).is_some())
     }
 
     fn home_index_of(&self, check: &str) -> Option<usize> {
@@ -98,7 +117,6 @@ impl<'w> Survey<'w> {
         match self.repository_of(check) {
             Some(repository) if repository == self.here().repository => Place::Here,
             Some(repository) => Place::Elsewhere(repository),
-            None if self.workspace.unread_repositories_with_suites().is_empty() => Place::Here,
             None => Place::Unread,
         }
     }

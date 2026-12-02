@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 use std::collections::BTreeSet;
 
 use crate::git::Entry;
-use crate::markers::{self, Marker};
+use crate::markers::Marker;
 use crate::project::{Project, PROJECT_FILE};
 use crate::repository::{covers, RepositoryFile};
 use crate::model::{Check, ContextLine, Key, KeyType, Literal, Model, Requirement, Scenario, KEY_FILE};
@@ -139,38 +139,40 @@ fn model_findings(model: &Model, project: &Project, markers: &[Marker], reach: &
         }
     }
 
-    let mut suites_of: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     for marker in markers {
-        let suites = suites_of.entry(&marker.check).or_default();
-        if !suites.contains(&marker.suite.as_str()) {
-            suites.push(&marker.suite);
+        let Some(declared) = model.check(&marker.check).and_then(|check| check.suite.as_ref()) else {
+            continue;
+        };
+        if marker.suite != declared.name {
+            findings.push(Finding {
+                repository: marker.repository.clone(),
+                kind: "marker in another suite",
+                file: marker.file.clone(),
+                line: Some(marker.line),
+                message: format!(
+                    "the marker names the Check `{}`, and the marker is in the suite `{}` while the Check declares `Suite: {}`. A Check belongs to the suite its `Suite:` names; move the test to that suite, or correct the `Suite:` line",
+                    marker.check, marker.suite, declared.name
+                ),
+            });
         }
     }
-    for check in &model.checks {
-        match suites_of.get(check.id.as_str()).map(Vec::as_slice) {
-            None | Some([]) if !reach.every_suite_read => {}
-            None | Some([]) => findings.push(Finding {
-                repository: String::new(),
-                kind: "no marked test",
-                file: check.file.clone(),
-                line: Some(check.line),
-                message: format!(
-                    "the Check `{}` has no marked test in any suite. Mark the test that proves it with its suite's marker form, or remove the Check",
-                    check.id
-                ),
-            }),
-            Some([_]) => {}
-            Some(suites) => findings.push(Finding {
-                repository: String::new(),
-                kind: "marked in two suites",
-                file: check.file.clone(),
-                line: Some(check.line),
-                message: format!(
-                    "the Check `{}` is marked in the suites {}. A Check belongs to one suite; split it into one Check per suite",
-                    check.id,
-                    suites.iter().map(|suite| format!("`{suite}`")).collect::<Vec<_>>().join(" and ")
-                ),
-            }),
+    if reach.every_suite_read {
+        for check in &model.checks {
+            let Some(declared) = &check.suite else {
+                continue;
+            };
+            if !markers.iter().any(|marker| marker.check == check.id && marker.suite == declared.name) {
+                findings.push(Finding {
+                    repository: String::new(),
+                    kind: "no marked test",
+                    file: check.file.clone(),
+                    line: Some(check.line),
+                    message: format!(
+                        "the Check `{}` has no marked test in its suite `{}`. Mark the test that proves it with the marker form of that suite, or remove the Check",
+                        check.id, declared.name
+                    ),
+                });
+            }
         }
     }
 
@@ -207,7 +209,7 @@ fn model_findings(model: &Model, project: &Project, markers: &[Marker], reach: &
     }
 
     condition_findings(model, findings);
-    unproved_condition_findings(model, project, markers, findings);
+    unproved_condition_findings(model, project, findings);
 
     for slip in &model.slips {
         findings.push(Finding {
@@ -226,9 +228,9 @@ fn model_findings(model: &Model, project: &Project, markers: &[Marker], reach: &
 
 /// A Check whose condition states a key that none of the components its suite starts is listed
 /// for. A Check with no marked test has no suite, and lint already names it for that.
-fn unproved_condition_findings(model: &Model, project: &Project, markers: &[Marker], findings: &mut Vec<Finding>) {
+fn unproved_condition_findings(model: &Model, project: &Project, findings: &mut Vec<Finding>) {
     for check in &model.checks {
-        let Some(suite) = markers::suite_of(markers, project, &check.id).and_then(|name| project.suite(name)) else {
+        let Some(suite) = check.suite.as_ref().and_then(|declared| project.suite(&declared.name)) else {
             continue;
         };
         for key_name in model.condition_of(check).values.keys() {

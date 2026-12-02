@@ -117,7 +117,8 @@ as somebody outside it meets it.
 Run `azimuth lint` after each edit of the model.
 
 A Check states one claim about its Scenario. Write the Check under that Scenario in
-`verification.md`. A Check belongs to one suite, a declared group of tests, normally one test project.
+`verification.md`. A Check belongs to one suite, a declared group of tests, normally one test project,
+and names it on its own line, `Suite: <name>`. The claim does not describe the suite.
 Evidence from another suite is another Check under the same Scenario.
 
 A door is where a caller enters the system.

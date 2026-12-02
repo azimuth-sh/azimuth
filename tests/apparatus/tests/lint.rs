@@ -229,7 +229,7 @@ fn lint_reports_a_verification_heading_with_an_unknown_requirement() {
     let repo = Repo::sample();
     repo.append(
         LENDING_VERIFICATION,
-        "\n### Requirement: renewals-are-limited\n#### Scenario: third-renewal-is-refused\n- Check: third-renewal-is-refused\n  The desk refuses a third renewal.\n",
+        "\n### Requirement: renewals-are-limited\n#### Scenario: third-renewal-is-refused\n- Check: third-renewal-is-refused\n  Suite: desk-checks\n  The desk refuses a third renewal.\n",
     );
     repo.append(LATE_FINE_TESTS, "# Check: third-renewal-is-refused\n");
     let line = repo.line_of(LENDING_VERIFICATION, "Requirement: renewals-are-limited");
@@ -726,6 +726,8 @@ fn a_declared_component_that_the_suite_does_not_start_does_not_satisfy_lint() {
     repo.remove(PAYOUTS_TESTS);
     repo.write("suites/payout-checks/payouts.test", &tests);
     repo.add_text_suite("payout-checks", "");
+    let declarations = repo.read(PAYOUTS_VERIFICATION).replace("Suite: desk-checks", "Suite: payout-checks");
+    repo.write(PAYOUTS_VERIFICATION, &declarations);
     on_requirement(&repo, &[INSTANT_TRUE]);
     lint_names_checks(&repo, &PAYOUT_CHECKS);
     repo.append(PROJECT_FILE, "starts = [\"website\"]\n");

@@ -73,13 +73,3 @@ pub fn scan(source: &dyn Source, project: &Project, repository: &str, files: &BT
     }
     markers
 }
-
-/// The suite a Check belongs to: the first suite, in the order the project file declares them,
-/// that marks it.
-pub fn suite_of<'m>(markers: &'m [Marker], project: &'m Project, check: &str) -> Option<&'m str> {
-    project
-        .suites
-        .iter()
-        .find(|suite| markers.iter().any(|marker| marker.suite == suite.name && marker.check == check))
-        .map(|suite| suite.name.as_str())
-}

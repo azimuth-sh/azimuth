@@ -66,9 +66,9 @@ fn written(repo: &Repo) -> Vec<String> {
 // text equal to what was read.
 #[test]
 fn installed_skill_matches_the_text_a_person_accepted() {
-    // A person accepted the skill text on 2026-11-20 and its changes on 2026-11-21 and 2026-11-22.
+    // A person accepted the skill text on 2026-11-20 and its changes on 2026-11-21, 2026-11-22 and 2026-12-01.
     const ACCEPTED_SKILL_SHA256: &str =
-        "f33ef41214bef00274edb4f0916295cc4c33510e1f0bdb8cc384cf81a612ac20";
+        "89d08283d5ddc1742b701ea75200c04f5efce6e1ef10a4fefaa4fe0edafd2d1e";
 
     let repo = Repo::sample();
     install(&repo, "codex");
@@ -919,10 +919,10 @@ fn intent_names_exactly_the_two_findings_that_may_remain_at_the_stop() {
 #[test]
 fn lint_still_reports_both_intent_findings_and_accepts_no_step_option() {
     let repo = Repo::sample();
-    repo.replace(LENDING_VERIFICATION, "- Check: returned-book-frees-a-slot\n  After one return the desk lends again to a borrower who held five loans.\n", "");
+    repo.replace(LENDING_VERIFICATION, "- Check: returned-book-frees-a-slot\n  Suite: desk-checks\n  After one return the desk lends again to a borrower who held five loans.\n", "");
     repo.append(
         LENDING_VERIFICATION,
-        "\n- Check: renewal-keeps-the-count\n  A renewal keeps the count.\n",
+        "\n- Check: renewal-keeps-the-count\n  Suite: desk-checks\n  A renewal keeps the count.\n",
     );
     let findings = repo.lint_findings(1);
     assert_eq!(findings.len(), 2, "{findings:#?}");

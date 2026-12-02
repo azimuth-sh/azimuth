@@ -143,18 +143,15 @@ pub fn run(selection: Selection, json: bool, all: bool) -> i32 {
         Ok(survey) => survey,
         Err(message) => return output::could_not(&message),
     };
-    // Only a checkout can run a Check of another repository. Whether the Check is marked in an
-    // unread repository is not visible from here, so every unread repository with suites is named.
+    // Only a checkout can run a Check of another repository.
     if let Selection::One(id) = &selection {
         if matches!(survey.place(id), Place::Unread) {
-            let unread = workspace.unread_repositories_with_suites();
-            let lines: Vec<String> = unread.iter().map(|name| format!("  {name} = \"<the folder of a checkout of {name}>\"")).collect();
+            let suite = survey.suite_of(id).unwrap_or_default();
+            let repository = survey.suite_repository_of(id).unwrap_or_default();
             return output::could_not(&format!(
-                "no test marks the Check `{id}` in a repository that this worktree reads, and {} has no checkout in {}. Nothing ran. Add the line of the repository that holds the Check to {}:\n{}",
-                unread.join(", "),
+                "the Check `{id}` is in the suite `{suite}` of the repository `{repository}`, which has no checkout in {}. Nothing ran. Add the line of the repository to {}:\n  {repository} = \"<the folder of a checkout of {repository}>\"",
                 crate::checkouts::CHECKOUTS_FILE,
                 crate::checkouts::CHECKOUTS_FILE,
-                lines.join("\n")
             ));
         }
     }
@@ -208,7 +205,7 @@ pub fn run(selection: Selection, json: bool, all: bool) -> i32 {
                 (Place::Elsewhere(repository), Selection::Lane(_)) if !all => Entry::lives_elsewhere(repository),
                 (Place::Unread, Selection::Lane(_)) => Entry::from_evaluation(&survey.evaluations[*id]),
                 _ => match lane {
-                    Lane::Commit => Entry::owed(reason::NO_RESULT, "no test is marked for this Check in any suite".to_string()),
+                    Lane::Commit => Entry::owed(reason::NO_RESULT, "no test is marked for this Check in its suite".to_string()),
                     Lane::Local => Entry::from_evaluation(&survey.evaluations[*id]),
                 },
             };
@@ -220,12 +217,12 @@ pub fn run(selection: Selection, json: bool, all: bool) -> i32 {
     }
     let mut by_suite: BTreeMap<&str, Vec<String>> = BTreeMap::new();
     for id in &planned {
-        match survey.suite_of(id) {
+        match survey.suite_of(id).filter(|_| survey.is_marked(id)) {
             Some(suite) => by_suite.entry(suite).or_default().push(id.to_string()),
             None => {
                 let entry = entries.get_mut(*id).expect("a planned Check is shown");
                 if entry.detail.is_none() {
-                    entry.detail = Some("no test is marked for this Check in any suite".to_string());
+                    entry.detail = Some("no test is marked for this Check in its suite".to_string());
                 }
             }
         }

@@ -249,7 +249,7 @@ fn the_cli_reads_the_model_as_it_stands_committed_or_not() {
     );
     workspace.model.append(
         PAYOUTS_MODEL_VERIFICATION,
-        "\n### Requirement: payout-reversal-is-shown\n#### Scenario: payout-reversal-is-shown\n- Check: payout-reversal-is-shown\n  The cli shows a reversal.\n",
+        "\n### Requirement: payout-reversal-is-shown\n#### Scenario: payout-reversal-is-shown\n- Check: payout-reversal-is-shown\n  Suite: cli-checks\n  The cli shows a reversal.\n",
     );
     assert!(!workspace.model.git(&["status", "--porcelain"]).is_empty(), "the model change is not committed");
     workspace.cli.lint_findings(0);
