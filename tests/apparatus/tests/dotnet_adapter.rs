@@ -1104,6 +1104,12 @@ time_limit_minutes = 1
             token.display()
         ),
     );
+    for file in [LENDING_VERIFICATION, RETURNS_VERIFICATION] {
+        let declarations = repo
+            .read(file)
+            .replace("Suite: desk-checks", "Suite: dotnet-checks");
+        repo.write(file, &declarations);
+    }
     repo.set_env("DOTNET_ADAPTER_ENTRY", entry.to_str().unwrap());
     repo.set_env("TREE_MODE", "orphan");
     repo.set_env("TREE_LOG", repo.beside("tree.jsonl").to_str().unwrap());

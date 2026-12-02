@@ -411,6 +411,15 @@ fn core_suites(repo: &Repo) {
     project.insert("suite".into(), toml::Value::Array(suites));
     repo.write(PROJECT_FILE, &toml::to_string(&project).unwrap());
     repo.write(REPOSITORY_FILE, &sample_repository);
+    for (file, name) in [
+        (LENDING_VERIFICATION, "loans"),
+        (RETURNS_VERIFICATION, "returns"),
+    ] {
+        let declarations = repo
+            .read(file)
+            .replace("Suite: desk-checks", &format!("Suite: {name}"));
+        repo.write(file, &declarations);
+    }
     assert!(
         repo.lint_findings(0).is_empty(),
         "the generated form did not assign the sample's ordinary tags"
