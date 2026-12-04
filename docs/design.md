@@ -90,7 +90,7 @@ Example: on the first rung drim-dev marks its component tests and runs them thro
 | --- | --- |
 | 1. Install | one file, the CLI. Lint and the reading commands need nothing else. Running tests needs the adapter of the stack, which the stack's own package manager installs |
 | 2. `azimuth init` | writes the project file with this repository and one area that covers all of it, lists the test projects that the adapter finds as suites, and creates `.azimuth/` with its own ignore file. The model stays empty |
-| 3. First Requirement | a person or an agent writes one Requirement, marks a test, then runs `azimuth lint`, `azimuth run` and `azimuth status` |
+| 3. First Requirement | a person or an agent writes one Requirement with its Scenarios and runs `azimuth lint`. A team may stop there, as with a spec tool: status names each Scenario that no Check proves as a gap, and nothing fails. Marking a test and running `azimuth run` and `azimuth status` turns a gap into evidence, one Scenario at a time |
 | 4. CI | one job that runs `azimuth run --lane commit`. The lane lints first and fails on a finding, a failed Check or an owed Check. It reads no stored result, so it runs every Check |
 
 `azimuth init` writes only what it cannot get wrong. One area for the whole repository is always true, and a person splits it into real areas later. The area is named after its repository. It never changes a file that exists. It installs no process: the skills of the default process come from a separate command, `azimuth skills install`, for a named agent harness.
