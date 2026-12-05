@@ -3851,11 +3851,16 @@ Example: `azimuth requirement show payout-creation-is-rate-limited` prints "A ca
 
 | What changes in the pattern | What is owed |
 | --- | --- |
-| A Scenario or a claim | the Checks under it in every use, because the claim is part of a Check's fingerprint, and the Verification Review of every use |
+| A claim | the Checks under it in every use that take it, because a Check's claim is part of its fingerprint, and the Verification Review of every use |
+| A Scenario | the Verification Review of every use. Its Checks are not owed for it, because a Scenario's text is not part of a Check's fingerprint, as in a module |
 | A claim, where a use's Check has prose of its own | that use's Verification Review. The Check is not owed, because its claim and its code did not change. `azimuth change diff` names it |
 | Anything in `specification.md` | one approval, the pattern's own |
 | A root or a decision | the pattern's own Realization Review. The reviews of the uses do not go stale |
 | A term added, renamed or removed, or a Scenario removed or renamed | a lint finding in every use, until each use is brought in line |
+
+**A Check with no prose has the pattern's claim as the claim part of its fingerprint. A Check with prose has its prose alone.** While the fingerprint is coarse, every file of the repository is an input of every Check, so any edit of a pattern makes every Check owed, as any other edit does. The parts still tell the reasons apart: a Check that takes a changed claim is owed with its claim part changed, and the others with the files that differ.
+
+The cost. Until an input provider narrows the files, a pattern edit owes every Check, and the rows above that say a Check is not owed cannot be seen.
 
 **One approval, as for a term.** The reviewing agent answers one fixed question for each use: does it still say what was intended? Twenty approvals for one edit would undo what the pattern saves.
 
