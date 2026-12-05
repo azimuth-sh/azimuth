@@ -3847,6 +3847,10 @@ Example: `azimuth requirement show payout-creation-is-rate-limited` prints "A ca
 
 **A pattern is an entry of its own in status and in the change diff, and it has no evidence.** It shows its approval, its Realization Review and the state of each use. It never shows "proven": evidence is a Check that passed through a door of the system, and a pattern has no door. Totals count Scenarios per use, never the pattern's. A pattern that no module uses is shown as used by nothing, so it never reads as a promise.
 
+**Until approvals and reviews exist, status names a pattern for two reasons only.** A pattern whose Requirement declares `Realization:` is shown with that review owed, and the reason says "this version records no reviews", as for a module's Requirement. A pattern that no module uses is shown as used by nothing. Under a pattern it names, status lists each use by its Requirement id with the state it gives that Requirement, and a use's owed Checks and gaps are named under the use, as for any Requirement.
+
+Example: `rate-limiting` declares `Realization: reviewed`. Status names it with its Realization Review owed, then its two uses: `payout-creation-is-rate-limited`, proven, and `balance-read-is-rate-limited`, with a gap under `request-at-the-limit-is-served`.
+
 ### When a pattern changes
 
 | What changes in the pattern | What is owed |
