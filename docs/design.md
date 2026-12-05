@@ -3795,7 +3795,7 @@ Example: the planned model of the lab engine has `labs/platform/catalog`, `labs/
 
 **`Term:` is a declaration in a pattern.** A line `Term: <word>. <definition>` names something a use fills in. Lint reads it, because a filling with no term to match means nothing. In a module a term stays prose until approvals exist.
 
-**A term is marked in italics wherever the pattern's text uses it, as `*limit*`.** The marked words match a term exactly. The assembled Requirement puts the use's filling in parentheses after the first marked use of each term in the statement and in each Scenario. A word left unmarked is prose, even when it spells a term.
+**A term is marked in italics wherever the pattern's text uses it, as `*limit*`.** The marked words match a term exactly. The assembled Requirement puts the use's filling in parentheses after the first marked use of each term in the statement, in each Scenario and in each claim. A word left unmarked is prose, even when it spells a term.
 
 Example: the pattern `rate-limiting` says "A *caller* may make up to the *limit* of requests in any *window*." For the use `payout-creation-is-rate-limited` the statement reads "A caller (a partner, known by its API key) may make up to the limit (100 payout creations) of requests in any window (one minute)."
 
@@ -3866,7 +3866,7 @@ Example: `rate-limiting` declares `Realization: reviewed`. Status names it with 
 | A root or a decision | the pattern's own Realization Review. The reviews of the uses do not go stale |
 | A term added, renamed or removed, or a Scenario removed or renamed | a lint finding in every use, until each use is brought in line |
 
-**A Check with no prose has the pattern's claim as the claim part of its fingerprint. A Check with prose has its prose alone.** While the fingerprint is coarse, every file of the repository is an input of every Check, so any edit of a pattern makes every Check owed, as any other edit does. The parts still tell the reasons apart: a Check that takes a changed claim is owed with its claim part changed, and the others with the files that differ.
+**A Check with no prose has the pattern's claim, with each marked term followed by the use's filling, as the claim part of its fingerprint. A Check with prose has its prose alone.** So a changed filling owes each Check of the use whose claim marks that term. While the fingerprint is coarse, every file of the repository is an input of every Check, so any edit of a pattern makes every Check owed, as any other edit does. The parts still tell the reasons apart: a Check that takes a changed claim is owed with its claim part changed, and the others with the files that differ.
 
 The cost. Until an input provider narrows the files, a pattern edit owes every Check, and the rows above that say a Check is not owed cannot be seen.
 
