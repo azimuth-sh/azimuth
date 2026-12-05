@@ -2053,6 +2053,15 @@ A lane is wider than Checks. Later it also runs Challenges and the start-up guar
 
 They run nothing and need no network. They read the tree and the local store. Each has a form for agents with the same content as structured output, so an agent never parses text meant for a person.
 
+**With patterns, the four commands read each use as its assembled Requirement, and they show a pattern as an entry of its own.**
+
+| Command | For a pattern and its uses |
+| --- | --- |
+| `azimuth status` | names a pattern whose approval or Realization Review is owed, with the state of each of its uses, and a pattern that no module uses. A pattern with nothing owed is not named |
+| `azimuth requirement show <id>` | for a use, prints the assembled text: the pattern's statement with each term followed by its filling, the use's own prose, every Scenario, and the Checks under each |
+| `azimuth check show <id>` | for a Check with no prose, names the pattern whose claim it takes |
+| `azimuth change diff` | for a changed pattern, names it once, then the uses the change reaches, and every Check with prose of its own under a changed claim |
+
 **`azimuth check show` names the tests of a Check.** It prints two lists, and it starts no launch.
 
 | List | Where it comes from | Its limit |
