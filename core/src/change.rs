@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::git::Entry;
 use crate::markers::Marker;
-use crate::model::{Model, KEY_FILE, MODEL_FOLDER};
+use crate::model::{Model, Pattern, KEY_FILE, MODEL_FOLDER, PATTERNS_FOLDER};
 use crate::project::{Project, PROJECT_FILE};
 use crate::repository::REPOSITORY_FILE;
 use crate::skills;
@@ -39,6 +39,17 @@ pub struct Change {
     pub not_compared: Vec<String>,
     pub rigor_lowered: Vec<Lowered>,
     pub suites_moved: Vec<SuiteMoved>,
+    pub patterns: Lists,
+    /// The uses a changed pattern reaches.
+    pub uses_reached: Vec<Reached>,
+    /// The Checks with prose of their own under a Scenario whose claim the pattern changed.
+    pub checks_with_own_claim: Vec<String>,
+}
+
+/// A use that a changed pattern reaches.
+pub struct Reached {
+    pub pattern: String,
+    pub requirement: String,
 }
 
 /// A Check that kept its id and named another suite. The core cannot rank suites, so it is not
@@ -68,6 +79,9 @@ pub fn compare(before: &Side, after: &Side) -> Change {
     let markers_removed = markers_removed(before, after);
     let rigor_lowered = rigor_lowered(before.model, after.model);
     let suites_moved = suites_moved(before.model, after.model);
+    let patterns = pattern_lists(before, after);
+    let uses_reached = uses_reached(after.model, &patterns.changed);
+    let checks_with_own_claim = checks_with_own_claim(before.model, after.model, &patterns.changed);
 
     let mut class = differing.iter().map(|path| file_class(path, &marked_files, before, after)).max().unwrap_or('A');
     // Removing proof and loosening rigor are changes of intent, whatever file they sit in.
@@ -81,7 +95,20 @@ pub fn compare(before: &Side, after: &Side) -> Change {
         .filter(|path| path.as_str() == KEY_FILE || path.as_str() == REPOSITORY_FILE || (path.as_str() == PROJECT_FILE && topology_changed(before.project, after.project)))
         .cloned()
         .collect();
-    Change { class, class_reasons, requirements, scenarios, checks, markers_removed, not_compared, rigor_lowered, suites_moved }
+    Change {
+        class,
+        class_reasons,
+        requirements,
+        scenarios,
+        checks,
+        markers_removed,
+        not_compared,
+        rigor_lowered,
+        suites_moved,
+        patterns,
+        uses_reached,
+        checks_with_own_claim,
+    }
 }
 
 /// Whether the components or the `starts` of the suites differ. A project that cannot be read
@@ -139,7 +166,7 @@ fn suites_moved(before: &Model, after: &Model) -> Vec<SuiteMoved> {
 
 /// The class of one changed file comes from where it is, and a doubt counts as the judge.
 fn file_class(path: &str, marked_files: &BTreeSet<&str>, before: &Side, after: &Side) -> char {
-    let in_model = path.starts_with(&format!("{MODEL_FOLDER}/"));
+    let in_model = path.starts_with(&format!("{MODEL_FOLDER}/")) || path.starts_with(&format!("{PATTERNS_FOLDER}/"));
     let name = path.rsplit('/').next().unwrap_or(path);
     if path == PROJECT_FILE || path == REPOSITORY_FILE || path == KEY_FILE || (in_model && name == "specification.md") || skills::is_installed_path(path) {
         return 'D';
@@ -191,7 +218,7 @@ fn requirement_lists(before: &Model, after: &Model) -> Lists {
 fn scenarios_of(model: &Model) -> BTreeMap<String, &[String]> {
     let mut scenarios = BTreeMap::new();
     for requirement in &model.requirements {
-        for scenario in &requirement.scenarios {
+        for scenario in requirement.scenarios.iter().filter(|scenario| !scenario.from_pattern) {
             scenarios.insert(format!("{}/{}", requirement.id, scenario.id), content(&scenario.text));
         }
     }
@@ -243,4 +270,66 @@ fn markers_removed(before: &Side, after: &Side) -> usize {
         .iter()
         .map(|check| count(before.markers, &check.id).saturating_sub(count(after.markers, &check.id)))
         .sum()
+}
+
+/// A pattern's files by their place in its folder, so that moving the folder changes nothing.
+fn files_of(side: &Side, pattern: &Pattern) -> BTreeMap<String, String> {
+    let prefix = format!("{}/", pattern.folder);
+    side.files.iter().filter_map(|(path, entry)| path.strip_prefix(&prefix).map(|rest| (rest.to_string(), entry.id.clone()))).collect()
+}
+
+/// Patterns by name. A pattern is changed when any file of its folder differs, so an edit of
+/// two of its files names it once.
+fn pattern_lists(before: &Side, after: &Side) -> Lists {
+    let mut lists = Lists::default();
+    for pattern in &after.model.patterns {
+        match before.model.pattern(&pattern.name) {
+            None => lists.added.push(pattern.name.clone()),
+            Some(old) if files_of(before, old) != files_of(after, pattern) => lists.changed.push(pattern.name.clone()),
+            Some(_) => {}
+        }
+    }
+    lists.removed = before.model.patterns.iter().filter(|pattern| after.model.pattern(&pattern.name).is_none()).map(|pattern| pattern.name.clone()).collect();
+    lists
+}
+
+fn uses_reached(after: &Model, changed: &[String]) -> Vec<Reached> {
+    after
+        .requirements
+        .iter()
+        .filter_map(|requirement| {
+            let pattern = after.pattern_used_by(requirement).filter(|pattern| changed.contains(&pattern.name))?;
+            Some(Reached { pattern: pattern.name.clone(), requirement: requirement.id.clone() })
+        })
+        .collect()
+}
+
+fn claim_of(pattern: &Pattern, scenario: &str) -> Option<String> {
+    pattern.claims.iter().find(|claim| claim.scenario == scenario).map(|claim| claim.text()).filter(|text| !text.is_empty())
+}
+
+/// The Checks with prose of their own under a Scenario of a changed pattern whose claim changed.
+/// Their own claim did not change, so only this list says that the promise under them did.
+fn checks_with_own_claim(before: &Model, after: &Model, changed: &[String]) -> Vec<String> {
+    let mut own = Vec::new();
+    for name in changed {
+        let (Some(old), Some(new)) = (before.pattern(name), after.pattern(name)) else {
+            continue;
+        };
+        let moved: Vec<&str> = new
+            .requirement
+            .scenarios
+            .iter()
+            .filter(|scenario| claim_of(old, &scenario.id) != claim_of(new, &scenario.id))
+            .map(|scenario| scenario.id.as_str())
+            .collect();
+        for used in after.uses_of(new) {
+            for check in after.checks.iter().filter(|check| check.requirement == used.id && check.pattern.is_none() && !check.claim.is_empty()) {
+                if moved.contains(&check.scenario.as_str()) && used.scenarios.iter().any(|scenario| scenario.from_pattern && scenario.id == check.scenario) {
+                    own.push(check.id.clone());
+                }
+            }
+        }
+    }
+    own
 }

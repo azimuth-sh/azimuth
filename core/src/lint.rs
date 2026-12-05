@@ -11,10 +11,11 @@ use crate::git::Entry;
 use crate::markers::Marker;
 use crate::project::{Project, PROJECT_FILE};
 use crate::repository::{covers, RepositoryFile};
-use crate::model::{Check, ContextLine, Key, KeyType, Literal, Model, Requirement, Scenario, KEY_FILE};
+use crate::model::{marks, Check, ContextLine, Key, KeyType, Literal, Model, Requirement, Scenario, KEY_FILE};
 use unicode_normalization::UnicodeNormalization;
 use crate::output;
 use crate::store::WORKTREE_FOLDER;
+use crate::model::PATTERNS_FOLDER;
 
 #[derive(Debug)]
 pub struct Finding {
@@ -210,6 +211,7 @@ fn model_findings(model: &Model, project: &Project, markers: &[Marker], reach: &
 
     condition_findings(model, findings);
     unproved_condition_findings(model, project, findings);
+    pattern_findings(model, project, findings);
 
     for slip in &model.slips {
         findings.push(Finding {
@@ -435,4 +437,119 @@ pub fn placement_findings(repository: &str, files: &BTreeMap<String, Entry>, mou
         }
     }
     findings
+}
+
+fn pattern_finding(kind: &'static str, file: &str, line: u64, message: String) -> Finding {
+    Finding { repository: String::new(), kind, file: file.to_string(), line: Some(line), message }
+}
+
+/// A use against its pattern, and a pattern's text against its own terms.
+fn pattern_findings(model: &Model, project: &Project, findings: &mut Vec<Finding>) {
+    for requirement in &model.requirements {
+        let Some(used) = &requirement.pattern else {
+            continue;
+        };
+        let Some(pattern) = model.pattern_used_by(requirement) else {
+            findings.push(pattern_finding(
+                "unknown pattern",
+                &requirement.file,
+                used.line,
+                format!(
+                    "the Requirement `{}` names the pattern `{}`, which is no folder with a specification.md under {PATTERNS_FOLDER}/. A pattern is named by its last folder name; correct the name, or add the pattern",
+                    requirement.id, used.name
+                ),
+            ));
+            continue;
+        };
+        for term in pattern.terms.iter().filter(|term| !requirement.fills.iter().any(|fill| fill.term == term.name)) {
+            findings.push(pattern_finding(
+                "term unfilled",
+                &requirement.file,
+                used.line,
+                format!(
+                    "the Requirement `{}` uses the pattern `{}` and leaves its term `{}` unfilled. Write `Fill: {}. <what it is here>` under the heading",
+                    requirement.id, pattern.name, term.name, term.name
+                ),
+            ));
+        }
+        for fill in requirement.fills.iter().filter(|fill| !pattern.terms.iter().any(|term| term.name == fill.term)) {
+            findings.push(pattern_finding(
+                "filling for no term",
+                &requirement.file,
+                fill.line,
+                format!(
+                    "the Requirement `{}` fills `{}`, and the pattern `{}` has no such term. Remove the line, or correct the term to one of the pattern's `Term:` lines",
+                    requirement.id, fill.term, pattern.name
+                ),
+            ));
+        }
+    }
+
+    for check in model.checks.iter().filter(|check| check.pattern.is_some()) {
+        let Some(suite) = check.suite.as_ref().and_then(|declared| project.suite(&declared.name)) else {
+            continue;
+        };
+        if suite.about.as_deref().is_none_or(|about| about.trim().is_empty()) {
+            findings.push(pattern_finding(
+                "no door said",
+                &check.file,
+                check.line,
+                format!(
+                    "the Check `{}` has no prose and takes the claim of its pattern, which names no door, and its suite `{}` has no `about` to say one. Add `about` to the suite in {PROJECT_FILE}, or write the claim of the Check",
+                    check.id, suite.name
+                ),
+            ));
+        }
+    }
+
+    for (index, pattern) in model.patterns.iter().enumerate() {
+        if let Some(first) = model.patterns[..index].iter().find(|first| first.name == pattern.name) {
+            findings.push(pattern_finding(
+                "two patterns with one name",
+                &pattern.file,
+                1,
+                format!("the pattern `{}` is also the folder {}. A pattern's name is its last folder name and is unique in the project; rename one folder", pattern.name, first.folder),
+            ));
+        }
+        let requirement = &pattern.requirement;
+        let mut marked_in_text: BTreeSet<String> = BTreeSet::new();
+        let mut marked_anywhere: BTreeSet<String> = BTreeSet::new();
+        let mut blocks: Vec<(&str, u64, &[String], bool)> = vec![(pattern.file.as_str(), requirement.line, requirement.text.as_slice(), true)];
+        blocks.extend(requirement.scenarios.iter().map(|scenario| (pattern.file.as_str(), scenario.line, scenario.text.as_slice(), true)));
+        blocks.extend(pattern.claims.iter().map(|claim| (claim.file.as_str(), claim.line, claim.lines.as_slice(), false)));
+        for (file, heading, lines, in_text) in blocks {
+            for (offset, text) in lines.iter().enumerate() {
+                for mark in marks(text) {
+                    marked_anywhere.insert(mark.word.clone());
+                    if in_text {
+                        marked_in_text.insert(mark.word.clone());
+                    }
+                    if !pattern.terms.iter().any(|term| term.name == mark.word) {
+                        findings.push(pattern_finding(
+                            "mark names no term",
+                            file,
+                            heading + 1 + offset as u64,
+                            format!(
+                                "the word `{}` is marked in italics, and the pattern `{}` has no term of that spelling. A marked word must match a term exactly: add `Term: {}. <definition>`, or remove the asterisks",
+                                mark.word, pattern.name, mark.word
+                            ),
+                        ));
+                    }
+                }
+            }
+        }
+        for term in pattern.terms.iter().filter(|term| !marked_in_text.contains(&term.name)) {
+            let only_claims = marked_anywhere.contains(&term.name);
+            let reason = if only_claims { "only its claims mark it, and a claim is not the promise" } else { "nothing marks it" };
+            findings.push(pattern_finding(
+                "term never marked",
+                &pattern.file,
+                term.line,
+                format!(
+                    "the term `{}` of the pattern `{}` is never marked in its statement or Scenarios: {reason}. Mark it as `*{}*` where the promise uses it, or remove the term",
+                    term.name, pattern.name, term.name
+                ),
+            ));
+        }
+    }
 }
