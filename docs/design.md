@@ -3882,6 +3882,11 @@ The cost. A fix the publisher makes reaches no team that does not notice it.
 | An undeclared component in a key's `components` or a suite's `starts` | The declarations with `project.toml` |
 | A Check whose condition has a key that no started component is listed for | The condition, key declaration and suite's `starts` |
 | A file of this repository under no mount of an area that names it, or a mount of an area of this repository that matches no file in it | The files of this repository with the areas in `project.toml` |
+| A `Pattern:` that names no pattern | The use with the folders of `azimuth/patterns/` |
+| A term of the pattern that a use leaves unfilled, or a use's filling for a term the pattern does not have | The use's fillings with the pattern's `Term:` lines |
+| A heading in a use's `verification.md` that its assembled Requirement does not have | The use's `verification.md` with the pattern and the use |
+| A Scenario of a use with the id of one of its pattern's Scenarios | The use with its pattern |
+| Two patterns with one name | The folders of `azimuth/patterns/` alone |
 
 **An unreadable condition is a reading error; a readable condition that disagrees with declarations is lint.** `Context:` without exactly one `key=value` assignment, an invalid key spelling, an unfinished JSON string or malformed number is a reading error. An unknown key, a well-formed value of the wrong declared type, a one-of value not listed, and contradicting assignments are findings. Both running commands leave affected Checks owed with "context not applied" until their condition can be applied. Checks without the faulty condition can still run.
 
@@ -3893,7 +3898,7 @@ Example: `Context: payouts.instant="true"` reads as a string but the key is bool
 
 **A Requirement that declares no review needs no roots and no `realization.md`.** That is the routine feature. Its status reads "realization: not reviewed", which blocks nothing. The declaration sits inside the Requirement, so adding or removing it makes the approval of a person owed, and an agent cannot quietly lower the rigor.
 
-A Scenario with no Check is not a lint finding. It is a gap, and status names it.
+A Scenario with no Check is not a lint finding. It is a gap, and status names it. This holds for a Scenario that a use takes from its pattern: adopting a pattern can leave gaps, and status names each one.
 
 **Lint knows no language.** It compares the account with the markers it finds in source by each suite's pattern, and with the answers of the stack contracts that need no build.
 
