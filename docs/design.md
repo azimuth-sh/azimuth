@@ -3835,6 +3835,10 @@ A partner sends a creation again with the same idempotency key. The replay count
   Suite: api-tests
 ```
 
+**A pattern's claim names no door.** It says what the test shows. The door of a use's Check that takes it is the one its suite's `about` says, and `azimuth check show` prints that `about` above the claim. This is the one exception to the rule that the claim of each Check says through which door it looks. A use that shows a Scenario at a second door adds a second Check with prose of its own.
+
+The cost. A suite with no `about` leaves such a Check with no door said, so lint names it.
+
 **The use's `realization.md` names its own wiring as roots, and holds its own decisions.** Removing the line that applies the shared mechanism must make the use's review stale, so the wiring is a root of the use.
 
 The cost. A person who opens the use's `specification.md` sees the fillings without the sentences they belong to. `azimuth requirement show` prints them together.
@@ -3918,6 +3922,7 @@ The cost. A fix the publisher makes reaches no team that does not notice it.
 | Two patterns with one name | The folders of `azimuth/patterns/` alone |
 | A word marked in a pattern that names no term of it | The pattern's text with its `Term:` lines |
 | A term that the pattern's statement and Scenarios never mark | The pattern's `Term:` lines with its text |
+| A Check with no prose in a use, whose suite has no `about` | The use's Checks with the suites in the project file |
 
 **An unreadable condition is a reading error; a readable condition that disagrees with declarations is lint.** `Context:` without exactly one `key=value` assignment, an invalid key spelling, an unfinished JSON string or malformed number is a reading error. An unknown key, a well-formed value of the wrong declared type, a one-of value not listed, and contradicting assignments are findings. Both running commands leave affected Checks owed with "context not applied" until their condition can be applied. Checks without the faulty condition can still run.
 
