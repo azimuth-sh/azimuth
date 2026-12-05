@@ -3795,6 +3795,12 @@ Example: the planned model of the lab engine has `labs/platform/catalog`, `labs/
 
 **`Term:` is a declaration in a pattern.** A line `Term: <word>. <definition>` names something a use fills in. Lint reads it, because a filling with no term to match means nothing. In a module a term stays prose until approvals exist.
 
+**A term is marked in italics wherever the pattern's text uses it, as `*limit*`.** The marked words match a term exactly. The assembled Requirement puts the use's filling in parentheses after the first marked use of each term in the statement and in each Scenario. A word left unmarked is prose, even when it spells a term.
+
+Example: the pattern `rate-limiting` says "A *caller* may make up to the *limit* of requests in any *window*." For the use `payout-creation-is-rate-limited` the statement reads "A caller (a partner, known by its API key) may make up to the limit (100 payout creations) of requests in any window (one minute)."
+
+The cost. In a pattern, italics mean a term and nothing else. A term is used in the form it is declared, so a sentence that needs "callers" is written again around "caller".
+
 **Every use takes the whole pattern. Where uses differ, the pattern splits.** Today a pattern is one Requirement.
 
 Example: a bulkhead promised both that a stuck dependency slows nothing else and that a request beyond the share is refused at once. The bank gateway queues its payouts instead of refusing them, so it could not take the whole. The pattern became two: `bulkhead` and `fast-refusal`.
@@ -3901,6 +3907,8 @@ The cost. A fix the publisher makes reaches no team that does not notice it.
 | A heading in a use's `verification.md` that its assembled Requirement does not have | The use's `verification.md` with the pattern and the use |
 | A Scenario of a use with the id of one of its pattern's Scenarios | The use with its pattern |
 | Two patterns with one name | The folders of `azimuth/patterns/` alone |
+| A word marked in a pattern that names no term of it | The pattern's text with its `Term:` lines |
+| A term that the pattern's statement and Scenarios never mark | The pattern's `Term:` lines with its text |
 
 **An unreadable condition is a reading error; a readable condition that disagrees with declarations is lint.** `Context:` without exactly one `key=value` assignment, an invalid key spelling, an unfinished JSON string or malformed number is a reading error. An unknown key, a well-formed value of the wrong declared type, a one-of value not listed, and contradicting assignments are findings. Both running commands leave affected Checks owed with "context not applied" until their condition can be applied. Checks without the faulty condition can still run.
 
