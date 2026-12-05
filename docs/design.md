@@ -565,8 +565,11 @@ Example: the Requirement `payout-is-sent-at-once` carries `Context: payouts.inst
 | A Scenario may have Checks at several doors, in several suites. The claim of each Check says through which door it looks | a Scenario about the whole can look proven while one layer is untested. The Verification Review judges whether the Checks together show the Scenario |
 | The contract between the team's own components is realization. It is proposed in the plan and kept in `realization.md` when the code follows it and its Requirement declares `Realization:` | it can change without any change of what was promised |
 | A feature that is built layer by layer keeps its Requirement, and each layer adds Checks | the Requirement does not change when the building does |
+| A value stands in a Requirement only when somebody outside relies on it, and then a Check shows that it holds. A value the team may change without breaking anybody stays in configuration, and the Requirement names it without the number | a tuned value in a Requirement makes every tuning a change of intent. A `Context:` condition on it is no way out, because in a deployment tuned to another value the Requirement becomes "Not applicable here" and promises nothing |
 
 **The cost.** A change in which no Requirement declares `Realization:` has no plan. In such a change the contract between components is the agent's choice alone, and a person sees it only in the code.
+
+Example: partners are told that they may create 100 payouts a minute, so the Requirement says 100, and its Check makes 100 creations and is refused on the next. Operations tune the limit on balance reads, and partners are told only that reads are limited, so that Requirement says "the configured limit", and its Check may configure a limit of 5.
 
 Example: in drim-dev an admin gives a user access to a lab. The Scenario says that an admin gives a grant for a lab to a user, and that the user then holds access. Its first Check looks through the API, because no page for an admin exists yet, and its claim says so. When the page is built, a Check in a browser is added to the same Scenario. The address `POST /api/grants` and its statuses are in the plan. The Requirement `private-api-admits-only-the-bff` below is the other case: its promise is made at the API itself, to whoever goes around the website.
 
