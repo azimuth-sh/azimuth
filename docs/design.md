@@ -165,6 +165,7 @@ The cost. Until an input provider is added, almost any edit makes every Check ow
 | Before 3: execution contexts | conditions in the model, declared keys and started components, both context libraries and their publication, launches on the sample, reports from hosts inside the test process, and launches through Playwright | the next real work needs Checks with a flag off and Checks with it on. The accepted list of increment 3 waits |
 | Before 3: the adapter for `cargo test` | the marker as a doc comment, the adapter `azimuth-cargo` with its build, its listing and one process per marked test, contexts and reads as for xUnit, and its place on the release and in the install script | the next real work is a command-line tool written in Rust whose Checks are marked Rust tests. A third runner tests the adapter contract before increment 3 changes it |
 | Before 3: projects of several repositories | the form of the project file for several repositories, `azimuth/repository.toml` in every repository, `.azimuth/checkouts.toml`, areas that split a repository and name their repository, lint of each repository against its own areas, the pin read from the model checkout, `azimuth init --model`, and the CI job of a code repository | a command-line tool written in Rust, kept in a repository of its own, joins a project that Azimuth already tracks as its second repository. It cannot join before the project file can list it |
+| Before 3: patterns | `azimuth/patterns/`, `Pattern:` and `Term:` in the model, the assembled Requirement, a pattern's claim in the fingerprint of each Check that takes it, the lint findings of patterns, and patterns in the four reading commands | the next real work moves eight kinds of content to the shape that three kinds already share. Writing the shape once saves reading it eleven times |
 | 3 | lint of the file roots in `realization.md`, of the paths and copies of a proposal's sources, and of finished initiatives, and the field of the adapter's report for marked code that enrolls no test | each one costs something before any review exists, and none changes what a test proves |
 | 4 | work records, authorship, `azimuth work`, local reviews with their issues and remarks | a Verification Review judges whether a test's controls are adequate by reading the test, until steps exist. The first change that edits working code gives a review something to find |
 | 5 | the first input provider, the build closure, together with isolation | a second module exists, so change tracking has something to tell apart. The increment changes one thing, the list of files, so a fault in it is easy to see. Closure cannot see a file read at run time, and isolation is the mechanical test that the list is complete |
@@ -186,6 +187,10 @@ The cost. Increment 3 waits once more, and its accepted list is opened again for
 **Projects of several repositories are built after the adapter for `cargo test` and before increment 3.** A command-line tool written in Rust, in a repository of its own, joins a project that Azimuth already tracks, and that work pulls this one, as it pulled the adapter for `cargo test`. Areas are split inside a repository in the same change, because one area cannot span several repositories.
 
 The cost. Increment 3 waits once more.
+
+**Patterns are built after projects of several repositories and before increment 3.** The work that pulls them repeats one Requirement in eleven modules. What a pattern change owes to reviews waits for increment 4, because nothing records a review before it, and a pattern's own approval waits for the server, as every approval does. Until then a pattern change makes the Checks of its uses owed, and `azimuth change diff` names the uses it reaches.
+
+The cost. Increment 3 waits once more. Before increment 4 a pattern change owes no review, so only the person at the merge reads the uses that the change diff names.
 
 **The server rung is built after increment 4.** A provider only changes which files are on a list, and the server stores fingerprints and never computes them, so it does not need increments 5 and 6. The adoption ladder stays as it is: Challenges remain part of the core rung, and only the build order of the rewrite changes.
 
@@ -565,8 +570,11 @@ Example: the Requirement `payout-is-sent-at-once` carries `Context: payouts.inst
 | A Scenario may have Checks at several doors, in several suites. The claim of each Check says through which door it looks | a Scenario about the whole can look proven while one layer is untested. The Verification Review judges whether the Checks together show the Scenario |
 | The contract between the team's own components is realization. It is proposed in the plan and kept in `realization.md` when the code follows it and its Requirement declares `Realization:` | it can change without any change of what was promised |
 | A feature that is built layer by layer keeps its Requirement, and each layer adds Checks | the Requirement does not change when the building does |
+| A value stands in a Requirement only when somebody outside relies on it, and then a Check shows that it holds. A value the team may change without breaking anybody stays in configuration, and the Requirement names it without the number | a tuned value in a Requirement makes every tuning a change of intent. A `Context:` condition on it is no way out, because in a deployment tuned to another value the Requirement becomes "Not applicable here" and promises nothing |
 
 **The cost.** A change in which no Requirement declares `Realization:` has no plan. In such a change the contract between components is the agent's choice alone, and a person sees it only in the code.
+
+Example: partners are told that they may create 100 payouts a minute, so the Requirement says 100, and its Check makes 100 creations and is refused on the next. Operations tune the limit on balance reads, and partners are told only that reads are limited, so that Requirement says "the configured limit", and its Check may configure a limit of 5.
 
 Example: in drim-dev an admin gives a user access to a lab. The Scenario says that an admin gives a grant for a lab to a user, and that the user then holds access. Its first Check looks through the API, because no page for an admin exists yet, and its claim says so. When the page is built, a Check in a browser is added to the same Scenario. The address `POST /api/grants` and its statuses are in the plan. The Requirement `private-api-admits-only-the-bff` below is the other case: its promise is made at the API itself, to whoever goes around the website.
 
@@ -616,9 +624,9 @@ The Requirement above is an illustration. It declares only a Verification Review
 | A model file | a line that starts with any word other than a declaration word, and a colon, is prose |
 | A model file | a line whose first word is one or two letters away from a declaration word is a lint finding |
 
-The declaration words are `Context`, `Realization`, `Verification` and `Reuse`. The project file is data, so strictness costs nothing there: a mistyped key must not be ignored silently, because a suite would then run without its proof. The finding guards the dangerous slip in a model file: `Verificaton: reviewed` would otherwise become prose, and the Requirement would quietly lose its declared review.
+The declaration words are `Context`, `Realization`, `Verification`, `Reuse` and `Pattern`. In a pattern, `Term` is one as well, and its lines stand at the top of `specification.md`, above the first heading. The project file is data, so strictness costs nothing there: a mistyped key must not be ignored silently, because a suite would then run without its proof. The finding guards the dangerous slip in a model file: `Verificaton: reviewed` would otherwise become prose, and the Requirement would quietly lose its declared review.
 
-The cost. A sentence of prose cannot start with one of the four words and a colon. And the near-miss rule is a heuristic: it catches a slip of the keyboard and misses a wrong word such as `Verify: reviewed`.
+The cost. A sentence of prose cannot start with one of these words and a colon. And the near-miss rule is a heuristic: it catches a slip of the keyboard and misses a wrong word such as `Verify: reviewed`.
 
 ### Three vocabularies
 
@@ -725,7 +733,7 @@ Example:
 
 Lint must not need a build. A runner such as xUnit finds tests and their traits in the compiled assembly, and a build is not something to run on every edit.
 
-The suite's declaration names its marker form, for xUnit the text `[Trait("Check", "<id>")]`. `azimuth init` writes it for runners it knows. The core still knows no language, only a pattern.
+The suite's declaration names its marker form, for xUnit the text `[Trait("Check", "<id>")]`. `azimuth init` writes it for runners it knows. The core still knows no language, only the marker's text form.
 
 **When the form ends with `<id>`, the id ends at the first character that is not a letter, a digit or a hyphen.** Nothing in such a form says where the id stops, and the text around a marker belongs to the language: a tag stands in quotes, and a marker in a comment may end a sentence. With a text after `<id>` in the form, the id ends where that text starts. Letters of both cases are read, so a marker with a capital letter is still found and reported as naming no Check.
 
@@ -1215,7 +1223,7 @@ There are two lists and not one, because otherwise every edit of a code file wou
 
 **A source may be a path that does not exist.** A build can change with no existing file changing, because a build tool looks for files by name in the folders above a project. The provider names the places where its tool would look. A file that appears at such a path is a change of a source, the same as an edit.
 
-**A pattern in a build file becomes its base folder in the report.** A new file there is then an input with nothing started.
+**A glob in a build file becomes its base folder in the report.** A new file there is then an input with nothing started.
 
 For .NET the absent sources are `Directory.Build.props`, `Directory.Build.targets`, `Directory.Packages.props` and `nuget.config` in each folder from the project up to the root of the repository, and `global.json` where it is missing.
 
@@ -1231,7 +1239,7 @@ Open for increment 6: the sources of a reference graph. For a build closure the 
 
 Example: four files of drim-dev show the cases. `Features/Guides/CreateGuide.cs` is an input and no source: editing it can break a test and cannot change what the build includes. `DrimDev.Api.csproj` is both, because a new project reference there puts a whole folder on the list. `global.json` is both, because it chooses the SDK. `Directory.Build.props` does not exist in drim-dev, so it is a source and no input. If an agent creates it at the root and sets one compiler option, the stored reports are no longer valid, and every Check of the .NET suites is owed.
 
-Example: drim-dev's API test project lists no `.cs` files, takes `Ingress/*.json` by a pattern, and references the API project. An agent adds a feature file in the API folder: no source changed, the folder rule covers the file, and status shows the Checks owed with nothing started. An agent adds a project reference: a source changed, so the list is unknown and the Checks are owed until the next run.
+Example: drim-dev's API test project lists no `.cs` files, takes `Ingress/*.json` by a glob, and references the API project. An agent adds a feature file in the API folder: no source changed, the folder rule covers the file, and status shows the Checks owed with nothing started. An agent adds a project reference: a source changed, so the list is unknown and the Checks are owed until the next run.
 
 Example: the .NET closure provider is a local dotnet tool, pinned in drim-dev's `.config/dotnet-tools.json` beside the adapter. An agent raises its version there. Status shows every Check of the .NET suites as owed, with nothing started. The next `azimuth run` asks the new provider and stores its report with the new version.
 
@@ -2050,6 +2058,15 @@ A lane is wider than Checks. Later it also runs Challenges and the start-up guar
 
 They run nothing and need no network. They read the tree and the local store. Each has a form for agents with the same content as structured output, so an agent never parses text meant for a person.
 
+**With patterns, the four commands read each use as its assembled Requirement, and they show a pattern as an entry of its own.**
+
+| Command | For a pattern and its uses |
+| --- | --- |
+| `azimuth status` | names a pattern whose approval or Realization Review is owed, with the state of each of its uses, and a pattern that no module uses. A pattern with nothing owed is not named |
+| `azimuth requirement show <id>` | for a use, prints the assembled text: the pattern's statement with each term followed by its filling, the use's own prose, every Scenario, and the Checks under each |
+| `azimuth check show <id>` | for a Check with no prose, names the pattern whose claim it takes |
+| `azimuth change diff` | for a changed pattern, names it once, then the uses the change reaches, and every Check with prose of its own under a changed claim |
+
 **`azimuth check show` names the tests of a Check.** It prints two lists, and it starts no launch.
 
 | List | Where it comes from | Its limit |
@@ -2585,7 +2602,7 @@ A package is a folder with declarations, commands, libraries and guidance. It ha
 | --- | --- |
 | Structure | Kinds, their roles, rules and enforcers |
 | Method | Nouns with schemas, a library per stack, the report its tests attach, defaults |
-| Content | Requirement patterns, Check patterns |
+| Content | Patterns, each a folder that a team copies into `azimuth/patterns/` |
 | Stack support | Adapters and input providers for a test runner, build tool or language |
 
 Every package also carries guidance for agents and reviewers.
@@ -2603,7 +2620,7 @@ Every package also carries guidance for agents and reviewers.
 - **Enforcers are proven with positive controls.** A package ships examples that break each rule, and its enforcers must report every one.
 - **A structure part starts in observation.**
 - **A package may make passing stricter, never looser.**
-- **Content is only proposed.** An adopted Requirement goes through the adopting team's own reviews.
+- **Content is copied, never pinned.** A pattern from a package is copied into `azimuth/patterns/` and from then on is the team's own, with its own approval. The pin by digest covers only the parts that run.
 - **A package states which Azimuth version it is built for.** The core refuses one it cannot interpret.
 
 **What a package cannot change:** the fixed vocabularies, the roles, the enforcer contract, the report format, and the rule that only an input provider decides whether a result is kept.
@@ -2904,7 +2921,7 @@ Open: whether nuget.org reserves the prefix `Azimuth.` for the project. A person
 **Two rules keep the cost per stack low.**
 
 - **Use what the stack already has.** The runner's own tags and filters, the build tool's own graph, existing architecture test tools. An implementation is a thin wrapper with a common report.
-- **Many kinds are path patterns.** "A slice is a file `Features/{Domain}/{Name}.cs`" needs no parser. A generic pattern resolver covers most kinds in any language.
+- **Many kinds are path templates.** "A slice is a file `Features/{Domain}/{Name}.cs`" needs no parser. A generic template resolver covers most kinds in any language.
 
 Example: drim-dev has three stacks in one project.
 
@@ -3761,6 +3778,95 @@ The cost. Until then a changed definition is one more line in a diff, and nothin
 
 Example: the planned model of the lab engine has `labs/platform/catalog`, `labs/platform/sessions`, `labs/platform/engine` and `labs/content/backend-request-execution`. A fourth module under `labs/platform` makes the README of `labs/platform` stale and leaves the README of `labs` current.
 
+## Patterns
+
+**A pattern is a Requirement that several modules keep, written once.** A person approves the promise once, and each module that keeps it writes only what is its own. A pattern has no evidence of its own: each module that uses it proves it through its own Checks.
+
+### The folder of a pattern
+
+**A pattern is a folder under `azimuth/patterns/`.** It holds the three files of a module and may hold a `README.md`. Folders may nest, and they only organize. A pattern's name is its last folder name and is unique in the project, so moving a folder renames nothing, as with a Requirement id.
+
+| File | Holds | Why |
+| --- | --- | --- |
+| `specification.md` | its terms, then one Requirement with its Scenarios | a term only names what a use fills in, and every promise stands in the statement or a Scenario. A promise inside a term would be replaced by a use's filling, and nobody would see it go |
+| `verification.md` | the headings again, and under each Scenario heading its claim as plain prose, with no Check id and no suite | a Check id is unique in the project, because a marker holds only the id, and a pattern does not know the project's suites |
+| `realization.md` | the Requirement heading, its roots and its decisions | only decisions that are true for every use. Roots name the shared mechanism, when the project has one, and it is reviewed once, at the pattern |
+| `README.md` | the explanation | as for a module: what the pattern is for, when to use it and when not, where it came from, and its neighbours. It never lists the uses, because they are derived |
+
+**`Term:` is a declaration in a pattern.** A line `Term: <word>. <definition>` names something a use fills in. Lint reads it, because a filling with no term to match means nothing. In a module a term stays prose until approvals exist.
+
+**Every use takes the whole pattern. Where uses differ, the pattern splits.** Today a pattern is one Requirement.
+
+Example: a bulkhead promised both that a stuck dependency slows nothing else and that a request beyond the share is refused at once. The bank gateway queues its payouts instead of refusing them, so it could not take the whole. The pattern became two: `bulkhead` and `fast-refusal`.
+
+Open: a pattern of several Requirements that every use takes together. Its use would fill the terms once and name each Requirement in `Pattern:`. Nothing has needed it yet, and adding it later changes no existing use.
+
+### A use
+
+**A use is a Requirement in a module that names a pattern.** Under its heading stand `Pattern: <name>`, one line per term of the pattern as `- <term>: <what it is here>`, then the use's own prose, its declarations and its own Scenarios.
+
+```markdown
+### Requirement: payout-creation-is-rate-limited
+Pattern: rate-limiting
+- caller: a partner, known by its API key
+- limit: 100 payout creations
+- window: one minute
+- refusal: 429 with a `Retry-After` header in whole seconds
+Realization: reviewed
+
+#### Scenario: replayed-creation-is-counted
+A partner sends a creation again with the same idempotency key. The replay counts toward the limit like any request, although it creates nothing.
+```
+
+**A use only adds.** It may add prose and Scenarios. It never removes, replaces or rewords one of the pattern's. A use that needs one gone shows that the pattern holds two promises, or that the module is not a use of it.
+
+**Each Scenario of the pattern gets a Check of the use's own,** with its own id and its own `Suite:`. A Check with no prose takes the pattern's claim. A Check with prose claims its prose. Markers name the use's Check ids, so a module that becomes a use moves no test.
+
+```markdown
+### Requirement: payout-creation-is-rate-limited
+#### Scenario: request-at-the-limit-is-served
+- Check: create-payout-at-the-limit-is-served
+  Suite: api-tests
+```
+
+**The use's `realization.md` names its own wiring as roots, and holds its own decisions.** Removing the line that applies the shared mechanism must make the use's review stale, so the wiring is a root of the use.
+
+The cost. A person who opens the use's `specification.md` sees the fillings without the sentences they belong to. `azimuth requirement show` prints them together.
+
+### How the core reads a use
+
+**The core assembles each use into one Requirement:** the pattern's statement and Scenarios, each term followed by the use's filling, then the use's own prose and Scenarios, then the use's Checks. Lint, run, status and the views read that one Requirement. Nothing assembled is written to the tree.
+
+Example: `azimuth requirement show payout-creation-is-rate-limited` prints "A caller (a partner, known by its API key) may make up to the limit (100 payout creations) of requests in any window (one minute)." A term is followed by its filling and never replaced by it, so the sentence stays the pattern's.
+
+**A pattern is an entry of its own in status and in the change diff, and it has no evidence.** It shows its approval, its Realization Review and the state of each use. It never shows "proven": evidence is a Check that passed through a door of the system, and a pattern has no door. Totals count Scenarios per use, never the pattern's. A pattern that no module uses is shown as used by nothing, so it never reads as a promise.
+
+### When a pattern changes
+
+| What changes in the pattern | What is owed |
+| --- | --- |
+| A Scenario or a claim | the Checks under it in every use, because the claim is part of a Check's fingerprint, and the Verification Review of every use |
+| A claim, where a use's Check has prose of its own | that use's Verification Review. The Check is not owed, because its claim and its code did not change. `azimuth change diff` names it |
+| Anything in `specification.md` | one approval, the pattern's own |
+| A root or a decision | the pattern's own Realization Review. The reviews of the uses do not go stale |
+| A term added, renamed or removed, or a Scenario removed or renamed | a lint finding in every use, until each use is brought in line |
+
+**One approval, as for a term.** The reviewing agent answers one fixed question for each use: does it still say what was intended? Twenty approvals for one edit would undo what the pattern saves.
+
+The cost. If the reviewer misses a use, that use's meaning has shifted while its approval still shows as current.
+
+**A Scenario removed from a pattern is intent removed from every use,** unless the same change adds it to a use as that use's own. The lint finding for the Check left under it forces that choice in each use.
+
+**A module that becomes a use changes its intent.** Its approval is owed, because its text changed. Its Checks keep their ids, and each Check that now takes the pattern's claim is owed. A Scenario of the pattern that the module never had is a gap until its test exists.
+
+### Patterns from elsewhere
+
+**A team copies a published pattern into `azimuth/patterns/`, may rename and edit it, and owns it from then on.** There is no pin, no version and no update.
+
+The approved intent of a project lives in its tree. A pinned pattern would change the intent of every use when the pin moved, with no line of the repository changed. A pinned package suits code that runs, such as an enforcer or an adapter, and not intent.
+
+The cost. A fix the publisher makes reaches no team that does not notice it.
+
 ## Lint
 
 `azimuth lint` answers one question: is the description consistent with itself and with the code? It runs no tests and needs no facilities.
@@ -3790,6 +3896,11 @@ Example: the planned model of the lab engine has `labs/platform/catalog`, `labs/
 | An undeclared component in a key's `components` or a suite's `starts` | The declarations with `project.toml` |
 | A Check whose condition has a key that no started component is listed for | The condition, key declaration and suite's `starts` |
 | A file of this repository under no mount of an area that names it, or a mount of an area of this repository that matches no file in it | The files of this repository with the areas in `project.toml` |
+| A `Pattern:` that names no pattern | The use with the folders of `azimuth/patterns/` |
+| A term of the pattern that a use leaves unfilled, or a use's filling for a term the pattern does not have | The use's fillings with the pattern's `Term:` lines |
+| A heading in a use's `verification.md` that its assembled Requirement does not have | The use's `verification.md` with the pattern and the use |
+| A Scenario of a use with the id of one of its pattern's Scenarios | The use with its pattern |
+| Two patterns with one name | The folders of `azimuth/patterns/` alone |
 
 **An unreadable condition is a reading error; a readable condition that disagrees with declarations is lint.** `Context:` without exactly one `key=value` assignment, an invalid key spelling, an unfinished JSON string or malformed number is a reading error. An unknown key, a well-formed value of the wrong declared type, a one-of value not listed, and contradicting assignments are findings. Both running commands leave affected Checks owed with "context not applied" until their condition can be applied. Checks without the faulty condition can still run.
 
@@ -3801,9 +3912,9 @@ Example: `Context: payouts.instant="true"` reads as a string but the key is bool
 
 **A Requirement that declares no review needs no roots and no `realization.md`.** That is the routine feature. Its status reads "realization: not reviewed", which blocks nothing. The declaration sits inside the Requirement, so adding or removing it makes the approval of a person owed, and an agent cannot quietly lower the rigor.
 
-A Scenario with no Check is not a lint finding. It is a gap, and status names it.
+A Scenario with no Check is not a lint finding. It is a gap, and status names it. This holds for a Scenario that a use takes from its pattern: adopting a pattern can leave gaps, and status names each one.
 
-**Lint knows no language.** It compares the account with the markers it finds in source by each suite's pattern, and with the answers of the stack contracts that need no build.
+**Lint knows no language.** It compares the account with the markers it finds in source by each suite's marker form, and with the answers of the stack contracts that need no build.
 
 **When it runs.** Agents run it after each edit of the account. It is the first step of the commit lane, and a finding blocks that lane.
 
@@ -4565,7 +4676,7 @@ Example, with a supposed issue: a reviewer of `stored-cli-secrets-disclose-no-cr
 
 It takes the narrowest anchor it is about, and a reviewer cannot raise one without an anchor. At the first stop of a change, before any code exists, the CLI shows the deferred issues and the open remarks of the anchors that the change touches. They are paid in this change or confirmed again, and the review of the change gives each of them an outcome. A change that removes an anchor has to deal with what is anchored there, and lint reports it. Everywhere else remarks are shown as a count, and `azimuth requirement show` lists the deferred issues of its Requirement.
 
-**No agent sorts through the list by the calendar.** While the content of an anchor has the same digest, what is anchored there is as true as on the day it was raised, and where the content changed, the work brings it back. Later: a filter that merges duplicates when a review is recorded. Later: an agent that groups the remarks of one module and turns a pattern into one proposal, a missing Scenario, a decision or an enforcer. Such an agent may order, group and propose, and it never gives an outcome.
+**No agent sorts through the list by the calendar.** While the content of an anchor has the same digest, what is anchored there is as true as on the day it was raised, and where the content changed, the work brings it back. Later: a filter that merges duplicates when a review is recorded. Later: an agent that groups the remarks of one module and turns a recurring remark into one proposal, a missing Scenario, a decision or an enforcer. Such an agent may order, group and propose, and it never gives an outcome.
 
 The cost. A real defect can sit among the remarks, when the reviewer could not name the Scenario that it breaks. The anchor only makes sure that it is read again at the right place. A remark on code that nobody touches stays forever. And a person now has one more thing to decide, though only for an issue that was kept after the author's answer.
 
