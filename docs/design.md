@@ -2597,7 +2597,7 @@ A package is a folder with declarations, commands, libraries and guidance. It ha
 | --- | --- |
 | Structure | Kinds, their roles, rules and enforcers |
 | Method | Nouns with schemas, a library per stack, the report its tests attach, defaults |
-| Content | Requirement patterns, Check patterns |
+| Content | Patterns, each a folder that a team copies into `azimuth/patterns/` |
 | Stack support | Adapters and input providers for a test runner, build tool or language |
 
 Every package also carries guidance for agents and reviewers.
@@ -2615,7 +2615,7 @@ Every package also carries guidance for agents and reviewers.
 - **Enforcers are proven with positive controls.** A package ships examples that break each rule, and its enforcers must report every one.
 - **A structure part starts in observation.**
 - **A package may make passing stricter, never looser.**
-- **Content is only proposed.** An adopted Requirement goes through the adopting team's own reviews.
+- **Content is copied, never pinned.** A pattern from a package is copied into `azimuth/patterns/` and from then on is the team's own, with its own approval. The pin by digest covers only the parts that run.
 - **A package states which Azimuth version it is built for.** The core refuses one it cannot interpret.
 
 **What a package cannot change:** the fixed vocabularies, the roles, the enforcer contract, the report format, and the rule that only an input provider decides whether a result is kept.
