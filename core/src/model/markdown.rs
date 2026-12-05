@@ -1,6 +1,6 @@
 //! The few line forms the reader knows in a model file. Everything else is prose.
 
-use super::DECLARATION_WORDS;
+use super::{DECLARATION_WORDS, PATTERN_DECLARATION_WORDS};
 
 /// A heading whose first word is a structure word followed by a colon, at any heading level,
 /// with the text after the colon. Any other heading is prose.
@@ -55,12 +55,15 @@ pub fn is_declaration_word(word: &str) -> bool {
     DECLARATION_WORDS.contains(&word)
 }
 
+/// In a pattern's files `Term` is a declaration word as well.
+pub fn is_declaration_word_in_pattern(word: &str) -> bool {
+    PATTERN_DECLARATION_WORDS.contains(&word)
+}
+
 /// The declaration word that a word nearly spells: one or two letters away, not equal.
-pub fn near_declaration_word(word: &str) -> Option<&'static str> {
-    DECLARATION_WORDS
-        .iter()
-        .find(|declaration| matches!(edit_distance(word, declaration), 1 | 2))
-        .copied()
+pub fn near_declaration_word(word: &str, in_pattern: bool) -> Option<&'static str> {
+    let words: &[&'static str] = if in_pattern { &PATTERN_DECLARATION_WORDS } else { &DECLARATION_WORDS };
+    words.iter().find(|declaration| matches!(edit_distance(word, declaration), 1 | 2)).copied()
 }
 
 fn edit_distance(a: &str, b: &str) -> usize {

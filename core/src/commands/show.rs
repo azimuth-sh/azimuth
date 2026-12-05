@@ -1,5 +1,7 @@
 //! `azimuth requirement show` and `azimuth check show`: one named thing and why it stands as it does.
 
+use serde_json::json;
+
 use crate::output::{self, status};
 use crate::survey::Survey;
 use crate::views;
@@ -10,19 +12,39 @@ pub fn requirement(id: &str, json: bool) -> i32 {
         Err(status) => return status,
     };
     output::warn_on_other_version(&workspace);
-    let Some(requirement) = workspace.model.requirement(id) else {
+    let model = &workspace.model;
+    let requirement = model.requirement(id);
+    let pattern = model.pattern_of_requirement(id);
+    if requirement.is_none() && pattern.is_none() {
         return output::could_not(&format!("no Requirement has the id `{id}`"));
-    };
+    }
     let survey = match Survey::take(&workspace) {
         Ok(survey) => survey,
         Err(message) => return output::could_not(&message),
     };
+    let (mut document, text) = match (requirement, pattern) {
+        (Some(requirement), _) => {
+            let text = views::requirement_show_text(&survey, requirement);
+            let mut document = views::requirement_entry(&survey, requirement);
+            if requirement.pattern.is_some() {
+                document["fills"] = requirement.fills.iter().map(|fill| json!({ "term": fill.term, "value": fill.value })).collect();
+                document["text"] = text.clone().into();
+            }
+            (document, text)
+        }
+        (None, Some(pattern)) => {
+            let text = views::pattern_text(&survey, pattern);
+            let mut document = views::pattern_entry(&survey, pattern);
+            document["text"] = text.clone().into();
+            (document, text)
+        }
+        (None, None) => unreachable!("a missing Requirement ended the command above"),
+    };
     if json {
-        let mut document = views::requirement_entry(&survey, requirement);
         document["format"] = "requirement-1".into();
         output::document(&document);
     } else {
-        print!("{}", views::requirement_text(&survey, requirement));
+        print!("{text}");
     }
     status::FINE
 }

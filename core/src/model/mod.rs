@@ -5,22 +5,31 @@
 mod condition;
 mod keys;
 mod markdown;
+mod patterns;
 mod reader;
 
 pub use condition::{read_reported, Condition, ContextLine, Literal};
 pub use markdown::is_valid_id;
+pub use patterns::{marks, prose};
 pub use reader::read;
 
 pub const MODEL_FOLDER: &str = "azimuth/model";
+pub const PATTERNS_FOLDER: &str = "azimuth/patterns";
 pub const KEY_FILE: &str = "azimuth/execution-context.toml";
 
 /// The words that make a line a declaration when they start it, followed by a colon.
-pub const DECLARATION_WORDS: [&str; 5] = ["Context", "Realization", "Verification", "Reuse", "Suite"];
+pub const DECLARATION_WORDS: [&str; 7] = ["Context", "Realization", "Verification", "Reuse", "Suite", "Pattern", "Fill"];
+
+/// `Term` is one more in a pattern, where its lines stand above the first heading.
+pub const PATTERN_DECLARATION_WORDS: [&str; 8] = ["Context", "Realization", "Verification", "Reuse", "Suite", "Pattern", "Fill", "Term"];
 
 #[derive(Debug, Default)]
 pub struct Model {
     pub keys: Vec<Key>,
     pub requirements: Vec<Requirement>,
+    /// In the order of their folders' paths. A pattern's Requirement is not among `requirements`:
+    /// totals and the reading commands count Requirements of modules.
+    pub patterns: Vec<Pattern>,
     pub checks: Vec<Check>,
     /// Requirement and Scenario headings of `verification.md`, which must name ids of
     /// `specification.md`. Lint compares them.
@@ -56,13 +65,69 @@ pub struct Requirement {
     pub text: Vec<String>,
     /// The `Context:` lines between the heading and the first Scenario.
     pub context: Vec<ContextLine>,
+    /// The Scenarios of the pattern it uses, then its own.
     pub scenarios: Vec<Scenario>,
+    /// The `Pattern:` line, which makes the Requirement a use.
+    pub pattern: Option<PatternLine>,
+    pub fills: Vec<Fill>,
+    /// For a use whose pattern is read: the pattern's statement, each term followed by its filling.
+    pub statement: Vec<String>,
+}
+
+#[derive(Debug)]
+pub struct PatternLine {
+    pub name: String,
+    pub line: u64,
+}
+
+#[derive(Debug, Clone)]
+pub struct Fill {
+    pub term: String,
+    pub value: String,
+    pub line: u64,
+}
+
+/// A folder of `azimuth/patterns/` with a `specification.md`.
+#[derive(Debug)]
+pub struct Pattern {
+    pub name: String,
+    pub folder: String,
+    pub file: String,
+    pub terms: Vec<Term>,
+    /// The pattern's one Requirement as written, its terms marked and unfilled.
+    pub requirement: Requirement,
+    /// What `verification.md` says under each Scenario heading, in the file's order.
+    pub claims: Vec<Claim>,
+}
+
+#[derive(Debug)]
+pub struct Term {
+    pub name: String,
+    pub line: u64,
+}
+
+/// The lines under a Scenario heading of a pattern's `verification.md`.
+#[derive(Debug)]
+pub struct Claim {
+    pub scenario: String,
+    pub file: String,
+    /// The line of the heading; line `line + 1 + i` holds `lines[i]`.
+    pub line: u64,
+    pub lines: Vec<String>,
+}
+
+impl Claim {
+    pub fn text(&self) -> String {
+        patterns::claim_text(&self.lines)
+    }
 }
 
 #[derive(Debug)]
 pub struct Scenario {
     pub id: String,
     pub line: u64,
+    /// Whether the Scenario stands in the pattern the Requirement uses.
+    pub from_pattern: bool,
     /// The lines below the heading, up to the next heading.
     pub text: Vec<String>,
     pub context: Vec<ContextLine>,
@@ -73,7 +138,11 @@ pub struct Check {
     pub id: String,
     pub requirement: String,
     pub scenario: String,
+    /// For a Check with no prose under a Scenario of a pattern, the pattern's claim with the
+    /// fillings of the use.
     pub claim: String,
+    /// The pattern whose claim the Check takes.
+    pub pattern: Option<String>,
     pub reuse: Option<Reuse>,
     /// `None` only until the project file is compared with the model, which makes it a reading error.
     pub suite: Option<DeclaredSuite>,
@@ -126,6 +195,23 @@ pub struct Slip {
 impl Model {
     pub fn requirement(&self, id: &str) -> Option<&Requirement> {
         self.requirements.iter().find(|requirement| requirement.id == id)
+    }
+
+    pub fn pattern(&self, name: &str) -> Option<&Pattern> {
+        self.patterns.iter().find(|pattern| pattern.name == name)
+    }
+
+    pub fn pattern_of_requirement(&self, id: &str) -> Option<&Pattern> {
+        self.patterns.iter().find(|pattern| pattern.requirement.id == id)
+    }
+
+    /// The pattern a use names. When two patterns share a name the first folder in path order is the one.
+    pub fn pattern_used_by(&self, requirement: &Requirement) -> Option<&Pattern> {
+        self.pattern(&requirement.pattern.as_ref()?.name)
+    }
+
+    pub fn uses_of<'m>(&'m self, pattern: &'m Pattern) -> impl Iterator<Item = &'m Requirement> + 'm {
+        self.requirements.iter().filter(move |requirement| self.pattern_used_by(requirement).is_some_and(|used| std::ptr::eq(used, pattern)))
     }
 
     pub fn check(&self, id: &str) -> Option<&Check> {

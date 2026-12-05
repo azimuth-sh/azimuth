@@ -101,6 +101,9 @@ fn document(target: &str, base: &str, change: &Change) -> Value {
         "not_compared": change.not_compared,
         "rigor_lowered": change.rigor_lowered.iter().map(|lowered| json!({ "kind": lowered.kind, lowered.subject: lowered.id })).collect::<Vec<_>>(),
         "suites_moved": change.suites_moved.iter().map(|moved| json!({ "check": moved.check, "from": moved.from, "to": moved.to })).collect::<Vec<_>>(),
+        "patterns": lists_json(&change.patterns),
+        "uses_reached": change.uses_reached.iter().map(|reached| reached.requirement.as_str()).collect::<Vec<_>>(),
+        "checks_with_own_claim": change.checks_with_own_claim,
     })
 }
 
@@ -109,6 +112,19 @@ fn text(target: &str, base: &str, change: &Change) -> String {
     for path in &change.class_reasons {
         let reason = if path == project::PROJECT_FILE { "a change to `starts` or to a component declaration is class D" } else { "every change to this file is class D" };
         text.push_str(&format!("{path}: {reason}\n"));
+    }
+    for (which, names) in [("added", &change.patterns.added), ("changed", &change.patterns.changed), ("removed", &change.patterns.removed)] {
+        for name in names {
+            text.push_str(&format!("Pattern {name} {which}\n"));
+            if which == "changed" {
+                for reached in change.uses_reached.iter().filter(|reached| reached.pattern == *name) {
+                    text.push_str(&format!("  reaches the use {}\n", reached.requirement));
+                }
+            }
+        }
+    }
+    for id in &change.checks_with_own_claim {
+        text.push_str(&format!("the Check {id} has prose of its own under a changed claim of the pattern\n"));
     }
     for (noun, lists) in [("Requirements", &change.requirements), ("Scenarios", &change.scenarios), ("Checks", &change.checks)] {
         for (which, ids) in [("added", &lists.added), ("changed", &lists.changed), ("removed", &lists.removed)] {

@@ -4,7 +4,7 @@
 use serde_json::{json, Value};
 
 use crate::clock;
-use crate::model::Requirement;
+use crate::model::{prose, Pattern, Requirement};
 use crate::output;
 use crate::result::EnrolledTest;
 use crate::state::{reason, Evaluation, State};
@@ -66,7 +66,7 @@ pub fn requirement_entry(survey: &Survey, requirement: &Requirement) -> Value {
             json!({ "id": scenario.id, "checks": checks })
         })
         .collect();
-    json!({
+    let mut entry = json!({
         "id": requirement.id,
         "module": requirement.module,
         "state": requirement_state(survey, requirement),
@@ -74,21 +74,108 @@ pub fn requirement_entry(survey: &Survey, requirement: &Requirement) -> Value {
         "realization": review(requirement.realization_review),
         "approval": APPROVAL_NOT_RECORDED,
         "scenarios": scenarios,
+    });
+    output::set_present(&mut entry, "pattern", requirement.pattern.as_ref().map(|used| used.name.clone()));
+    entry
+}
+
+/// One pattern entry of `status-1`. A pattern has no evidence, so it has no Scenarios or Checks
+/// here and no state that could read "proven".
+pub fn pattern_entry(survey: &Survey, pattern: &Pattern) -> Value {
+    json!({
+        "name": pattern.name,
+        "folder": pattern.folder,
+        "requirement": pattern.requirement.id,
+        "realization": review(pattern.requirement.realization_review),
+        "uses": survey.workspace.model.uses_of(pattern).map(|requirement| requirement.id.clone()).collect::<Vec<_>>(),
     })
 }
 
+/// Why status names a pattern, or nothing when no reason stands.
+pub fn pattern_reasons(survey: &Survey, pattern: &Pattern) -> Vec<String> {
+    let mut reasons = Vec::new();
+    if pattern.requirement.realization_review {
+        reasons.push(format!("realization owed: {NO_REVIEWS_RECORDED}"));
+    }
+    if survey.workspace.model.uses_of(pattern).next().is_none() {
+        reasons.push("used by nothing".to_string());
+    }
+    reasons
+}
+
+/// The pattern as written, its terms marked, then its uses with the state of each.
+pub fn pattern_text(survey: &Survey, pattern: &Pattern) -> String {
+    let requirement = &pattern.requirement;
+    let mut text = format!("Pattern {} ({})\n  Requirement {}\n", pattern.name, pattern.folder, requirement.id);
+    text.push_str(&format!("  realization: {}\n", review_text(requirement.realization_review)));
+    push_lines(&mut text, "  ", &prose(&requirement.text));
+    for scenario in &requirement.scenarios {
+        text.push_str(&format!("  Scenario {}\n", scenario.id));
+        push_lines(&mut text, "    ", &prose(&scenario.text));
+    }
+    let mut uses = survey.workspace.model.uses_of(pattern).peekable();
+    if uses.peek().is_none() {
+        text.push_str("  used by nothing\n");
+    }
+    for used in uses {
+        text.push_str(&format!("  used by {}: {}\n", used.id, requirement_state(survey, used)));
+    }
+    text
+}
+
+fn push_lines(text: &mut String, indent: &str, lines: &[String]) {
+    for line in lines {
+        if line.trim().is_empty() {
+            text.push('\n');
+        } else {
+            text.push_str(&format!("{indent}{}\n", line.trim_end()));
+        }
+    }
+}
+
+/// What `azimuth requirement show` prints: for a use, the assembled Requirement; for any other,
+/// what `requirement_text` prints.
+pub fn requirement_show_text(survey: &Survey, requirement: &Requirement) -> String {
+    render(survey, requirement, survey.workspace.model.pattern_used_by(requirement).is_some())
+}
+
 pub fn requirement_text(survey: &Survey, requirement: &Requirement) -> String {
+    render(survey, requirement, false)
+}
+
+/// With `assembled`, the statement of the pattern and the text of each Scenario stand in the
+/// output, each term followed by its filling, and the use's own prose stands after the pattern's
+/// Scenarios and before its own.
+fn render(survey: &Survey, requirement: &Requirement, assembled: bool) -> String {
     let mut text = format!(
         "Requirement {} ({}): {}\n",
         requirement.id,
         if requirement.module.is_empty() { "." } else { &requirement.module },
         requirement_state(survey, requirement)
     );
+    if assembled {
+        if let Some(used) = &requirement.pattern {
+            text.push_str(&format!("  pattern {}\n", used.name));
+        }
+        push_lines(&mut text, "  ", &requirement.statement);
+    }
     if requirement.scenarios.is_empty() {
         text.push_str("  no Scenario\n");
     }
-    for scenario in &requirement.scenarios {
+    let first_own = requirement.scenarios.iter().position(|scenario| !scenario.from_pattern).unwrap_or(requirement.scenarios.len());
+    for (position, scenario) in requirement.scenarios.iter().enumerate() {
+        if assembled && position == first_own {
+            let own = prose(&requirement.text);
+            if !own.is_empty() {
+                text.push('\n');
+                push_lines(&mut text, "  ", &own);
+                text.push('\n');
+            }
+        }
         text.push_str(&format!("  Scenario {}\n", scenario.id));
+        if assembled {
+            push_lines(&mut text, "    ", &prose(&scenario.text));
+        }
         let mut any = false;
         for check in survey.workspace.model.checks_of(&requirement.id, &scenario.id) {
             any = true;
@@ -98,6 +185,14 @@ pub fn requirement_text(survey: &Survey, requirement: &Requirement) -> String {
         }
         if !any {
             text.push_str("    no Check proves this Scenario\n");
+        }
+    }
+    if assembled && first_own == requirement.scenarios.len() {
+        let own = prose(&requirement.text);
+        if !own.is_empty() {
+            text.push('\n');
+            push_lines(&mut text, "  ", &own);
+            text.push('\n');
         }
     }
     text.push_str(&format!("  verification: {}\n", review_text(requirement.verification_review)));
@@ -145,6 +240,7 @@ pub fn check_document(survey: &Survey, id: &str) -> Value {
         "failing_tests": evaluation.failing_tests,
     });
     output::set_present(&mut document, "suite", survey.suite_of(id));
+    output::set_present(&mut document, "pattern", check.pattern.clone());
     output::set_present(&mut document, "reason", evaluation.reason);
     output::set_present(&mut document, "detail", evaluation.detail.clone());
     let result = evaluation.reference.as_ref().map(|result| {
@@ -174,6 +270,9 @@ pub fn check_text(survey: &Survey, id: &str) -> String {
         check.scenario,
         survey.suite_of(id).unwrap_or_default()
     ));
+    if let Some(pattern) = &check.pattern {
+        text.push_str(&format!("  the claim is the one of the pattern {pattern}\n"));
+    }
     if let Some(about) = survey.suite_of(id).and_then(|name| survey.workspace.project.suite(name)).and_then(|suite| suite.about.as_deref()) {
         text.push_str(&format!("  {about}\n"));
     }
