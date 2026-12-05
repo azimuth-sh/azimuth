@@ -624,7 +624,7 @@ The Requirement above is an illustration. It declares only a Verification Review
 | A model file | a line that starts with any word other than a declaration word, and a colon, is prose |
 | A model file | a line whose first word is one or two letters away from a declaration word is a lint finding |
 
-The declaration words are `Context`, `Realization`, `Verification`, `Reuse` and `Pattern`. In a pattern, `Term` is one as well, and its lines stand at the top of `specification.md`, above the first heading. The project file is data, so strictness costs nothing there: a mistyped key must not be ignored silently, because a suite would then run without its proof. The finding guards the dangerous slip in a model file: `Verificaton: reviewed` would otherwise become prose, and the Requirement would quietly lose its declared review.
+The declaration words are `Context`, `Realization`, `Verification`, `Reuse`, `Pattern` and `Fill`. In a pattern, `Term` is one as well, and its lines stand at the top of `specification.md`, above the first heading. The project file is data, so strictness costs nothing there: a mistyped key must not be ignored silently, because a suite would then run without its proof. The finding guards the dangerous slip in a model file: `Verificaton: reviewed` would otherwise become prose, and the Requirement would quietly lose its declared review.
 
 The cost. A sentence of prose cannot start with one of these words and a colon. And the near-miss rule is a heuristic: it catches a slip of the keyboard and misses a wrong word such as `Verify: reviewed`.
 
@@ -2063,7 +2063,7 @@ They run nothing and need no network. They read the tree and the local store. Ea
 | Command | For a pattern and its uses |
 | --- | --- |
 | `azimuth status` | names a pattern whose approval or Realization Review is owed, with the state of each of its uses, and a pattern that no module uses. A pattern with nothing owed is not named |
-| `azimuth requirement show <id>` | for a use, prints the assembled text: the pattern's statement with each term followed by its filling, the use's own prose, every Scenario, and the Checks under each |
+| `azimuth requirement show <id>` | for a use, prints the assembled text: the pattern's statement with each term followed by its filling, the use's own prose, every Scenario, and the Checks under each. Given the id of a pattern's Requirement, it prints the pattern's text with its terms marked and no fillings, and lists its uses with their state |
 | `azimuth check show <id>` | for a Check with no prose, names the pattern whose claim it takes |
 | `azimuth change diff` | for a changed pattern, names it once, then the uses the change reaches, and every Check with prose of its own under a changed claim |
 
@@ -3795,6 +3795,12 @@ Example: the planned model of the lab engine has `labs/platform/catalog`, `labs/
 
 **`Term:` is a declaration in a pattern.** A line `Term: <word>. <definition>` names something a use fills in. Lint reads it, because a filling with no term to match means nothing. In a module a term stays prose until approvals exist.
 
+**A term is marked in italics wherever the pattern's text uses it, as `*limit*`.** The marked words match a term exactly. The assembled Requirement puts the use's filling in parentheses after the first marked use of each term in the statement, in each Scenario and in each claim. A word left unmarked is prose, even when it spells a term.
+
+Example: the pattern `rate-limiting` says "A *caller* may make up to the *limit* of requests in any *window*." For the use `payout-creation-is-rate-limited` the statement reads "A caller (a partner, known by its API key) may make up to the limit (100 payout creations) of requests in any window (one minute)."
+
+The cost. In a pattern, italics mean a term and nothing else. A term is used in the form it is declared, so a sentence that needs "callers" is written again around "caller".
+
 **Every use takes the whole pattern. Where uses differ, the pattern splits.** Today a pattern is one Requirement.
 
 Example: a bulkhead promised both that a stuck dependency slows nothing else and that a request beyond the share is refused at once. The bank gateway queues its payouts instead of refusing them, so it could not take the whole. The pattern became two: `bulkhead` and `fast-refusal`.
@@ -3803,15 +3809,15 @@ Open: a pattern of several Requirements that every use takes together. Its use w
 
 ### A use
 
-**A use is a Requirement in a module that names a pattern.** Under its heading stand `Pattern: <name>`, one line per term of the pattern as `- <term>: <what it is here>`, then the use's own prose, its declarations and its own Scenarios.
+**A use is a Requirement in a module that names a pattern.** Under its heading stand `Pattern: <name>`, a line `Fill: <term>. <what it is here>` for each term of the pattern, the use's own prose, its declarations and its own Scenarios. `Fill:` is a declaration, so it reads the same wherever it stands under the heading.
 
 ```markdown
 ### Requirement: payout-creation-is-rate-limited
 Pattern: rate-limiting
-- caller: a partner, known by its API key
-- limit: 100 payout creations
-- window: one minute
-- refusal: 429 with a `Retry-After` header in whole seconds
+Fill: caller. a partner, known by its API key
+Fill: limit. 100 payout creations
+Fill: window. one minute
+Fill: refusal. 429 with a `Retry-After` header in whole seconds
 Realization: reviewed
 
 #### Scenario: replayed-creation-is-counted
@@ -3829,6 +3835,10 @@ A partner sends a creation again with the same idempotency key. The replay count
   Suite: api-tests
 ```
 
+**A pattern's claim names no door.** It says what the test shows. The door of a use's Check that takes it is the one its suite's `about` says, and `azimuth check show` prints that `about` above the claim. This is the one exception to the rule that the claim of each Check says through which door it looks. A use that shows a Scenario at a second door adds a second Check with prose of its own.
+
+The cost. A suite with no `about` leaves such a Check with no door said, so lint names it.
+
 **The use's `realization.md` names its own wiring as roots, and holds its own decisions.** Removing the line that applies the shared mechanism must make the use's review stale, so the wiring is a root of the use.
 
 The cost. A person who opens the use's `specification.md` sees the fillings without the sentences they belong to. `azimuth requirement show` prints them together.
@@ -3841,15 +3851,24 @@ Example: `azimuth requirement show payout-creation-is-rate-limited` prints "A ca
 
 **A pattern is an entry of its own in status and in the change diff, and it has no evidence.** It shows its approval, its Realization Review and the state of each use. It never shows "proven": evidence is a Check that passed through a door of the system, and a pattern has no door. Totals count Scenarios per use, never the pattern's. A pattern that no module uses is shown as used by nothing, so it never reads as a promise.
 
+**Until approvals and reviews exist, status names a pattern for two reasons only.** A pattern whose Requirement declares `Realization:` is shown with that review owed, and the reason says "this version records no reviews", as for a module's Requirement. A pattern that no module uses is shown as used by nothing. Under a pattern it names, status lists each use by its Requirement id with the state it gives that Requirement, and a use's owed Checks and gaps are named under the use, as for any Requirement.
+
+Example: `rate-limiting` declares `Realization: reviewed`. Status names it with its Realization Review owed, then its two uses: `payout-creation-is-rate-limited`, proven, and `balance-read-is-rate-limited`, with a gap under `request-at-the-limit-is-served`.
+
 ### When a pattern changes
 
 | What changes in the pattern | What is owed |
 | --- | --- |
-| A Scenario or a claim | the Checks under it in every use, because the claim is part of a Check's fingerprint, and the Verification Review of every use |
+| A claim | the Checks under it in every use that take it, because a Check's claim is part of its fingerprint, and the Verification Review of every use |
+| A Scenario | the Verification Review of every use. Its Checks are not owed for it, because a Scenario's text is not part of a Check's fingerprint, as in a module |
 | A claim, where a use's Check has prose of its own | that use's Verification Review. The Check is not owed, because its claim and its code did not change. `azimuth change diff` names it |
 | Anything in `specification.md` | one approval, the pattern's own |
 | A root or a decision | the pattern's own Realization Review. The reviews of the uses do not go stale |
 | A term added, renamed or removed, or a Scenario removed or renamed | a lint finding in every use, until each use is brought in line |
+
+**A Check with no prose has the pattern's claim, with each marked term followed by the use's filling, as the claim part of its fingerprint. A Check with prose has its prose alone.** So a changed filling owes each Check of the use whose claim marks that term. While the fingerprint is coarse, every file of the repository is an input of every Check, so any edit of a pattern makes every Check owed, as any other edit does. The parts still tell the reasons apart: a Check that takes a changed claim is owed with its claim part changed, and the others with the files that differ.
+
+The cost. Until an input provider narrows the files, a pattern edit owes every Check, and the rows above that say a Check is not owed cannot be seen.
 
 **One approval, as for a term.** The reviewing agent answers one fixed question for each use: does it still say what was intended? Twenty approvals for one edit would undo what the pattern saves.
 
@@ -3899,8 +3918,10 @@ The cost. A fix the publisher makes reaches no team that does not notice it.
 | A `Pattern:` that names no pattern | The use with the folders of `azimuth/patterns/` |
 | A term of the pattern that a use leaves unfilled, or a use's filling for a term the pattern does not have | The use's fillings with the pattern's `Term:` lines |
 | A heading in a use's `verification.md` that its assembled Requirement does not have | The use's `verification.md` with the pattern and the use |
-| A Scenario of a use with the id of one of its pattern's Scenarios | The use with its pattern |
 | Two patterns with one name | The folders of `azimuth/patterns/` alone |
+| A word marked in a pattern that names no term of it | The pattern's text with its `Term:` lines |
+| A term that the pattern's statement and Scenarios never mark | The pattern's `Term:` lines with its text |
+| A Check with no prose in a use, whose suite has no `about` | The use's Checks with the suites in the project file |
 
 **An unreadable condition is a reading error; a readable condition that disagrees with declarations is lint.** `Context:` without exactly one `key=value` assignment, an invalid key spelling, an unfinished JSON string or malformed number is a reading error. An unknown key, a well-formed value of the wrong declared type, a one-of value not listed, and contradicting assignments are findings. Both running commands leave affected Checks owed with "context not applied" until their condition can be applied. Checks without the faulty condition can still run.
 
@@ -3950,6 +3971,7 @@ The cost. One reading error anywhere blinds every command for the whole project,
 | --- | --- |
 | `specification.md` | a review declaration with a value other than `reviewed`. A Scenario heading with no Requirement heading above it. A Scenario id used twice in one Requirement. A Requirement id used twice in the project |
 | `verification.md` | a Check that stands under no Scenario heading. A second `Reuse:` line on one Check. A Check id used twice in the project. A Check with no `Suite:` line, or with two. A `Suite:` that names no suite of the project file |
+| A pattern and its uses | a `specification.md` in a pattern with no Requirement, or with two. A `- Check:` or `Suite:` line in a pattern's `verification.md`. A Requirement id of a pattern that is also the id of another Requirement in the project, in a module or in a pattern. Two `Pattern:` lines under one Requirement. A Check with no prose under a Scenario whose pattern gives it no claim. A Scenario of a use with the id of one of its pattern's Scenarios |
 | The project file | a missing required key. A suite that names an area no entry declares. An area that names no declared repository. A repository declared twice. The single table `[repository]`. A marker form that does not hold `<id>` exactly once. Two entries of one table with the same name. A suite path outside the repository. `mounts` in the project file. A field of a `[[suite]]` of the wrong TOML type, including `about` other than a string |
 | `azimuth/repository.toml` and the project file together | a project file in a repository that is not the model repository. A model repository with no project file. A `model_repository` that names no declared repository. `repository.toml` with a missing key, a key besides the two or a table besides `[[area]]`, or text that is not TOML. An `[[area]]` with an empty `mounts`. An area in a repository's `repository.toml` that the project file does not declare for that repository. An area that the project file declares for a repository, with no entry in its `repository.toml`. Two mounts of one repository that are the same or one inside the other. A suite whose `path` lies outside the mounts of its area |
 | The model read from a checkout | a checkout whose `repository.toml` names another `model_repository`, or whose project file does not list this repository. An entry of `.azimuth/checkouts.toml` whose folder's `repository.toml` names another repository, or another model repository. The message names both. The status is 2 |
@@ -3966,8 +3988,11 @@ When a Check with no `Suite:` has markers in exactly one suite, the message name
 | `Suite:` | under a Check in `verification.md` |
 | `Verification:`, `Realization:` | under a Requirement in `specification.md` |
 | `Context:` | under a Requirement or Scenario in `specification.md` |
+| `Pattern:` | under a Requirement in a module's `specification.md` |
+| `Fill:` | under a Requirement in `specification.md` that has `Pattern:` |
+| `Term:` | above the first heading of a pattern's `specification.md` |
 
-Text above the first Requirement of a file stays prose, whatever it looks like.
+Text above the first Requirement of a file stays prose, whatever it looks like. A `Term:` line in a pattern's `specification.md` is the one exception.
 
 The cost. One misplaced line stops every command until it is fixed.
 
@@ -4341,6 +4366,8 @@ Example: a grant covers `Features/CliAuth/` in drim-dev with ceiling A. A fix to
 Every file inside a suite's folder is part of the judge, with or without a marker. The reference graph only adds to this: it finds apparatus that lives outside the suite's folder and raises those files to class C. It never lowers a file.
 
 The project file is class D. It says which suites exist and which command judges them. The areas in each `repository.toml` are class D too, because they say which files an area holds.
+
+**A pattern's files take the class of a module's file with the same name.** Its `specification.md` is class D, its `verification.md` class C, its `realization.md` class B, and its `README.md` class A. An edit of a pattern raises the class of a change as the same edit in a module would, although it reaches every use. `azimuth change diff` shows how far it reaches.
 
 The suite's folder is a hand-written list. It is allowed here because it can only raise a class. A hand-written list is forbidden only where it narrows.
 
