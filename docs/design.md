@@ -3761,6 +3761,95 @@ The cost. Until then a changed definition is one more line in a diff, and nothin
 
 Example: the planned model of the lab engine has `labs/platform/catalog`, `labs/platform/sessions`, `labs/platform/engine` and `labs/content/backend-request-execution`. A fourth module under `labs/platform` makes the README of `labs/platform` stale and leaves the README of `labs` current.
 
+## Patterns
+
+**A pattern is a Requirement that several modules keep, written once.** A person approves the promise once, and each module that keeps it writes only what is its own. A pattern has no evidence of its own: each module that uses it proves it through its own Checks.
+
+### The folder of a pattern
+
+**A pattern is a folder under `azimuth/patterns/`.** It holds the three files of a module and may hold a `README.md`. Folders may nest, and they only organize. A pattern's name is its last folder name and is unique in the project, so moving a folder renames nothing, as with a Requirement id.
+
+| File | Holds | Why |
+| --- | --- | --- |
+| `specification.md` | its terms, then one Requirement with its Scenarios | a term only names what a use fills in, and every promise stands in the statement or a Scenario. A promise inside a term would be replaced by a use's filling, and nobody would see it go |
+| `verification.md` | the headings again, and under each Scenario heading its claim as plain prose, with no Check id and no suite | a Check id is unique in the project, because a marker holds only the id, and a pattern does not know the project's suites |
+| `realization.md` | the Requirement heading, its roots and its decisions | only decisions that are true for every use. Roots name the shared mechanism, when the project has one, and it is reviewed once, at the pattern |
+| `README.md` | the explanation | as for a module: what the pattern is for, when to use it and when not, where it came from, and its neighbours. It never lists the uses, because they are derived |
+
+**`Term:` is a declaration in a pattern.** A line `Term: <word>. <definition>` names something a use fills in. Lint reads it, because a filling with no term to match means nothing. In a module a term stays prose until approvals exist.
+
+**Every use takes the whole pattern. Where uses differ, the pattern splits.** Today a pattern is one Requirement.
+
+Example: a bulkhead promised both that a stuck dependency slows nothing else and that a request beyond the share is refused at once. The bank gateway queues its payouts instead of refusing them, so it could not take the whole. The pattern became two: `bulkhead` and `fast-refusal`.
+
+Open: a pattern of several Requirements that every use takes together. Its use would fill the terms once and name each Requirement in `Pattern:`. Nothing has needed it yet, and adding it later changes no existing use.
+
+### A use
+
+**A use is a Requirement in a module that names a pattern.** Under its heading stand `Pattern: <name>`, one line per term of the pattern as `- <term>: <what it is here>`, then the use's own prose, its declarations and its own Scenarios.
+
+```markdown
+### Requirement: payout-creation-is-rate-limited
+Pattern: rate-limiting
+- caller: a partner, known by its API key
+- limit: 100 payout creations
+- window: one minute
+- refusal: 429 with a `Retry-After` header in whole seconds
+Realization: reviewed
+
+#### Scenario: replayed-creation-is-counted
+A partner sends a creation again with the same idempotency key. The replay counts toward the limit like any request, although it creates nothing.
+```
+
+**A use only adds.** It may add prose and Scenarios. It never removes, replaces or rewords one of the pattern's. A use that needs one gone shows that the pattern holds two promises, or that the module is not a use of it.
+
+**Each Scenario of the pattern gets a Check of the use's own,** with its own id and its own `Suite:`. A Check with no prose takes the pattern's claim. A Check with prose claims its prose. Markers name the use's Check ids, so a module that becomes a use moves no test.
+
+```markdown
+### Requirement: payout-creation-is-rate-limited
+#### Scenario: request-at-the-limit-is-served
+- Check: create-payout-at-the-limit-is-served
+  Suite: api-tests
+```
+
+**The use's `realization.md` names its own wiring as roots, and holds its own decisions.** Removing the line that applies the shared mechanism must make the use's review stale, so the wiring is a root of the use.
+
+The cost. A person who opens the use's `specification.md` sees the fillings without the sentences they belong to. `azimuth requirement show` prints them together.
+
+### How the core reads a use
+
+**The core assembles each use into one Requirement:** the pattern's statement and Scenarios, each term followed by the use's filling, then the use's own prose and Scenarios, then the use's Checks. Lint, run, status and the views read that one Requirement. Nothing assembled is written to the tree.
+
+Example: `azimuth requirement show payout-creation-is-rate-limited` prints "A caller (a partner, known by its API key) may make up to the limit (100 payout creations) of requests in any window (one minute)." A term is followed by its filling and never replaced by it, so the sentence stays the pattern's.
+
+**A pattern is an entry of its own in status and in the change diff, and it has no evidence.** It shows its approval, its Realization Review and the state of each use. It never shows "proven": evidence is a Check that passed through a door of the system, and a pattern has no door. Totals count Scenarios per use, never the pattern's. A pattern that no module uses is shown as used by nothing, so it never reads as a promise.
+
+### When a pattern changes
+
+| What changes in the pattern | What is owed |
+| --- | --- |
+| A Scenario or a claim | the Checks under it in every use, because the claim is part of a Check's fingerprint, and the Verification Review of every use |
+| A claim, where a use's Check has prose of its own | that use's Verification Review. The Check is not owed, because its claim and its code did not change. `azimuth change diff` names it |
+| Anything in `specification.md` | one approval, the pattern's own |
+| A root or a decision | the pattern's own Realization Review. The reviews of the uses do not go stale |
+| A term added, renamed or removed, or a Scenario removed or renamed | a lint finding in every use, until each use is brought in line |
+
+**One approval, as for a term.** The reviewing agent answers one fixed question for each use: does it still say what was intended? Twenty approvals for one edit would undo what the pattern saves.
+
+The cost. If the reviewer misses a use, that use's meaning has shifted while its approval still shows as current.
+
+**A Scenario removed from a pattern is intent removed from every use,** unless the same change adds it to a use as that use's own. The lint finding for the Check left under it forces that choice in each use.
+
+**A module that becomes a use changes its intent.** Its approval is owed, because its text changed. Its Checks keep their ids, and each Check that now takes the pattern's claim is owed. A Scenario of the pattern that the module never had is a gap until its test exists.
+
+### Patterns from elsewhere
+
+**A team copies a published pattern into `azimuth/patterns/`, may rename and edit it, and owns it from then on.** There is no pin, no version and no update.
+
+The approved intent of a project lives in its tree. A pinned pattern would change the intent of every use when the pin moved, with no line of the repository changed. A pinned package suits code that runs, such as an enforcer or an adapter, and not intent.
+
+The cost. A fix the publisher makes reaches no team that does not notice it.
+
 ## Lint
 
 `azimuth lint` answers one question: is the description consistent with itself and with the code? It runs no tests and needs no facilities.
