@@ -4359,6 +4359,8 @@ Every file inside a suite's folder is part of the judge, with or without a marke
 
 The project file is class D. It says which suites exist and which command judges them. The areas in each `repository.toml` are class D too, because they say which files an area holds.
 
+**A pattern's files take the class of a module's file with the same name.** Its `specification.md` is class D, its `verification.md` class C, its `realization.md` class B, and its `README.md` class A. An edit of a pattern raises the class of a change as the same edit in a module would, although it reaches every use. `azimuth change diff` shows how far it reaches.
+
 The suite's folder is a hand-written list. It is allowed here because it can only raise a class. A hand-written list is forbidden only where it narrows.
 
 The cost. A harmless file in a test folder, such as a note or a data file, makes a change class C.
