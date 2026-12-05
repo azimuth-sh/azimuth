@@ -624,7 +624,7 @@ The Requirement above is an illustration. It declares only a Verification Review
 | A model file | a line that starts with any word other than a declaration word, and a colon, is prose |
 | A model file | a line whose first word is one or two letters away from a declaration word is a lint finding |
 
-The declaration words are `Context`, `Realization`, `Verification`, `Reuse` and `Pattern`. In a pattern, `Term` is one as well, and its lines stand at the top of `specification.md`, above the first heading. The project file is data, so strictness costs nothing there: a mistyped key must not be ignored silently, because a suite would then run without its proof. The finding guards the dangerous slip in a model file: `Verificaton: reviewed` would otherwise become prose, and the Requirement would quietly lose its declared review.
+The declaration words are `Context`, `Realization`, `Verification`, `Reuse`, `Pattern` and `Fill`. In a pattern, `Term` is one as well, and its lines stand at the top of `specification.md`, above the first heading. The project file is data, so strictness costs nothing there: a mistyped key must not be ignored silently, because a suite would then run without its proof. The finding guards the dangerous slip in a model file: `Verificaton: reviewed` would otherwise become prose, and the Requirement would quietly lose its declared review.
 
 The cost. A sentence of prose cannot start with one of these words and a colon. And the near-miss rule is a heuristic: it catches a slip of the keyboard and misses a wrong word such as `Verify: reviewed`.
 
@@ -3809,15 +3809,15 @@ Open: a pattern of several Requirements that every use takes together. Its use w
 
 ### A use
 
-**A use is a Requirement in a module that names a pattern.** Under its heading stand `Pattern: <name>`, one line per term of the pattern as `- <term>: <what it is here>`, then the use's own prose, its declarations and its own Scenarios.
+**A use is a Requirement in a module that names a pattern.** Under its heading stand `Pattern: <name>`, a line `Fill: <term>. <what it is here>` for each term of the pattern, the use's own prose, its declarations and its own Scenarios. `Fill:` is a declaration, so it reads the same wherever it stands under the heading.
 
 ```markdown
 ### Requirement: payout-creation-is-rate-limited
 Pattern: rate-limiting
-- caller: a partner, known by its API key
-- limit: 100 payout creations
-- window: one minute
-- refusal: 429 with a `Retry-After` header in whole seconds
+Fill: caller. a partner, known by its API key
+Fill: limit. 100 payout creations
+Fill: window. one minute
+Fill: refusal. 429 with a `Retry-After` header in whole seconds
 Realization: reviewed
 
 #### Scenario: replayed-creation-is-counted
