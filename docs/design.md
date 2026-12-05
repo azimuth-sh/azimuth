@@ -603,7 +603,7 @@ In `verification.md`:
 | A heading holds a structure word and an id | the id is the handle, and markers and the other two files name it |
 | The text under the heading is free prose, in any language | a person approves meaning, and lint cannot judge it |
 | No required Given, When, Then | fixed keywords make every Scenario look complete, including a vague one. Whoever wants that shape writes it as prose |
-| A line that starts with a declaration word and a colon is a declaration, wherever it stands under its heading | `Context:`, `Realization:`, `Verification:`, `Reuse:` and `Suite:` all read the same way. Position cannot carry meaning in Markdown, because blank lines move when a file is formatted |
+| A line that starts with a declaration word and a colon is a declaration, wherever it stands under its heading | `Context:`, `Realization:`, `Verification:`, `Reuse:`, `Suite:` and `Pattern:` all read the same way. Position cannot carry meaning in Markdown, because blank lines move when a file is formatted |
 | `realization.md` and `verification.md` repeat the heading and add their part | each file keeps its one guard |
 | Lint reads the structure word, not the heading level | a module may nest its headings as it likes |
 
@@ -619,9 +619,9 @@ The Requirement above is an illustration. It declares only a Verification Review
 | A model file | a line that starts with any word other than a declaration word, and a colon, is prose |
 | A model file | a line whose first word is one or two letters away from a declaration word is a lint finding |
 
-The declaration words are `Context`, `Realization`, `Verification` and `Reuse`. The project file is data, so strictness costs nothing there: a mistyped key must not be ignored silently, because a suite would then run without its proof. The finding guards the dangerous slip in a model file: `Verificaton: reviewed` would otherwise become prose, and the Requirement would quietly lose its declared review.
+The declaration words are `Context`, `Realization`, `Verification`, `Reuse` and `Pattern`. In a pattern, `Term` is one as well, and its lines stand at the top of `specification.md`, above the first heading. The project file is data, so strictness costs nothing there: a mistyped key must not be ignored silently, because a suite would then run without its proof. The finding guards the dangerous slip in a model file: `Verificaton: reviewed` would otherwise become prose, and the Requirement would quietly lose its declared review.
 
-The cost. A sentence of prose cannot start with one of the four words and a colon. And the near-miss rule is a heuristic: it catches a slip of the keyboard and misses a wrong word such as `Verify: reviewed`.
+The cost. A sentence of prose cannot start with one of these words and a colon. And the near-miss rule is a heuristic: it catches a slip of the keyboard and misses a wrong word such as `Verify: reviewed`.
 
 ### Three vocabularies
 
