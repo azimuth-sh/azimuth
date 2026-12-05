@@ -2155,6 +2155,17 @@ Example: `azimuth status --json` for one Requirement whose Check is kept.
 | `run-1` | `azimuth run` and `azimuth check run` | `lane`, `outcome`, `suites` with `name`, `launch` and `duration_ms`, `checks` with `id`, `state`, `reason`, `detail`, `failing_tests` and `duration_ms`, and `findings` in the commit lane. Under `--all` each entry of `suites` and of `checks` also has `repository`, the name of the repository that plans it |
 | `error-1` | any command, on a reading error | `errors`, each with `kind`, `file`, `line` and `message` |
 
+**Patterns add fields to four documents, and no format number goes up.** A reader must not fail on an unknown field, so a reader of the earlier documents still works.
+
+| Format | Fields added |
+| --- | --- |
+| `status-1` | `patterns`, every pattern of the project, each with `name`, `folder`, `requirement`, `realization` and `uses`, the Requirement ids of its uses. A Requirement entry of a use has `pattern`, the name of its pattern |
+| `requirement-1` | for a use, `pattern`, `fills`, each with `term` and `value`, and `text`, the assembled Requirement as the text output prints it. Given the id of a pattern's Requirement, the fields of its entry in `patterns`, and `text` with its terms marked and no fillings |
+| `check-1` | `pattern`, the name of the pattern whose claim the Check takes, absent for a Check with prose. `claim` holds the claim with the use's fillings |
+| `change-1` | `patterns`, with `added`, `changed` and `removed` as lists of pattern names. `uses_reached`, the Requirement ids of the uses that a changed pattern reaches. `checks_with_own_claim`, the Checks with prose of their own under a changed claim |
+
+The cost. `requirement-1` gains `text`, the only prose in any document. An agent needs the assembled Requirement, and building it from `fills` would repeat the core's assembly in every skill.
+
 **In `run-1`, `suites` has one entry per launch, so a suite's name can occur more than once.** Each entry gains `condition`, `checks`, the ids requested for that launch, and `components`, the collected reads. Its `launch` and `duration_ms` describe that launch. The top-level `checks` still holds each Check's state once. Text shows the suite, condition, duration and requested Checks for each launch, including a launch that failed before the next one ran. The start and end lines name the condition too. These are added fields, and the format keeps its number.
 
 Example: one suite has two launches:
@@ -2193,6 +2204,7 @@ Names are lowercase with underscores. Ids and states are this document's own wor
 | `change-1` | `class` is one letter. Lists hold ids, a Scenario as `requirement/scenario`. `markers_removed` is a number. `rigor_lowered` is a list whose entries hold `kind` and either `check` or `requirement`. `suites_moved` is a list whose entries hold `check`, `from` and `to`. With nothing to show, the text is one line and the document says class `A` with empty lists |
 | `error-1` | `file` is a path from the repository root, `line` counts from 1, and for the project file it is the line of the key |
 | `file` of a finding in `lint-1` | a path from the root of the repository that its `repository` names. Without `--all` it is a path from the root of this repository |
+| `uses` in `status-1` | a list of Requirement ids, empty for a pattern that no module uses |
 
 A launch with no result stores nothing, so a later `azimuth status` shows such a Check with the reason it had before the run.
 
