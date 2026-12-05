@@ -2063,7 +2063,7 @@ They run nothing and need no network. They read the tree and the local store. Ea
 | Command | For a pattern and its uses |
 | --- | --- |
 | `azimuth status` | names a pattern whose approval or Realization Review is owed, with the state of each of its uses, and a pattern that no module uses. A pattern with nothing owed is not named |
-| `azimuth requirement show <id>` | for a use, prints the assembled text: the pattern's statement with each term followed by its filling, the use's own prose, every Scenario, and the Checks under each |
+| `azimuth requirement show <id>` | for a use, prints the assembled text: the pattern's statement with each term followed by its filling, the use's own prose, every Scenario, and the Checks under each. Given the id of a pattern's Requirement, it prints the pattern's text with its terms marked and no fillings, and lists its uses with their state |
 | `azimuth check show <id>` | for a Check with no prose, names the pattern whose claim it takes |
 | `azimuth change diff` | for a changed pattern, names it once, then the uses the change reaches, and every Check with prose of its own under a changed claim |
 
@@ -3918,7 +3918,6 @@ The cost. A fix the publisher makes reaches no team that does not notice it.
 | A `Pattern:` that names no pattern | The use with the folders of `azimuth/patterns/` |
 | A term of the pattern that a use leaves unfilled, or a use's filling for a term the pattern does not have | The use's fillings with the pattern's `Term:` lines |
 | A heading in a use's `verification.md` that its assembled Requirement does not have | The use's `verification.md` with the pattern and the use |
-| A Scenario of a use with the id of one of its pattern's Scenarios | The use with its pattern |
 | Two patterns with one name | The folders of `azimuth/patterns/` alone |
 | A word marked in a pattern that names no term of it | The pattern's text with its `Term:` lines |
 | A term that the pattern's statement and Scenarios never mark | The pattern's `Term:` lines with its text |
@@ -3972,6 +3971,7 @@ The cost. One reading error anywhere blinds every command for the whole project,
 | --- | --- |
 | `specification.md` | a review declaration with a value other than `reviewed`. A Scenario heading with no Requirement heading above it. A Scenario id used twice in one Requirement. A Requirement id used twice in the project |
 | `verification.md` | a Check that stands under no Scenario heading. A second `Reuse:` line on one Check. A Check id used twice in the project. A Check with no `Suite:` line, or with two. A `Suite:` that names no suite of the project file |
+| A pattern and its uses | a `specification.md` in a pattern with no Requirement, or with two. A `- Check:` or `Suite:` line in a pattern's `verification.md`. A Requirement id of a pattern that is also the id of another Requirement in the project, in a module or in a pattern. Two `Pattern:` lines under one Requirement. A Check with no prose under a Scenario whose pattern gives it no claim. A Scenario of a use with the id of one of its pattern's Scenarios |
 | The project file | a missing required key. A suite that names an area no entry declares. An area that names no declared repository. A repository declared twice. The single table `[repository]`. A marker form that does not hold `<id>` exactly once. Two entries of one table with the same name. A suite path outside the repository. `mounts` in the project file. A field of a `[[suite]]` of the wrong TOML type, including `about` other than a string |
 | `azimuth/repository.toml` and the project file together | a project file in a repository that is not the model repository. A model repository with no project file. A `model_repository` that names no declared repository. `repository.toml` with a missing key, a key besides the two or a table besides `[[area]]`, or text that is not TOML. An `[[area]]` with an empty `mounts`. An area in a repository's `repository.toml` that the project file does not declare for that repository. An area that the project file declares for a repository, with no entry in its `repository.toml`. Two mounts of one repository that are the same or one inside the other. A suite whose `path` lies outside the mounts of its area |
 | The model read from a checkout | a checkout whose `repository.toml` names another `model_repository`, or whose project file does not list this repository. An entry of `.azimuth/checkouts.toml` whose folder's `repository.toml` names another repository, or another model repository. The message names both. The status is 2 |
@@ -3988,8 +3988,11 @@ When a Check with no `Suite:` has markers in exactly one suite, the message name
 | `Suite:` | under a Check in `verification.md` |
 | `Verification:`, `Realization:` | under a Requirement in `specification.md` |
 | `Context:` | under a Requirement or Scenario in `specification.md` |
+| `Pattern:` | under a Requirement in a module's `specification.md` |
+| `Fill:` | under a Requirement in `specification.md` that has `Pattern:` |
+| `Term:` | above the first heading of a pattern's `specification.md` |
 
-Text above the first Requirement of a file stays prose, whatever it looks like.
+Text above the first Requirement of a file stays prose, whatever it looks like, except a `Term:` line in a pattern's `specification.md`.
 
 The cost. One misplaced line stops every command until it is fixed.
 
