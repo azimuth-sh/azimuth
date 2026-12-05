@@ -3992,7 +3992,7 @@ When a Check with no `Suite:` has markers in exactly one suite, the message name
 | `Fill:` | under a Requirement in `specification.md` that has `Pattern:` |
 | `Term:` | above the first heading of a pattern's `specification.md` |
 
-Text above the first Requirement of a file stays prose, whatever it looks like, except a `Term:` line in a pattern's `specification.md`.
+Text above the first Requirement of a file stays prose, whatever it looks like. A `Term:` line in a pattern's `specification.md` is the one exception.
 
 The cost. One misplaced line stops every command until it is fixed.
 
