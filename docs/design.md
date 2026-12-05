@@ -733,7 +733,7 @@ Example:
 
 Lint must not need a build. A runner such as xUnit finds tests and their traits in the compiled assembly, and a build is not something to run on every edit.
 
-The suite's declaration names its marker form, for xUnit the text `[Trait("Check", "<id>")]`. `azimuth init` writes it for runners it knows. The core still knows no language, only a pattern.
+The suite's declaration names its marker form, for xUnit the text `[Trait("Check", "<id>")]`. `azimuth init` writes it for runners it knows. The core still knows no language, only the marker's text form.
 
 **When the form ends with `<id>`, the id ends at the first character that is not a letter, a digit or a hyphen.** Nothing in such a form says where the id stops, and the text around a marker belongs to the language: a tag stands in quotes, and a marker in a comment may end a sentence. With a text after `<id>` in the form, the id ends where that text starts. Letters of both cases are read, so a marker with a capital letter is still found and reported as naming no Check.
 
@@ -1223,7 +1223,7 @@ There are two lists and not one, because otherwise every edit of a code file wou
 
 **A source may be a path that does not exist.** A build can change with no existing file changing, because a build tool looks for files by name in the folders above a project. The provider names the places where its tool would look. A file that appears at such a path is a change of a source, the same as an edit.
 
-**A pattern in a build file becomes its base folder in the report.** A new file there is then an input with nothing started.
+**A glob in a build file becomes its base folder in the report.** A new file there is then an input with nothing started.
 
 For .NET the absent sources are `Directory.Build.props`, `Directory.Build.targets`, `Directory.Packages.props` and `nuget.config` in each folder from the project up to the root of the repository, and `global.json` where it is missing.
 
@@ -1239,7 +1239,7 @@ Open for increment 6: the sources of a reference graph. For a build closure the 
 
 Example: four files of drim-dev show the cases. `Features/Guides/CreateGuide.cs` is an input and no source: editing it can break a test and cannot change what the build includes. `DrimDev.Api.csproj` is both, because a new project reference there puts a whole folder on the list. `global.json` is both, because it chooses the SDK. `Directory.Build.props` does not exist in drim-dev, so it is a source and no input. If an agent creates it at the root and sets one compiler option, the stored reports are no longer valid, and every Check of the .NET suites is owed.
 
-Example: drim-dev's API test project lists no `.cs` files, takes `Ingress/*.json` by a pattern, and references the API project. An agent adds a feature file in the API folder: no source changed, the folder rule covers the file, and status shows the Checks owed with nothing started. An agent adds a project reference: a source changed, so the list is unknown and the Checks are owed until the next run.
+Example: drim-dev's API test project lists no `.cs` files, takes `Ingress/*.json` by a glob, and references the API project. An agent adds a feature file in the API folder: no source changed, the folder rule covers the file, and status shows the Checks owed with nothing started. An agent adds a project reference: a source changed, so the list is unknown and the Checks are owed until the next run.
 
 Example: the .NET closure provider is a local dotnet tool, pinned in drim-dev's `.config/dotnet-tools.json` beside the adapter. An agent raises its version there. Status shows every Check of the .NET suites as owed, with nothing started. The next `azimuth run` asks the new provider and stores its report with the new version.
 
@@ -2921,7 +2921,7 @@ Open: whether nuget.org reserves the prefix `Azimuth.` for the project. A person
 **Two rules keep the cost per stack low.**
 
 - **Use what the stack already has.** The runner's own tags and filters, the build tool's own graph, existing architecture test tools. An implementation is a thin wrapper with a common report.
-- **Many kinds are path patterns.** "A slice is a file `Features/{Domain}/{Name}.cs`" needs no parser. A generic pattern resolver covers most kinds in any language.
+- **Many kinds are path templates.** "A slice is a file `Features/{Domain}/{Name}.cs`" needs no parser. A generic template resolver covers most kinds in any language.
 
 Example: drim-dev has three stacks in one project.
 
@@ -3914,7 +3914,7 @@ Example: `Context: payouts.instant="true"` reads as a string but the key is bool
 
 A Scenario with no Check is not a lint finding. It is a gap, and status names it. This holds for a Scenario that a use takes from its pattern: adopting a pattern can leave gaps, and status names each one.
 
-**Lint knows no language.** It compares the account with the markers it finds in source by each suite's pattern, and with the answers of the stack contracts that need no build.
+**Lint knows no language.** It compares the account with the markers it finds in source by each suite's marker form, and with the answers of the stack contracts that need no build.
 
 **When it runs.** Agents run it after each edit of the account. It is the first step of the commit lane, and a finding blocks that lane.
 
@@ -4676,7 +4676,7 @@ Example, with a supposed issue: a reviewer of `stored-cli-secrets-disclose-no-cr
 
 It takes the narrowest anchor it is about, and a reviewer cannot raise one without an anchor. At the first stop of a change, before any code exists, the CLI shows the deferred issues and the open remarks of the anchors that the change touches. They are paid in this change or confirmed again, and the review of the change gives each of them an outcome. A change that removes an anchor has to deal with what is anchored there, and lint reports it. Everywhere else remarks are shown as a count, and `azimuth requirement show` lists the deferred issues of its Requirement.
 
-**No agent sorts through the list by the calendar.** While the content of an anchor has the same digest, what is anchored there is as true as on the day it was raised, and where the content changed, the work brings it back. Later: a filter that merges duplicates when a review is recorded. Later: an agent that groups the remarks of one module and turns a pattern into one proposal, a missing Scenario, a decision or an enforcer. Such an agent may order, group and propose, and it never gives an outcome.
+**No agent sorts through the list by the calendar.** While the content of an anchor has the same digest, what is anchored there is as true as on the day it was raised, and where the content changed, the work brings it back. Later: a filter that merges duplicates when a review is recorded. Later: an agent that groups the remarks of one module and turns a recurring remark into one proposal, a missing Scenario, a decision or an enforcer. Such an agent may order, group and propose, and it never gives an outcome.
 
 The cost. A real defect can sit among the remarks, when the reviewer could not name the Scenario that it breaks. The anchor only makes sure that it is read again at the right place. A remark on code that nobody touches stays forever. And a person now has one more thing to decide, though only for an issue that was kept after the author's answer.
 
