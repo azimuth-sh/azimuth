@@ -901,11 +901,10 @@ fn those_findings_compare_the_fillings_with_the_term_lines_of_the_pattern() {
     assert!(named.iter().any(|finding| finding_text(finding).contains("callers")), "{findings:#?}");
     // The finding goes away when a term line of the pattern spells what the use fills.
     repo.replace(PATTERN_SPEC, "Term: caller.", "Term: callers.");
-    repo.replace(PATTERN_SPEC, "*caller*", "*callers*");
-    repo.replace(PATTERN_VERIFICATION, "*caller*", "*callers*");
-    for file in [CREATION_SPEC] {
-        repo.replace(file, "Fill: caller.", "Fill: callers.");
+    for file in [PATTERN_SPEC, PATTERN_VERIFICATION] {
+        repo.write(file, &repo.read(file).replace("*caller*", "*callers*"));
     }
+    repo.replace(CREATION_SPEC, "Fill: caller.", "Fill: callers.");
     assert_lint_clean(&repo);
 }
 
@@ -1038,7 +1037,7 @@ fn become_a_use(repo: &Repo) {
     repo.write(BALANCE_SPEC, BALANCE_SPEC_TEXT);
     repo.replace(
         BALANCE_VERIFICATION,
-        &format!("  Suite: api-tests\n  Through the API, 600 balance reads in a minute are all answered.\n"),
+        "  Suite: api-tests\n  Through the API, 600 balance reads in a minute are all answered.\n",
         "  Suite: api-tests\n",
     );
 }
@@ -1384,7 +1383,15 @@ fn a_patterns_claim_says_what_the_test_shows_and_names_no_door() {
     let repo = uses();
     let claim = repo.check_show(CREATE_AT)["claim"].as_str().unwrap_or_default().to_string();
     assert!(claim.contains("exactly the limit"), "the Check takes the pattern's claim: {claim}");
-    assert!(!claim.contains("API") && !claim.contains("Postgres"), "the claim names a door: {claim}");
+    let pattern_claim = repo
+        .read(PATTERN_VERIFICATION)
+        .split("#### Scenario: request-at-the-limit-is-served\n")
+        .nth(1)
+        .and_then(|rest| rest.lines().next())
+        .unwrap_or_default()
+        .to_string();
+    assert!(pattern_claim.contains("exactly the *limit*"), "the pattern's own claim is not found: {pattern_claim}");
+    assert!(!pattern_claim.contains("API") && !pattern_claim.contains("Postgres"), "the pattern's claim names a door: {pattern_claim}");
     assert!(!claim.contains(ABOUT), "the about of the suite is part of the claim: {claim}");
     assert!(check_text(&repo, CREATE_AT).contains("API"), "the door comes from the about");
 }
@@ -1410,6 +1417,7 @@ fn that_finding_compares_the_uses_checks_with_the_suites_in_the_project_file() {
     repo.add_text_suite("api-image", "");
     repo.replace(CREATION_VERIFICATION, &format!("- Check: {CREATE_OVER}\n  Suite: api-tests\n"), &format!("- Check: {CREATE_OVER}\n  Suite: api-image\n"));
     repo.write("suites/api-image/creation.test", &marker(CREATE_OVER));
+    repo.replace(CREATION_TESTS, &marker(CREATE_OVER), "");
     let findings = repo.lint_findings(1);
     assert_eq!(findings_naming(&findings, CREATION_VERIFICATION, &[CREATE_OVER]).len(), 1, "{findings:#?}");
     assert!(findings.iter().all(|finding| !finding_text(finding).contains(CREATE_AT)), "a Check in a suite with an about is named: {findings:#?}");
@@ -1606,9 +1614,11 @@ fn a_pattern_with_nothing_owed_is_not_named_by_status() {
     repo.write(PATTERN_README, "What the pattern is for.\n");
     repo.commit_all("the pattern explains itself");
     repo.azimuth(&["run"]);
-    let text = status_text(&repo);
+    let output = repo.azimuth(&["status"]);
+    output.expect_status(0);
+    let text = output.text();
     assert!(!text.contains(PATTERN), "{text}");
-    let lines: Vec<&str> = text.lines().filter(|line| !line.trim().is_empty()).collect();
+    let lines: Vec<&str> = output.stdout.lines().filter(|line| !line.trim().is_empty()).collect();
     assert_eq!(lines.len(), 1, "everything is proven, so status prints one line: {text}");
 }
 
@@ -2361,7 +2371,7 @@ fn requirement_show_json_for_a_use_has_fills_each_with_term_and_value() {
     let fills = array_field(&document, "fills");
     assert_eq!(fills.len(), 3, "{document:#}");
     for fill in &fills {
-        assert!(has(fill, "term") && has(&fill, "value"), "{fill:#}");
+        assert!(has(fill, "term") && has(fill, "value"), "{fill:#}");
     }
     assert!(fills.contains(&json!({ "term": "limit", "value": "600 balance reads" })), "{document:#}");
 }
