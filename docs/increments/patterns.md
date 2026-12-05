@@ -2,7 +2,7 @@
 
 A row is one observable fact, and a test shows it. This list has no rows of prose. The second cell is copied exactly from `docs/design.md`. A plain test fails when a quoted sentence is no longer in that file. A behavior with no sentence to quote is not built, so each such point is a question at the end and has no row. This list is built after the list of projects of several repositories (`several-repositories.md`), as the design orders it, and after the lists of the earlier rungs, whose reader, lint, status, fingerprint and change diff it extends. A test of this rung shows each row on the sample repository through the CLI: the output of lint and its exit status, `azimuth status`, `azimuth requirement show`, `azimuth check show`, `azimuth change diff` and `azimuth run`. It never uses another project's names or paths. The examples use the invented payouts product: a pattern `rate-limiting`, and two modules that use it, one for payout creation and one for balance reads.
 
-Several sentences of the design are not rows. What a pattern change owes to reviews, and every sentence that says a Realization Review or a Verification Review of a pattern or of a use goes stale or is owed, wait for increment 4, because nothing records a review before it. A pattern's own approval waits for the server, as every approval does. The sentence that the use's wiring is a root, so that removing the line that applies the shared mechanism makes the use's review stale, is of this kind. The rule that a value stands in a Requirement only when somebody outside relies on it is a rule of writing, and no command enforces it. The sentences on the README of a pattern, on "every use takes the whole pattern", on the pattern that split in two, and on the `Open:` line about a pattern of several Requirements say how to write or how to cut a pattern. No command reads them, and the `Open:` line says that nothing has needed it yet. Copying a published pattern, and the rule that content is copied and never pinned, describe what a team does by hand, since no command copies a pattern. The cost lines state risks, and no test shows a risk. The row of the ladder "Before 3: patterns" and the paragraph that orders the rung only order the work, apart from the one sentence of that paragraph about the Checks that a pattern change makes owed. Where the design does not say what a command does, the point is a question at the end and has no row.
+Several sentences of the design are not rows. What a pattern change makes owed to reviews, and every sentence that says a Realization Review, a Verification Review or an approval of a pattern or of a use goes stale or is owed, wait for increment 4, because nothing records a review before it. A pattern's own approval waits for the server, as every approval does. The sentence that the use's wiring is a root, so that removing the line that applies the shared mechanism makes the use's review stale, is of this kind. So is the sentence that a pattern's status shows its approval and its Realization Review, apart from the one reason that the paragraph on status gives. The rule that a value stands in a Requirement only when somebody outside relies on it is a rule of writing, and no command enforces it. So are the sentences that a use only adds and never removes, replaces or rewords, that a pattern's claim is the one exception to the rule that the claim of each Check says through which door it looks, and that italics mean a term and nothing else. The sentences on the README of a pattern, on "every use takes the whole pattern", on the pattern that split in two, and on the `Open:` line about a pattern of several Requirements say how to write or how to cut a pattern. No command reads them, and the `Open:` line says that nothing has needed it yet. Copying a published pattern, and the rule that content is copied and never pinned, describe what a team does by hand, since no command copies a pattern. The cost lines state risks, and no test shows a risk, apart from the cost line that a pattern edit owes every Check, which has a row of its own. The cost line that a person who opens a use's `specification.md` sees the fillings without their sentences is a risk too, and `azimuth requirement show`, which prints them together, has its rows. The row of the ladder "Before 3: patterns" and the paragraph that orders the rung only order the work, apart from the one sentence of that paragraph about the Checks that a pattern change makes owed. Where the design does not say what a command does, the point is a question at the end and has no row.
 
 Status of this list: drafted, not yet read by a person.
 
@@ -23,26 +23,40 @@ Status of this list: drafted, not yet read by a person.
 | A pattern's `realization.md` holds the Requirement heading, its roots and its decisions | the Requirement heading, its roots and its decisions |
 | A pattern has no evidence of its own | A pattern has no evidence of its own: each module that uses it proves it through its own Checks. |
 
-## `Term:` and the declaration words
+## `Term:`, `Fill:` and the declaration words
 
 | Behavior | Quote from the design |
 | --- | --- |
 | In a pattern, a line `Term: <word>. <definition>` names something a use fills in | A line `Term: <word>. <definition>` names something a use fills in. |
 | `Term` is a declaration word in a pattern | In a pattern, `Term` is one as well, and its lines stand at the top of `specification.md`, above the first heading. |
 | The `Term:` lines of a pattern stand at the top of its `specification.md`, above the first heading | its lines stand at the top of `specification.md`, above the first heading. |
-| A line in a pattern whose first word is one or two letters away from `Term` is a lint finding | a line whose first word is one or two letters away from a declaration word is a lint finding |
-| `Pattern` is a declaration word | The declaration words are `Context`, `Realization`, `Verification`, `Reuse` and `Pattern`. |
+| A `Term:` line above the first Requirement of a pattern's `specification.md` is read as a term and not as prose | A `Term:` line in a pattern's `specification.md` is the one exception. |
+| Other text above the first Requirement of a file stays prose, whatever it looks like | Text above the first Requirement of a file stays prose, whatever it looks like. |
+| A `Term:` line stands where it has a meaning above the first heading of a pattern's `specification.md` | above the first heading of a pattern's `specification.md` |
+| A `Term:` line under a Requirement of a pattern's `specification.md` is a reading error | A declaration that stands where it has no meaning is a reading error. |
+| The message for a `Term:` line under a Requirement names the file and the place where the line belongs | The message names the file and the place where the line belongs. |
+| `Pattern` is a declaration word | The declaration words are `Context`, `Realization`, `Verification`, `Reuse`, `Pattern` and `Fill`. |
+| `Fill` is a declaration word | The declaration words are `Context`, `Realization`, `Verification`, `Reuse`, `Pattern` and `Fill`. |
 | A line in a model file whose first word is one or two letters away from `Pattern` is a lint finding | a line whose first word is one or two letters away from a declaration word is a lint finding |
+| A line in a model file whose first word is one or two letters away from `Fill` is a lint finding | a line whose first word is one or two letters away from a declaration word is a lint finding |
 | In a module, a `Term:` line stays prose | In a module a term stays prose until approvals exist. |
 | In a module, lint reads a `Term:` line as prose and knows no `Term` | Lint reads it as prose and knows no `Term`. |
 | In a module, a `Term:` line draws no near-miss finding | a line that starts with any word other than a declaration word, and a colon, is prose |
+| A `Pattern:` line stands where it has a meaning under a Requirement in a module's `specification.md` | under a Requirement in a module's `specification.md` |
+| A `Pattern:` line under a Scenario is a reading error | A declaration that stands where it has no meaning is a reading error. |
+| A `Pattern:` line under a Requirement of a pattern's `specification.md` is a reading error | A declaration that stands where it has no meaning is a reading error. |
+| A `Pattern:` line in a `verification.md` is a reading error | A declaration that stands where it has no meaning is a reading error. |
+| A `Fill:` line stands where it has a meaning under a Requirement in `specification.md` that has `Pattern:` | under a Requirement in `specification.md` that has `Pattern:` |
+| A `Fill:` line under a Requirement that has no `Pattern:` line is a reading error | A declaration that stands where it has no meaning is a reading error. |
+| The message for a `Fill:` line that stands where it has no meaning names the file and the place where the line belongs | The message names the file and the place where the line belongs. |
 
 ## A use
 
 | Behavior | Quote from the design |
 | --- | --- |
 | A Requirement in a module with a `Pattern: <name>` line is a use of that pattern | A use is a Requirement in a module that names a pattern. |
-| A use is read as `Pattern: <name>`, one line per term as `- <term>: <what it is here>`, then its own prose, declarations and Scenarios | Under its heading stand `Pattern: <name>`, one line per term of the pattern as `- <term>: <what it is here>`, then the use's own prose, its declarations and its own Scenarios. |
+| A use is read as `Pattern: <name>`, a line `Fill: <term>. <what it is here>` for each term, then its own prose, declarations and Scenarios | Under its heading stand `Pattern: <name>`, a line `Fill: <term>. <what it is here>` for each term of the pattern, the use's own prose, its declarations and its own Scenarios. |
+| A `Fill:` line is read wherever it stands under the use's heading, among the declarations or after the prose | `Fill:` is a declaration, so it reads the same wherever it stands under the heading. |
 | A `Pattern:` that names no pattern is a lint finding | A `Pattern:` that names no pattern |
 | That finding compares the use with the folders of `azimuth/patterns/` | The use with the folders of `azimuth/patterns/` |
 | A term of the pattern that a use leaves unfilled is a lint finding | A term of the pattern that a use leaves unfilled, or a use's filling for a term the pattern does not have |
@@ -50,29 +64,28 @@ Status of this list: drafted, not yet read by a person.
 | Those findings compare the use's fillings with the pattern's `Term:` lines | The use's fillings with the pattern's `Term:` lines |
 | A use may add prose of its own | It may add prose and Scenarios. |
 | A use may add Scenarios of its own | It may add prose and Scenarios. |
-| A Scenario of a use with the id of one of its pattern's Scenarios is a lint finding | A Scenario of a use with the id of one of its pattern's Scenarios |
-| That finding compares the use with its pattern | The use with its pattern |
 | Each Scenario of the pattern gets a Check of the use's own, with its own id and its own `Suite:` | **Each Scenario of the pattern gets a Check of the use's own,** with its own id and its own `Suite:`. |
 | A Check of a use under a Scenario of the pattern is declared in the use's `verification.md` under that Scenario's heading | #### Scenario: request-at-the-limit-is-served |
 | A heading in a use's `verification.md` that its assembled Requirement does not have is a lint finding | A heading in a use's `verification.md` that its assembled Requirement does not have |
 | That finding compares the use's `verification.md` with the pattern and the use | The use's `verification.md` with the pattern and the use |
 | A marker names the id of the use's Check, so a module that becomes a use moves no test | Markers name the use's Check ids, so a module that becomes a use moves no test. |
+| A use that shows a Scenario at a second door may have a second Check with prose of its own under that Scenario | A use that shows a Scenario at a second door adds a second Check with prose of its own. |
 
-## The Checks of a use and their claims
-
-| Behavior | Quote from the design |
-| --- | --- |
-| A Check of a use with no prose takes the pattern's claim | A Check with no prose takes the pattern's claim. |
-| A Check of a use with prose claims its prose | A Check with prose claims its prose. |
-| `azimuth check show` for a Check with no prose names the pattern whose claim it takes | for a Check with no prose, names the pattern whose claim it takes |
-| `azimuth check show` for a Check with prose of its own names no pattern as the source of its claim | for a Check with no prose, names the pattern whose claim it takes |
-| `azimuth run` runs the Checks of a use that stand under the Scenarios it takes from its pattern | Lint, run, status and the views read that one Requirement. |
-| A Scenario of the pattern's, never given a Check by a use, is a gap and not a lint finding | A Scenario with no Check is not a lint finding. |
-
-## The assembled Requirement
+## Italics and the assembled Requirement
 
 | Behavior | Quote from the design |
 | --- | --- |
+| A term is marked in italics in the pattern's text, as `*limit*` | **A term is marked in italics wherever the pattern's text uses it, as `*limit*`.** |
+| A marked word that is another form of a term, such as `*callers*` for the term `caller`, names no term | The marked words match a term exactly. |
+| A word marked in a pattern that names no term of it is a lint finding | A word marked in a pattern that names no term of it |
+| That finding compares the pattern's text with its `Term:` lines | The pattern's text with its `Term:` lines |
+| A term that the pattern's statement and Scenarios never mark is a lint finding | A term that the pattern's statement and Scenarios never mark |
+| That finding compares the pattern's `Term:` lines with its text | The pattern's `Term:` lines with its text |
+| A word left unmarked in a pattern's text is prose and gets no filling, even when it spells a term | A word left unmarked is prose, even when it spells a term. |
+| `azimuth requirement show` for a use puts the filling in parentheses after the first marked use of each term in the statement | The assembled Requirement puts the use's filling in parentheses after the first marked use of each term in the statement, in each Scenario and in each claim. |
+| `azimuth requirement show` for a use puts the filling in parentheses after the first marked use of each term in each Scenario | The assembled Requirement puts the use's filling in parentheses after the first marked use of each term in the statement, in each Scenario and in each claim. |
+| `azimuth check show` for a Check with no prose puts the filling in parentheses after the first marked use of each term in the claim | The assembled Requirement puts the use's filling in parentheses after the first marked use of each term in the statement, in each Scenario and in each claim. |
+| A later marked use of a term in the same statement is not followed by the filling | The assembled Requirement puts the use's filling in parentheses after the first marked use of each term in the statement, in each Scenario and in each claim. |
 | `azimuth requirement show` for a use prints the pattern's statement and Scenarios, each term followed by the use's filling, then the use's own prose and Scenarios, then the use's Checks | **The core assembles each use into one Requirement:** the pattern's statement and Scenarios, each term followed by the use's filling, then the use's own prose and Scenarios, then the use's Checks. |
 | `azimuth requirement show` for a use prints the assembled text with every Scenario and the Checks under each | for a use, prints the assembled text: the pattern's statement with each term followed by its filling, the use's own prose, every Scenario, and the Checks under each |
 | `azimuth requirement show` prints the fillings together with the sentences they belong to | `azimuth requirement show` prints them together. |
@@ -81,8 +94,38 @@ Status of this list: drafted, not yet read by a person.
 | Nothing assembled is written to the tree | Nothing assembled is written to the tree. |
 | Lint reads each use as its assembled Requirement | Lint, run, status and the views read that one Requirement. |
 | `azimuth status` reads each use as its assembled Requirement | With patterns, the four commands read each use as its assembled Requirement, and they show a pattern as an entry of its own. |
-| `azimuth check show` reads each use as its assembled Requirement | With patterns, the four commands read each use as its assembled Requirement, and they show a pattern as an entry of its own. |
 | `azimuth change diff` reads each use as its assembled Requirement | With patterns, the four commands read each use as its assembled Requirement, and they show a pattern as an entry of its own. |
+| `azimuth requirement show` given the id of a pattern's Requirement prints the pattern's text with its terms marked | Given the id of a pattern's Requirement, it prints the pattern's text with its terms marked and no fillings, and lists its uses with their state |
+| `azimuth requirement show` given the id of a pattern's Requirement prints no fillings | Given the id of a pattern's Requirement, it prints the pattern's text with its terms marked and no fillings, and lists its uses with their state |
+| `azimuth requirement show` given the id of a pattern's Requirement lists its uses with their state | Given the id of a pattern's Requirement, it prints the pattern's text with its terms marked and no fillings, and lists its uses with their state |
+
+## The Checks of a use, their claims and their doors
+
+| Behavior | Quote from the design |
+| --- | --- |
+| A Check of a use with no prose takes the pattern's claim | A Check with no prose takes the pattern's claim. |
+| A Check of a use with prose claims its prose | A Check with prose claims its prose. |
+| `azimuth check show` for a Check with no prose names the pattern whose claim it takes | for a Check with no prose, names the pattern whose claim it takes |
+| `azimuth run` runs the Checks of a use that stand under the Scenarios it takes from its pattern | Lint, run, status and the views read that one Requirement. |
+| A Scenario of the pattern's, never given a Check by a use, is a gap and not a lint finding | A Scenario with no Check is not a lint finding. |
+| `azimuth check show` for a Check with no prose prints the `about` of its suite above the claim | The door of a use's Check that takes it is the one its suite's `about` says, and `azimuth check show` prints that `about` above the claim. |
+| A pattern's claim says what the test shows and names no door | **A pattern's claim names no door.** It says what the test shows. |
+| A Check with no prose in a use whose suite has no `about` is a lint finding | A Check with no prose in a use, whose suite has no `about` |
+| That finding compares the use's Checks with the suites in the project file | The use's Checks with the suites in the project file |
+| A suite with no `about` leaves a Check with no prose with no door said | A suite with no `about` leaves such a Check with no door said, so lint names it. |
+
+## The claim part of the fingerprint of a Check of a use
+
+| Behavior | Quote from the design |
+| --- | --- |
+| The claim part of a Check with no prose is the pattern's claim with each marked term followed by the use's filling | A Check with no prose has the pattern's claim, with each marked term followed by the use's filling, as the claim part of its fingerprint. |
+| The claim part of a Check with prose is its prose alone | A Check with prose has its prose alone. |
+| A changed filling changes the claim part of each Check of the use whose claim marks that term | So a changed filling owes each Check of the use whose claim marks that term. |
+| A changed filling leaves the claim part of a Check of the use whose claim does not mark that term as it was | So a changed filling owes each Check of the use whose claim marks that term. |
+| While the fingerprint is coarse, any edit of a pattern makes every Check owed | While the fingerprint is coarse, every file of the repository is an input of every Check, so any edit of a pattern makes every Check owed, as any other edit does. |
+| A pattern edit owes every Check until an input provider narrows the files | Until an input provider narrows the files, a pattern edit owes every Check, and the rows above that say a Check is not owed cannot be seen. |
+| A Check that takes a changed claim is owed with its claim part changed | The parts still tell the reasons apart: a Check that takes a changed claim is owed with its claim part changed, and the others with the files that differ. |
+| A Check that does not take a changed claim is owed with the files that differ | The parts still tell the reasons apart: a Check that takes a changed claim is owed with its claim part changed, and the others with the files that differ. |
 
 ## Status of a pattern and of its uses
 
@@ -91,8 +134,13 @@ Status of this list: drafted, not yet read by a person.
 | A pattern is an entry of its own in `azimuth status` | A pattern is an entry of its own in status and in the change diff, and it has no evidence. |
 | A pattern is an entry of its own in `azimuth change diff` | A pattern is an entry of its own in status and in the change diff, and it has no evidence. |
 | A pattern that no module uses is shown as used by nothing | A pattern that no module uses is shown as used by nothing, so it never reads as a promise. |
-| `azimuth status` names a pattern that no module uses | names a pattern whose approval or Realization Review is owed, with the state of each of its uses, and a pattern that no module uses |
+| `azimuth status` names a pattern that no module uses | A pattern that no module uses is shown as used by nothing. |
+| `azimuth status` names a pattern whose Requirement declares `Realization:`, with that review owed | A pattern whose Requirement declares `Realization:` is shown with that review owed, and the reason says "this version records no reviews", as for a module's Requirement. |
+| The reason for that pattern says "this version records no reviews" | A pattern whose Requirement declares `Realization:` is shown with that review owed, and the reason says "this version records no reviews", as for a module's Requirement. |
+| A pattern whose Requirement declares no `Realization:` and that a module uses is not named by `azimuth status` | Until approvals and reviews exist, status names a pattern for two reasons only. |
 | A pattern with nothing owed is not named by `azimuth status` | A pattern with nothing owed is not named |
+| Under a pattern it names, `azimuth status` lists each use by its Requirement id with the state it gives that Requirement | Under a pattern it names, status lists each use by its Requirement id with the state it gives that Requirement, and a use's owed Checks and gaps are named under the use, as for any Requirement. |
+| Under a pattern it names, `azimuth status` names the owed Checks and gaps of a use under that use | Under a pattern it names, status lists each use by its Requirement id with the state it gives that Requirement, and a use's owed Checks and gaps are named under the use, as for any Requirement. |
 | A pattern never shows "proven" | It never shows "proven": evidence is a Check that passed through a door of the system, and a pattern has no door. |
 | Totals count the Scenarios of each use | Totals count Scenarios per use, never the pattern's. |
 | Totals never count the Scenarios of the pattern itself | Totals count Scenarios per use, never the pattern's. |
@@ -107,19 +155,45 @@ Status of this list: drafted, not yet read by a person.
 | `azimuth change diff` names the uses that a pattern change reaches | Until then a pattern change makes the Checks of its uses owed, and `azimuth change diff` names the uses it reaches. |
 | `azimuth change diff` for a changed pattern names it once, then the uses the change reaches | for a changed pattern, names it once, then the uses the change reaches, and every Check with prose of its own under a changed claim |
 | `azimuth change diff` for a changed claim names every Check with prose of its own under it | for a changed pattern, names it once, then the uses the change reaches, and every Check with prose of its own under a changed claim |
-| A changed claim of the pattern makes the Check under it owed in every use | the Checks under it in every use, because the claim is part of a Check's fingerprint |
-| A changed Scenario of the pattern makes the Checks under it owed in every use | the Checks under it in every use, because the claim is part of a Check's fingerprint |
-| A changed claim of the pattern leaves a use's Check with prose of its own not owed | The Check is not owed, because its claim and its code did not change. |
+| A changed claim of the pattern makes the Check under it that takes it owed in every use | the Checks under it in every use that take it, because a Check's claim is part of its fingerprint |
+| A changed claim of the pattern leaves the claim part of a use's Check with prose of its own unchanged | The Check is not owed, because its claim and its code did not change. |
 | `azimuth change diff` names a use's Check that has prose of its own under a changed claim | `azimuth change diff` names it |
-| A Check of a use that takes the pattern's claim has that claim in its fingerprint | the claim is part of a Check's fingerprint |
+| A changed Scenario of the pattern leaves the claim part of every Check of every use unchanged | Its Checks are not owed for it, because a Scenario's text is not part of a Check's fingerprint, as in a module |
 | A term added to the pattern is a lint finding in every use, until each use is brought in line | A term added, renamed or removed, or a Scenario removed or renamed |
 | A term renamed in the pattern is a lint finding in every use, until each use is brought in line | A term added, renamed or removed, or a Scenario removed or renamed |
 | A term removed from the pattern is a lint finding in every use, until each use is brought in line | A term added, renamed or removed, or a Scenario removed or renamed |
-| A Scenario removed from the pattern is a lint finding in every use that still has a Check under it | The lint finding for the Check left under it forces that choice in each use. |
 | A Scenario renamed in the pattern is a lint finding in every use, until each use is brought in line | A term added, renamed or removed, or a Scenario removed or renamed |
-| A Scenario removed from the pattern stays in a use as that use's own when the same change adds it to the use | **A Scenario removed from a pattern is intent removed from every use,** unless the same change adds it to a use as that use's own. |
+| A Scenario removed from the pattern is a lint finding in every use that still has a Check under it | The lint finding for the Check left under it forces that choice in each use. |
+| A Scenario removed from the pattern stays in a use as that use's own when the same change adds it to the use | unless the same change adds it to a use as that use's own. |
 | A module that becomes a use has each Check that now takes the pattern's claim owed | Its Checks keep their ids, and each Check that now takes the pattern's claim is owed. |
 | A module that becomes a use keeps the ids of its Checks | Its Checks keep their ids, and each Check that now takes the pattern's claim is owed. |
+
+## The class of a pattern's files
+
+| Behavior | Quote from the design |
+| --- | --- |
+| A pattern's files take the class of a module's file with the same name in `azimuth change diff` | A pattern's files take the class of a module's file with the same name. |
+| A change to a pattern's `specification.md` is class D | Its `specification.md` is class D, its `verification.md` class C, its `realization.md` class B, and its `README.md` class A. |
+| A change to a pattern's `verification.md` is class C | Its `specification.md` is class D, its `verification.md` class C, its `realization.md` class B, and its `README.md` class A. |
+| A change to a pattern's `realization.md` is class B | Its `specification.md` is class D, its `verification.md` class C, its `realization.md` class B, and its `README.md` class A. |
+| A change to a pattern's `README.md` is class A | Its `specification.md` is class D, its `verification.md` class C, its `realization.md` class B, and its `README.md` class A. |
+| An edit of a pattern raises the class of a change as the same edit in a module would | An edit of a pattern raises the class of a change as the same edit in a module would, although it reaches every use. |
+
+## Reading errors about patterns and their uses
+
+| Behavior | Quote from the design |
+| --- | --- |
+| A pattern's `specification.md` with no Requirement is a reading error | a `specification.md` in a pattern with no Requirement, or with two. |
+| A pattern's `specification.md` with two Requirements is a reading error | a `specification.md` in a pattern with no Requirement, or with two. |
+| A `- Check:` line in a pattern's `verification.md` is a reading error | A `- Check:` or `Suite:` line in a pattern's `verification.md`. |
+| A `Suite:` line in a pattern's `verification.md` is a reading error | A `- Check:` or `Suite:` line in a pattern's `verification.md`. |
+| A Requirement id of a pattern that is also the id of a Requirement in a module is a reading error | A Requirement id of a pattern that is also the id of another Requirement in the project, in a module or in a pattern. |
+| A Requirement id of a pattern that is also the id of another pattern's Requirement is a reading error | A Requirement id of a pattern that is also the id of another Requirement in the project, in a module or in a pattern. |
+| Two `Pattern:` lines under one Requirement are a reading error | Two `Pattern:` lines under one Requirement. |
+| A Check with no prose under a Scenario whose pattern gives it no claim is a reading error | A Check with no prose under a Scenario whose pattern gives it no claim. |
+| A Scenario of a use with the id of one of its pattern's Scenarios is a reading error | A Scenario of a use with the id of one of its pattern's Scenarios |
+| A reading error about a pattern stops every command | A reading error stops every command. |
+| A reading error about a pattern ends the command with status 2 | a reading error, a wrong argument, `azimuth run` under a CLI version other than the pinned one, a missing common ancestor, a missing entry for the model repository in `.azimuth/checkouts.toml` |
 
 ## Lint and its exit status for patterns
 
@@ -133,21 +207,11 @@ Status of this list: drafted, not yet read by a person.
 
 ## Questions
 
-- `azimuth status` names "a pattern whose approval or Realization Review is owed". In this rung no approval and no Realization Review exists, since reviews wait for increment 4 and approvals for the server. The design does not say what status shows for a pattern in this rung beyond the pattern that no module uses and the state of each use. The rows fix only the used-by-nothing case and that a pattern with nothing owed is not named. The sentence "A pattern with nothing owed is not named" leaves open whether a used pattern is ever named before reviews exist.
-- A pattern's `verification.md` holds claims "with no Check id and no suite". The design does not say what lint or the reader does with a `- Check:` line or a `Suite:` line in a pattern's `verification.md`. It is not said to be a reading error, and it is not in the table of declarations that have no meaning. No row.
-- The design does not say what lint says for a use whose pattern folder lacks `verification.md`, `realization.md` or `specification.md`, or for a pattern whose `specification.md` holds no Requirement or two. The sentence "Today a pattern is one Requirement" gives no finding and no reading error for the other counts.
-- The design does not say how a filling line `- <term>: <what it is here>` is told apart from an ordinary list item of the use's own prose, which may also begin with a dash and a word. The sentence "Under its heading stand `Pattern: <name>`, one line per term" does not say where the fillings end. No row fixes the boundary.
-- The design does not say how a term is marked inside the pattern's statement, so that the assembled text puts the filling after it. The example prints "A caller (a partner, known by its API key) may make up to the limit (100 payout creations) of requests in any window (one minute)." and the pattern's own text is not shown. The row on the printed sentence fixes only the example, and a test must write the pattern's statement in some form that the design does not give.
-- The design does not say whether the id of a pattern's Requirement is in the same id space as the Requirement ids of the project. "A Requirement id used twice in the project" is a reading error, and "A pattern's name is its last folder name and is unique in the project" speaks of the name. Whether a use may have the id of a pattern's Requirement, and what the id of a pattern's Requirement heading must be, is not said.
-- The design does not say what the fingerprint holds for a Check with prose of its own. The table of the fingerprint says the claim part is "the Check's claim text followed by its effective condition". "The claim is part of a Check's fingerprint" does not say whether the claim of the Check is the pattern's text or its prose when both exist, and the row on a Check with prose that is not owed assumes that the pattern's claim is not its input.
-- The table of "When a pattern changes" says a changed Scenario owes "the Checks under it in every use, because the claim is part of a Check's fingerprint". A Scenario's text is not part of a Check's claim, so the design does not say what makes the Check owed when a Scenario changes and its claim does not. The row quotes the cell as it stands, and a test would have to guess the case where only the Scenario changes.
+- A pattern's folder holds "the three files of a module". The design does not say what lint or the reader does for a pattern folder that lacks `specification.md`, `verification.md` or `realization.md`. The table of reading errors names a `specification.md` with no Requirement or with two, and says nothing of a missing file. No row.
+- The table of reading errors names the new cases of "A pattern and its uses" and the sentence "The message names the file and the place where the line belongs" speaks of a declaration. The design does not say what the message names for the other cases, such as a Requirement id shared by a pattern and a module, or a Scenario of a use with the id of one of its pattern's Scenarios. The rows fix only that each is a reading error.
+- "A Scenario with no Check is not a lint finding" and "A Scenario of the pattern that the module never had is a gap until its test exists" speak of a Scenario that a use never gave a Check. The design does not say whether a Scenario that is only added to a pattern shows in `azimuth change diff` as reaching the uses. "for a changed pattern, names it once, then the uses the change reaches" does not say which changes reach a use when no Check changes.
+- "A pattern that no module uses is shown as used by nothing" does not say whether `azimuth change diff` shows it, or whether lint reports it. The row fixes the status line only.
+- "Until approvals and reviews exist, status names a pattern for two reasons only." A pattern that declares `Realization:` and that no module uses meets both reasons. The design does not say whether status names it once with both reasons or twice. No row.
+- "a line `Fill: <term>. <what it is here>` for each term of the pattern" does not say what a use that fills one term twice gets. It is not in the table of reading errors, and it is not a finding of lint. No row.
+- "A term that the pattern's statement and Scenarios never mark" is a finding, and "A word marked in a pattern that names no term of it" compares "the pattern's text". The design does not say whether a word marked only in a claim of the pattern's `verification.md` counts as marked for the first finding, or is read for the second. No row.
 - The design does not say how `--json` shows a pattern in `status-1` and `change-1`, nor which fields hold the assembled Requirement in the output of `azimuth requirement show --json`. "Each has a form for agents with the same content as structured output" is the only sentence, so no row fixes a key name.
-- The design does not say what class `azimuth change diff` gives a change to a file in a pattern folder. The table of classes gives `specification.md` class D, `verification.md` class C and `realization.md` class B "by the path", and a pattern's three files bear the same names, but no sentence says that the folder `azimuth/patterns/` is covered. The sentence "Until then a pattern change makes the Checks of its uses owed" says nothing of the class either. No row.
-- The design does not say where `Pattern:` has no meaning. The table of declarations that stand where they have no meaning lists `Reuse:`, `Suite:`, `Verification:`, `Realization:` and `Context:` and does not list `Pattern:` or `Term:`. What the reader does with `Pattern:` under a Scenario, under a Check, or twice under one Requirement is not said. No row.
-- "Each Scenario of the pattern gets a Check of the use's own" does not say what lint says when a Scenario of the pattern has no Check in a use. The sentence on gaps says status names it and lint does not. The row on gaps follows that sentence, and the question is whether a stale Check under a removed Scenario and a missing Check under an existing one are told apart in the output of status.
-- A use may "add Scenarios", and "A Scenario of a use with the id of one of its pattern's Scenarios" is a finding. The design does not say what the message names, nor whether the id of a Scenario is compared inside the use alone or with the pattern's across uses.
-- "A term added, renamed or removed, or a Scenario removed or renamed" is a lint finding in every use. A pattern's Scenario that is only added gives no finding, and the design says only that it is a gap in the use. The rows follow this reading, and the design does not say that a Scenario added to a pattern shows in the change diff as reaching the uses.
-- The sentence "A pattern that no module uses is shown as used by nothing" does not say whether `azimuth change diff` shows it, or whether lint reports it. The row fixes the status line only.
-- The design does not say what `azimuth requirement show` takes as its id for a pattern itself, or whether the command refuses the name of a pattern. The table of the four commands lists the command only "for a use".
-- The design does not say whether the near-miss rule applies to a line in a pattern's `specification.md` that nearly spells `Term` when the line stands below the first heading, where a `Term:` line is not read. The row fixes only the rule as written for a first word.
-- The design does not say what status prints for the state of each use of a pattern, beyond that it "names" it. A test would have to guess the words.
