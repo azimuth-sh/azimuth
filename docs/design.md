@@ -76,7 +76,7 @@ Azimuth lets people direct and review software work at the level of intent, and 
 
 **One weakness.** On the core rung an agent can write weak Scenarios and tests that match them, and the status says "proven". Only a person's reading at merge catches that. The core makes that reading cheaper and cannot make it unnecessary.
 
-**The process is a replaceable layer that needs only the core.** The default process is one way to produce the model, and it works with the local store alone. A team chooses on the first rung: the default process, or its own, such as OpenSpec or Superpowers. Either way it uses the same three rungs. The rungs read the model and the records. They never read the steps that produced them.
+**The process is a replaceable layer that needs only the core.** The default process is one way to produce the model, and it works with the local store alone. A team chooses on the first rung: the default process, or its own. Any process works that writes the model into `azimuth/model/`, the only place Azimuth reads it. A tool that keeps its specs elsewhere, as OpenSpec keeps them in `openspec/specs/`, is not read there. Either way it uses the same three rungs. The rungs read the model and the records. They never read the steps that produced them.
 
 **Why.** An authoring process is adopted in an afternoon, and teams differ in taste there. Evidence is where Azimuth differs from such processes, so evidence must not be locked behind adopting everything else.
 
