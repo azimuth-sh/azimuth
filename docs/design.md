@@ -76,7 +76,7 @@ Azimuth lets people direct and review software work at the level of intent, and 
 
 **One weakness.** On the core rung an agent can write weak Scenarios and tests that match them, and the status says "proven". Only a person's reading at merge catches that. The core makes that reading cheaper and cannot make it unnecessary.
 
-**The process is a replaceable layer that needs only the core.** The default process is one way to produce the model, and it works with the local store alone. A team chooses on the first rung: the default process, or its own. Any process works that writes the model into `azimuth/model/`, the only place Azimuth reads it. A tool that keeps its specs elsewhere, as OpenSpec keeps them in `openspec/specs/`, is not read there. Either way it uses the same three rungs. The rungs read the model and the records. They never read the steps that produced them.
+**The process is a replaceable layer that needs only the core.** The default process is one way to produce the model, and it works with the local store alone. A team chooses on the first rung: the default process, or its own. Any process works that writes the model into `azimuth/modules/` and `azimuth/patterns/`, the only places Azimuth reads it. A tool that keeps its specs elsewhere, as OpenSpec keeps them in `openspec/specs/`, is not read there. Either way it uses the same three rungs. The rungs read the model and the records. They never read the steps that produced them.
 
 **Why.** An authoring process is adopted in an afternoon, and teams differ in taste there. Evidence is where Azimuth differs from such processes, so evidence must not be locked behind adopting everything else.
 
@@ -1781,13 +1781,16 @@ Measured on 2026-11-15 with Codex CLI 0.167.0: under its workspace sandbox a com
 | --- | --- | --- |
 | `azimuth/project.toml`, the project file, in the model repository only | yes | the topology: repositories, areas with the repository each names, components, reference environments |
 | `azimuth/execution-context.toml`, beside the project file | yes | product keys, their types and the components that must read them; no values |
-| `azimuth/model/<module>/, with README.md, specification.md, realization.md and verification.md` | yes | Requirements, Scenarios, terms, roots, decisions |
+| `azimuth/modules/<module>/, with README.md, specification.md, realization.md and verification.md` | yes | Requirements, Scenarios, terms, roots, decisions |
+| `azimuth/patterns/<name>/`, with the files of a module | yes | patterns: terms, Requirements, Scenarios, claims |
 | `azimuth/changes/<name>/` | yes | `proposal.md`, `sources/`, and `plan.md` when the change needs a plan. Finished ones move to `changes/finished/<date>-<name>/` |
 | `azimuth/initiatives/<name>/` | yes | `map.md` and `sources/`, with the decision notes |
 | `azimuth/repository.toml`, in every repository, the model repository too | yes | `model_repository`, the name of the repository that holds the model, `name`, its own name, and the `[[area]]` entries of this repository with their mounts. Nothing else |
 | `.azimuth/` in the worktree | no, ignored by git | the outbox, and `checkouts.toml`, the local paths to the other checkouts |
 | `azimuth/` inside the clone's shared git directory | no | the store that `azimuth sync` fills |
 | the home directory | no | the credential for the server |
+
+**The model is everything a team writes in Azimuth's form: its modules and its patterns.** Modules stand in `azimuth/modules/` and patterns in `azimuth/patterns/`, as siblings named for what they hold.
 
 **Why the model is visible.** A hidden folder tells a reviewer that its content is tooling. The model is what a person reads to understand the system.
 
@@ -2192,7 +2195,7 @@ Names are lowercase with underscores. Ids and states are this document's own wor
 | `parts_changed`, `files_changed` | a list of part names, and a list of paths from the repository root. When git no longer has the tree, the second is empty and `detail` says `files changed` |
 | `requirements` in `status-1` | every Requirement, also the proven ones. The text output lists only the incomplete ones |
 | `state` of a Requirement in `status-1` | `proven` or `incomplete` |
-| `module` | the folder path under `azimuth/model` |
+| `module` | the folder path under `azimuth/modules` |
 | `verification`, `realization` | `state` is `not reviewed` or `owed`, with `reason` when owed. A review has its own `reason`, and in increments 1 to 3 its only value is `this version records no reviews` |
 | `approval`, `process` | `approval` is `not recorded`. `process` is `default` or `differs` |
 | `outcome`, `launch` in `run-1` | `outcome` is `success` or `failure`. `launch` is `ok`, `build failed`, `crashed` or `not started` |
@@ -3693,6 +3696,8 @@ Later: a method package takes a declared state machine and generates the transit
 
 **Structure words stay English in every project.** `Requirement`, `Scenario`, `Context:` and the other structure words are syntax, like keywords in code. They are not translated, also in a project whose Scenarios are written in Russian.
 
+**A word is capitalized when it names an element that evidence is held against.** Requirement, Scenario and Check keep their capital letter in prose. Every other word is written in lower case, also one that a structure word introduces: module, pattern, term, decision, area, component.
+
 **The content of the model is in the team's language.** Titles, Scenarios, terms and decisions can be written in any language.
 
 **A project declares no language.** The default guidance says: write in the language of the text you add to or judge. A new project takes its language from the team's own instruction file. A project may mix languages, for example one module in Russian and another in English. The core needs a language for nothing, and term use is judged by the reviewer, not matched by lint.
@@ -3707,7 +3712,7 @@ Open: which languages the pages of the server and the documentation are translat
 
 ## Modules
 
-**A module is a folder in the model tree, at any depth.** The tree is organized by what the system does. It does not follow areas, which are declared ownership of code. A module's Requirements may have roots in several areas.
+**A module is a folder under `azimuth/modules/`, at any depth.** The tree is organized by what the system does. It does not follow areas, which are declared ownership of code. A module's Requirements may have roots in several areas.
 
 | In a module folder | Content |
 | --- | --- |
