@@ -76,7 +76,7 @@ Azimuth lets people direct and review software work at the level of intent, and 
 
 **One weakness.** On the core rung an agent can write weak Scenarios and tests that match them, and the status says "proven". Only a person's reading at merge catches that. The core makes that reading cheaper and cannot make it unnecessary.
 
-**The process is a replaceable layer that needs only the core.** The default process is one way to produce the model, and it works with the local store alone. A team chooses on the first rung: the default process, or its own. Any process works that writes the model into `azimuth/modules/` and `azimuth/patterns/`, the only places Azimuth reads it. A tool that keeps its specs elsewhere, as OpenSpec keeps them in `openspec/specs/`, is not read there. Either way it uses the same three rungs. The rungs read the model and the records. They never read the steps that produced them.
+**The process is a replaceable layer that needs only the core.** The default process is one way to produce the model, and it works with the local store alone. A team chooses on the first rung: the default process, or its own. Any process works that writes the model into `azimuth/capabilities/` and `azimuth/patterns/`, the only places Azimuth reads it. A tool that keeps its specs elsewhere, as OpenSpec keeps them in `openspec/specs/`, is not read there. Either way it uses the same three rungs. The rungs read the model and the records. They never read the steps that produced them.
 
 **Why.** An authoring process is adopted in an afternoon, and teams differ in taste there. Evidence is where Azimuth differs from such processes, so evidence must not be locked behind adopting everything else.
 
@@ -168,7 +168,7 @@ The cost. Until an input provider is added, almost any edit makes every Check ow
 | Before 3: patterns | `azimuth/patterns/`, `Pattern:` and `Term:` in the model, the assembled Requirement, a pattern's claim in the fingerprint of each Check that takes it, the lint findings of patterns, and patterns in the four reading commands | the next real work moves eight kinds of content to the shape that three kinds already share. Writing the shape once saves reading it eleven times |
 | 3 | lint of the file roots in `realization.md`, of the paths and copies of a proposal's sources, and of finished initiatives, and the field of the adapter's report for marked code that enrolls no test | each one costs something before any review exists, and none changes what a test proves |
 | 4 | work records, authorship, `azimuth work`, local reviews with their issues and remarks | a Verification Review judges whether a test's controls are adequate by reading the test, until steps exist. The first change that edits working code gives a review something to find |
-| 5 | the first input provider, the build closure, together with isolation | a second module exists, so change tracking has something to tell apart. The increment changes one thing, the list of files, so a fault in it is easy to see. Closure cannot see a file read at run time, and isolation is the mechanical test that the list is complete |
+| 5 | the first input provider, the build closure, together with isolation | a second capability exists, so change tracking has something to tell apart. The increment changes one thing, the list of files, so a fault in it is easy to see. Closure cannot see a file read at run time, and isolation is the mechanical test that the list is complete |
 | 6 | the profile with its structure units and enforcers; the reference graph; ranking | it narrows the list inside one build. It is the largest, and it pays when the model is large |
 | 7 | Challenges | they are the most expensive part |
 
@@ -188,7 +188,7 @@ The cost. Increment 3 waits once more, and its accepted list is opened again for
 
 The cost. Increment 3 waits once more.
 
-**Patterns are built after projects of several repositories and before increment 3.** The work that pulls them repeats one Requirement in eleven modules. What a pattern change owes to reviews waits for increment 4, because nothing records a review before it, and a pattern's own approval waits for the server, as every approval does. Until then a pattern change makes the Checks of its uses owed, and `azimuth change diff` names the uses it reaches.
+**Patterns are built after projects of several repositories and before increment 3.** The work that pulls them repeats one Requirement in eleven capabilities. What a pattern change owes to reviews waits for increment 4, because nothing records a review before it, and a pattern's own approval waits for the server, as every approval does. Until then a pattern change makes the Checks of its uses owed, and `azimuth change diff` names the uses it reaches.
 
 The cost. Increment 3 waits once more. Before increment 4 a pattern change owes no review, so only the person at the merge reads the uses that the change diff names.
 
@@ -527,7 +527,7 @@ Example: the list for increment 1 has the line "`azimuth lint` runs no tests", w
 | Where | the folder `tests/sample/` of Azimuth's repository |
 | How a test uses it | it copies the folder to a temporary place, makes it a git repository with one commit, and runs the real `azimuth` binary there |
 | Its domain | a library desk that lends books |
-| Its model | two modules, two Requirements, four Checks |
+| Its model | two capabilities, two Requirements, four Checks |
 | Tests of the core | a suite whose tests are plain text files. Each holds its marker as a comment line and its outcome as a line. A small program in Azimuth's test code is the adapter for them |
 | Tests of the .NET adapter | one real xUnit project in the sample, run with the real adapter |
 | Tests of the adapter for `cargo test` | one small real Cargo package in the sample, run with the real adapter. It needs only Rust, which every machine that builds Azimuth has |
@@ -544,7 +544,7 @@ Example: a test of "a second run on unchanged content runs nothing" copies the s
 
 | Word | Meaning |
 | --- | --- |
-| Module | A group of Requirements about one part of the product |
+| Capability | A group of Requirements about one part of the product |
 | Requirement | A statement of what must hold |
 | Scenario | One concrete case of a Requirement |
 | Check | A claim about a Scenario, verified by enrolled tests |
@@ -610,7 +610,7 @@ In `verification.md`:
 | No required Given, When, Then | fixed keywords make every Scenario look complete, including a vague one. Whoever wants that shape writes it as prose |
 | A line that starts with a declaration word and a colon is a declaration, wherever it stands under its heading | `Context:`, `Realization:`, `Verification:`, `Reuse:` and `Suite:` all read the same way. Position cannot carry meaning in Markdown, because blank lines move when a file is formatted |
 | `realization.md` and `verification.md` repeat the heading and add their part | each file keeps its one guard |
-| Lint reads the structure word, not the heading level | a module may nest its headings as it likes |
+| Lint reads the structure word, not the heading level | a capability may nest its headings as it likes |
 
 The cost. An id is written in up to three files and in the markers, so a rename touches all of them, and lint names every place that disagrees. Free prose gives lint nothing to check inside a Scenario, so a weak Scenario is caught only by a person's reading.
 
@@ -632,7 +632,7 @@ The cost. A sentence of prose cannot start with one of these words and a colon. 
 
 | Vocabulary | Words | Who defines it |
 | --- | --- | --- |
-| Requirements | Module, Requirement, Scenario, Check | Azimuth, fixed |
+| Requirements | Capability, Requirement, Scenario, Check | Azimuth, fixed |
 | Planning | Suite, launch, lane, claim, tests, apparatus, environment, provider, enforcer | Azimuth, fixed |
 | Structure | For example slice, endpoint, shared helper, harness | An architecture profile |
 
@@ -706,7 +706,7 @@ A Check states one claim about a Scenario, and it passes only when every enrolle
 
 **One optional field: `Reuse:`.** It is described below.
 
-A Check is declared in `verification.md` of its module, under the Scenario it is about. The declaration is the id, the claim, `Suite:`, and `Reuse:` when present. See Modules.
+A Check is declared in `verification.md` of its capability, under the Scenario it is about. The declaration is the id, the claim, `Suite:`, and `Reuse:` when present. See Capabilities.
 
 The cost. Every Check carries one more line, and a project that upgrades adds it to every Check it has. The claim says through which door its tests look and does not describe the suite. The suite's `about` says what its tests run against.
 
@@ -1781,8 +1781,8 @@ Measured on 2026-11-15 with Codex CLI 0.167.0: under its workspace sandbox a com
 | --- | --- | --- |
 | `azimuth/project.toml`, the project file, in the model repository only | yes | the topology: repositories, areas with the repository each names, components, reference environments |
 | `azimuth/execution-context.toml`, beside the project file | yes | product keys, their types and the components that must read them; no values |
-| `azimuth/modules/<module>/, with README.md, specification.md, realization.md and verification.md` | yes | Requirements, Scenarios, terms, roots, decisions |
-| `azimuth/patterns/<name>/`, with the files of a module | yes | patterns: terms, Requirements, Scenarios, claims |
+| `azimuth/capabilities/<capability>/, with README.md, specification.md, realization.md and verification.md` | yes | Requirements, Scenarios, terms, roots, decisions |
+| `azimuth/patterns/<name>/`, with the files of a capability | yes | patterns: terms, Requirements, Scenarios, claims |
 | `azimuth/changes/<name>/` | yes | `proposal.md`, `sources/`, and `plan.md` when the change needs a plan. Finished ones move to `changes/finished/<date>-<name>/` |
 | `azimuth/initiatives/<name>/` | yes | `map.md` and `sources/`, with the decision notes |
 | `azimuth/repository.toml`, in every repository, the model repository too | yes | `model_repository`, the name of the repository that holds the model, `name`, its own name, and the `[[area]]` entries of this repository with their mounts. Nothing else |
@@ -1790,7 +1790,7 @@ Measured on 2026-11-15 with Codex CLI 0.167.0: under its workspace sandbox a com
 | `azimuth/` inside the clone's shared git directory | no | the store that `azimuth sync` fills |
 | the home directory | no | the credential for the server |
 
-**The model is everything a team writes in Azimuth's form: its modules and its patterns.** Modules stand in `azimuth/modules/` and patterns in `azimuth/patterns/`, as siblings named for what they hold.
+**The model is everything a team writes in Azimuth's form: its capabilities and its patterns.** Capabilities stand in `azimuth/capabilities/` and patterns in `azimuth/patterns/`, as siblings named for what they hold.
 
 **Why the model is visible.** A hidden folder tells a reviewer that its content is tooling. The model is what a person reads to understand the system.
 
@@ -2065,7 +2065,7 @@ They run nothing and need no network. They read the tree and the local store. Ea
 
 | Command | For a pattern and its uses |
 | --- | --- |
-| `azimuth status` | names a pattern whose approval or Realization Review is owed, with the state of each of its uses, and a pattern that no module uses. A pattern with nothing owed is not named |
+| `azimuth status` | names a pattern whose approval or Realization Review is owed, with the state of each of its uses, and a pattern that no capability uses. A pattern with nothing owed is not named |
 | `azimuth requirement show <id>` | for a use, prints the assembled text: the pattern's statement with each term followed by its filling, the use's own prose, every Scenario, and the Checks under each. Given the id of a pattern's Requirement, it prints the pattern's text with its terms marked and no fillings, and lists its uses with their state |
 | `azimuth check show <id>` | for a Check with no prose, names the pattern whose claim it takes |
 | `azimuth change diff` | for a changed pattern, names it once, then the uses the change reaches, and every Check with prose of its own under a changed claim |
@@ -2126,7 +2126,7 @@ Example: `azimuth status --json` for one Requirement whose Check is kept.
   "requirements": [
     {
       "id": "private-api-admits-only-the-bff",
-      "module": "api/admission",
+      "capability": "api/admission",
       "state": "proven",
       "verification": { "state": "not reviewed" },
       "realization": { "state": "not reviewed" },
@@ -2150,7 +2150,7 @@ Example: `azimuth status --json` for one Requirement whose Check is kept.
 
 | Format | Printed by | Fields |
 | --- | --- | --- |
-| `status-1` | `azimuth status` | `requirements`, each with `id`, `module`, `state`, `verification`, `realization`, `approval` and `scenarios`. Each Scenario has `id` and `checks`. Each Check has `id`, `state`, `reason` and `detail`. Then `skipped_records` and `process` |
+| `status-1` | `azimuth status` | `requirements`, each with `id`, `capability`, `state`, `verification`, `realization`, `approval` and `scenarios`. Each Scenario has `id` and `checks`. Each Check has `id`, `state`, `reason` and `detail`. Then `skipped_records` and `process` |
 | `requirement-1` | `azimuth requirement show` | `format`, and beside it the fields of one Requirement entry of `status-1` |
 | `check-1` | `azimuth check show` | `id`, `requirement`, `scenario`, `suite`, `claim`, `reuse`, `state`, `reason`, `detail`, `parts_changed`, `files_changed`, `failing_tests`, and `result` with `where`, `commit`, `edited_paths` and `at`. Also `markers` with `file` and `line`, and `tests` with `name`, `outcome` and `duration_ms` |
 | `change-1` | `azimuth change diff` | `target`, `base`, `class`, then `requirements`, `scenarios` and `checks`, each with `added`, `changed` and `removed`. Then `markers_removed`, `not_compared`, `rigor_lowered` and `suites_moved` |
@@ -2195,7 +2195,7 @@ Names are lowercase with underscores. Ids and states are this document's own wor
 | `parts_changed`, `files_changed` | a list of part names, and a list of paths from the repository root. When git no longer has the tree, the second is empty and `detail` says `files changed` |
 | `requirements` in `status-1` | every Requirement, also the proven ones. The text output lists only the incomplete ones |
 | `state` of a Requirement in `status-1` | `proven` or `incomplete` |
-| `module` | the folder path under `azimuth/modules` |
+| `capability` | the folder path under `azimuth/capabilities` |
 | `verification`, `realization` | `state` is `not reviewed` or `owed`, with `reason` when owed. A review has its own `reason`, and in increments 1 to 3 its only value is `this version records no reviews` |
 | `approval`, `process` | `approval` is `not recorded`. `process` is `default` or `differs` |
 | `outcome`, `launch` in `run-1` | `outcome` is `success` or `failure`. `launch` is `ok`, `build failed`, `crashed` or `not started` |
@@ -2207,7 +2207,7 @@ Names are lowercase with underscores. Ids and states are this document's own wor
 | `change-1` | `class` is one letter. Lists hold ids, a Scenario as `requirement/scenario`. `markers_removed` is a number. `rigor_lowered` is a list whose entries hold `kind` and either `check` or `requirement`. `suites_moved` is a list whose entries hold `check`, `from` and `to`. With nothing to show, the text is one line and the document says class `A` with empty lists |
 | `error-1` | `file` is a path from the repository root, `line` counts from 1, and for the project file it is the line of the key |
 | `file` of a finding in `lint-1` | a path from the root of the repository that its `repository` names. Without `--all` it is a path from the root of this repository |
-| `uses` in `status-1` | a list of Requirement ids, empty for a pattern that no module uses |
+| `uses` in `status-1` | a list of Requirement ids, empty for a pattern that no capability uses |
 
 A launch with no result stores nothing, so a later `azimuth status` shows such a Check with the reason it had before the run.
 
@@ -2258,7 +2258,7 @@ Example: on the branch of the first change in drim-dev, `azimuth change diff` pr
 
 | Thing | It is changed when |
 | --- | --- |
-| A Requirement | its text above its first Scenario, its module or its review declarations changed. An edited Scenario does not put its Requirement on the list |
+| A Requirement | its text above its first Scenario, its capability or its review declarations changed. An edited Scenario does not put its Requirement on the list |
 | A Scenario | its text changed |
 | A Check | its claim, its Requirement, its Scenario, its `Suite:` line or its `Reuse:` line changed |
 
@@ -3696,11 +3696,11 @@ Later: a method package takes a declared state machine and generates the transit
 
 **Structure words stay English in every project.** `Requirement`, `Scenario`, `Context:` and the other structure words are syntax, like keywords in code. They are not translated, also in a project whose Scenarios are written in Russian.
 
-**A word is capitalized when it names an element that evidence is held against.** Requirement, Scenario and Check keep their capital letter in prose. Every other word is written in lower case, also one that a structure word introduces: module, pattern, term, decision, area, component.
+**A word is capitalized when it names an element that evidence is held against.** Requirement, Scenario and Check keep their capital letter in prose. Every other word is written in lower case, also one that a structure word introduces: capability, pattern, term, decision, area, component.
 
 **The content of the model is in the team's language.** Titles, Scenarios, terms and decisions can be written in any language.
 
-**A project declares no language.** The default guidance says: write in the language of the text you add to or judge. A new project takes its language from the team's own instruction file. A project may mix languages, for example one module in Russian and another in English. The core needs a language for nothing, and term use is judged by the reviewer, not matched by lint.
+**A project declares no language.** The default guidance says: write in the language of the text you add to or judge. A new project takes its language from the team's own instruction file. A project may mix languages, for example one capability in Russian and another in English. The core needs a language for nothing, and term use is judged by the reviewer, not matched by lint.
 
 **An id is written by hand in lowercase Latin letters, digits and hyphens.** It is never derived from a title. Ids end up in markers in test code, in folder names, in URLs and in command arguments. A Latin "c" and a Cyrillic «с» look the same, and macOS treats `Catalog` and `catalog` as one folder while Linux sees two.
 
@@ -3710,26 +3710,26 @@ Example: a Requirement titled «Поиск в выбранном городе» 
 
 Open: which languages the pages of the server and the documentation are translated into. English, Russian and Kazakh are being considered. CLI output stays English.
 
-## Modules
+## Capabilities
 
-**A module is a folder under `azimuth/modules/`, at any depth.** The tree is organized by what the system does. It does not follow areas, which are declared ownership of code. A module's Requirements may have roots in several areas.
+**A capability is a folder under `azimuth/capabilities/`, at any depth.** The tree is organized by what the system does. It does not follow areas, which are declared ownership of code. A capability's Requirements may have roots in several areas.
 
-| In a module folder | Content |
+| In a capability folder | Content |
 | --- | --- |
-| `README.md` | The explanation of this module |
+| `README.md` | The explanation of this capability |
 | `specification.md` | Its terms and its own Requirements |
-| `realization.md` | Its module-level decisions, then roots and decisions per Requirement |
-| Child folders | Nested modules |
+| `realization.md` | Its capability-level decisions, then roots and decisions per Requirement |
+| Child folders | Nested capabilities |
 
 All of them are optional. A parent may hold Requirements of its own, which is the home for a rule that spans its children. A parent may also hold none and only group its children.
 
-**A module folder may also hold `verification.md`, where its Checks are declared.** It lists, per Scenario, the Checks: id, claim, `Suite:`, and `Reuse:` with its reason when present. Nothing else goes in: no walk through the tests and no behavior said again.
+**A capability folder may also hold `verification.md`, where its Checks are declared.** It lists, per Scenario, the Checks: id, claim, `Suite:`, and `Reuse:` with its reason when present. Nothing else goes in: no walk through the tests and no behavior said again.
 
 **Each file has exactly one guard.**
 
 | File | Says | Guarded by | Needed when |
 | --- | --- | --- | --- |
-| `specification.md` | what must hold | the approval of a person | the module has Requirements |
+| `specification.md` | what must hold | the approval of a person | the capability has Requirements |
 | `realization.md` | roots and decisions | the Realization Review | a Requirement declares `Realization:` |
 | `verification.md` | what each Check claims | the Verification Review, when one is declared | a Scenario has a Check |
 | `README.md` | the explanation | a staleness mark | never |
@@ -3742,7 +3742,7 @@ All of them are optional. A parent may hold Requirements of its own, which is th
 
 Example: `specification.md` has the Scenario "a learner without a grant gets 404 on the overview". `verification.md` has one line under that Scenario id: a Check and its claim. An agent adds a second Check for a signed-out visitor by editing only `verification.md` and the test file. No approval is owed.
 
-**A Requirement id is unique in the whole project and does not contain the module path.** Moving a module is a rename of a folder, and no Requirement gets a new identity.
+**A Requirement id is unique in the whole project and does not contain the capability path.** Moving a capability is a rename of a folder, and no Requirement gets a new identity.
 
 **A Check id is unique in the whole project too. A Scenario id is unique within its Requirement.** Each id is unique as far as something names it with nothing around it.
 
@@ -3752,39 +3752,39 @@ Example: `specification.md` has the Scenario "a learner without a grant gets 404
 | Check | the project | a marker in test code holds only the Check id, and results are keyed by it |
 | Scenario | its Requirement | nothing ever names a Scenario without its Requirement |
 
-The identity of a Scenario is the pair of Requirement id and Scenario id. The pair does not contain the module path either. In `verification.md` a Scenario heading therefore stands under its Requirement heading. A Scenario heading with no Requirement heading above it is a reading error.
+The identity of a Scenario is the pair of Requirement id and Scenario id. The pair does not contain the capability path either. In `verification.md` a Scenario heading therefore stands under its Requirement heading. A Scenario heading with no Requirement heading above it is a reading error.
 
-Scenario names repeat by nature, and a rule for the whole project would force a prefix on every one. It would also break merges that neither side can see: two branches each add a Scenario with the same plain name in different modules, and the merged tree has a reading error.
+Scenario names repeat by nature, and a rule for the whole project would force a prefix on every one. It would also break merges that neither side can see: two branches each add a Scenario with the same plain name in different capabilities, and the merged tree has a reading error.
 
 The cost. A Scenario and its Check cannot always share an id. Where two Scenarios share a name, their Check ids must still differ, so the Check id carries the context that the Scenario id leaves out.
 
 Example: two Requirements each have a Scenario `signed-out-visitor-is-refused`. Both are valid. Their Checks are `overview-refuses-signed-out-visitor` and `session-start-refuses-signed-out-visitor`, because a marker names a Check with nothing else beside it.
 
-### The README of a module
+### The README of a capability
 
-**A module's `README.md` is its explanation.** It says what the module is for, shows the main flow across its Requirements, and says how it relates to its neighbours. It holds no claims and no lists that can be derived.
+**A capability's `README.md` is its explanation.** It says what the capability is for, shows the main flow across its Requirements, and says how it relates to its neighbours. It holds no claims and no lists that can be derived.
 
-**It describes the shape of its own module only:** its own Requirement ids and titles, its own root names and its direct children.
+**It describes the shape of its own capability only:** its own Requirement ids and titles, its own root names and its direct children.
 
-| Change in the module | README |
+| Change in the capability | README |
 | --- | --- |
 | A Requirement is added, removed or renamed | Stale |
 | A root is added or removed | Stale |
-| A direct child module is added or removed | Stale |
+| A direct child capability is added or removed | Stale |
 | The wording of a Scenario changes | Still current |
 | Code inside a root changes | Still current |
 | Anything changes deeper in the tree | Still current |
 
 The reviewing agent of the increment that changed the shape looks at a stale README. It is shown and does not block. Its size is about one screen, and the reviewer enforces that.
 
-### Terms and module-level decisions
+### Terms and capability-level decisions
 
-**Terms are claims.** They sit at the top of `specification.md`. **A decision that spans several Requirements** sits at the top of `realization.md`. Both are inherited by the modules below. A child may not define a term again, which is a lint finding.
+**Terms are claims.** They sit at the top of `specification.md`. **A decision that spans several Requirements** sits at the top of `realization.md`. Both are inherited by the capabilities below. A child may not define a term again, which is a lint finding.
 
 **Nothing in the model goes stale through inheritance.** Staleness follows the content that changed. Its effect on other content is a question for the review of that change.
 
 - **A term is a block with its own approval.** When it changes, only that approval is owed. The reviewing agent answers one fixed question: which Requirements use this term, and does each still say what was intended?
-- **A module-level decision is owed its own approval by a person when it changes.** The Realization Reviews below it do not go stale. Where the decision changes code, the root files change and those reviews are owed anyway.
+- **A capability-level decision is owed its own approval by a person when it changes.** The Realization Reviews below it do not go stale. Where the decision changes code, the root files change and those reviews are owed anyway.
 - **A tool lists the Requirements whose text contains the term.** It is a reading aid and plays no part in validity.
 
 **The cost.** If the reviewer misses a Requirement, its meaning has shifted while its approval still shows as current. A cascade that people ignore protects less than one review that someone reads.
@@ -3793,26 +3793,26 @@ The reviewing agent of the increment that changed the shape looks at a stale REA
 
 The cost. Until then a changed definition is one more line in a diff, and nothing tells the person at merge which Requirements lean on it.
 
-Example: the planned model of the lab engine has `labs/platform/catalog`, `labs/platform/sessions`, `labs/platform/engine` and `labs/content/backend-request-execution`. A fourth module under `labs/platform` makes the README of `labs/platform` stale and leaves the README of `labs` current.
+Example: the planned model of the lab engine has `labs/platform/catalog`, `labs/platform/sessions`, `labs/platform/engine` and `labs/content/backend-request-execution`. A fourth capability under `labs/platform` makes the README of `labs/platform` stale and leaves the README of `labs` current.
 
 ## Patterns
 
-**A pattern is a Requirement that several modules keep, written once.** A person approves the promise once, and each module that keeps it writes only what is its own. A pattern has no evidence of its own: each module that uses it proves it through its own Checks.
+**A pattern is a Requirement that several capabilities keep, written once.** A person approves the promise once, and each capability that keeps it writes only what is its own. A pattern has no evidence of its own: each capability that uses it proves it through its own Checks.
 
 ### The folder of a pattern
 
-**A pattern is a folder under `azimuth/patterns/`.** It holds the three files of a module and may hold a `README.md`. Folders may nest, and they only organize. A pattern's name is its last folder name and is unique in the project, so moving a folder renames nothing, as with a Requirement id.
+**A pattern is a folder under `azimuth/patterns/`.** It holds the three files of a capability and may hold a `README.md`. Folders may nest, and they only organize. A pattern's name is its last folder name and is unique in the project, so moving a folder renames nothing, as with a Requirement id.
 
 | File | Holds | Why |
 | --- | --- | --- |
 | `specification.md` | its terms, then one Requirement with its Scenarios | a term only names what a use fills in, and every promise stands in the statement or a Scenario. A promise inside a term would be replaced by a use's filling, and nobody would see it go |
 | `verification.md` | the headings again, and under each Scenario heading its claim as plain prose, with no Check id and no suite | a Check id is unique in the project, because a marker holds only the id, and a pattern does not know the project's suites |
 | `realization.md` | the Requirement heading, its roots and its decisions | only decisions that are true for every use. Roots name the shared mechanism, when the project has one, and it is reviewed once, at the pattern |
-| `README.md` | the explanation | as for a module: what the pattern is for, when to use it and when not, where it came from, and its neighbours. It never lists the uses, because they are derived |
+| `README.md` | the explanation | as for a capability: what the pattern is for, when to use it and when not, where it came from, and its neighbours. It never lists the uses, because they are derived |
 
-**Only `specification.md` makes a folder a pattern.** A folder without one only organizes. A pattern with no `verification.md`, or with no claim under one of its Scenarios, gives that Scenario no claim, so each use writes a Check with prose of its own there. A pattern needs `realization.md` only when its Requirement declares `Realization:`, as a module does.
+**Only `specification.md` makes a folder a pattern.** A folder without one only organizes. A pattern with no `verification.md`, or with no claim under one of its Scenarios, gives that Scenario no claim, so each use writes a Check with prose of its own there. A pattern needs `realization.md` only when its Requirement declares `Realization:`, as a capability does.
 
-**`Term:` is a declaration in a pattern.** A line `Term: <word>. <definition>` names something a use fills in. Lint reads it, because a filling with no term to match means nothing. In a module a term stays prose until approvals exist.
+**`Term:` is a declaration in a pattern.** A line `Term: <word>. <definition>` names something a use fills in. Lint reads it, because a filling with no term to match means nothing. In a capability a term stays prose until approvals exist.
 
 **A term is marked in italics wherever the pattern's text uses it, as `*limit*`.** The marked words match a term exactly. The assembled Requirement puts the use's filling in parentheses after the first marked use of each term in the statement, in each Scenario and in each claim. A word left unmarked is prose, even when it spells a term. A mark in a claim gets its filling like any other, but a term that only claims mark is still a lint finding: a term names what a use fills into the promise, and a claim is not the promise.
 
@@ -3828,7 +3828,7 @@ Open: a pattern of several Requirements that every use takes together. Its use w
 
 ### A use
 
-**A use is a Requirement in a module that names a pattern.** Under its heading stand `Pattern: <name>`, a line `Fill: <term>. <what it is here>` for each term of the pattern, the use's own prose, its declarations and its own Scenarios. `Fill:` is a declaration, so it reads the same wherever it stands under the heading.
+**A use is a Requirement in a capability that names a pattern.** Under its heading stand `Pattern: <name>`, a line `Fill: <term>. <what it is here>` for each term of the pattern, the use's own prose, its declarations and its own Scenarios. `Fill:` is a declaration, so it reads the same wherever it stands under the heading.
 
 ```markdown
 ### Requirement: payout-creation-is-rate-limited
@@ -3843,9 +3843,9 @@ Realization: reviewed
 A partner sends a creation again with the same idempotency key. The replay counts toward the limit like any request, although it creates nothing.
 ```
 
-**A use only adds.** It may add prose and Scenarios. It never removes, replaces or rewords one of the pattern's. A use that needs one gone shows that the pattern holds two promises, or that the module is not a use of it.
+**A use only adds.** It may add prose and Scenarios. It never removes, replaces or rewords one of the pattern's. A use that needs one gone shows that the pattern holds two promises, or that the capability is not a use of it.
 
-**Each Scenario of the pattern gets a Check of the use's own,** with its own id and its own `Suite:`. A Check with no prose takes the pattern's claim. A Check with prose claims its prose. Markers name the use's Check ids, so a module that becomes a use moves no test.
+**Each Scenario of the pattern gets a Check of the use's own,** with its own id and its own `Suite:`. A Check with no prose takes the pattern's claim. A Check with prose claims its prose. Markers name the use's Check ids, so a capability that becomes a use moves no test.
 
 ```markdown
 ### Requirement: payout-creation-is-rate-limited
@@ -3868,9 +3868,9 @@ The cost. A person who opens the use's `specification.md` sees the fillings with
 
 Example: `azimuth requirement show payout-creation-is-rate-limited` prints "A caller (a partner, known by its API key) may make up to the limit (100 payout creations) of requests in any window (one minute)." A term is followed by its filling and never replaced by it, so the sentence stays the pattern's.
 
-**A pattern is an entry of its own in status and in the change diff, and it has no evidence.** It shows its approval, its Realization Review and the state of each use. It never shows "proven": evidence is a Check that passed through a door of the system, and a pattern has no door. Totals count Scenarios per use, never the pattern's. A pattern that no module uses is shown as used by nothing, so it never reads as a promise.
+**A pattern is an entry of its own in status and in the change diff, and it has no evidence.** It shows its approval, its Realization Review and the state of each use. It never shows "proven": evidence is a Check that passed through a door of the system, and a pattern has no door. Totals count Scenarios per use, never the pattern's. A pattern that no capability uses is shown as used by nothing, so it never reads as a promise.
 
-**Until approvals and reviews exist, status names a pattern for two reasons only.** A pattern whose Requirement declares `Realization:` is shown with that review owed, and the reason says "this version records no reviews", as for a module's Requirement. A pattern that no module uses is shown as used by nothing. Under a pattern it names, status lists each use by its Requirement id with the state it gives that Requirement, and a use's owed Checks and gaps are named under the use, as for any Requirement.
+**Until approvals and reviews exist, status names a pattern for two reasons only.** A pattern whose Requirement declares `Realization:` is shown with that review owed, and the reason says "this version records no reviews", as for a capability's Requirement. A pattern that no capability uses is shown as used by nothing. Under a pattern it names, status lists each use by its Requirement id with the state it gives that Requirement, and a use's owed Checks and gaps are named under the use, as for any Requirement.
 
 Example: `rate-limiting` declares `Realization: reviewed`. Status names it with its Realization Review owed, then its two uses: `payout-creation-is-rate-limited`, proven, and `balance-read-is-rate-limited`, with a gap under `request-at-the-limit-is-served`.
 
@@ -3879,7 +3879,7 @@ Example: `rate-limiting` declares `Realization: reviewed`. Status names it with 
 | What changes in the pattern | What is owed |
 | --- | --- |
 | A claim | the Checks under it in every use that take it, because a Check's claim is part of its fingerprint, and the Verification Review of every use |
-| A Scenario | the Verification Review of every use. Its Checks are not owed for it, because a Scenario's text is not part of a Check's fingerprint, as in a module |
+| A Scenario | the Verification Review of every use. Its Checks are not owed for it, because a Scenario's text is not part of a Check's fingerprint, as in a capability |
 | A claim, where a use's Check has prose of its own | that use's Verification Review. The Check is not owed, because its claim and its code did not change. `azimuth change diff` names it |
 | Anything in `specification.md` | one approval, the pattern's own |
 | A root or a decision | the pattern's own Realization Review. The reviews of the uses do not go stale |
@@ -3895,7 +3895,7 @@ The cost. If the reviewer misses a use, that use's meaning has shifted while its
 
 **A Scenario removed from a pattern is intent removed from every use,** unless the same change adds it to a use as that use's own. The lint finding for the Check left under it forces that choice in each use.
 
-**A module that becomes a use changes its intent.** Its approval is owed, because its text changed. Its Checks keep their ids, and each Check that now takes the pattern's claim is owed. A Scenario of the pattern that the module never had is a gap until its test exists.
+**A capability that becomes a use changes its intent.** Its approval is owed, because its text changed. Its Checks keep their ids, and each Check that now takes the pattern's claim is owed. A Scenario of the pattern that the capability never had is a gap until its test exists.
 
 ### Patterns from elsewhere
 
@@ -3980,9 +3980,9 @@ The cost. Someone who reads the CI file sees one command and must know that it l
 | `azimuth run`, `azimuth check run`, the reading commands | print the same message, do nothing else, end with failure | work. The affected Check is shown with the state it has |
 | The commit lane | stops there | runs every Check, and ends with failure |
 
-Every command reads the model through the same reader, so a reading error has the same words everywhere. A status computed from a model that could not be read would be a guess: with one id in two modules, nobody can say which Requirement a marker's result belongs to. A finding must not stop a desk, because while an agent builds, a Check without its test is normal for a few minutes.
+Every command reads the model through the same reader, so a reading error has the same words everywhere. A status computed from a model that could not be read would be a guess: with one id in two capabilities, nobody can say which Requirement a marker's result belongs to. A finding must not stop a desk, because while an agent builds, a Check without its test is normal for a few minutes.
 
-The cost. One reading error anywhere blinds every command for the whole project, including modules that are fine. The fix is one line, and the message names the place.
+The cost. One reading error anywhere blinds every command for the whole project, including capabilities that are fine. The fix is one line, and the message names the place.
 
 **Reading is strict where a guess would be needed.** Each of these is a reading error:
 
@@ -3990,7 +3990,7 @@ The cost. One reading error anywhere blinds every command for the whole project,
 | --- | --- |
 | `specification.md` | a review declaration with a value other than `reviewed`. A Scenario heading with no Requirement heading above it. A Scenario id used twice in one Requirement. A Requirement id used twice in the project |
 | `verification.md` | a Check that stands under no Scenario heading. A second `Reuse:` line on one Check. A Check id used twice in the project. A Check with no `Suite:` line, or with two. A `Suite:` that names no suite of the project file |
-| A pattern and its uses | a `specification.md` in a pattern with no Requirement, or with two. A `- Check:` or `Suite:` line in a pattern's `verification.md`. A Requirement id of a pattern that is also the id of another Requirement in the project, in a module or in a pattern. Two `Pattern:` lines under one Requirement. A Check with no prose under a Scenario whose pattern gives it no claim. A Scenario of a use with the id of one of its pattern's Scenarios. A `verification.md` or `realization.md` in a folder under `azimuth/patterns/` with no `specification.md`. Two `Fill:` lines for one term under one Requirement |
+| A pattern and its uses | a `specification.md` in a pattern with no Requirement, or with two. A `- Check:` or `Suite:` line in a pattern's `verification.md`. A Requirement id of a pattern that is also the id of another Requirement in the project, in a capability or in a pattern. Two `Pattern:` lines under one Requirement. A Check with no prose under a Scenario whose pattern gives it no claim. A Scenario of a use with the id of one of its pattern's Scenarios. A `verification.md` or `realization.md` in a folder under `azimuth/patterns/` with no `specification.md`. Two `Fill:` lines for one term under one Requirement |
 | The project file | a missing required key. A suite that names an area no entry declares. An area that names no declared repository. A repository declared twice. The single table `[repository]`. A marker form that does not hold `<id>` exactly once. Two entries of one table with the same name. A suite path outside the repository. `mounts` in the project file. A field of a `[[suite]]` of the wrong TOML type, including `about` other than a string |
 | `azimuth/repository.toml` and the project file together | a project file in a repository that is not the model repository. A model repository with no project file. A `model_repository` that names no declared repository. `repository.toml` with a missing key, a key besides the two or a table besides `[[area]]`, or text that is not TOML. An `[[area]]` with an empty `mounts`. An area in a repository's `repository.toml` that the project file does not declare for that repository. An area that the project file declares for a repository, with no entry in its `repository.toml`. Two mounts of one repository that are the same or one inside the other. A suite whose `path` lies outside the mounts of its area |
 | The model read from a checkout | a checkout whose `repository.toml` names another `model_repository`, or whose project file does not list this repository. An entry of `.azimuth/checkouts.toml` whose folder's `repository.toml` names another repository, or another model repository. The message names both. The status is 2 |
@@ -4007,7 +4007,7 @@ When a Check with no `Suite:` has markers in exactly one suite, the message name
 | `Suite:` | under a Check in `verification.md` |
 | `Verification:`, `Realization:` | under a Requirement in `specification.md` |
 | `Context:` | under a Requirement or Scenario in `specification.md` |
-| `Pattern:` | under a Requirement in a module's `specification.md` |
+| `Pattern:` | under a Requirement in a capability's `specification.md` |
 | `Fill:` | under a Requirement in `specification.md` that has `Pattern:` |
 | `Term:` | above the first heading of a pattern's `specification.md` |
 
@@ -4017,7 +4017,7 @@ The cost. One misplaced line stops every command until it is fixed.
 
 Example: an agent in drim-dev writes `Reuse: never, the probe reads the running cluster` under the Scenario in `specification.md`, and not under the Check. Without the rule lint is clean, the Check passes once on a developer's machine, and from then on it is kept.
 
-Example: an agent copies a Requirement heading from one module into another and forgets to change the id. `azimuth status` prints that the id is declared in two modules, with both paths, and nothing else. Had the agent only forgotten to mark a test, `azimuth status` would work and show that Check as having no marked test.
+Example: an agent copies a Requirement heading from one capability into another and forgets to change the id. `azimuth status` prints that the id is declared in two capabilities, with both paths, and nothing else. Had the agent only forgotten to mark a test, `azimuth status` would work and show that Check as having no marked test.
 
 **What it does not do.**
 
@@ -4127,7 +4127,7 @@ Example: an instance moves from one host name to another at a reset. There is no
 
 **Every value a session reports about itself carries its basis:** reported by the harness, declared by the session, or unknown. A model name typed by an agent is weaker than one read by an adapter.
 
-**One limit.** One `azimuth work update` writes into two modules, so the two parts can be out of step for a moment. No rule reads both.
+**One limit.** One `azimuth work update` writes into two capabilities, so the two parts can be out of step for a moment. No rule reads both.
 
 Example: a Codex worker in drim-dev edits `CliCredentialOperations.cs`. The fact says: this session, model `gpt-6.1-sol` at high effort by the harness's report, answering a failed Check, digest d0 to d1. The measurement says how long it took and how many tokens it used. When a reviewer submits a review of that file, Assurance compares sessions and never looks at the tokens.
 
@@ -4235,7 +4235,7 @@ Example: increment 2 of the lab engine adds `revocation-ends-the-grant` and `dis
 
 Example: in drim-dev one person holds every right today. Suppose a second instructor writes `opening-activity-content.md` for the first lab. They get a login with only the right to approve. They read the Requirements written from their file on the change page and approve them. The first person accepts the change.
 
-Later: a right limited to some modules.
+Later: a right limited to some capabilities.
 
 Open: the name of the review kind for the early look.
 
@@ -4251,7 +4251,7 @@ Open: the name of the review kind for the early look.
 | Work records that carry its name | the change |
 | The review of the whole change | the change |
 | Status of each touched Requirement on this tree | the Requirement |
-| Reviews and their issues | the Requirement, module or term they judged |
+| Reviews and their issues | the Requirement, capability or term they judged |
 | Approval of Scenarios, acceptance | the content of each part |
 
 **A change has no status of its own.** "Ready to merge" is computed from the rows.
@@ -4386,7 +4386,7 @@ Every file inside a suite's folder is part of the judge, with or without a marke
 
 The project file is class D. It says which suites exist and which command judges them. The areas in each `repository.toml` are class D too, because they say which files an area holds.
 
-**A pattern's files take the class of a module's file with the same name.** Its `specification.md` is class D, its `verification.md` class C, its `realization.md` class B, and its `README.md` class A. An edit of a pattern raises the class of a change as the same edit in a module would, although it reaches every use. `azimuth change diff` shows how far it reaches.
+**A pattern's files take the class of a capability's file with the same name.** Its `specification.md` is class D, its `verification.md` class C, its `realization.md` class B, and its `README.md` class A. An edit of a pattern raises the class of a change as the same edit in a capability would, although it reaches every use. `azimuth change diff` shows how far it reaches.
 
 The suite's folder is a hand-written list. It is allowed here because it can only raise a class. A hand-written list is forbidden only where it narrows.
 
@@ -4672,7 +4672,7 @@ Example: a scheduled Check fails on `main` in drim-dev at night. No pull request
 |  | Declared review | In-process review |
 | --- | --- | --- |
 | Who asks for it | a rigor declaration, through `azimuth work next` | the route |
-| Subject | the content of a Requirement or a module | anything, for example one task's diff |
+| Subject | the content of a Requirement or a capability | anything, for example one task's diff |
 | Leaves | a review record and a work record | a work record only |
 | The gate | waits for it | ignores it |
 
@@ -4716,13 +4716,13 @@ Example, with a supposed issue: a reviewer of `stored-cli-secrets-disclose-no-cr
 | --- | --- | --- |
 | one behavior | a Scenario | edits that Scenario, its Checks or their tests |
 | how a Requirement is built | a Requirement | touches its text, its tests, or the code under its roots |
-| structure across Requirements | a module | touches anything in the module |
+| structure across Requirements | a capability | touches anything in the capability |
 | a word that is used loosely | a term | edits the term or a Scenario that uses it |
 | code that nothing asks for | the file or the area | touches that file |
 
 It takes the narrowest anchor it is about, and a reviewer cannot raise one without an anchor. At the first stop of a change, before any code exists, the CLI shows the deferred issues and the open remarks of the anchors that the change touches. They are paid in this change or confirmed again, and the review of the change gives each of them an outcome. A change that removes an anchor has to deal with what is anchored there, and lint reports it. Everywhere else remarks are shown as a count, and `azimuth requirement show` lists the deferred issues of its Requirement.
 
-**No agent sorts through the list by the calendar.** While the content of an anchor has the same digest, what is anchored there is as true as on the day it was raised, and where the content changed, the work brings it back. Later: a filter that merges duplicates when a review is recorded. Later: an agent that groups the remarks of one module and turns a recurring remark into one proposal, a missing Scenario, a decision or an enforcer. Such an agent may order, group and propose, and it never gives an outcome.
+**No agent sorts through the list by the calendar.** While the content of an anchor has the same digest, what is anchored there is as true as on the day it was raised, and where the content changed, the work brings it back. Later: a filter that merges duplicates when a review is recorded. Later: an agent that groups the remarks of one capability and turns a recurring remark into one proposal, a missing Scenario, a decision or an enforcer. Such an agent may order, group and propose, and it never gives an outcome.
 
 The cost. A real defect can sit among the remarks, when the reviewer could not name the Scenario that it breaks. The anchor only makes sure that it is read again at the right place. A remark on code that nobody touches stays forever. And a person now has one more thing to decide, though only for an issue that was kept after the author's answer.
 
@@ -4757,7 +4757,7 @@ Example: a reviewer of `stored-cli-secrets-disclose-no-credentials` finds that a
 | Also waits for | nothing | a valid Challenge result, and a disposition for every Challenge finding |
 | The change class that touches its subject | A and B | C |
 
-**A further kind is declared as data.** The declaration gives its subject, its questions, who may review, the gate that waits for it and its guidance. A review of a whole module is an example. Declared kinds share everything with the built-in ones: the loop, issues and their outcomes, local and reference reviews, and validity by content.
+**A further kind is declared as data.** The declaration gives its subject, its questions, who may review, the gate that waits for it and its guidance. A review of a whole capability is an example. Declared kinds share everything with the built-in ones: the loop, issues and their outcomes, local and reference reviews, and validity by content.
 
 Example: for `stored-cli-secrets-disclose-no-credentials` an edit to `CliCredentialOperations.cs` makes the Realization Review stale and leaves the Verification Review current. An edit to `CliCredentialStateTests.cs` does the opposite.
 
@@ -4766,7 +4766,7 @@ Example: for `stored-cli-secrets-disclose-no-credentials` an edit to `CliCredent
 | Field | Realization Review | Verification Review | A declared kind |
 | --- | --- | --- | --- |
 | Review kind | realization | verification | its declared name |
-| Subject | a Requirement, by id | a Requirement, by id | whatever it declares, for example a module |
+| Subject | a Requirement, by id | a Requirement, by id | whatever it declares, for example a capability |
 | Parts, each with a digest | the Requirement, its entry with roots and decisions, the root files | the Requirement, the marked test files, the measuring code | the parts its declaration names |
 | Answers | to the kind's questions | to the kind's questions | to the kind's questions |
 | Issues | numbered | numbered | numbered |
