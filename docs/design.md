@@ -1227,13 +1227,15 @@ Providers combine as layers in a stack. Each layer narrows inside what the previ
 
 **Coverage must not drop constants, attributes or declarations.** The graph's entries for them stay.
 
+**Planning follows the managed folders.** A unit outside them takes the global fallback, see Managed folders. Planning also says what it would owe if those units were in managed folders, as "would owe if managed". `azimuth check show <id>` and `azimuth status --json` print it beside the other reasons. Example: `Approvals/` of the payouts `api` is not managed. An edit of a slice there owes every Check that starts `api`, and "would owe if managed" shows the smaller set.
+
 **The stack and its versions are part of the fingerprint.** Machines may use different stacks. A developer computes closure and graph. CI adds coverage and stores the lists.
 
 **A new method runs in a trial mode first.** Its lists and rankings are stored in the commit record and decide nothing. The server scores them from the project's own history. The trial mode of a provider gets its name at the server rung. The candidate is "shadow".
 
 ### What a provider gives the core
 
-**A provider speaks to the core in files, or in named parts of a file.** The core never learns why a file is on a list.
+**An input provider other than a graph builder speaks to the core in files, or in named parts of a file.** The core never learns why a file is on a list. A graph builder gives the core facts, see What a graph builder gives the core. The rules of a report below are for a provider that reports a list of files, such as the build closure.
 
 **A provider's report holds rules that the core applies alone.** A fingerprint must be computable with nothing started, and a build closure can only come from the build tool. So the tool is asked rarely, and its report is kept.
 
@@ -1271,7 +1273,7 @@ Two holes stay. A provider may miss a file that the build takes from outside its
 
 Open until the list of increment 5: the request and the report of a provider as formats, the name of a stored report's file, the reason shown for an unknown list, and the way a suite lists files that its tests read at run time.
 
-Open for increment 6: the sources of a reference graph. For a build closure the sources are a handful of build files. For a graph they may be every code file of the build, because one new file can change what a call in another file refers to, with no file on a Check's list changing. An extension method in C# is the plain case. The graph would then be computed again after almost every edit. Whether that is fast enough for `azimuth run`, and what status shows meanwhile, is not designed. It is decided after increment 5 is in use, when it is known how often lists are unknown in real work.
+Open: what status shows while the graph builder runs, and whether the commands that only read run it.
 
 Example: four files of drim-dev show the cases. `Features/Guides/CreateGuide.cs` is an input and no source: editing it can break a test and cannot change what the build includes. `DrimDev.Api.csproj` is both, because a new project reference there puts a whole folder on the list. `global.json` is both, because it chooses the SDK. `Directory.Build.props` does not exist in drim-dev, so it is a source and no input. If an agent creates it at the root and sets one compiler option, the stored reports are no longer valid, and every Check of the .NET suites is owed.
 
@@ -1284,6 +1286,37 @@ Example: the .NET closure provider is a local dotnet tool, pinned in drim-dev's 
 **The first version ships file grain only.** Big shared files are handled by a structure rule: one type per file.
 
 Example: `Common/Exceptions/Exceptions.cs` holds 9 exception classes. 233 of 372 feature files reference at least one. At file grain an edit to `InsufficientTokensException` makes the Checks of 233 files owed. At class grain, or after splitting the file, it is 2.
+
+### What a graph builder gives the core
+
+**A graph builder reports facts, and the core decides.**
+
+| The graph builder reports | The core computes |
+| --- | --- |
+| units | the code part of each Check |
+| references between units, with the member used | the owed Checks |
+| the routes that units offer and need | the net |
+| what each test calls | the findings of lint |
+| the start roots, where start-up begins | |
+
+Example: the builder reports that a test of `ApprovePayout` needs a route, that the slice `Payouts/ApprovePayout` offers it, and that the slice references the approval policy. The core puts the slice and the policy into the code part of that Check.
+
+**The builder returns facts of exactly the files as they are now.** Where it could not read some files, it returns those facts plus the files it could not read, with the reason. It never returns facts of an older tree. The core gives an unreadable file the global fallback.
+
+Example: `Payouts/ApprovePayout.cs` is saved half written, and the builder cannot read it. The builder returns the facts of the files as they are and names this file with the reason. The core plans an edit of it as an edit of global code.
+
+**The .NET graph builder keeps a cache on disk.** It holds the facts of each file under the digest of the file, an index of names, and the compile inputs from MSBuild. A pass that reads the whole project without the cache is a cold pass. A pass that starts from the cache is a warm pass. To bind a file is to work out what each name in it refers to.
+
+| Change | What a warm pass binds again |
+| --- | --- |
+| an edit inside a body | the edited file |
+| an edit of a declaration | the edited file, and the files that mention a changed name. A change of a base type adds the member names of both base types |
+| an added file | the new file, and the files that mention its names. Only the project evaluation runs again, for the list of files |
+| a deleted file | the files that mention its names. MSBuild does not run |
+
+**Some changes take a full pass:** a change of the project setup, of an implicit conversion, of an operator or of a global using. A builder with no cache also takes a full pass. Kinds are matched again on every pass.
+
+**A warm pass is checked against a cold pass.** Both must give the same facts. Example: an edit inside the handler of `ApprovePayout` binds `ApprovePayout.cs` again and takes every other file from the cache.
 
 ### Coverage
 
@@ -1478,6 +1511,8 @@ Every cell is a project setting. These are the defaults.
 | Isolation | Optional | Always | Always | Does not apply |
 | Results | Local | Reference | Reference | Reference, attributed by the server |
 | Gate | None. An increment may end with owed Checks | Merge needs no owed Check on the tree | None | None |
+
+**The commit lane runs `azimuth lint`, then `azimuth structure lint`.** Example: a pull request of the payouts product makes `ApprovePayout` call a method of `RefundPayout` inside a managed folder. `azimuth lint` passes, `azimuth structure lint` reports the reference, and the merge stops.
 
 **CI uses selection too, from the server rung on.** There is no mandatory full run on merge.
 
@@ -2092,6 +2127,16 @@ Commands are grouped by noun.
 
 A lane is wider than Checks. Later it also runs Challenges and the start-up guard. `azimuth check run` with no id is an error, so nobody has two ways to say the same thing. `azimuth check run <id>` runs a Check of another repository in that repository's checkout, and its result goes into that repository's store. When no repository read here marks the Check and `.azimuth/checkouts.toml` names no checkout of a repository that has suites, the command runs nothing, names each such repository with the line to add, and ends with status 2. `--all` on `azimuth run` and on `azimuth lint` widens the command from this repository to every repository of the project that `.azimuth/checkouts.toml` names.
 
+**The `structure` commands act on the whole tree,** although they stand under a noun.
+
+| Command | Does |
+| --- | --- |
+| `azimuth structure lint` | reports what the structure rules find. A finding inside a managed folder fails it, and a finding outside only warns |
+| `azimuth structure units` | prints the units the graph builder reports |
+| `azimuth structure facts` | prints the facts the graph builder reports |
+
+Example: an agent adds `Payouts/RefundPayout.cs` and runs `azimuth structure units` to see that the file is the unit `slice Payouts/RefundPayout`.
+
 **Four commands are for reading, from the widest to the narrowest.**
 
 | Command | Answers | Quiet when |
@@ -2692,6 +2737,21 @@ extension_points = ["Payouts.Common.ISeeder"]
 
 A test of files by their own tool, such as helm-unittest, is an ordinary Check and not a structure rule.
 
+### Declared facts
+
+**A fact is a row of a relation,** which is a table with fixed columns. The structure profile declares which calls a graph builder records as facts, in a `[[fact]]` table with a call selection and columns. The builder does not record every call.
+
+Example: the payouts profile records every call a test makes through `HttpClient`, with its route.
+
+```toml
+[[fact]]
+name = "http_call"
+select = [{ call = { receiver = ["System.Net.Http.HttpClient"] } }]
+columns = { method = "callee_name", route_at_call = "argument_form:0", route = "argument_text:0" }
+```
+
+The test class `ListPayoutsTests` calls `client.GetAsync("/api/payouts")`. The builder reports one row of `http_call`, with the unit, the file, the line, the method `GetAsync`, `route_at_call` as `literal` and the route `/api/payouts`. A rule over facts reads such rows, for example to report a call that does not write its route at the call.
+
 ### Three kinds of enforcer
 
 |  | Compiler | Static enforcer | Dynamic enforcer |
@@ -3096,6 +3156,14 @@ Example: drim-dev has three stacks in one project.
 | `api` | xUnit | An attribute on a test | MSBuild project graph, then a reference graph | Vertical slice |
 | `web`, `bff` | Jest, Playwright | The runner's own tags | The package and import graph | None yet |
 | `deployment` | conftest | A comment line in the policy file | The chart folder and values files | None yet |
+
+### Several graph builders
+
+**Each code tree has one structure profile and one graph builder.** A project with several code trees has several graph builders, and links join their graphs. Example: the payouts product has a .NET graph builder for `api` and `worker`, and a TypeScript graph builder for `website`. A link joins a page of `website` to the slice of `api` whose route it calls.
+
+**A rule id stands in one structure profile.** The same rule id in two profiles is refused. A rule runs only against the document of its own builder. Example: a rule of the .NET profile about slices never reads what the TypeScript builder reports.
+
+The planned order of graph builders is .NET, then TypeScript, then Rust.
 
 ### Teams write their own stack support
 
@@ -5085,7 +5153,7 @@ This part lists everything that is not settled, so that nothing is lost between 
 
 | Question | Part |
 | --- | --- |
-| The sources of a reference graph, and how often the graph is computed again | Change tracking |
+| What status shows while the graph builder runs, and whether the commands that only read run it | Change tracking |
 | How to prove that a place called `public` is truly outside | Running |
 | Which environment facts a suite declares | Results |
 | How the server supplies the model to the CI of a code repository | Release |
