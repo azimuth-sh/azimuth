@@ -2328,7 +2328,7 @@ Example: an agent adds `Payouts/RefundPayout.cs` and runs `azimuth structure uni
 | `azimuth review show <requirement>` | prints what the review watches and what the reviewer reads and judges in a round |
 | `azimuth review record <requirement>` | records one round of one reviewer, with its findings. It refuses when a file the review watches is not committed |
 | `azimuth review reopen` | opens a current review again, with the reason, so that its reviewers record another round. A Challenge finding that arrives later reopens it too |
-| `azimuth review dismiss` | records an outcome without a fix for one open issue: withdrawn, by the reviewer who raised it, or overruled, by a person, with the reason. A deferral stays a person's decision, see The review loop |
+| `azimuth review dismiss` | records an outcome without a fix for one open issue: withdrawn, by the reviewer who raised it, with the reason. An overrule and a deferral are a person's decisions, recorded from the server rung, see The review loop |
 
 Example: the reviewer of `payout-is-approved-only-by-finance` runs `azimuth review show`, reads the code and runs `azimuth review record` with one finding. `azimuth status` then shows the review as owed.
 
