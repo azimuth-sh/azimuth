@@ -37,6 +37,10 @@ Azimuth lets people direct and review software work at the level of intent, and 
 
 **The core never needs an agent to run.** Example: CI runs the Checks of the payouts product with no agent.
 
+**One declared structure serves the agent, the merge and the evidence.** A structure profile names the kinds of code a team writes and the rules that code follows. The same profile tells an agent which kind of code to write and where it goes. Structure lint enforces its rules, and inside a managed folder a broken rule stops the merge. Change tracking and reviews use its units to know which code each Requirement owns, so the right Checks are owed and each review reads the right code. Structure is not evidence. It makes evidence precise.
+
+Example: the slice that approves a payout is `Payouts/ApprovePayout.cs`. An agent that adds refunds is told to write a slice `Payouts/RefundPayout.cs`. A Requirement names the unit `slice Payouts/ApprovePayout`, so an edit of that file owes the Checks that reach it, and the Requirement's review reads it.
+
 **"Proven" is a status and not a claim about the code.** A Requirement is proven when each of its Scenarios has a Check, every one of those Checks has a pass that stands for this content, and every review it declares is recorded. The word says that the evidence asked for exists and is current. It never says that the code is correct, so no text of Azimuth says that Azimuth proves the code.
 
 ### Purpose
@@ -661,7 +665,7 @@ The cost. A sentence of prose cannot start with one of these words and a colon. 
 | shared | code that serves units of several capabilities; an input of the Checks whose code part reaches it by reference | the money type that payouts, approvals and limits all use |
 | private | code that serves the units of one capability; an input of the Checks whose code part reaches it by reference, as for shared | the approval policy that every payouts slice uses |
 | global | code every start or request passes through; an input of every Check whose suite starts its component | the middleware that reads who sent each request |
-| setup | code that registers units when the component starts, and may list start tasks; an input of the Checks whose code part holds a unit that it or its start tasks use directly, other than global units | `PayoutsSetup`, which registers the payout slices when `api` starts |
+| setup | code that registers units when the component starts, and may list start tasks; an input of the Checks whose code part holds a unit that it or its start tasks use directly, other than global units | `PayoutsSetup`, which registers the services of the payout slices when `api` starts |
 | test | an edit owes the Checks whose markers the test carries | `ApprovePayoutTests` |
 | apparatus | code the tests need in order to run; an input of the Checks whose tests reach it; with `measuring = true`, also a part of the verification review | a builder of test payouts |
 | other | everything that is not code; an edit owes every Check of the suites that use its area | the text of the email that asks for an approval |
@@ -2596,20 +2600,99 @@ Precision in change tracking comes from knowing how the code is organized. A str
 
 ### Structure profile
 
-**A structure profile defines structure kinds, maps each to a fixed role, and states structure rules.** Each structure rule is proven by an enforcer.
+**A structure profile defines structure kinds, maps each to a fixed role, and states structure rules.** An enforcer checks each structure rule. A rule declared `level = "review"` has no enforcer, see Guidance on rules.
 
-Example: the vertical-slice structure profile for the drim-dev API.
+**Units come only from kinds.** A kind has `name`, `role`, `match` and `unit_name`. A match is by path or by code. Example of a match by path: `{Domain}/{Name}.cs`. Example of a match by code: every class that implements `IPayoutRule`.
 
-| Kind | Which code is one | Role | Proven by |
-| --- | --- | --- | --- |
-| Slice | A static class in `Features/{Domain}/{Name}.cs` | operation | Static enforcer |
-| Endpoint | The nested `Endpoint` of a slice | global behind the guard | Compiler and the start-up guard |
-| Shared helper | Code under `Common/`, `Domain/`, `Database/` | shared | Reference graph |
-| Start-up | `Program.cs` and what it wires | global | Reference graph |
-| Slice test | `{Name}Tests` in the mirrored folder | test | Static enforcer and the harness log |
-| Harness | `Harnesses/`, `Fixtures/` | apparatus | Reference graph |
+```toml
+[[kind]]
+name = "slice"
+role = "operation"
+match = { path = "{Domain}/{Name}.cs" }
+unit_name = "{Domain}/{Name}"
+```
 
-### Three levels of enforcement
+With this kind the file `Payouts/ApprovePayout.cs` is the unit `slice Payouts/ApprovePayout`.
+
+**The first kind that matches decides, in declared order.** A team structure profile's kinds come before the stack's. Example: `Payouts/PayoutsSetup.cs` matches both `setup` and `slice` in the table below, and `setup` stands first.
+
+Example: the kinds of the vertical-slice structure profile for the payouts `api`, in declared order.
+
+| Kind | Which code is one | Role |
+| --- | --- | --- |
+| start-up | `Program.cs` | global |
+| setup | `{Domain}/{Domain}Setup.cs` | setup |
+| policy | `{Domain}/{Name}Policy.cs` | private |
+| common | a file under `Common/` | shared |
+| entity | a file under `Domain/` | shared |
+| ef-configuration | a file under `Database/Configurations/` | shared |
+| slice | `{Domain}/{Name}.cs` | operation |
+| slice-test | a test class in the area `api-tests` | test |
+| harness | a file under `Harnesses/` | apparatus |
+
+**A unit may be one file, a part of a file, several files or no single file.** Examples: one class in a file that holds several is a part of a file, a partial class in two files is several files, and a rendered Kubernetes object comes from no single file. A unit from no single file has a digest of its own. Other digests stay at file grain.
+
+**Units of one structure profile do not nest.** The first kind that matches decides, so a piece of code belongs to one unit. Where a structure profile finds several units in one file, the units share the digest of the file, and an edit to the file counts as an edit to each of them. A file that holds units of a code role and units of the role test or apparatus is a finding of structure lint.
+
+Example: `Payouts/ApprovePayout.cs` holds the endpoint, the request and the handler of one operation. They are parts of the unit `slice Payouts/ApprovePayout` and have no kind of their own.
+
+**A kind describes the convention strictly.** A structure rule reports code that does not follow it. Example: the route that approves a payout is mapped in `Program.cs`. The kind `slice` does not widen to fit it, and a rule reports the route.
+
+**"A file holds one unit" is a structure profile rule and not a core rule.** Example: the payouts profile states it, so a second top-level class in `ApprovePayout.cs` is reported. A project with another profile may keep several units in one file.
+
+### The core rule
+
+**Only tests and global units reference an operation.** Any other reference is a finding of structure lint. The rule needs a graph builder. Without one, it does not run. It protects the meaning of the role.
+
+Example: if `ApprovePayout` called a method of `RefundPayout`, structure lint would report it. Status would otherwise call an edit of `RefundPayout` a change of the Check's own code for Checks that never reach its route.
+
+### Code that nothing references
+
+A framework loads some code that no code references. Azimuth finds such code in the ways below.
+
+**A kind may declare `discovered_through = "<interface>"`.** It names the interface through which start-up finds the units of the kind without naming them. Only a kind of the role operation or setup may declare it. The closure from global code does not follow implementations of that interface. The interface is declared and never guessed from the kinds, because a guess could cut a needed edge.
+
+Example: `Program.cs` of `api` finds every slice through `IEndpoint`, so the kind `slice` declares `discovered_through = "IEndpoint"`. An edit of `ApprovePayout.cs` then does not owe every Check that starts `api`.
+
+**Three layers cover code that the framework loads and nothing references.**
+
+1. **Targeted rules that a team turns on.** Example: a .NET structure profile has the rule "EF configurations are applied explicitly", so `ApplyConfigurationsFromAssembly` is a finding.
+2. **Graph builders that model conventions.** A structure profile declares the file conventions of a framework as references. Example: the Next.js profile of `website` declares `layout`, `error` and `not-found`, so `layout.tsx` is referenced by the pages below its folder.
+3. **The net of the core.** A unit of the role operation, private or shared that no link or reference reaches and no suite loads is a finding of structure lint. For planning it owes only the floor. Inside a managed folder the finding stops the merge, so the team declares how the code is loaded, or deletes it. Tests, global units and apparatus stand outside the net. The net works inside managed folders. Outside them, every unit takes the global fallback. Example: nothing references `Common/PayoutExport`, and no suite loads it. Structure lint names it. An edit of it owes only the floor. The merge stops until the team adds `discovered_through` to its kind, adds a `loads` entry to the suite that runs it, or deletes the file.
+
+**The global fallback treats a file or a unit as global code of its component.** It serves a file that no kind claims and the units outside managed folders, see Managed folders. So no Check that starts the component is left out because of it.
+
+**A kind may count its members by use,** such as the DbSet members of a database context and navigation properties. It is a property on the kind. Counting by use changes only planning. Structure rules see every reference.
+
+Example: `PayoutsDbContext` has a DbSet for payouts and one for payout limits, and its kind counts them by use. A slice that reads only payouts reaches the entity `Payout` and not the entity `PayoutLimit`.
+
+**A .NET structure profile may make EF configurations shared units that are reached with their entity.** They are not global. Example: the .NET profile of the payouts `api` does this. A slice that reaches `Payout` also reaches `PayoutConfiguration`, and a Check that reaches neither does not owe an edit of it.
+
+### Structure rules
+
+**Structure rules have three kinds.** Each rule ships positive controls, which are examples that break it.
+
+| Kind of rule | What states it | Example |
+| --- | --- | --- |
+| A rule from roles | the core, from the roles of the units | only tests and global units reference an operation |
+| A rule over the graph | the structure profile, with `forbidden`, `allowed` or `required`, and `from` and `to` | forbidden: from a slice to a harness |
+| A rule over facts about calls and names | the structure profile, or an outside tool whose report is read as SARIF | every HTTP call in a test names its route at the call |
+
+**Rules have two homes.** The core holds the rules that follow from the roles, and they are always on. A structure profile holds everything else.
+
+Example: a rule of the payouts profile about setups. A capability setup contains only readable registrations. Every implementation it registers is declared under the setup's own folder. Every service type is declared there too, or is an extension point listed in the structure profile.
+
+```toml
+extension_points = ["Payouts.Common.ISeeder"]
+```
+
+`PayoutsSetup` registers `PayoutLimitSeeder` as `ISeeder`. The class is declared under `Payouts/`, and `ISeeder` is listed, so the rule holds. A registration of a class from `Approvals/` in `PayoutsSetup` is reported.
+
+**Evidence is what reduces uncertainty about whether the product does what its intent asks.** Azimuth has two kinds of evidence: Checks and reviews. A structure rule is not evidence, and it is never part of a Check. It says whether the code is built in the agreed way. Inside a managed folder, a broken structure rule is a finding of structure lint, and the finding stops the merge. When a rule keeps a choice of a Requirement true, the review reads the choice, and structure lint enforces it. A narrowing that depends on a rule is not used while the rule has no current pass, so more Checks are owed.
+
+A test of files by their own tool, such as helm-unittest, is an ordinary Check and not a structure rule.
+
+### Three kinds of enforcer
 
 |  | Compiler | Static enforcer | Dynamic enforcer |
 | --- | --- | --- | --- |
@@ -2621,15 +2704,17 @@ Example: the vertical-slice structure profile for the drim-dev API.
 
 **All enforcers share one contract:** a command and a uniform report with pass or fail, items examined and violations.
 
-Example: the structure rules of the vertical-slice structure profile.
+Example: structure rules of the payouts product.
 
-| Rule | Level |
-| --- | --- |
-| An `Endpoint` can only map routes | Compiler, through the `IEndpointRouteBuilder` parameter |
-| Slices do not reference each other | Static |
-| A test class belongs to exactly one slice, by name | Static |
-| Start-up succeeds and routes do not collide | Dynamic, the start-up guard |
-| A test calls one endpoint | Dynamic, the harness log |
+| Rule | Home | Enforced by |
+| --- | --- | --- |
+| Only tests and global units reference an operation | core | Static enforcer |
+| An `Endpoint` can only map routes | structure profile | Compiler, through the `IEndpointRouteBuilder` parameter |
+| A file holds one unit | structure profile | Static enforcer |
+| A test class belongs to exactly one slice, by name | structure profile | Static enforcer |
+| A capability setup contains only readable registrations | structure profile | Static enforcer |
+| Start-up succeeds and routes do not collide | structure profile | Dynamic enforcer, the start-up guard |
+| A test calls one endpoint | structure profile | Dynamic enforcer, the harness log |
 
 ### The two dynamic enforcers
 
@@ -2641,11 +2726,42 @@ Example: the structure rules of the vertical-slice structure profile.
 
 With the guard, another slice's file is not an input of a slice's Check. Adding a slice runs the guard once and keeps the results of all other slices.
 
-**The harness log** records, per test run, which endpoint served the test and which configuration values the host reported. A test that called two endpoints does not produce a pass.
+**The harness log** records, per test run, which endpoint served the test and which configuration values the host reported. A test that called two endpoints is a finding of structure lint. The test's own result stands. The narrowing that relies on one endpoint per test is not used for that test, so more Checks are owed.
 
 **A journey Check is the marked exception** to the one-endpoint rule. End-to-end tests are journeys.
 
 Open: the route collision validation has to be written. Open: whether the one-endpoint rule also needs the database shape stated in intent.
+
+### Managed folders
+
+**A team turns rules on folder by folder.** The structure profile lists its managed folders for each area it reads. `managed = ["."]` covers a whole area. Example: the payouts profile starts the area `api` with `managed = ["Payouts"]` and adds folders as their code follows the rules.
+
+**Inside a managed folder every rule applies.** A broken rule is a finding of structure lint, unless the rule is declared `level = "warn"`. Inside a managed folder, a file that no kind claims is a finding of structure lint, and it takes the global fallback until a kind claims it. Outside managed folders, such a file is no finding, and it takes the global fallback.
+
+**Units outside managed folders take the global fallback.** So an edit there is planned as an edit of global code.
+
+**Outside managed folders, a structure rule only warns:** its findings are shown, and they fail nothing. A rule declared `level = "warn"` only warns everywhere. A new rule that does not pass in every managed folder yet is declared `level = "warn"` until it does. The trial mode of a provider gets its name at the server rung.
+
+**No baseline lists single violations.** A folder is managed or it is not. Example: `Approvals/` of `api` still has slices that call each other. The team leaves it out of `managed` and lists no exception for any of those calls.
+
+### Guidance on rules
+
+**Only structure rules carry guidance. A kind has none of its own.** Every structure rule may carry `guide`, for the authoring agent, and `leaves`, for the reviewing agent. A convention that a machine cannot check is a rule with `level = "review"`. It has `says`, `guide` and `leaves` and no check. It guides and is judged, and it is not checked.
+
+**A rule names where it applies with `applies_to`:** kinds, roles or managed folders. Example: `applies_to = { kind = "slice" }`. `applies_to` is read against the path patterns of the kinds, so a file that does not exist yet gets its rules.
+
+**`azimuth guide <path>...` prints the guides of the rules that apply,** in three groups: the file's kind, its role, the whole project. Within a group the rules keep their order in the profile, a rule appears once, and each guide starts with its rule id. For a file that no kind matches, the command says that no rule applies.
+
+**The `azimuth-change` skill runs `azimuth guide`** for the files of the plan before the Build, and for a new file before creating it.
+
+Example: the payouts profile has these two rules.
+
+| Rule id | `applies_to` | Checked | `guide` | `leaves` |
+| --- | --- | --- | --- | --- |
+| `one-unit-per-file` | `{ kind = "slice" }` | yes | Write each operation as one slice in its own file `{Domain}/{Name}.cs`, with its endpoint, request and handler. | Does the slice do one operation? |
+| `slice-named-for-the-action` | `{ kind = "slice" }` | no, `level = "review"` | Name the slice for what the caller does, such as `RefundPayout`. | Would the caller recognize the name? |
+
+An agent is about to add refunds. It runs `azimuth guide Payouts/RefundPayout.cs` before the file exists. The path matches the kind `slice`, so the command prints both guides under the file's kind. The agent writes a slice in that file and not a method in `ApprovePayout.cs`. When an entry in `realization.md` then names `Unit: file Payouts/RefundPayout.cs, in api`, lint reports it and says to write `slice Payouts/RefundPayout, in api`.
 
 ### One package format
 
@@ -2658,8 +2774,6 @@ A package is a folder with declarations, commands, libraries and guidance. It ha
 | Content | Patterns, each a folder that a team copies into `azimuth/patterns/` |
 | Stack support | Adapters and input providers for a test runner, build tool or language |
 
-Every package also carries guidance for agents and reviewers.
-
 **A method's nouns are unknown to the core.** The core validates a noun against its package's schema and knows none by name. Surface, place and step library are such nouns.
 
 **A Surface is all units of a structure kind.** It links structure to Checks of the form "for every unit".
@@ -2671,7 +2785,6 @@ Every package also carries guidance for agents and reviewers.
 - **Pinned by digest.** The digest is part of the fingerprint, so changing a package makes the affected results owed.
 - **Names carry an owner prefix.** The prefix `azimuth.` is reserved.
 - **Enforcers are proven with positive controls.** A package ships examples that break each rule, and its enforcers must report every one.
-- **A structure part starts in a trial mode.** Its name is decided at the server rung, and the candidate is "shadow".
 - **A package may make passing stricter, never looser.**
 - **Content is copied, never pinned.** A pattern from a package is copied into `azimuth/patterns/` and from then on is the team's own, with its own approval. The pin by digest covers only the parts that run.
 - **A package states which Azimuth version it is built for.** The core refuses one it cannot interpret.
@@ -2997,7 +3110,7 @@ Example: drim-dev has three stacks in one project.
 
 Publishing is packing the same folder. There is no second format.
 
-Example: drim-dev writes the vertical slice structure for ASP.NET Core in its own repository. A slice is a file `Features/{Domain}/{Name}.cs`. An entity is a class plus its EF configuration. Later the team publishes it and another project pins it by digest.
+Example: the payouts team writes the vertical slice structure for ASP.NET Core in its own repository. A slice is a file `{Domain}/{Name}.cs`. An EF configuration is a shared unit of its own that is reached with its entity. Later the team publishes the package and another project pins it by digest.
 
 **What a team cannot replace.** The core rules: how a fingerprint is computed, the Check rule, the launch steps, and the server deciding whether a result applies.
 
@@ -3396,7 +3509,7 @@ Example: a Kubernetes manifest, a Prometheus rule file and the slice that emits 
 - **A choice starts in the plan as proposed.** It moves to `realization.md` only if the finished code follows it.
 - **The plan has no history.** It says what remains to be done now.
 - **A person approves the plan.** It is the cheapest place to control an agent, because no code exists yet.
-- **A work package is a set of slices.** Slices do not reference each other, so two workers cannot collide. Shared units stay with the coordinator.
+- **A work package is a set of slices.** Only tests and global units reference an operation, so a slice of one worker does not reference a slice of another. Shared units stay with the coordinator.
 
 **A change needs a plan where a Requirement declares `Realization:`. The person reads the plan at the Intent stop.**
 
