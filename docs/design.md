@@ -86,7 +86,7 @@ Azimuth lets people direct and review software work at the level of intent, and 
 
 **One weakness.** On the core rung an agent can write weak Scenarios and tests that match them, and the status says "proven". Only a person's reading at merge catches that. The core makes that reading cheaper and cannot make it unnecessary.
 
-**The process is a replaceable layer that needs only the core.** The default process is one way to produce the model, and it works with the local store alone. A team chooses on the first rung: the default process, or its own. Any process works that writes the model into `azimuth/capabilities/` and `azimuth/patterns/`, the only places Azimuth reads it. A tool that keeps its specs elsewhere, as OpenSpec keeps them in `openspec/specs/`, is not read there. Either way it uses the same three rungs. The rungs read the model and the records. They never read the steps that produced them.
+**The process is a replaceable layer that needs only the core.** The default process is one way to produce the model, and it works with the local store alone. A team chooses on the first rung: the default process, or its own. Any process works that writes the model into `azimuth/capabilities/`, `azimuth/mechanisms/` and `azimuth/patterns/`, the only places Azimuth reads it. A tool that keeps its specs elsewhere, as OpenSpec keeps them in `openspec/specs/`, is not read there. Either way it uses the same three rungs. The rungs read the model and the records. They never read the steps that produced them.
 
 **Why.** An authoring process is adopted in an afternoon, and teams differ in taste there. Evidence is where Azimuth differs from such processes, so evidence must not be locked behind adopting everything else.
 
@@ -555,6 +555,7 @@ Example: a test of "a second run on unchanged content runs nothing" copies the s
 | Word | Meaning |
 | --- | --- |
 | Capability | A group of Requirements about one part of the product |
+| Mechanism | A group of Requirements that components of the system rely on |
 | Requirement | A statement of what must hold |
 | Scenario | One concrete case of a Requirement |
 | Check | A claim about a Scenario, verified by enrolled tests |
@@ -571,11 +572,11 @@ The cost. A behavior promised with a flag both on and off needs two Scenarios. A
 
 Example: the Requirement `payout-is-sent-at-once` carries `Context: payouts.instant=true`. Its Scenario `payout-reaches-the-card` adds `Context: payouts.region="no"`. All its Checks run with both values. Another Scenario with no line of its own still runs with `payouts.instant=true`.
 
-**A Requirement describes what the system does for somebody outside it, as a whole. It is not cut by component.**
+**A Requirement in a capability describes what the system does for somebody outside it, as a whole. It is not cut by component.** A Requirement in a mechanism speaks for the components of the system instead, see Mechanisms.
 
 | Rule | Why |
 | --- | --- |
-| A Requirement and its Scenarios speak about the system as somebody outside it meets it: a learner, an admin, an operator, another system | that somebody does not know where the website ends and the API begins. A cut by component repeats the architecture in the model |
+| A Requirement of a capability and its Scenarios speak about the system as somebody outside it meets it: a learner, an admin, an operator, another system | that somebody does not know where the website ends and the API begins. A cut by component repeats the architecture in the model |
 | A Requirement names a component boundary only when the promise is made at that boundary to somebody outside it | a security boundary must hold when somebody goes around the component in front of it. A consumer that is not the team's own, or is released apart, was promised the address and the answer |
 | A Scenario may have Checks at several doors, in several suites. The claim of each Check says through which door it looks | a Scenario about the whole can look proven while one layer is untested. The verification review judges whether the Checks together show the Scenario |
 | The contract between the team's own components is realization. It is proposed in the plan and kept in `realization.md` when the code follows it and its Requirement declares `Realization:` | it can change without any change of what was promised |
@@ -672,7 +673,7 @@ A kind should exist only if an enforcer, the planner or a review uses it.
 | --- | --- |
 | Project | Everything Azimuth treats as one product. Results are keyed by project |
 | Repository | One git repository of the project |
-| Area | An ownership namespace with paths, owned by exactly one repository |
+| Area | An ownership namespace, owned by exactly one repository. It holds paths of that repository, or is a namespace inside an external component, or both |
 | Model source | The place where the Requirements live |
 | Component | Something that runs, made from one or more areas |
 
@@ -683,6 +684,12 @@ A kind should exist only if an enforcer, the planner or a review uses it.
 **Neither an area nor a repository is an input boundary.** Input lists may cross both. See "Across repositories".
 
 **An area is not a structure kind.** Areas are declared ownership. Structure units are derived.
+
+**Something that nobody in the project builds, such as a database, a broker, a cache or a bank, is an external component.** It is declared like any other component, with areas. One external component may have several areas: several databases of one Postgres are several areas of it. Such an area may mount nothing, or mount the files the project keeps for the component. For an external component, those are the files the project keeps for it, such as its settings and how it is deployed. For example, `deploy/redis/redis.conf` tells Redis to drop the least recently used keys when its memory is full.
+
+Example: the payouts project declares a component `postgres` with the area `payouts-db`, and a component `bank` with the area `bank`. The project file declares the area `bank` for the repository `payouts`. The project keeps no file for the bank, so the area `bank` in the `repository.toml` of `payouts` has `mounts = []`. The bank declares no `report`.
+
+**A component may declare sides with the optional key `sides` on its `[[component]]` entry.** A component side is a named part of a component, such as `browser` or `server`, whose code reaches the other parts only over a link. A side qualifies a component at a link end, written `website (browser)`. Where a structure profile reads the component, its sides must be among those the profile publishes. A component with no structure profile may have any names.
 
 **A structure profile and its provider stack attach per area.**
 
@@ -1798,6 +1805,7 @@ Measured on 2026-11-15 with Codex CLI 0.167.0: under its workspace sandbox a com
 | `azimuth/project.toml`, the project file, in the model repository only | yes | the topology: repositories, areas with the repository each names, components, reference environments |
 | `azimuth/execution-context.toml`, beside the project file | yes | product keys, their types and the components that must read them; no values |
 | `azimuth/capabilities/<capability>/, with README.md, intent.md, realization.md and verification.md` | yes | Requirements, Scenarios, terms, roots, choices |
+| `azimuth/mechanisms/<name>/`, with the files of a capability | yes | mechanisms: Requirements, Scenarios, roots, choices, Checks |
 | `azimuth/patterns/<name>/`, with the files of a capability | yes | patterns: terms, Requirements, Scenarios, claims |
 | `azimuth/changes/<name>/` | yes | `proposal.md`, `sources/`, and `plan.md` when the change needs a plan. Finished ones move to `changes/finished/<date>-<name>/` |
 | `azimuth/initiatives/<name>/` | yes | `map.md` and `sources/`, with the decision notes |
@@ -1806,7 +1814,7 @@ Measured on 2026-11-15 with Codex CLI 0.167.0: under its workspace sandbox a com
 | `azimuth/` inside the clone's shared git directory | no | the store that `azimuth sync` fills |
 | the home directory | no | the credential for the server |
 
-**The model is everything a team writes in Azimuth's form: its capabilities and its patterns.** Capabilities stand in `azimuth/capabilities/` and patterns in `azimuth/patterns/`, as siblings named for what they hold.
+**The model is everything a team writes in Azimuth's form: its capabilities, its mechanisms and its patterns.** The model is three sibling folders: `azimuth/capabilities/`, `azimuth/mechanisms/` and `azimuth/patterns/`, each named for what it holds.
 
 **Why the model is visible.** A hidden folder tells a reviewer that its content is tooling. The model is what a person reads to understand the system.
 
@@ -1930,10 +1938,14 @@ mounts = ["."]
 
 | Table or key | Holds |
 | --- | --- |
-| `[[component]]` | `name`, unique in the project; `areas`, the names of the areas it is built from; `report`, the absolute path under its existing door where its report is exposed |
+| `[[component]]` | `name`, unique in the project; `areas`, the names of the areas it is built from; `report`, optional, the absolute path under its existing door where its report is exposed; `sides`, optional, the names of its component sides |
 | `starts` on `[[suite]]` | the names of the real components it starts, including hosts inside the test process. Omitted means `[]` |
 
 A component with an empty `areas` is a reading error.
+
+**A component with no `report` reports no applied context.** An external component has none. The Collector reads no report from it, and a condition on a key that only such a component would apply never matches. A `Context:` key that no component with a `report` can apply is a lint finding.
+
+Example: `bank` declares no `report`. A Scenario with `Context: bank.sandbox=true` is a lint finding, because no component with a report can apply that key.
 
 Example: a payouts project adds these tables and this suite field:
 
@@ -1947,6 +1959,7 @@ report = "/internal/azimuth"
 name = "website"
 areas = ["website"]
 report = "/internal/azimuth"
+sides = ["browser", "server"]
 
 [[suite]]
 name = "website-tests"
@@ -2309,7 +2322,7 @@ A release is a declared record of content. A deployment is an observed fact. Req
 |  | Release | Deployment |
 | --- | --- | --- |
 | What it is | A declared, immutable record | An observed fact |
-| Who makes it | Trusted CI, from a request in git | A reconciler in the cluster, which only reports |
+| Who makes it | Trusted CI, from a request in git | The Azimuth Collector, which only reads |
 | Contents | One commit per repository, the builds, the image digests, the model revision it ships | Which release is applied, the image digest of every ready instance, the rollout identity |
 | Identity | The release fingerprint | A new one per rollout. A rollback is a new deployment |
 | Gate | None of its own | None. Status is computed for it |
@@ -2331,19 +2344,19 @@ A release is a declared record of content. A deployment is an observed fact. Req
 
 **A `Context:` condition that is false makes its Requirement or Scenario "Not applicable here".** No evidence is needed for that case. A Scenario with no condition of its own keeps its Requirement's condition. A mismatch is not owed: running the same tests again cannot change the deployment's value. The fix is a Scenario for that value, a change of the stated value, or a change to the deployment. A flag switch makes the Scenarios for the new value begin to apply and the others become not applicable. Nothing runs again just for the switch. There are no deployment-named variants.
 
-**A reconciler for each environment reads reports and sends an observation to the server.** It runs where the instances can be reached. The server never calls into the environment, and Azimuth has no discovery interface. Kubernetes comes first. Its reconciler finds workloads by the deployment configuration's mark `azimuth.sh/component`, whose value names the component. That configuration belongs to whichever area holds it; no area is special. A team with another environment writes a reconciler against the observation.
+**The Azimuth Collector is not a service that stays up, and it is not the OpenTelemetry Collector.** It is a one-shot run for one environment, started after each deployment and on a schedule, that only reads and stays out of launches. It reads reports and sends an observation to the server. It runs where the instances can be reached. The server never calls into the environment, and Azimuth has no discovery interface. Kubernetes comes first. The Collector for Kubernetes finds workloads by the deployment configuration's mark `azimuth.sh/component`, whose value names the component. That configuration belongs to whichever area holds it; no area is special. A team with another environment writes a collector of its own against the observation.
 
-**An observation names the deployment and every ready instance.** For each it gives the component named by its mark, the environment's instance identity, its image digest, the time read, and its report or the cause it could not be read. The reconciler tries every ready instance at its own address, never an address that spreads requests, and uses the component's declared report path. It proves that the set of ready instances stayed the same across its reads. An observation is not sent if that set changed. A ready instance tried but unreadable stays in the observation.
+**An observation names the deployment and every ready instance.** For each it gives the component named by its mark, the environment's instance identity, its image digest, the time read, and its report or the cause it could not be read. The Collector tries every ready instance at its own address, never an address that spreads requests, and uses the component's declared report path. It proves that the set of ready instances stayed the same across its reads. An observation is not sent if that set changed. A ready instance tried but unreadable stays in the observation.
 
 **Disagreeing values withhold every result that depends on that key.** The server shows a deployment finding naming the key, components, instances, values and when it was first seen. An absent declared key or value is a finding and a result stating it does not apply. A deployment report that shows any value applied by Azimuth is a finding and lets no result apply to that deployment.
 
-**An unreadable ready instance withholds results that depend on its component's keys.** No answer in time, no report or a report outside its format stays in the observation with its cause. The server shows the instance, component and cause. A later observation that reads it can restore those results. The reconciler still tries every other ready instance.
+**An unreadable ready instance withholds results that depend on its component's keys.** No answer in time, no report or a report outside its format stays in the observation with its cause. The server shows the instance, component and cause. A later observation that reads it can restore those results. The Collector still tries every other ready instance.
 
 **A report whose component name differs from its mark withholds results for both components.** The observation keeps both names and the server shows the finding, including an undeclared reported name. No result depending on a key listed for either component applies until a later observation finds every name agreeing with its mark. Other components' keys are unaffected. The report's name guards a wrong mark or address; instance identity still comes only from the environment.
 
-The cost. One slow ready instance can withhold every result depending on its component's keys. A wrong name can withhold those of two components. A rolling deployment can report disagreement for minutes. Each new environment needs a whole reconciler, and unreachable instances cannot be observed this way.
+The cost. One slow ready instance can withhold every result depending on its component's keys. A wrong name can withhold those of two components. A rolling deployment can report disagreement for minutes. Each new environment needs a whole collector, and unreachable instances cannot be observed this way.
 
-Example: Kubernetes has three ready Pods marked `api`. The reconciler reads `/internal/azimuth` at each Pod's address, lists them again, and finds the same set. Two report `payouts.instant=true`, and the third does not answer. The observation includes that cause, so results depending on this key do not apply. Later all three answer `true`, and `website` reports `true` too. The Scenario `payout-is-sent-at-once` begins to apply if its provenance and fingerprint also match; a Scenario for `false` is not applicable.
+Example: Kubernetes has three ready Pods marked `api`. The Collector reads `/internal/azimuth` at each Pod's address, lists them again, and finds the same set. Two report `payouts.instant=true`, and the third does not answer. The observation includes that cause, so results depending on this key do not apply. Later all three answer `true`, and `website` reports `true` too. The Scenario `payout-is-sent-at-once` begins to apply if its provenance and fingerprint also match; a Scenario for `false` is not applicable.
 
 **Open for deployment observations.** No rule is chosen yet for these cases:
 
@@ -2371,7 +2384,7 @@ Such a Check takes a deployment as its subject, and its results always expire.
 
 **Reuse by content is refused** because a running system changes without a commit and without a rollout.
 
-**The test does not name the deployment.** It reports what it measured and when. The server attributes the measurement to a deployment only if reconciler observations before and after it show the same deployment.
+**The test does not name the deployment.** It reports what it measured and when. The server attributes the measurement to a deployment only if observations of the Collector before and after it show the same deployment.
 
 **A control or a facility is mandatory.** For many such Checks "no answer" is the pass, and a broken test also gets no answer.
 
@@ -2801,7 +2814,7 @@ The request goes through standard input and not through arguments, because a lan
 
 The `discover` request holds `format`, `verb` and `folder`. Its report holds `format`, `adapter`, and `projects`, each with a `path`.
 
-**Contexts add fields to `adapter-request-1` and `adapter-report-1` and keep both numbers.** The run request gains `condition`, the same object of normalized text values as `AZIMUTH_CONTEXT`, and `components`, one entry with `name` and `report` path for each component in `starts`. The report gains `components`, a list with the expected `name` and `reads` for each component collected. Each read has `phase` and either `report`, the document as read, or `error`, the cause it could not be read. The phases are `start` and `stop` for a component in its own process, and `built` and `disposing` for a host inside the test process. Several hosts may give several pairs of `built` and `disposing` reads for one component. The core tells a host from a separate process by the phases of its reads. A component whose reads have `built` or `disposing` needs at least one of each and as many `disposing` reads as `built` reads; any other component needs a `start` and a `stop` read. A component with reads of both kinds in one launch is a report the core cannot read. A component that answered before start instead has `error: "something else answers there"` and no reads, and the report lists the tests as `not_run`. Only components needed by a nonempty condition are required to have reads.
+**Contexts add fields to `adapter-request-1` and `adapter-report-1` and keep both numbers.** The run request gains `condition`, the same object of normalized text values as `AZIMUTH_CONTEXT`, and `components`, one entry with `name` and `report` path for each component in `starts` that declares a `report`. The report gains `components`, a list with the expected `name` and `reads` for each component collected. Each read has `phase` and either `report`, the document as read, or `error`, the cause it could not be read. The phases are `start` and `stop` for a component in its own process, and `built` and `disposing` for a host inside the test process. Several hosts may give several pairs of `built` and `disposing` reads for one component. The core tells a host from a separate process by the phases of its reads. A component whose reads have `built` or `disposing` needs at least one of each and as many `disposing` reads as `built` reads; any other component needs a `start` and a `stop` read. A component with reads of both kinds in one launch is a report the core cannot read. A component that answered before start instead has `error: "something else answers there"` and no reads, and the report lists the tests as `not_run`. Only components needed by a nonempty condition are required to have reads. A component in `starts` with no `report` gets no entry and gives no reads.
 
 **A report with no `components` leaves Checks with a condition owed with "context not applied: the adapter reports no components".** Checks with no condition keep their results. The core cannot tell an old adapter from one that forgot the field. A malformed component report is a component read error, not a new outcome of a test.
 
@@ -3129,31 +3142,36 @@ Open: how the order "expectations before code" is proven. Reading it from commit
 
 ### Roots
 
-**A root marks where the realization of a Requirement starts.** Roots are declared per Requirement in `realization.md`. They are few and coarse.
+**A root marks where the realization of a Requirement starts.** Roots are declared per Requirement in `realization.md`, or in the shared part of a mechanism. They are few and coarse.
+
+**Only `Unit:` and `Kind:` lines are roots for owned code.** `Link:` and `Resource:` lines name what the Requirement's code relies on across components and outside the code. The reviewer reads them, lint checks that they name real links and resources, and they pull no code into the review.
 
 | Form of a root | Example |
 | --- | --- |
-| A structure unit | The slice `Feedback/DeleteContentInaccuracyReport` |
-| A structure kind | The kind `Endpoint`: every unit, derived from code. New units enter by themselves |
-| A file | `Common/Auth/ServiceAdmissionMiddleware.cs`. The fallback when there is no structure profile |
+| A `Unit:` line that names a structure unit | `Unit: slice Payouts/ApprovePayout, in api` |
+| A `Kind:` line that names every unit of a structure kind, derived from code. New units enter by themselves | `Kind: endpoint, in api` |
+| A `Unit:` line of the kind `file` or `folder`, which the core knows in every area | `Unit: folder src/Approvals, in website` |
+
+Example: in a project whose areas have no structure profile, an entry reads:
 
 ```
-### Requirement: private-api-requires-designated-service
-- Roots:
-  - kind `Endpoint`
-  - file `Common/Auth/ServiceAdmissionMiddleware.cs`
-  - file `Common/Auth/CallerAdmission.cs`
-  - file `GatewayForwarder.cs` in area `gateway`
+### Requirement: payout-is-approved-only-by-finance
+Unit: file src/Auth/ApprovalPolicy.cs, in api
+Unit: file src/Payouts/ApprovePayout.cs, in api
+Unit: folder src/Approvals, in website
 ```
 
 - **Roots may sit in different areas.** Each is resolved by the structure profile of its own area.
 - **A name that matches nothing is a lint finding.**
 - **A long list is a prompt to use a kind.**
+- **A Challenge selects roots.** It loses method precision. Named parts of a file can bring that back later.
 - **A reverse view is derived:** for a slice, the Requirements that name it.
 
 Example: all of drim-dev would need 103 root lines for 43 Requirements. 28 of the 43 need one or two.
 
-**Where an area has no structure profile, a root may only be a file.** A root that names a unit or a kind there is a lint finding of its own: "this root names a kind, and the area has no structure profile. Use a file root." It is not reported as a name that matches nothing, which would send the author looking for a typo.
+**Where an area has no structure profile, a root may only be a file or a folder.** A `Unit:` line there that names a unit of a structure profile's kind, or a `Kind:` line, is a lint finding of its own: "this line names a kind, and the area has no structure profile. Use a `file` or `folder` unit." It is not reported as a name that matches nothing, which would send the author looking for a typo.
+
+**In an area that a structure profile reads, a `file` or `folder` unit is a finding of lint, unless no kind of the structure profile claims that file.** The finding names the unit to write instead. Example: `Unit: file src/Payouts/ApprovePayout.cs, in api` is a finding, and lint says to write `slice Payouts/ApprovePayout, in api`.
 
 The first increment of the core has no structure units. A unit built there would have no reader: no enforcer exists, the planner does not narrow, and reviews arrive later. The cost is that a file list cannot say "also future ones", so a Requirement whose root must be a kind waits for a structure profile.
 
@@ -3166,13 +3184,15 @@ Example: `stored-cli-secrets-disclose-no-credentials` has five roots: four entit
 
 ### When a realization review is current
 
-**A realization review is current while three things are unchanged.** Otherwise it is stale.
+**A realization review is current while what it watches is unchanged.** Otherwise it is stale.
 
 | Part | Changes when |
 | --- | --- |
 | The Requirement | Its text or a Scenario changes |
 | Its entry in `realization.md` | A root or a choice changes |
 | The root files | A file that a named root resolves to changes |
+| The mechanisms that its `Mechanism:` lines name | A Requirement or Scenario of such a mechanism changes |
+| The units that its `Resource:` lines find | A unit starts or stops defining or using the resource |
 
 **Validity follows content.** The review stores a digest per part. Equal digests mean the review is current, on any branch and after any revert. A stale review names the part that changed, and only that part needs a new look.
 
@@ -3228,7 +3248,7 @@ Example: `stored-cli-secrets-disclose-no-credentials` says that stored records h
 | --- | --- |
 | Outcome | Accepted, or issues |
 | Reviewer | Who reviewed |
-| Digests | The three parts the review covered |
+| Digests | The parts the review covered |
 | Issues | Each names a question and a place. Each is fixed by a new increment |
 
 **No free notes.** If the reviewer learned something a later reader needs, it becomes a choice with its reason in `realization.md`.
@@ -3268,6 +3288,30 @@ Example: `stored-cli-secrets-disclose-no-credentials` is a Requirement where a p
 
 **The realization is the current set of choices, links, resources, mechanism lines and code lines. Nothing else.** The history of a choice stays in archived plans, decision notes and git. Example: the team stops keeping payout limits in memory and reads them from the database. `realization.md` holds only the choice to read them. The earlier choice stays in the archived plan and in git.
 
+**An entry may hold choices and these lines.** The lines `Unit:` and `Kind:` are the code lines.
+
+| Line | What it names |
+| --- | --- |
+| `Link: <kind> <address>, <from> to <to>` | a link, see Links |
+| `Resource: <kind> <name>, in <area>` | a resource, see Resources |
+| `Mechanism: <name>` | a mechanism that the code relies on, see Mechanisms |
+| `Unit: <kind> <name>, in <area>` | one unit |
+| `Kind: <kind>, in <area>` | every unit of a kind |
+
+**A capability's shared part holds only choices.** A mechanism's shared part holds choices and every line of an entry, and its code lines count for every Requirement of the mechanism. Code that several Requirements of a capability share is named in each of their entries, or, when it keeps a promise worth its own evidence, it becomes a mechanism. The name of a unit is unique only inside an area, so each code line names its area.
+
+Example: every Requirement under `payouts/` relies on `src/Auth/ApprovalPolicy.cs`. Either each entry names `Unit: file src/Auth/ApprovalPolicy.cs, in api`, or the team makes a mechanism `approval-policy` and each entry says `Mechanism: approval-policy`.
+
+Example:
+
+```text
+### Requirement: payout-above-the-limit-is-refused
+Link: route POST /api/payouts, website (server) to api
+Resource: table payouts, in payouts-db
+Mechanism: limit-cache
+Unit: slice Payouts/CreatePayout, in api
+```
+
 **The realization holds no domain entities, API contracts or database schemas.** They belong to the plan of a change. Example: the columns of the payouts table stand in the plan, and `realization.md` does not repeat them.
 
 **The rule is the one for code comments: why, never what.** A choice earns its place if a capable agent reading only the intent and the code would get it wrong or undo it.
@@ -3293,18 +3337,33 @@ Example:
 
 Example: `model/api/ingress/realization.md` is 44,760 bytes for two Requirements. The estimate under this rule is 2 to 3 KB.
 
-### No Mechanism entity
+### Links
 
-The Mechanism as an entity with an id and tags goes away. Its three jobs move.
+**A link has a kind, an address, a from end and a to end.** Each end names a component, which a component side may qualify, and links end at components. An outside party may be an end. Example: a route that the server side of `website` calls and `api` offers.
 
-| Job | New home |
-| --- | --- |
-| Where the code is | Roots |
-| A convention | A structure rule with an enforcer |
-| Why the solution works and what can fail | A choice in `realization.md` |
+**A link joins a need and an offer of the same kind.** The core knows three link kinds: route, path and setting key. Message comes later, and a structure profile may publish more. An address names the component first and then the address in the kind's own form, such as `api: GET /api/payouts/{id}` for a route. A need meets an offer when the kind, the component and the address are the same. A parameter in the offer's path, such as `{id}`, stands for any one segment of the need's path. A structure profile may say that two spellings are one setting key, such as `Payouts:Limits` and `Payouts__Limits`.
 
-- **An important mechanism is a Requirement of its own.** Other Requirements name its files as roots.
-- **A Challenge selects roots.** It loses method precision. Named parts of a file can bring that back later.
+**A `Link:` line names the kind, the address and the two ends:** `Link: route GET /api/payouts/{id}, website (server) to api`. The to end names the component that offers the link, so the address in the line leaves it out. Where Azimuth prints a need or an offer on its own, such as in `azimuth check show`, the address carries the component in front: `api: GET /api/payouts/{id}`.
+
+**A link is written the same way with or without a structure profile.** Lint holds it against the graph where a structure profile reads the area. The review judges it where none does. Example: a team with no structure profile writes the line above, and the reviewer reads both sides of the call.
+
+**No links is a normal state** for a Requirement and for a mechanism.
+
+**A structure profile finds how its stack writes links in code.** It may publish further link kinds and the component sides it knows. The core knows only what a link holds and the link kinds. A link that a structure profile cannot match is a finding or is left to the reviewer. Example: a structure profile reads the route that a slice of `api` offers and the call that `website` makes to it.
+
+**A table is a resource and not a link kind.**
+
+### Resources
+
+**A resource is a named thing that exists when the system runs, apart from the code:** a table, a queue, a flag, a content folder, a cluster object, a metric, an alert or an objective. Units are what people write; a unit defines or uses a resource, and a graph builder reports those edges. A graph builder is the provider of the reference graph: it reads a structure profile and reports facts.
+
+**A `Resource:` line is the short form of one graph search:** the units that define or use the resource. Like every search, it watches which units are in its result, not what they contain. When a unit starts or stops defining or using the resource, the review goes stale. Where no graph builder reads an area, the line finds no units there and only tells the reviewer what the promise depends on.
+
+Example: a Kubernetes manifest, a Prometheus rule file and the slice that emits an OpenTelemetry metric are units. The Deployment, the alert and the metric are resources.
+
+**A resource is not limited to infrastructure, and a code unit is never a resource.** A resource has a kind, a name and an area, and a path relative to its area only where the path is part of its identity. It is written `Resource: <kind> <name>, in <area>`, as in `Resource: table payouts, in payouts-db`. A Requirement measured over time may name its objective.
+
+**A resource is named only when a promise depends on who else touches it.** Naming one makes no Check owed. A manifest is a unit; a cluster object is a resource only when something relies on its name. Example: a Requirement that says a payout is never sent twice names the table `payouts`, because a new script that writes to it can break the promise.
 
 ### Tags
 
@@ -3745,7 +3804,7 @@ Open: which languages the pages of the server and the documentation are translat
 | --- | --- |
 | `README.md` | The explanation of this capability |
 | `intent.md` | Its terms and its own Requirements |
-| `realization.md` | Its shared choices, then an entry per Requirement |
+| `realization.md` | Its shared part, then an entry per Requirement |
 | Child folders | Nested capabilities |
 
 All of them are optional. A parent may hold Requirements of its own, which is the home for a rule that spans its children. A parent may also hold none and only group its children.
@@ -3825,6 +3884,52 @@ Example: the planned model of the lab engine has `labs/platform/catalog`, `labs/
 
 Example: `azimuth/capabilities/payouts/realization.md` opens with "- Choice: every payout slice reads limits from the database, not from configuration", with its reason. It applies to every Requirement under `payouts/`, including the child capability `payouts/approvals/`. When the team changes it, every review under `payouts/` goes stale.
 
+## Mechanisms
+
+**A mechanism holds Requirements that components of the system rely on.** The units that keep them may be code or configuration, wherever they live, such as a network policy in the deployment repository or a housekeeping script that a cron job runs. The system is every component the project declares, external ones included. For example, the project declares a component `postgres` that holds the area `payouts-db`, so a mechanism may promise something about it, such as "a payout row is never deleted, only marked void".
+
+**A Requirement in a capability is product intent. A Requirement in a mechanism is engineering intent.** Product intent speaks for somebody outside the system, as they meet it. Engineering intent speaks for the components of the system, or for other intent that names the mechanism. The two words name where a Requirement stands, not two kinds of element. Operators, marketing and sales are roles of product intent. Example: "a partner sees why a payout was refused" is product intent. "A changed payout limit is used within a minute" is engineering intent.
+
+**A mechanism is a folder `azimuth/mechanisms/<name>/`, with the same files as a capability.** Everything said of a Requirement holds for one in a mechanism too: conditions, declared reviews, status, ids and lint.
+
+| In a mechanism folder | Content |
+| --- | --- |
+| `README.md` | The explanation of this mechanism |
+| `intent.md` | It opens with `# Mechanism: <name>` and its purpose in prose. Its terms and its Requirements follow |
+| `realization.md` | It opens with `# Mechanism: <name>`. A shared part follows, which a mechanism always has, then an optional entry per Requirement |
+| `verification.md` | Its Checks, and at the top any declaration for the whole mechanism |
+| Child folders | Nested mechanisms |
+
+Example: the `api` area of a payouts project has no structure profile. `azimuth/mechanisms/limit-cache/realization.md` reads:
+
+```text
+# Mechanism: limit-cache
+Unit: file src/Limits/CachedLimits.cs, in api
+Mechanism: cache-fallback
+
+- Choice: each instance of the API keeps the limits in its own memory for a minute.
+  A minute of an old limit is within the promise, and a shared lock would cost a round trip on every payout.
+
+### Requirement: a-changed-limit-is-used-within-a-minute
+Resource: table limits, in payouts-db
+```
+
+**Mechanisms nest exactly as capabilities do.** A declaration made for a mechanism applies to every Requirement of that mechanism and of the mechanisms nested in it, and a nested mechanism cannot turn it off.
+
+**A mechanism exists only for a promise worth its own evidence.** Using one is a `Mechanism:` line, with a choice where needed, in the user's realization. No mechanism is made per service only to prove wiring: the review guards the wiring, and an enforced structure rule where wanted. Hard cases are proven once, under the shared mechanism. Example: every payout slice reads limits through `limit-cache`. The case where the cache is down is a Scenario of `limit-cache`, proven once, and no mechanism says only that one slice is wired to it.
+
+**A Requirement names a mechanism it relies on with a `Mechanism:` line.** The line stands in the Requirement's entry or in the realization of a mechanism, so lines may chain. They must not form a cycle. Where a structure profile exists, lint holds each line against the graph. A mechanism line has no effect on the status of the Requirement that holds it.
+
+**A `Mechanism:` line watches the mechanism's Requirements and Scenarios.** When one of them changes, the review of the Requirement that names the mechanism goes stale. When the mechanism's own review is stale, the evidence of every Requirement that names the mechanism carries the mark "its mechanism's review is stale". The mark does not change status, and the Requirement's own review stays current. Example: somebody edits `CachedLimits.cs`. The review of `limit-cache` goes stale. The review of `payout-above-the-limit-is-refused` stays current, and its evidence carries the mark.
+
+**A mechanism has no status of its own.** Its Requirements have it, so a person sees which promise of a mechanism is broken or unproven. Example: the Requirement about a cache that is down is unproven, and the one about a changed limit is proven.
+
+**A mechanism may state the metric it produces as a resource in its realization,** and as a Requirement when an alert depends on the metric's exact meaning. Example: `limit-cache` names the metric of its cache misses as a resource.
+
+**A Check of a mechanism is an ordinary Check.** The core does not define deferring a failed Check; that is left to the server.
+
+**A Requirement proven by reading files, such as rendered manifests or policy files, gets an ordinary Check** in a suite of the tool that tests those files, such as helm-unittest or kyverno test. The command adapter is the fallback for a tool with no adapter yet. Enforcement does not take its place. Example: a Requirement says that only `api` may reach `postgres`, and its Check is a kyverno test of the network policy.
+
 ## Patterns
 
 **A pattern is a Requirement that several capabilities keep, written once.** A person approves the promise once, and each capability that keeps it writes only what is its own. A pattern has no evidence of its own: each capability that uses it proves it through its own Checks.
@@ -3837,7 +3942,7 @@ Example: `azimuth/capabilities/payouts/realization.md` opens with "- Choice: eve
 | --- | --- | --- |
 | `intent.md` | its terms, then one Requirement with its Scenarios | a term only names what a use fills in, and every promise stands in the statement or a Scenario. A promise inside a term would be replaced by a use's filling, and nobody would see it go |
 | `verification.md` | the headings again, and under each Scenario heading its claim as plain prose, with no Check id and no suite | a Check id is unique in the project, because a marker holds only the id, and a pattern does not know the project's suites |
-| `realization.md` | the Requirement heading, its roots and its choices | only choices that are true for every use. Roots name the shared mechanism, when the project has one, and it is reviewed once, at the pattern |
+| `realization.md` | the Requirement heading, its roots and its choices | only choices that are true for every use. A `Mechanism:` line names the shared mechanism, when the project has one, and it is reviewed once, at the mechanism |
 | `README.md` | the explanation | as for a capability: what the pattern is for, when to use it and when not, where it came from, and its neighbours. It never lists the uses, because they are derived |
 
 **Only `intent.md` makes a folder a pattern.** A folder without one only organizes. A pattern with no `verification.md`, or with no claim under one of its Scenarios, gives that Scenario no claim, so each use writes a Check with prose of its own there. A pattern needs `realization.md` only when its Requirement declares `Realization:`, as a capability does.
@@ -3888,7 +3993,7 @@ A partner sends a creation again with the same idempotency key. The replay count
 
 The cost. A suite with no `about` leaves such a Check with no door said, so lint names it.
 
-**The use's `realization.md` names its own wiring as roots, and holds its own choices.** Removing the line that applies the shared mechanism must make the use's review stale, so the wiring is a root of the use.
+**The use's `realization.md` names its own wiring as roots, and holds its own choices.** Removing the line of code that applies the shared mechanism must make the use's review stale, so the wiring is a root of the use. A `Mechanism:` line names the mechanism itself.
 
 The cost. A person who opens the use's `intent.md` sees the fillings without the sentences they belong to. `azimuth requirement show` prints them together.
 
@@ -3962,6 +4067,7 @@ The cost. A fix the publisher makes reaches no team that does not notice it.
 | Contradicting `Context:` lines on one heading, or a Scenario contradicting its Requirement | The conditions in `intent.md` |
 | A key that begins another at a segment boundary, or a key listed for no component | `execution-context.toml` alone |
 | An undeclared component in a key's `components` or a suite's `starts` | The declarations with `project.toml` |
+| A `Context:` key that no component with a `report` can apply: a key listed only for components that declare no `report` | `execution-context.toml` with `project.toml` |
 | A Check whose condition has a key that no started component is listed for | The condition, key declaration and suite's `starts` |
 | A file of this repository under no mount of an area that names it, or a mount of an area of this repository that matches no file in it | The files of this repository with the areas in `project.toml` |
 | A `Pattern:` that names no pattern | The use with the folders of `azimuth/patterns/` |
@@ -3971,6 +4077,17 @@ The cost. A fix the publisher makes reaches no team that does not notice it.
 | A word marked in a pattern's `intent.md` or `verification.md` that names no term of it | The pattern's two files with its `Term:` lines |
 | A term that the pattern's statement and Scenarios never mark | The pattern's `Term:` lines with its text |
 | A Check with no prose in a use, whose suite has no `about` | The use's Checks with the suites in the project file |
+| A line other than a choice in the shared part of a capability's `realization.md` | `realization.md` alone |
+| A `Mechanism:` line that names no mechanism | `realization.md` with the folders of `azimuth/mechanisms/` |
+| `Mechanism:` lines that form a cycle | The `realization.md` files alone |
+| A `Mechanism:` line that the graph does not bear out, where a structure profile exists | `realization.md` with the graph |
+| An entry whose review is required and that holds only `Mechanism:` lines | The entry with the Requirement's declaration |
+| A `Unit:` line naming a unit that a named mechanism already names | The entry with the mechanism's `realization.md` |
+| A Requirement whose review is required and that names a mechanism with no review of its own | The entry with the declarations of both |
+| A `Link:` or `Resource:` line that names no real link or resource, where a structure profile reads the area | `realization.md` with the graph |
+| A link end that names a component or a component side that the project file does not declare | `realization.md` with `project.toml` |
+| A component side that the structure profile reading the component does not publish | `project.toml` with the structure profile |
+| A `file` or `folder` unit, in an area that a structure profile reads, for a file that a kind of the structure profile claims | `realization.md` with the structure profile's kinds |
 
 **An unreadable condition is a reading error; a readable condition that disagrees with declarations is lint.** `Context:` without exactly one `key=value` assignment, an invalid key spelling, an unfinished JSON string or malformed number is a reading error. An unknown key, a well-formed value of the wrong declared type, a one-of value not listed, and contradicting assignments are findings. Both running commands leave affected Checks owed with "context not applied" until their condition can be applied. Checks without the faulty condition can still run.
 
@@ -3978,7 +4095,7 @@ The cost. The local lane can start while lint names a contradiction elsewhere, b
 
 Example: `Context: payouts.instant="true"` reads as a string but the key is boolean, so lint names the type mismatch. `Context: payouts.instant=true payouts.region="no"` is a reading error: two assignments need two lines.
 
-**One more finding: a Requirement that declares `Realization:` and has no root.** The author asked for a review and gave the reviewer no place to start. It is compared in the model alone.
+**One more finding: a Requirement that declares `Realization:` and has no root.** The author asked for a review and gave the reviewer no place to start. It is compared in the model alone. An entry that holds only `Mechanism:` lines gets the finding for that case instead, because it says exactly what is wrong.
 
 **A Requirement that declares no review needs no roots and no `realization.md`.** That is the routine feature. Its status reads "realization: not reviewed", which blocks nothing. The declaration sits inside the Requirement, so adding or removing it makes the approval of a person owed, and an agent cannot quietly lower the rigor.
 
@@ -4020,11 +4137,11 @@ The cost. One reading error anywhere blinds every command for the whole project,
 | --- | --- |
 | `intent.md` | a review declaration with a value other than `reviewed`. A Scenario heading with no Requirement heading above it. A Scenario id used twice in one Requirement. A Requirement id used twice in the project |
 | `verification.md` | a Check that stands under no Scenario heading. A second `Reuse:` line on one Check. A Check id used twice in the project. A Check with no `Suite:` line, or with two. A `Suite:` that names no suite of the project file |
-| A pattern and its uses | an `intent.md` in a pattern with no Requirement, or with two. A `- Check:` or `Suite:` line in a pattern's `verification.md`. A Requirement id of a pattern that is also the id of another Requirement in the project, in a capability or in a pattern. Two `Pattern:` lines under one Requirement. A Check with no prose under a Scenario whose pattern gives it no claim. A Scenario of a use with the id of one of its pattern's Scenarios. A `verification.md` or `realization.md` in a folder under `azimuth/patterns/` with no `intent.md`. Two `Fill:` lines for one term under one Requirement |
+| A pattern and its uses | an `intent.md` in a pattern with no Requirement, or with two. A `- Check:` or `Suite:` line in a pattern's `verification.md`. A Requirement id of a pattern that is also the id of another Requirement in the project, in a capability, a mechanism or a pattern. Two `Pattern:` lines under one Requirement. A Check with no prose under a Scenario whose pattern gives it no claim. A Scenario of a use with the id of one of its pattern's Scenarios. A `verification.md` or `realization.md` in a folder under `azimuth/patterns/` with no `intent.md`. Two `Fill:` lines for one term under one Requirement |
 | The project file | a missing required key. A suite that names an area no entry declares. An area that names no declared repository. A repository declared twice. The single table `[repository]`. A marker form that does not hold `<id>` exactly once. Two entries of one table with the same name. A suite path outside the repository. `mounts` in the project file. A field of a `[[suite]]` of the wrong TOML type, including `about` other than a string |
-| `azimuth/repository.toml` and the project file together | a project file in a repository that is not the model repository. A model repository with no project file. A `model_repository` that names no declared repository. `repository.toml` with a missing key, a key besides the two or a table besides `[[area]]`, or text that is not TOML. An `[[area]]` with an empty `mounts`. An area in a repository's `repository.toml` that the project file does not declare for that repository. An area that the project file declares for a repository, with no entry in its `repository.toml`. Two mounts of one repository that are the same or one inside the other. A suite whose `path` lies outside the mounts of its area |
+| `azimuth/repository.toml` and the project file together | a project file in a repository that is not the model repository. A model repository with no project file. A `model_repository` that names no declared repository. `repository.toml` with a missing key, a key besides the two or a table besides `[[area]]`, or text that is not TOML. An area in a repository's `repository.toml` that the project file does not declare for that repository. An area that the project file declares for a repository, with no entry in its `repository.toml`. Two mounts of one repository that are the same or one inside the other. A suite whose `path` lies outside the mounts of its area |
 | The model read from a checkout | a checkout whose `repository.toml` names another `model_repository`, or whose project file does not list this repository. An entry of `.azimuth/checkouts.toml` whose folder's `repository.toml` names another repository, or another model repository. The message names both. The status is 2 |
-| The project file's components and `starts` | a missing component `name`, `areas` or `report`; an undeclared area; a report path that does not start with `/`; a field of the wrong TOML type, including `starts` other than a list of names |
+| The project file's components and `starts` | a missing component `name` or `areas`; an undeclared area; a report path that does not start with `/`; a field of the wrong TOML type, including `starts` other than a list of names |
 | `execution-context.toml` | malformed TOML, an unknown field, an invalid dotted key, a missing `type` or `components`, an unknown type, `values` missing for `one of` or present for another type, an empty one-of list or repeated value after NFC normalization, or a field of the wrong TOML type. Intermediate tables hold only nested key tables |
 
 When a Check with no `Suite:` has markers in exactly one suite, the message names that suite, so the line can be written from the message. With markers in no suite, the message says the Check has no marked test. With markers in several, it names each of them.
@@ -4854,6 +4971,7 @@ This part lists everything that is not settled, so that nothing is lost between 
 | Tests that write data into production | Release |
 | The route collision validation of the start-up guard | Structure |
 | Whether the one-endpoint rule needs the database shape stated in intent | Structure |
+| The shim, the program per component that reports for a component. Its shape is not agreed yet | Release |
 
 ### Unmeasured
 
