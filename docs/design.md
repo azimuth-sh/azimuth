@@ -104,7 +104,7 @@ Example: on the first rung drim-dev marks its component tests and runs them thro
 | --- | --- |
 | 1. Install | one file, the CLI. Lint and the reading commands need nothing else. Running tests needs the adapter of the stack, which the stack's own package manager installs |
 | 2. `azimuth init` | writes the project file with this repository and one area that covers all of it, lists the test projects that the adapter finds as suites, and creates `.azimuth/` with its own ignore file. The model stays empty |
-| 3. First Requirement | a person or an agent writes one Requirement with its Scenarios and runs `azimuth lint`. A team may stop there, as with a spec tool: status names each Scenario that no Check proves as a gap, and nothing fails. Marking a test and running `azimuth run` and `azimuth status` turns a gap into evidence, one Scenario at a time |
+| 3. First Requirement | a person or an agent writes one Requirement with its Scenarios and runs `azimuth lint`. A team may stop there, as with a spec tool: status shows such a Requirement as not assessed, and nothing fails. Once a Requirement has a Check, or a `Checks:` or `Review:` declaration, status names each of its Scenarios with no Check as a gap. Marking a test and running `azimuth run` and `azimuth status` turns a gap into evidence, one Scenario at a time |
 | 4. CI | one job that runs `azimuth run --lane commit`. The lane lints first and fails on a finding, a failed Check or an owed Check. It reads no stored result, so it runs every Check |
 
 `azimuth init` writes only what it cannot get wrong. One area for the whole repository is always true, and a person splits it into real areas later. The area is named after its repository. It never changes a file that exists. It installs no process: the skills of the default process come from a separate command, `azimuth skills install`, for a named agent harness.
@@ -181,7 +181,7 @@ The cost. Until an input provider is added, almost any edit makes every Check ow
 | Before 3: projects of several repositories | the form of the project file for several repositories, `azimuth/repository.toml` in every repository, `.azimuth/checkouts.toml`, areas that split a repository and name their repository, lint of each repository against its own areas, the pin read from the model checkout, `azimuth init --model`, and the CI job of a code repository | a command-line tool written in Rust, kept in a repository of its own, joins a project that Azimuth already tracks as its second repository. It cannot join before the project file can list it |
 | Before 3: patterns | `azimuth/patterns/`, `Pattern:` and `Term:` in the model, the assembled Requirement, a pattern's claim in the fingerprint of each Check that takes it, the lint findings of patterns, and patterns in the four reading commands | the next real work moves eight kinds of content to the shape that three kinds already share. Writing the shape once saves reading it eleven times |
 | 3 | lint of the file roots in `realization.md`, of the paths and copies of a proposal's sources, and of finished initiatives, and the field of the adapter's report for marked code that enrolls no test | each one costs something before any review exists, and none changes what a test proves |
-| 4 | work records, authorship, `azimuth work`, local reviews with their issues and remarks | a verification review judges whether a test's controls are adequate by reading the test, until steps exist. The first change that edits working code gives a review something to find |
+| 4 | work records, authorship, `azimuth work`, local reviews with their issues and remarks | the review judges whether a test's controls are adequate by reading the test, until steps exist. The first change that edits working code gives a review something to find |
 | 5 | the first input provider, the build closure, together with isolation | a second capability exists, so change tracking has something to tell apart. The increment changes one thing, the list of files, so a fault in it is easy to see. Closure cannot see a file read at run time, and isolation is the mechanical test that the list is complete |
 | 6 | the structure profile with its structure units and enforcers; the reference graph; ranking | it narrows the list inside one build. It is the largest, and it pays when the model is large |
 | 7 | Challenges | they are the most expensive part |
@@ -208,7 +208,7 @@ The cost. Increment 3 waits once more. Before increment 4 a pattern change owes 
 
 **The server rung is built after increment 4.** A provider only changes which files are on a list, and the server stores fingerprints and never computes them, so it does not need increments 5 and 6. The adoption ladder stays as it is: Challenges remain part of the core rung, and only the build order of the rewrite changes.
 
-The cost. The server stands on a core that still changes three more times, and record kinds for Challenges are added to a running server. Until Challenges exist, a change can pass the gate with tests that prove nothing, unless the verification review or the person sees it. Requirements of the core rung have no recorded control. Nothing narrows the fingerprint until increment 5, so on the server rung CI saves no time before it.
+The cost. The server stands on a core that still changes three more times, and record kinds for Challenges are added to a running server. Until Challenges exist, a change can pass the gate with tests that prove nothing, unless the review or the person sees it. Requirements of the core rung have no recorded control. Nothing narrows the fingerprint until increment 5, so on the server rung CI saves no time before it.
 
 Example: in drim-dev increment 1 serves the removal of the old lab code, 2 the lab's overview page, 3 lab access, and 4 the start of a session. Then the server is built and the first release goes through its gate.
 
@@ -226,11 +226,11 @@ Until steps arrive with the server rung, a test has two outcomes only. A test wr
 
 **The second adapter is the one for Playwright.** The first Requirement that needs it has a Scenario about what a person sees in a browser. A unit runner cannot prove it where a page loads its data on the server, because such a runner does not render that kind of page. A browser run does not have to be end to end: the suite may start only the frontend, with a stand-in where the API would be. A project can then have two Playwright suites with different facilities.
 
-**Increments 1 to 3 record no review.** A Requirement that declares one is shown with that review owed, and the reason says "this version records no reviews". A Requirement that declares none reads "not reviewed", as on every rung. A Requirement may still declare a review. Until increment 4 the review is done outside Azimuth, and status shows it as owed. Adding the declaration in increment 4 is class D and makes the approval of a person owed, once per Requirement.
+**Increments 1 to 3 record no review.** A Requirement that declares one is shown with that review owed, and the reason says "this version records no reviews". A Requirement that declares none reads "not reviewed", as on every rung. A Requirement may still declare a review. Until increment 4 the review is done outside Azimuth, and status shows it as owed. Adding the declaration in increment 4 is class D.
 
-A declaration is written `Verification: reviewed` or `Realization: reviewed`.
+A review is declared as `Review: required`, in `verification.md`.
 
-**From increment 3 on, lint reads the file roots in `realization.md`, and a file root that names no file is a finding. Nothing else inside the file is read until increment 4.** The rest is prose, and its one reader is the realization review. A wrong path is different, because it costs something before any review exists: the person who starts reading at the roots starts at nothing, and nobody is told. So the written form of a file root is decided in increment 3. The form of a kind root is decided with the behaviors of increment 4, when its reader exists. The form of a choice stands under What `realization.md` holds. The fragment in the Roots part is an illustration.
+**From increment 3 on, lint reads the file roots in `realization.md`, and a file root that names no file is a finding. Nothing else inside the file is read until increment 4.** The rest is prose, and its one reader is the review. A wrong path is different, because it costs something before any review exists: the person who starts reading at the roots starts at nothing, and nobody is told. So the written form of a file root is decided in increment 3. The form of a kind root is decided with the behaviors of increment 4, when its reader exists. The form of a choice stands under What `realization.md` holds. The fragment in the Roots part is an illustration.
 
 Example: two roots of a Requirement about grants named `Features/Cohorts/AddCohortParticipant.cs`, and the file lives in `Features/Cohorts/Admin/`. Lint said "no finding", and the author found the error by reading the folder.
 
@@ -516,7 +516,7 @@ Agents write the core, and plain tests written by the author of the code are the
 
 **Nothing is migrated.** The lists of increments 1 to 4 stay lists, and their plain tests keep running. Azimuth's own model starts empty and grows by changes. A behavior of an old list becomes a Requirement only when a change touches it.
 
-The cost. The core and the server need the adapter for `cargo test`, because both are written in Rust. It is built before increment 3 for other real work, and is proven by then. Two ways of working live side by side in one repository until old behaviors are touched. And the server is built before Challenges, so a weak Check of the server is caught only by the verification review or by a person until increment 7.
+The cost. The core and the server need the adapter for `cargo test`, because both are written in Rust. It is built before increment 3 for other real work, and is proven by then. Two ways of working live side by side in one repository until old behaviors are touched. And the server is built before Challenges, so a weak Check of the server is caught only by the Checks part of the review or by a person until increment 7.
 
 Example: increment 5 adds the build closure. It is a change in the Azimuth repository with its own Requirement and Scenarios. Its Checks are marked Rust tests, run through the adapter for `cargo test` under the CLI pinned at increment 4.
 
@@ -582,12 +582,12 @@ Example: the Requirement `payout-is-sent-at-once` carries `Context: payouts.inst
 | --- | --- |
 | A Requirement of a capability and its Scenarios speak about the system as somebody outside it meets it: a learner, an admin, an operator, another system | that somebody does not know where the website ends and the API begins. A cut by component repeats the architecture in the model |
 | A Requirement names a component boundary only when the promise is made at that boundary to somebody outside it | a security boundary must hold when somebody goes around the component in front of it. A consumer that is not the team's own, or is released apart, was promised the address and the answer |
-| A Scenario may have Checks at several doors, in several suites. The claim of each Check says through which door it looks | a Scenario about the whole can look proven while one layer is untested. The verification review judges whether the Checks together show the Scenario |
-| The contract between the team's own components is realization. It is proposed in the plan and kept in `realization.md` when the code follows it and its Requirement declares `Realization:` | it can change without any change of what was promised |
+| A Scenario may have Checks at several doors, in several suites. The claim of each Check says through which door it looks | a Scenario about the whole can look proven while one layer is untested. The Checks part of the review judges whether the Checks together show the Scenario |
+| The contract between the team's own components is realization. It is proposed in the plan and kept in `realization.md` when the code follows it and its Requirement's review is required | it can change without any change of what was promised |
 | A feature that is built layer by layer keeps its Requirement, and each layer adds Checks | the Requirement does not change when the building does |
 | A value stands in a Requirement only when somebody outside relies on it, and then a Check shows that it holds. A value the team may change without breaking anybody stays in configuration, and the Requirement names it without the number | a tuned value in a Requirement makes every tuning a change of intent. A `Context:` condition on it is no way out, because in a deployment tuned to another value the Requirement becomes "Not applicable here" and promises nothing |
 
-**The cost.** A change in which no Requirement declares `Realization:` has no plan. In such a change the contract between components is the agent's choice alone, and a person sees it only in the code.
+**The cost.** A change in which no Requirement's review is required has no plan. In such a change the contract between components is the agent's choice alone, and a person sees it only in the code.
 
 Example: partners are told that they may create 100 payouts a minute, so the Requirement says 100, and its Check makes 100 creations and is refused on the next. Operations tune the limit on balance reads, and partners are told only that reads are limited, so that Requirement says "the configured limit", and its Check may configure a limit of 5.
 
@@ -601,8 +601,6 @@ In `intent.md`:
 ### Requirement: private-api-admits-only-the-bff
 The private API serves the BFF and refuses every other caller.
 
-Verification: reviewed
-
 #### Scenario: other-service-credential-is-refused
 A caller presents a valid credential that belongs to another service.
 The API answers 403 and runs no handler.
@@ -612,6 +610,8 @@ In `verification.md`:
 
 ```markdown
 ### Requirement: private-api-admits-only-the-bff
+Review: required
+
 #### Scenario: other-service-credential-is-refused
 - Check: other-service-credential-is-refused
   Suite: api-tests
@@ -623,13 +623,13 @@ In `verification.md`:
 | A heading holds a structure word and an id | the id is the handle, and markers and the other two files name it |
 | The text under the heading is free prose, in any language | a person approves meaning, and lint cannot judge it |
 | No required Given, When, Then | fixed keywords make every Scenario look complete, including a vague one. Whoever wants that shape writes it as prose |
-| A line that starts with a declaration word and a colon is a declaration, wherever it stands under its heading | `Context:`, `Realization:`, `Verification:`, `Reuse:` and `Suite:` all read the same way. Position cannot carry meaning in Markdown, because blank lines move when a file is formatted |
+| A line that starts with a declaration word and a colon is a declaration, wherever it stands under its heading | `Context:`, `Checks:`, `Review:`, `Focus:`, `Reuse:` and `Suite:` all read the same way. Position cannot carry meaning in Markdown, because blank lines move when a file is formatted |
 | `realization.md` and `verification.md` repeat the heading and add their part | each file keeps its one guard |
 | Lint reads the structure word, not the heading level | a capability may nest its headings as it likes |
 
 The cost. An id is written in up to three files and in the markers, so a rename touches all of them, and lint names every place that disagrees. Free prose gives lint nothing to check inside a Scenario, so a weak Scenario is caught only by a person's reading.
 
-The Requirement above is an illustration. It declares only a verification review, so it needs no `realization.md`.
+The Requirement above is an illustration. It declares a review, so its roots stand in `realization.md`.
 
 **What the reader does with a word it does not know.**
 
@@ -639,9 +639,9 @@ The Requirement above is an illustration. It declares only a verification review
 | A model file | a line that starts with any word other than a declaration word, and a colon, is prose |
 | A model file | a line whose first word is one or two letters away from a declaration word is a lint finding |
 
-The declaration words are `Context`, `Realization`, `Verification`, `Reuse`, `Pattern` and `Fill`. In a pattern, `Term` is one as well, and its lines stand at the top of `intent.md`, above the first heading. The project file is data, so strictness costs nothing there: a mistyped key must not be ignored silently, because a suite would then run without its proof. The finding guards the dangerous slip in a model file: `Verificaton: reviewed` would otherwise become prose, and the Requirement would quietly lose its declared review.
+The declaration words are `Context`, `Checks`, `Review`, `Focus`, `Reuse`, `Pattern` and `Fill`. In a pattern, `Term` is one as well, and its lines stand at the top of `intent.md`, above the first heading. The project file is data, so strictness costs nothing there: a mistyped key must not be ignored silently, because a suite would then run without its proof. The finding guards the dangerous slip in a model file: `Reviw: required` would otherwise become prose, and the Requirement would quietly lose its declared review.
 
-The cost. A sentence of prose cannot start with one of these words and a colon. And the near-miss rule is a heuristic: it catches a slip of the keyboard and misses a wrong word such as `Verify: reviewed`.
+The cost. A sentence of prose cannot start with one of these words and a colon. And the near-miss rule is a heuristic: it catches a slip of the keyboard and misses a wrong word such as `Audit: required`.
 
 ### Three vocabularies
 
@@ -667,7 +667,7 @@ The cost. A sentence of prose cannot start with one of these words and a colon. 
 | global | code every start or request passes through; an input of every Check whose suite starts its component | the middleware that reads who sent each request |
 | setup | code that registers units when the component starts, and may list start tasks; an input of the Checks whose code part holds a unit that it or its start tasks use directly, other than global units | `PayoutsSetup`, which registers the services of the payout slices when `api` starts |
 | test | an edit owes the Checks whose markers the test carries | `ApprovePayoutTests` |
-| apparatus | code the tests need in order to run; an input of the Checks whose tests reach it; with `measuring = true`, also a part of the verification review | a builder of test payouts |
+| apparatus | code the tests need in order to run; an input of the Checks whose tests reach it; with `measuring = true`, also watched by the review, for its Checks part | a builder of test payouts |
 | other | everything that is not code; an edit owes every Check of the suites that use its area | the text of the email that asks for an approval |
 
 For planning, private and shared mean the same. They differ for owned code: owned code follows a reference to a private unit and stops at a shared one.
@@ -867,7 +867,7 @@ Example: the API test project of drim-dev has 249 files with test methods. After
 - **The parts are one Check and not several.** The claim is one argument with two steps. As separate Checks, the test through the door could be deleted and the Scenario would still show Checks that pass.
 - **The test through a door is written before the code.** A test of one part in isolation needs the part and is written after it, from the Scenario and not from the code.
 
-The cost. That the two parts together show the Scenario is a judgment, and no tool makes it. The verification review does. A reader needs to see the parts, so `azimuth check show` names the tests of a Check.
+The cost. That the two parts together show the Scenario is a judgment, and no tool makes it. The Checks part of the review does. A reader needs to see the parts, so `azimuth check show` names the tests of a Check.
 
 Example: a Scenario says that a grant that cannot be is refused. One test sends one malformed grant through the API and reads that no grant was made. Six isolated tests give the validator a well-formed grant, a kind that does not exist, a key of a wrong shape, two holders and no holder. All seven carry the marker `malformed-grant-is-refused`. The isolated tests of another operation had passed while the API answered 500 for it, because its validator never ran. Only a test through the API noticed.
 
@@ -926,7 +926,7 @@ Example: `Catalog_routes_are_absent_when_labs_are_off` measures that three route
 | One Check's own measurement | That Check | A step with the role control | No result: inconclusive |
 | A package's enforcer | Everyone using the package | The package's own positive control | The enforcer is not trusted |
 
-**Where a control is mandatory.** A Check on a running system needs at least one control or facility. For other Checks the verification review judges whether controls are adequate.
+**Where a control is mandatory.** A Check on a running system needs at least one control or facility. For other Checks the Checks part of the review judges whether controls are adequate.
 
 ### Suites
 
@@ -996,15 +996,15 @@ The cost. A reason is one line, however long.
 
 **A `never` result is bound to its run.** It closes the gate of that run. The next run on the same content runs the Check again.
 
-**Making reuse stricter is free. Making it looser always needs a person.** `Reuse:` is a rigor declaration. Removing or loosening it makes the change class D, like removing a review declaration, so no grant covers it and a person sees it on the change page. This holds whether or not the Requirement declares a verification review, because on the fast path no review guards `verification.md`. On the core rung the local view of the change says "rigor lowered", and the person's merge stands for it.
+**Making reuse stricter is free. Making it looser always needs a person.** `Reuse:` is a rigor declaration. Removing or loosening it makes the change class D, like removing a review declaration, so no grant covers it and a person sees it on the change page. This holds whether or not the Requirement's review is required, because on the fast path no review guards `verification.md`. On the core rung the local view of the change says "rigor lowered", and the person's merge stands for it.
 
-**"Rigor lowered" covers every rigor declaration that a change removes.** A removed `Reuse:` line counts, and so does a removed `Verification: reviewed` or `Realization: reviewed`. Class D alone does not tell the person, because every edit of `intent.md` is class D, and a deleted review would hide among edits of text.
+**"Rigor lowered" covers every rigor declaration that a change removes.** A removed `Reuse:` line counts, and so does a removed `Checks: required` or `Review: required`. Class D alone does not tell the person, because every edit of `intent.md` is class D, and a deleted review would hide among edits of text.
 
-In `change-1`, `rigor_lowered` is a list with one entry for each removed declaration. An entry holds its `kind`, which is `reuse`, `verification` or `realization`, and the `check` or the `requirement` that lost it. A Requirement or a Check that the change removes whole is on its removed list and is not counted here.
+In `change-1`, `rigor_lowered` is a list with one entry for each removed declaration. An entry holds its `kind`, which is `reuse`, `checks` or `review`, and the `check` or the `requirement` that lost it. A Requirement or a Check that the change removes whole is on its removed list and is not counted here.
 
-A Check that moves to another suite is not "rigor lowered", because the core cannot rank suites. `azimuth change diff` names it with both suites, and the verification review or the person judges it.
+A Check that moves to another suite is not "rigor lowered", because the core cannot rank suites. `azimuth change diff` names it with both suites, and the review or the person judges it.
 
-Example: a Requirement in drim-dev declares `Verification: reviewed`. An agent rewrites one Scenario and deletes that line in the same change. `azimuth change diff` prints class D, one Scenario changed, and a line that says the Requirement lost its verification review.
+Example: the Requirement `payout-is-approved-only-by-finance` has `Review: required`. An agent rewrites one of its Scenarios and deletes that line in the same change. `azimuth change diff` prints class D, one Scenario changed, and a line that says the Requirement lost its review.
 
 Example: drim-dev's API image is built from the moving tag `mcr.microsoft.com/dotnet/aspnet:10.0`. Either the launch resolves the tag to a digest and adds it to the fingerprint, or the Check says `Reuse: never` with its reason:
 
@@ -1809,7 +1809,7 @@ A Check asks whether the code does what the Scenario says. A Challenge asks whet
 | Who runs it | The suite's adapter | A tool from a method package |
 | Lanes | All | Scheduled, or on request. Never local by default |
 | When owed | Blocks the gate | Blocks nothing. The Requirement shows "Checks not challenged for the current code" |
-| When it has findings | Does not apply | Blocks the verification review until each finding has a disposition |
+| When it has findings | Does not apply | Blocks the review until each finding has a disposition |
 
 **A Challenge never produces or changes a Check result.** Everything it runs on changed code is thrown away.
 
@@ -1819,9 +1819,9 @@ A Check asks whether the code does what the Scenario says. A Challenge asks whet
 
 ### Challenges and reviews
 
-**A verification review needs a valid Challenge result for the fingerprint it reviews.** If the Challenge is owed, it runs on request first.
+**The Checks part of a review needs a valid Challenge result for the fingerprint it reviews.** If the Challenge is owed, it runs on request first.
 
-**A finding that arrives later reopens the review.** The Requirement then shows its verification review as awaiting disposition.
+**A finding that arrives later reopens the review.** The Requirement then shows its review as awaiting disposition.
 
 ### Family A: attack the Checks
 
@@ -2317,7 +2317,7 @@ They run nothing and need no network. They read the tree and the local store. Ea
 
 | Command | For a pattern and its uses |
 | --- | --- |
-| `azimuth status` | names a pattern whose approval or realization review is owed, with the state of each of its uses, and a pattern that no capability uses. A pattern with nothing owed is not named |
+| `azimuth status` | names a pattern whose approval or review is owed, with the state of each of its uses, and a pattern that no capability uses. A pattern with nothing owed is not named |
 | `azimuth requirement show <id>` | for a use, prints the assembled text: the pattern's statement with each term followed by its filling, the use's own prose, every Scenario, and the Checks under each. Given the id of a pattern's Requirement, it prints the pattern's text with its terms marked and no fillings, and lists its uses with their state |
 | `azimuth check show <id>` | for a Check with no prose, names the pattern whose claim it takes |
 | `azimuth change diff` | for a changed pattern, names it once, then the uses the change reaches, and every Check with prose of its own under a changed claim |
@@ -3372,15 +3372,15 @@ Unverified: how each runner lists its tests together with their tags.
 
 Full evidence is quiet. Anything less is named, per Requirement.
 
-### What a verification review depends on
+### One review for each Requirement
 
-A verification review judges whether the Checks, their controls and their Challenges are adequate for a Requirement.
+**A Requirement has one review, with a code part and a Checks part.** The code part judges the code. The Checks part judges whether the Checks, their controls and their Challenges are adequate for the Requirement. The review is stale as a whole when anything it watches changes, see When a review is current. Example: an edit of a marked test file of `payout-is-approved-only-by-finance` makes the whole review stale, and not only its Checks part.
 
-| What changed after the review | Effect |
+Two more things can happen to a review that do not make it stale.
+
+| What happened after the review | Effect |
 | --- | --- |
-| A marked test file | The review is stale. Blocking |
-| Apparatus with `measuring = true` | The review is stale. Blocking |
-| Other apparatus | A note next to the review |
+| Apparatus without `measuring = true` changed | A note next to the review |
 | A Challenge reported a finding | The review waits for a disposition |
 
 Example: for the ingress suite, `Harnesses/Ingress*.cs`, `Features/Ingress/IngressExpectations.cs` and `Common/Assurance/` are apparatus with `measuring = true`.
@@ -3428,6 +3428,10 @@ The cost. Two people can read different status for one commit, because each mach
 | Findings | Each finding with its disposition, or "awaiting disposition" |
 | Inconclusive | Named as a gap |
 
+### Not assessed
+
+**A Requirement is not assessed when no Check and no review is required of it and none of its Scenarios has a Check.** Status shows it as neutral: it is neither proven nor incomplete, and the quiet line counts it apart. Example: a team writes the Requirement `payout-is-sent-at-once` and its Scenarios, declares nothing and writes no Check. Status shows it as not assessed.
+
 ### The view per Requirement
 
 ```
@@ -3435,7 +3439,7 @@ Requirement private-api-enforces-caller-authority
   Evidence for this tree: incomplete
     registered-endpoints-match-caller-authorization   owed: cannot run here (docker)
     caller-principal-follows-admitted-service         passed, kept (CI)   unstable: 17 of 20
-  verification review: current, apparatus changed since the review
+  review: current, apparatus changed since the review
 ```
 
 The Check ids are real. The states are invented for the example.
@@ -3557,9 +3561,9 @@ Example: an entry reads `Unit: slice Payouts/ApprovePayout, in api`. The slice r
 
 **Shared code that keeps a promise gets a mechanism's Requirement.** A helper with no behavior worth stating may stay unwatched, guarded by its Checks. Example: the cache of payout limits promises that a changed limit is used within a minute, so it belongs to the mechanism `limit-cache`.
 
-### When a realization review is current
+### When a review is current
 
-**A realization review is current while what it watches is unchanged.** Otherwise it is stale.
+**A review is current while what it watches is unchanged.** Otherwise it is stale.
 
 | Part | Changes when |
 | --- | --- |
@@ -3570,16 +3574,22 @@ Example: an entry reads `Unit: slice Payouts/ApprovePayout, in api`. The slice r
 | The mechanisms that its `Mechanism:` lines name | A Requirement or Scenario of such a mechanism changes |
 | The units that its `Resource:` lines find | A unit starts or stops defining or using the resource |
 | Its searches | The result of a search changes |
+| The marked test files of its Checks | A marked test file changes |
+| The apparatus with `measuring = true` | Such apparatus changes |
+| Its section of `verification.md`: its Checks with their claims, suites and `Reuse:`, and its `Focus:` | Their text changes |
+| For a use of a pattern, the Scenarios and claims that the use takes from the pattern | Their text changes |
+
+**Any edit to a file a review watches makes the review stale, whatever its Checks say.** A Check that fails while no watched file changed leaves the review current. Status shows a stale review whose Checks fail apart from a stale review whose Checks pass, because the first needs a fix before a reviewer reads it. A fix that touches only unwatched files raises a question about the review's searches. Example: a Check of the approval fails, no watched file changed, and the fix is in the money type. The person asks whether a search of the entry should have watched it.
 
 **A changed choice makes stale the review of every Requirement it applies to,** because that review asks whether the code follows each choice. Example: a choice in the shared part of `payouts/realization.md` changes, and every review under `payouts/` goes stale.
 
 **The review watches the raw content of its model sections.** An Azimuth upgrade that rewrites model files makes reviews stale once. Example: an upgrade rewrites how a `Unit:` line is written, and each rewritten entry is reviewed once more.
 
-**Validity follows content.** The review stores a digest per part. Equal digests mean the review is current, on any branch and after any revert. A stale review names the part that changed, and only that part needs a new look.
+**Validity follows content.** The review stores a digest per part. Equal digests mean the review is current, on any branch and after any revert. A stale review names the part that changed, and the next round reads what changed, see The review loop.
 
 **Reads never affect validity.** What a review watches does not depend on which files its reviewer opened. With a structure profile, owned code and measuring apparatus are computed, and leaving code out is justified only by enforced rules. Without a structure profile, a review watches path patterns and text searches, and status marks cross-cutting reviews as weak. Example: in a payouts project with no structure profile, the reviewer of `payout-is-approved-only-by-finance` opens the money type to understand the slice, and a later edit of it keeps the review current.
 
-**Checks guard behaviour. The review guards a judgment.** A fingerprint already covers every file a test depends on. The review says that this is the right place and that the choices were followed. It does not watch the whole closure a second time.
+**Checks guard behaviour. The review guards a judgment.** A fingerprint already covers every file a test depends on. The review says that this is the right place, that the choices were followed and that the Checks are adequate. It does not watch the whole closure a second time.
 
 |  | Owned code | Roots plus everything they reference |
 | --- | --- | --- |
@@ -3588,8 +3598,6 @@ Example: an entry reads `Unit: slice Payouts/ApprovePayout, in api`. The slice r
 | Risk | A change outside what the review watches is not seen by it | People approve stale reviews without reading |
 
 Example: an edit of the approval policy makes the review of `payout-is-approved-only-by-finance` stale, and the reviewer reads the policy again. An edit of the money type keeps the review current, and the Checks that depend on the money type become owed.
-
-**A Check that fails with no watched file changed leaves the review current.** A fix that touches only unwatched files raises a question about the review's searches. Example: a Check of the approval fails, and the fix is in the money type. The person asks whether a search of the entry should have watched it.
 
 **The cost.** `Program.cs` of `api` adds the middleware that reads who sent each request. If that line is deleted, the middleware's own file is unchanged. No review sees it unless a search of its entry watches the line. Without such a search, only a Check catches it.
 
@@ -3606,22 +3614,25 @@ Example: an edit of the approval policy makes the review of `payout-is-approved-
 
 ### What the reviewer judges
 
-**The review answers three fixed questions, and a fourth when the Requirement has no Checks.**
+**The code part of a review always asks four questions.** Are the roots complete? Does the code follow each choice? Does the code do anything the Requirement does not ask for? Does the code do what each Scenario says? The fourth is asked whether or not the Scenarios have Checks, because a Check can be weak.
 
 | Question | Why a Check cannot answer it |
 | --- | --- |
 | Are the roots complete? | A Check reads the places it knows. It cannot know a place nobody named |
 | Does the code follow each choice? | A choice is about how. A test sees only what |
-| Does the code at the roots do something the Requirement does not ask for? | A test shows what happens when asked. It does not show what else is there |
-| Only without Checks: does the code do what each Scenario says? | The reading is the only evidence |
+| Does the code do anything the Requirement does not ask for? | A test shows what happens when asked. It does not show what else is there |
+| Does the code do what each Scenario says? | A Check can be weak |
 
-**With Checks, the reviewer does not prove behaviour a second time.** That is the Checks' job.
+**The Checks part asks whether the Checks, their controls and their Challenges are adequate for the Requirement.** A `Focus:` line adds a question and never replaces these.
 
-Example: `stored-cli-secrets-disclose-no-credentials` says that stored records hold no usable secret. Its Check logs in, reads the four tables and finds no token value. The reviewer answers what that Check cannot.
+**A review may read anything it needs.** A review never makes a Requirement proven on its own.
 
-- **Roots complete?** Is there a fifth place where a secret is kept, such as a log line or a cache? The Check reads only the tables it knows.
-- **Choice followed?** If the choice is "store only a SHA-256 digest, because the value is never read back", the reviewer confirms that `Digest` in `CliCredentialOperations.cs` is the only path to storage.
-- **Anything extra?** Does any of the four entities carry a property with the raw value?
+Example: `payout-is-approved-only-by-finance` has a Scenario in which a support agent's approval is refused. Its Check sends that approval and sees the refusal. The reviewer answers what that Check cannot.
+
+- **Roots complete?** Is there a second path that approves a payout, such as an import?
+- **Choice followed?** If the choice is "the approval policy decides every approval", the reviewer confirms that no slice checks the role by itself.
+- **Anything extra?** Does the slice that approves a payout also change its amount?
+- **Scenario met?** Does the policy refuse every role but finance, and not only the support agent that the Check uses?
 
 ### What a review records
 
@@ -3630,8 +3641,15 @@ Example: `stored-cli-secrets-disclose-no-credentials` says that stored records h
 | Outcome | Accepted, or issues |
 | Reviewer | Who reviewed |
 | Digests | The parts the review covered |
+| Files read | The digest of every file the round read |
+| Commit | The commit the round was made on, as information only |
+| Focus | The answer to the question that `Focus:` adds |
 | Additions | The roots and searches that the reviewer added to the entry |
 | Issues | Each names a question and a place. Each is fixed by a new increment |
+
+**A record holds one round of one reviewer.** A round records the digest of every file it read. "Changed since the round before" compares those digests with the files as they are now. A round may also record the commit it was made on, as information only.
+
+**A round may be recorded only when the files it watches are committed.** Example: a reviewer finishes a round while `ApprovePayout.cs` still has an uncommitted edit. The round is recorded after the edit is committed.
 
 **The reviewer may add roots and searches to the entry during the review.** The record holds them as the reviewer's own additions. Removing a root stays with the author. Example: the reviewer finds that the slice `Payouts/ImportPayouts` also approves a payout, and adds `Unit: slice Payouts/ImportPayouts, in api`.
 
@@ -3645,9 +3663,11 @@ Example: `stored-cli-secrets-disclose-no-credentials` says that stored records h
 
 | Reviewer | Rule |
 | --- | --- |
-| An agent | The default. It runs in a separate session and never sees the author's conversation. It reads the Requirement, the entry and the owned code |
+| An agent | The default. It runs in a separate session and never sees the author's conversation. It reads the Requirement, the entry, the owned code and the tests of the Checks |
 | A person | May always review in place of the agent, or after it |
 | A person, required | A Requirement may demand it. Stricter is free, looser needs a review, as with `Reuse:` |
+
+**A Requirement may ask for N reviewers.** Each reviewer runs their own rounds and does not see another reviewer's findings before recording their own round. In the first round, all of them read the same files. The review closes when the last round of every reviewer leaves no open findings. A reviewer with no record starts with everything the review watches. Example: `payout-is-approved-only-by-finance` has `Review: required, 2 reviewers`. The first finds nothing and the second raises an issue, so the review stays open.
 
 **The record says who the reviewer was.** For an agent: its model and effort. For a person: their identity. The Requirement's view shows it.
 
@@ -3802,22 +3822,22 @@ An agent moves the step that checks the role after the step that runs the endpoi
 - **A person approves the plan.** It is the cheapest place to control an agent, because no code exists yet.
 - **A work package is a set of slices.** Only tests and global units reference an operation, so a slice of one worker does not reference a slice of another. Shared units stay with the coordinator.
 
-**A change needs a plan where a Requirement declares `Realization:`. The person reads the plan at the Intent stop.**
+**A change needs a plan where a Requirement's review is required. The person reads the plan at the Intent stop.**
 
 | Rule | Why |
 | --- | --- |
-| A change needs a plan when a Requirement that it adds or changes declares `Realization:` | the declaration says that how the Requirement is built matters. It buys a review after the code, and it buys the person's look before the code |
+| A change needs a plan when a Requirement that it adds or changes has a required review | the declaration says that how the Requirement is built matters. It buys a review after the code, and it buys the person's look before the code |
 | A change with no such Requirement needs no plan | a routine change stays fast |
-| A plan covers the whole change, also what the change builds for a Requirement that declares no `Realization:` | half a plan hides the migration and the units of the other half. A choice for such a Requirement has no `realization.md` to move to, and it is archived with the plan |
+| A plan covers the whole change, also what the change builds for a Requirement whose review is not required | half a plan hides the migration and the units of the other half. A choice for such a Requirement has no `realization.md` to move to, and it is archived with the plan |
 | The agent writes the plan in the Intent step, after the Scenarios and the Checks, and the person reads all three at the one stop | no further wait for a person |
 | At that stop the plan holds the proposed choices, the units to add, change or delete, and the migration steps | a person can judge these before code exists. The order of the tasks is the agent's own |
 | What somebody outside the system can observe is not in the plan. It is a Scenario. The addresses and the answers between the team's own components are in the plan | a person approves what the product does in the Scenarios, and how its parts talk to each other in the plan |
 | At the hand over the agent names every proposed choice that the finished code does not follow, and says why | an approval of a plan that the Build silently left is worth nothing |
-| The approval of the plan is a stop of the default process. No gate waits for it, and the server keeps no record of it | the realization review and the person's reading before the merge check the result |
+| The approval of the plan is a stop of the default process. No gate waits for it, and the server keeps no record of it | the review and the person's reading before the merge check the result |
 
 **The cost.** The person may change a Scenario at the stop, and the plan then has to follow. For a large change the person asks for two sittings: the Scenarios first, and the plan after them.
 
-Example: a change adds a Requirement about grants of access, and the Requirement declares `Realization:`. At the Intent stop the person reads its Scenarios, the claims of its Checks, and a plan. The plan proposes one entity whose holder is a user or a group, one table, and one unique index over the holder and the thing. The Build needs two indexes, one for each kind of holder. The hand over names the proposed choice that the code does not follow, and the reason.
+Example: a change adds a Requirement about grants of access, and its review is required. At the Intent stop the person reads its Scenarios, the claims of its Checks, and a plan. The plan proposes one entity whose holder is a user or a group, one table, and one unique index over the holder and the thing. The Build needs two indexes, one for each kind of holder. The hand over names the proposed choice that the code does not follow, and the reason.
 
 **The plan and the model files have no heading for each topic. The default process asks the topics as questions.** The skill that writes a plan carries the list, and the brief of each review carries the same list.
 
@@ -4195,7 +4215,7 @@ Later: a method package takes a declared state machine and generates the transit
 
 **Structure words stay English in every project.** `Requirement`, `Scenario`, `Context:` and the other structure words are syntax, like keywords in code. They are not translated, also in a project whose Scenarios are written in Russian.
 
-**A word is capitalized when it names an element that evidence is held against.** Requirement, Scenario and Check keep their capital letter in prose. Every other word is written in lower case, also one that a structure word introduces: capability, mechanism, pattern, term, choice, area, component, model, realization review, verification review.
+**A word is capitalized when it names an element that evidence is held against.** Requirement, Scenario and Check keep their capital letter in prose. Every other word is written in lower case, also one that a structure word introduces: capability, mechanism, pattern, term, choice, area, component, model, review.
 
 **The content of the model is in the team's language.** Titles, Scenarios, terms and choices can be written in any language.
 
@@ -4222,20 +4242,45 @@ Open: which languages the pages of the server and the documentation are translat
 
 All of them are optional. A parent may hold Requirements of its own, which is the home for a rule that spans its children. A parent may also hold none and only group its children.
 
-**A capability folder may also hold `verification.md`, where its Checks are declared.** It lists, per Scenario, the Checks: id, claim, `Suite:`, and `Reuse:` with its reason when present. Nothing else goes in: no walk through the tests and no behavior said again.
+**A capability folder may also hold `verification.md`, where its Checks are declared.** It lists, per Scenario, the Checks: id, claim, `Suite:`, and `Reuse:` with its reason when present. It also holds the declarations of required evidence, with `Focus:`. Nothing else goes in: no walk through the tests and no behavior said again.
 
 **Each file has exactly one guard.**
 
 | File | Says | Guarded by | Needed when |
 | --- | --- | --- | --- |
 | `intent.md` | what must hold | the approval of a person | the capability has Requirements |
-| `realization.md` | roots and choices | the realization review | a Requirement declares `Realization:` |
-| `verification.md` | what each Check claims | the verification review, when one is declared | a Scenario has a Check |
+| `realization.md` | roots and choices | the review | a Requirement's review is required |
+| `verification.md` | what each Check claims, and which evidence is required | the review, when one is required | a Scenario has a Check, or evidence is required |
 | `README.md` | the explanation | a staleness mark | never |
 
 **Why a Check is not declared inside the Requirement.** An approval is keyed by the Requirement's content. If a Check's claim were part of it, every Check that an agent adds or splits would make the approval of a person owed again. A Check is how a Scenario is proven. It is not what must hold.
 
-**A Requirement may have Checks and declare no `Verification:` review.** The Checks run and pass, nobody reviews whether they are adequate, and status reads "verification: not reviewed". This is the fast path, the same as for realization.
+**Evidence is required by two declarations in `verification.md`: `Checks: required` and `Review: required`.** A declaration stands at the top of a capability, above the first Requirement heading, or under one Requirement. One at the top applies to every Requirement of the capability and of the capabilities nested in it, and a nested capability cannot turn it off. A mechanism does the same, see Mechanisms.
+
+| Declaration | What it requires |
+| --- | --- |
+| `Checks: required` | a Check for each Scenario. A Scenario with no Check is a lint finding |
+| `Review: required` | the review of the Requirement. A review that a declaration requires and that has no current record is owed |
+
+**`Focus:` is optional and stands under `Review: required`.** It adds a question to the review and never replaces the questions of the review.
+
+**`Review: required, <n> reviewers` asks for n reviewers.** With no count, one reviewer is enough. Example: `Review: required, 2 reviewers`.
+
+**The default is "not required", and no value says it.** `verification.md` is optional. A capability with only a review keeps a `verification.md` with the declaration and no Checks. Every line that names what a review watches stands in `realization.md`.
+
+**Removing or loosening a declaration makes the change class D.** Lowering the count of reviewers loosens the declaration. Example: an agent changes `Review: required, 2 reviewers` to `Review: required`, and the change is class D. Example: an agent deletes a `verification.md` that holds `Checks: required`, and a person sees the change as class D.
+
+Example: `payouts/verification.md` starts so.
+
+```text
+Checks: required
+
+### Requirement: payout-is-approved-only-by-finance
+Review: required
+Focus: can a support agent approve a payout by any other path?
+```
+
+**A Requirement may have Checks and no `Review: required`.** The Checks run and pass, nobody reviews whether they are adequate, and status reads "not reviewed". This is the fast path.
 
 **The cost.** A Scenario and its Checks sit in two files. A reader who wants to know how a Scenario is proven opens the second file or reads the computed view.
 
@@ -4303,7 +4348,7 @@ Example: `azimuth/capabilities/payouts/realization.md` opens with "- Choice: eve
 
 **A Requirement in a capability is product intent. A Requirement in a mechanism is engineering intent.** Product intent speaks for somebody outside the system, as they meet it. Engineering intent speaks for the components of the system, or for other intent that names the mechanism. The two words name where a Requirement stands, not two kinds of element. Operators, marketing and sales are roles of product intent. Example: "a partner sees why a payout was refused" is product intent. "A changed payout limit is used within a minute" is engineering intent.
 
-**A mechanism is a folder `azimuth/mechanisms/<name>/`, with the same files as a capability.** Everything said of a Requirement holds for one in a mechanism too: conditions, declared reviews, status, ids and lint.
+**A mechanism is a folder `azimuth/mechanisms/<name>/`, with the same files as a capability.** Everything said of a Requirement holds for one in a mechanism too: conditions, declarations, status, ids and lint.
 
 | In a mechanism folder | Content |
 | --- | --- |
@@ -4354,11 +4399,11 @@ Resource: table limits, in payouts-db
 | File | Holds | Why |
 | --- | --- | --- |
 | `intent.md` | its terms, then one Requirement with its Scenarios | a term only names what a use fills in, and every promise stands in the statement or a Scenario. A promise inside a term would be replaced by a use's filling, and nobody would see it go |
-| `verification.md` | the headings again, and under each Scenario heading its claim as plain prose, with no Check id and no suite | a Check id is unique in the project, because a marker holds only the id, and a pattern does not know the project's suites |
+| `verification.md` | the headings again, the declarations of the pattern's Requirement, and under each Scenario heading its claim as plain prose, with no Check id and no suite | a Check id is unique in the project, because a marker holds only the id, and a pattern does not know the project's suites |
 | `realization.md` | the Requirement heading, its roots and its choices | only choices that are true for every use. A `Mechanism:` line names the shared mechanism, when the project has one, and it is reviewed once, at the mechanism |
 | `README.md` | the explanation | as for a capability: what the pattern is for, when to use it and when not, where it came from, and its neighbours. It never lists the uses, because they are derived |
 
-**Only `intent.md` makes a folder a pattern.** A folder without one only organizes. A pattern with no `verification.md`, or with no claim under one of its Scenarios, gives that Scenario no claim, so each use writes a Check with prose of its own there. A pattern needs `realization.md` only when its Requirement declares `Realization:`, as a capability does.
+**Only `intent.md` makes a folder a pattern.** A folder without one only organizes. A pattern with no `verification.md`, or with no claim under one of its Scenarios, gives that Scenario no claim, so each use writes a Check with prose of its own there. A pattern needs `realization.md` only when its Requirement's review is required, as a capability does.
 
 **`Term:` is a declaration in a pattern.** A line `Term: <word>. <definition>` names something a use fills in. Lint reads it, because a filling with no term to match means nothing. In a capability a term stays prose until approvals exist.
 
@@ -4385,7 +4430,6 @@ Fill: caller. a partner, known by its API key
 Fill: limit. 100 payout creations
 Fill: window. one minute
 Fill: refusal. 429 with a `Retry-After` header in whole seconds
-Realization: reviewed
 
 #### Scenario: replayed-creation-is-counted
 A partner sends a creation again with the same idempotency key. The replay counts toward the limit like any request, although it creates nothing.
@@ -4397,6 +4441,8 @@ A partner sends a creation again with the same idempotency key. The replay count
 
 ```markdown
 ### Requirement: payout-creation-is-rate-limited
+Review: required
+
 #### Scenario: request-at-the-limit-is-served
 - Check: create-payout-at-the-limit-is-served
   Suite: api-tests
@@ -4416,21 +4462,21 @@ The cost. A person who opens the use's `intent.md` sees the fillings without the
 
 Example: `azimuth requirement show payout-creation-is-rate-limited` prints "A caller (a partner, known by its API key) may make up to the limit (100 payout creations) of requests in any window (one minute)." A term is followed by its filling and never replaced by it, so the sentence stays the pattern's.
 
-**A pattern is an entry of its own in status and in the change diff, and it has no evidence.** It shows its approval, its realization review and the state of each use. It never shows "proven": evidence is a Check that passed through a door of the system, and a pattern has no door. Totals count Scenarios per use, never the pattern's. A pattern that no capability uses is shown as used by nothing, so it never reads as a promise.
+**A pattern is an entry of its own in status and in the change diff, and it has no evidence.** It shows its approval, its review and the state of each use. It never shows "proven": evidence is a Check that passed through a door of the system, and a pattern has no door. Totals count Scenarios per use, never the pattern's. A pattern that no capability uses is shown as used by nothing, so it never reads as a promise.
 
-**Until approvals and reviews exist, status names a pattern for two reasons only.** A pattern whose Requirement declares `Realization:` is shown with that review owed, and the reason says "this version records no reviews", as for a capability's Requirement. A pattern that no capability uses is shown as used by nothing. Under a pattern it names, status lists each use by its Requirement id with the state it gives that Requirement, and a use's owed Checks and gaps are named under the use, as for any Requirement.
+**Until approvals and reviews exist, status names a pattern for two reasons only.** A pattern whose Requirement's review is required is shown with that review owed, and the reason says "this version records no reviews", as for a capability's Requirement. A pattern that no capability uses is shown as used by nothing. Under a pattern it names, status lists each use by its Requirement id with the state it gives that Requirement, and a use's owed Checks and gaps are named under the use, as for any Requirement.
 
-Example: `rate-limiting` declares `Realization: reviewed`. Status names it with its realization review owed, then its two uses: `payout-creation-is-rate-limited`, proven, and `balance-read-is-rate-limited`, with a gap under `request-at-the-limit-is-served`.
+Example: `rate-limiting` declares `Review: required`. Status names it with its review owed, then its two uses: `payout-creation-is-rate-limited`, proven, and `balance-read-is-rate-limited`, with a gap under `request-at-the-limit-is-served`.
 
 ### When a pattern changes
 
 | What changes in the pattern | What is owed |
 | --- | --- |
-| A claim | the Checks under it in every use that take it, because a Check's claim is part of its fingerprint, and the verification review of every use |
-| A Scenario | the verification review of every use. Its Checks are not owed for it, because a Scenario's text is not part of a Check's fingerprint, as in a capability |
-| A claim, where a use's Check has prose of its own | that use's verification review. The Check is not owed, because its claim and its code did not change. `azimuth change diff` names it |
+| A claim | the Checks under it in every use that take it, because a Check's claim is part of its fingerprint, and the review of every use |
+| A Scenario | the review of every use. Its Checks are not owed for it, because a Scenario's text is not part of a Check's fingerprint, as in a capability |
+| A claim, where a use's Check has prose of its own | that use's review. The Check is not owed, because its claim and its code did not change. `azimuth change diff` names it |
 | Anything in `intent.md` | one approval, the pattern's own |
-| A root or a choice | the pattern's own realization review. The reviews of the uses do not go stale |
+| A root or a choice | the pattern's own review. The reviews of the uses do not go stale |
 | A term added, renamed or removed, or a Scenario removed or renamed | a lint finding in every use, until each use is brought in line |
 
 **A Check with no prose has the pattern's claim, with each marked term followed by the use's filling, as the claim part of its fingerprint. A Check with prose has its prose alone.** So a changed filling owes each Check of the use whose claim marks that term. While the fingerprint is coarse, every file of the repository is an input of every Check, so any edit of a pattern makes every Check owed, as any other edit does. The parts still tell the reasons apart: a Check that takes a changed claim is owed with its claim part changed, and the others with the files that differ.
@@ -4498,6 +4544,7 @@ The cost. A fix the publisher makes reaches no team that does not notice it.
 | A `Mechanism:` line that names no mechanism | `realization.md` with the folders of `azimuth/mechanisms/` |
 | `Mechanism:` lines that form a cycle | The `realization.md` files alone |
 | A `Mechanism:` line that the graph does not bear out, where a structure profile exists | `realization.md` with the graph |
+| A Scenario with no Check, where `Checks: required` applies to its Requirement | `intent.md` with `verification.md` |
 | An entry whose review is required and that holds only `Mechanism:` lines | The entry with the Requirement's declaration |
 | A `Unit:` line naming a unit that a named mechanism already names | The entry with the mechanism's `realization.md` |
 | A Requirement whose review is required and that names a mechanism with no review of its own | The entry with the declarations of both |
@@ -4512,11 +4559,11 @@ The cost. The local lane can start while lint names a contradiction elsewhere, b
 
 Example: `Context: payouts.instant="true"` reads as a string but the key is boolean, so lint names the type mismatch. `Context: payouts.instant=true payouts.region="no"` is a reading error: two assignments need two lines.
 
-**One more finding: a Requirement that declares `Realization:` and has no root.** The author asked for a review and gave the reviewer no place to start. It is compared in the model alone. An entry that holds only `Mechanism:` lines gets the finding for that case instead, because it says exactly what is wrong.
+**One more finding: a Requirement whose review is required and that has no root.** The author asked for a review and gave the reviewer no place to start. It is compared in the model alone. An entry that holds only `Mechanism:` lines gets the finding for that case instead, because it says exactly what is wrong.
 
-**A Requirement that declares no review needs no roots and no `realization.md`.** That is the routine feature. Its status reads "realization: not reviewed", which blocks nothing. The declaration sits inside the Requirement, so adding or removing it makes the approval of a person owed, and an agent cannot quietly lower the rigor.
+**A Requirement whose review is not required needs no roots and no `realization.md`.** That is the routine feature. Its status reads "not reviewed", which blocks nothing. The declaration stands in `verification.md`, and removing or loosening it makes the change class D, so an agent cannot quietly lower the rigor.
 
-A Scenario with no Check is not a lint finding. It is a gap, and status names it. This holds for a Scenario that a use takes from its pattern: adopting a pattern can leave gaps, and status names each one.
+A Scenario with no Check is not a lint finding, unless `Checks: required` applies to its Requirement. A Scenario with no Check is a gap when its Requirement has at least one Check, or a `Checks:` or `Review:` declaration, and status names it. A Requirement with neither is not assessed. This holds for a Scenario that a use takes from its pattern: adopting a pattern can leave gaps, and status names each one.
 
 **Lint knows no language.** It compares the account with the markers it finds in source by each suite's marker form, and with the answers of the stack contracts that need no build.
 
@@ -4552,8 +4599,8 @@ The cost. One reading error anywhere blinds every command for the whole project,
 
 | File | Reading error |
 | --- | --- |
-| `intent.md` | a review declaration with a value other than `reviewed`. A Scenario heading with no Requirement heading above it. A Scenario id used twice in one Requirement. A Requirement id used twice in the project |
-| `verification.md` | a Check that stands under no Scenario heading. A second `Reuse:` line on one Check. A Check id used twice in the project. A Check with no `Suite:` line, or with two. A `Suite:` that names no suite of the project file |
+| `intent.md` | a Scenario heading with no Requirement heading above it. A Scenario id used twice in one Requirement. A Requirement id used twice in the project |
+| `verification.md` | `Checks:` with a value other than `required`. `Review:` with a value other than `required` or `required, <n> reviewers` with n of 2 or more; `Review: required, 1 reviewer` is one too. A Check that stands under no Scenario heading. A second `Reuse:` line on one Check. A Check id used twice in the project. A Check with no `Suite:` line, or with two. A `Suite:` that names no suite of the project file |
 | A pattern and its uses | an `intent.md` in a pattern with no Requirement, or with two. A `- Check:` or `Suite:` line in a pattern's `verification.md`. A Requirement id of a pattern that is also the id of another Requirement in the project, in a capability, a mechanism or a pattern. Two `Pattern:` lines under one Requirement. A Check with no prose under a Scenario whose pattern gives it no claim. A Scenario of a use with the id of one of its pattern's Scenarios. A `verification.md` or `realization.md` in a folder under `azimuth/patterns/` with no `intent.md`. Two `Fill:` lines for one term under one Requirement |
 | The project file | a missing required key. A suite that names an area no entry declares. An area that names no declared repository. A repository declared twice. The single table `[repository]`. A marker form that does not hold `<id>` exactly once. Two entries of one table with the same name. A suite path outside the repository. `mounts` in the project file. A field of a `[[suite]]` of the wrong TOML type, including `about` other than a string |
 | `azimuth/repository.toml` and the project file together | a project file in a repository that is not the model repository. A model repository with no project file. A `model_repository` that names no declared repository. `repository.toml` with a missing key, a key besides the two or a table besides `[[area]]`, or text that is not TOML. An area in a repository's `repository.toml` that the project file does not declare for that repository. An area that the project file declares for a repository, with no entry in its `repository.toml`. Two mounts of one repository that are the same or one inside the other. A suite whose `path` lies outside the mounts of its area |
@@ -4569,13 +4616,14 @@ When a Check with no `Suite:` has markers in exactly one suite, the message name
 | --- | --- |
 | `Reuse:` | under a Check in `verification.md` |
 | `Suite:` | under a Check in `verification.md` |
-| `Verification:`, `Realization:` | under a Requirement in `intent.md` |
+| `Checks:`, `Review:` | in `verification.md`, above the first Requirement heading or under a Requirement |
+| `Focus:` | under `Review:` in `verification.md` |
 | `Context:` | under a Requirement or Scenario in `intent.md` |
 | `Pattern:` | under a Requirement in a capability's `intent.md` |
 | `Fill:` | under a Requirement in `intent.md` that has `Pattern:` |
 | `Term:` | above the first heading of a pattern's `intent.md` |
 
-Text above the first Requirement of a file stays prose, whatever it looks like. A `Term:` line in a pattern's `intent.md` is the one exception.
+Text above the first Requirement of a file stays prose, whatever it looks like. There are two exceptions: a `Term:` line in a pattern's `intent.md`, and the lines `Checks:`, `Review:` and `Focus:` in `verification.md`.
 
 The cost. One misplaced line stops every command until it is fixed.
 
@@ -4630,7 +4678,7 @@ The model says what should be true. Records say what somebody observed. A review
 
 **Nothing that grants trust is a file in the tree.** An agent can edit any file in the tree.
 
-Example: in the drim-dev `lab-engine` account every Requirement declares both reviews. With no network, the CLI reads that from the working tree and lists the owed reviews. After a sync the server holds the same declarations as content and reaches the same answer.
+Example: in a payouts project `payouts/verification.md` holds `Review: required` at the top. With no network, the CLI reads that from the working tree and lists the owed reviews. After a sync the server holds the same declarations as content and reaches the same answer.
 
 **Records stay out of the model.** A file in the tree cannot prove who wrote it, and a review matters because of who made it. A person's decisions need the server anyway, so a copy in the tree would be a second source of truth.
 
@@ -4718,7 +4766,7 @@ Example: a Codex worker in drim-dev edits `CliCredentialOperations.cs`. The fact
 
 **A work record is not a review record.** A process's own review of a task costs tokens, so it has a work record. It is evidence for nothing unless a declared review kind stands behind it.
 
-Example: a team runs Superpowers on a change in `Features/CliAuth/` in drim-dev. The step labelled "task 3" is computed as work that produced product code and tests. The step labelled "task review" produced nothing and closed nothing. A review taken from `azimuth work next` closed a declared realization review.
+Example: a team runs Superpowers on a change in `Payouts/`. The step labelled "task 3" is computed as work that produced product code and tests. The step labelled "task review" produced nothing and closed nothing. A review taken from `azimuth work next` closed a declared review.
 
 **A work record lists what it changed, by digest.** At `begin` the CLI notes the digest of every tracked file, and at `update` it does so again. For each file that differs, the record stores the path, the digest before and the digest after. Nobody types this.
 
@@ -4962,7 +5010,7 @@ Example: the API test project of drim-dev holds a folder `Harnesses/` whose file
 
 **Removing proof is class D.** A change that removes a Check, or removes a marked test of a Check, is class D. Adding a test or a Check, and editing a test, stay class C. Every result stores the names of the tests it enrolled, so "fewer than before" is a comparison of two lists.
 
-What this does not catch: a test that is kept and emptied, so it asserts nothing. That stays class C. Its guards are Challenges and, where one is declared, the verification review.
+What this does not catch: a test that is kept and emptied, so it asserts nothing. That stays class C. Its guards are Challenges and, where one is declared, the review.
 
 The cost. A renamed test looks like one test removed and one added, so on the server rung a pure rename is class D and waits for a person. So does merging two tests into one. The alternative is to trust an agent's word that a removal was only a rename.
 
@@ -5090,7 +5138,7 @@ Example: the drim-dev job in `.github/workflows/assurance-main-model.yaml` runs 
 
 **The issue tracker is not a source of work.** An issue is where people see a failure, with a link back to the server. Most work for a runner is not a failure and has no issue.
 
-Example: an edit to `Features/CliAuth/CliCredentialOperations.cs` makes the realization review of `stored-cli-secrets-disclose-no-credentials` stale. Nothing failed, so no issue is filed. A reviewing runner finds the review by asking the server, and a second runner sees it as taken.
+Example: an edit of the approval policy makes the review of `payout-is-approved-only-by-finance` stale. Nothing failed, so no issue is filed. A reviewing runner finds the review by asking the server, and a second runner sees it as taken.
 
 **A runner may take several tasks at once.** There are two kinds of batch.
 
@@ -5242,14 +5290,19 @@ Example: a scheduled Check fails on `main` in drim-dev at night. No pull request
 
 **An in-process review counts only when it is declared as a review kind.** Then it becomes owed work with records.
 
-Example: in the drim-dev `lab-engine` change, increment 2 adds two Scenarios to `cli-grants-end-when-revoked` and the code for them. At its end, `azimuth work next` lists the realization review of that Requirement, because its content changed. It does not list `stored-cli-secrets-disclose-no-credentials`, which was reviewed in increment 1 and did not change.
+Example: the second increment of a change adds a Scenario to `payout-is-approved-only-by-finance` and the code for it. At its end, `azimuth work next` lists the review of that Requirement, because its content changed. It does not list `payout-is-sent-at-once`, which was reviewed in the first increment and did not change.
 
-**The review loop.** An increment is done when lint is clean and the Checks pass. A reviewer submits a review. With no issues the loop ends. Otherwise the author fixes or answers each issue, lint and the owed Checks run again, and the reviewer looks again.
+**The review loop.** A review is the whole loop: it opens when what it watches changes, it is made of rounds, and it closes when a round leaves no open findings. An increment is done when lint is clean and the Checks pass. A reviewer records a round. With no issues the loop ends. Otherwise the author fixes or answers each issue, lint and the owed Checks run again, and the reviewer records the next round.
+
+In the rules of a round, an open finding is an issue with no outcome. A remark never holds a review open.
+
+**A finding is tied to the files it is about.** A later round reads the files that changed since the round before and the files of open findings. A bug that an earlier round missed in a file that did not change does not hold the review open. The reviewer records it as a late finding outside the loop, and it becomes a map row or a question for the person. Many late findings show that the first round was weak.
+
+Example: the first round on `payout-is-approved-only-by-finance` raises one issue in `ApprovePayout.cs`. The author fixes it. The second round reads that file, finds the issue fixed and raises nothing new, so the review closes.
 
 | Rule | Why |
 | --- | --- |
 | An issue belongs to the Requirement, not to a digest | otherwise a one-byte change makes the old review stale and the issue vanishes with it |
-| The second look is narrow: the open issues and the changed parts. A new issue on unchanged content is marked "late" | many late issues show that the first review was weak |
 | One answer, then a person. The reviewer withdraws the issue or keeps it. If it is kept, a person decides | agents do not argue in circles |
 | A round limit, three by default. Then the loop stops and a person is called | usually the plan was wrong, and more fixing will not repair it |
 
@@ -5294,7 +5347,7 @@ Unmeasured: whether a limit of remarks for one Requirement, or their age in the 
 
 Example: a reviewer of `lab-overview-lists-the-labs` raises one issue and two remarks. The issue: the page shows a lab that the labs flag hides, with the request that shows it. The remarks: a helper duplicates one of the catalog, and a name misleads. The author fixes the issue. The remarks stay on the Requirement. Three weeks later a change edits that Requirement's Scenario, and its first stop lists both remarks.
 
-**An issue is a part of the review record that raised it.** A review with several issues is one statement by one reviewer about one content, so it is one record, and its issues are numbered. An issue is named by the digest of that record plus its number.
+**An issue is a part of the review record that raised it.** A review record with several issues is one statement by one reviewer about one content, so it is one record, and its issues are numbered. An issue is named by the digest of that record plus its number.
 
 **An issue has no stored state.** Its later history is separate records that point at it, and "open" means that no record gives it an outcome.
 
@@ -5311,29 +5364,29 @@ Example: a reviewer of `lab-overview-lists-the-labs` raises one issue and two re
 
 Example: a reviewer of `stored-cli-secrets-disclose-no-credentials` finds that a refresh writes the presented token to a log line in `CliCredentialOperations.cs`. Its review record holds that as issue 1. The author removes the value from the log line. The next review record says "issue 1 of that review: fixed" and raises nothing new.
 
-**Two review kinds are built in, and a project may declare more.**
+**One review kind is built in, the review of a Requirement, and a project may declare more.**
 
-|  | Realization review | Verification review |
-| --- | --- | --- |
-| Question | does the code at the roots do what each Scenario says, and were the choices followed | are the Checks, their controls and their Challenges adequate for the Requirement |
-| Declared by | `Realization:` on the Requirement | `Verification:` on the Requirement |
-| Stale when | something it watches changes, see When a realization review is current | a marked test file changes, or apparatus with `measuring = true` changes |
-| Also waits for | nothing | a valid Challenge result, and a disposition for every Challenge finding |
-| The change class that touches its subject | A and B | C |
+|  | The review |
+| --- | --- |
+| Question | for the code part, the four questions under What the reviewer judges. For the Checks part, whether the Checks, their controls and their Challenges are adequate |
+| Declared by | `Review: required` in `verification.md` |
+| Stale when | something it watches changes, see When a review is current |
+| Also waits for | for the Checks part, a valid Challenge result and a disposition for every Challenge finding |
+| The change class that touches its subject | A, B and C |
 
-**A further kind is declared as data.** The declaration gives its subject, its questions, who may review, the gate that waits for it and its guidance. A review of a whole capability is an example. Declared kinds share everything with the built-in ones: the loop, issues and their outcomes, local and reference reviews, and validity by content.
+**A further kind is declared as data.** The declaration gives its subject, its questions, who may review, the gate that waits for it and its guidance. A review of a whole capability is an example. Declared kinds share everything with the built-in one: the loop, issues and their outcomes, local and reference reviews, and validity by content.
 
-Example: for `stored-cli-secrets-disclose-no-credentials` an edit to `CliCredentialOperations.cs` makes the realization review stale and leaves the verification review current. An edit to `CliCredentialStateTests.cs` does the opposite.
+Example: for `payout-is-approved-only-by-finance` an edit of the approval policy makes the review stale, and so does an edit of the test file of its Check. An edit of the money type keeps it current.
 
 **Every review kind uses one record type.**
 
-| Field | Realization review | Verification review | A declared kind |
-| --- | --- | --- | --- |
-| Review kind | realization | verification | its declared name |
-| Subject | a Requirement, by id | a Requirement, by id | whatever it declares, for example a capability |
-| Parts, each with a digest | what it watches, see When a realization review is current | the Requirement, the marked test files, the apparatus with `measuring = true` | the parts its declaration names |
-| Answers | to the kind's questions | to the kind's questions | to the kind's questions |
-| Issues | numbered | numbered | numbered |
+| Field | The review | A declared kind |
+| --- | --- | --- |
+| Review kind | the built-in one | its declared name |
+| Subject | a Requirement, by id | whatever it declares, for example a capability |
+| Parts, each with a digest | what it watches, see When a review is current | the parts its declaration names |
+| Answers | to the kind's questions | to the kind's questions |
+| Issues | numbered | numbered |
 
 **What differs between kinds is data, never structure.** The kind decides which parts are named and which questions are asked. A project that declares a new kind needs no new record schema and no code in the core.
 
@@ -5344,7 +5397,7 @@ Example: for `stored-cli-secrets-disclose-no-credentials` an edit to `CliCredent
 | Outcome | What it means | Who or what gives it | Where it is kept |
 | --- | --- | --- | --- |
 | Gone | a new Challenge run on the changed content no longer reports it | computed from the new result | nowhere, it is status |
-| Not a violation | the change the tool made breaks no Scenario | the verification reviewer, with a reason | in the verification review record |
+| Not a violation | the change the tool made breaks no Scenario | the reviewer, with a reason | in the review record |
 | Accepted | the gap is real and the team lives with it | a person, from the server rung | a record by that person |
 
 **A disposition is one of the last two.** The first needs nobody, because results are keyed by fingerprint and a fix produces a new result.
