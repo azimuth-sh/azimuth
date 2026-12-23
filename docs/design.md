@@ -19,7 +19,7 @@ It describes the target design only. It does not describe today's implementation
 | Parked | Set aside on purpose |
 | Unmeasured | Depends on a number nobody has measured |
 
-**Examples** name files of drim-dev, a private codebase, as it was when each part was written. Some of that code has since been removed. An example shows a rule and is never a source. As each part of the core is built, its examples move to the sample repository in Azimuth's own tests, where anyone can check them.
+**Examples** use an invented payouts product. An example shows a rule and is never a source.
 
 **What it covers so far.** The adoption ladder, Checks, change tracking, running, lanes, Challenges, results, release and deployment, packages, reviews, the server with its gates, grants and runners, work records, and how a change is written and how it ends. What is still to be discussed is listed under Open points.
 
@@ -96,7 +96,7 @@ Example: the slice that approves a payout is `Payouts/ApprovePayout.cs`. An agen
 
 **The rule for the design.** A feature sits on the lowest rung where it can work. A design that makes a lower rung need a higher one is a defect.
 
-Example: on the first rung drim-dev marks its component tests and runs them through the CLI. After an edit to `Common/Pagination/LimitOffsetPaging.cs`, `azimuth check show` says which Checks are owed. No server is involved.
+Example: on the first rung the payouts team marks its component tests and runs them through the CLI. After an edit to `Common/Paging.cs`, `azimuth check show` says which Checks are owed. No server is involved.
 
 **Starting on the core rung takes four steps, and none of them needs an account or a network.**
 
@@ -168,7 +168,7 @@ The cost. Until an input provider is added, almost any edit makes every Check ow
 
 **Everything about a running system waits for the server rung.**
 
-**The rewrite is delivered rung by rung, with one exception.** Each rung is put to real use on drim-dev before the next one is built, so mistakes in a lower rung are found before anything stands on them. The exception: the server rung is built after the fourth increment of the core, and increments 5 to 7 follow it. The autonomy rung is not built before increment 7, because a grant that lets a change merge with nobody looking must not exist while nothing attacks the tests.
+**The rewrite is delivered rung by rung, with one exception.** Each rung is put to real use on a real project before the next one is built, so mistakes in a lower rung are found before anything stands on them. The exception: the server rung is built after the fourth increment of the core, and increments 5 to 7 follow it. The autonomy rung is not built before increment 7, because a grant that lets a change merge with nobody looking must not exist while nothing attacks the tests.
 
 **The core rung is built in seven increments, and each is put to use on the next piece of real work before the following one is built.**
 
@@ -210,7 +210,7 @@ The cost. Increment 3 waits once more. Before increment 4 a pattern change owes 
 
 The cost. The server stands on a core that still changes three more times, and record kinds for Challenges are added to a running server. Until Challenges exist, a change can pass the gate with tests that prove nothing, unless the review or the person sees it. Requirements of the core rung have no recorded control. Nothing narrows the fingerprint until increment 5, so on the server rung CI saves no time before it.
 
-Example: in drim-dev increment 1 serves the removal of the old lab code, 2 the lab's overview page, 3 lab access, and 4 the start of a session. Then the server is built and the first release goes through its gate.
+Example: in the payouts project increment 1 serves the removal of the old import code, 2 the payouts overview page, 3 approval rights, and 4 the sending of a payout. Then the server is built and the first release goes through its gate.
 
 **Steps and controls come with the first running-system Check of the server rung, not in increment 3.** A Check of the core rung runs against a system that its own launch starts, and a test that claims an absence already asserts its positive case beside it, so a broken control fails the test instead of passing it. A probe against a running system can pass because the network or the environment is wrong, and only a control turns that into "inconclusive". The step library, the roles and the outcome are built then, for every adapter the project uses.
 
@@ -232,7 +232,7 @@ A review is declared as `Review: required`, in `verification.md`.
 
 **From increment 3 on, lint reads the file roots in `realization.md`, and a file root that names no file is a finding. Nothing else inside the file is read until increment 4.** The rest is prose, and its one reader is the review. A wrong path is different, because it costs something before any review exists: the person who starts reading at the roots starts at nothing, and nobody is told. So the written form of a file root is decided in increment 3. The form of a kind root is decided with the behaviors of increment 4, when its reader exists. The form of a choice stands under What `realization.md` holds. The fragment in the Roots part is an illustration.
 
-Example: two roots of a Requirement about grants named `Features/Cohorts/AddCohortParticipant.cs`, and the file lives in `Features/Cohorts/Admin/`. Lint said "no finding", and the author found the error by reading the folder.
+Example: two roots of a Requirement about approval rights named `Approvals/AddApprover.cs`, and the file lives in `Approvals/Admin/`. Lint said "no finding", and the author found the error by reading the folder.
 
 The cost. Through increments 1 to 3 no Requirement is reviewed by anything but the person, and a Requirement that declares a review is never quiet.
 
@@ -267,7 +267,7 @@ On a machine where a Check cannot run, the commit lane fails at the hand over. T
 
 The cost. The agent judges which finding belongs to the change, so a wrong marker in another file can hide among the expected ones. It does not reach a merge, because the commit lane lints again at the hand over and fails on any finding.
 
-Example: a change adds the Check `other-header-names-say-nothing`. At the stop of the Intent step lint reports that this Check has no marked test, and the agent says so. The person finds the same id under "Checks added" in the preview of the change.
+Example: a change adds the Check `unknown-currency-is-refused`. At the stop of the Intent step lint reports that this Check has no marked test, and the agent says so. The person finds the same id under "Checks added" in the preview of the change.
 
 **A skill says the route and where to stop. It never restates a rule that the CLI checks.** A lint finding itself says what is wrong and what to do. A rule written in two places goes stale in one of them.
 
@@ -356,9 +356,9 @@ Open: a launcher that reads the pin and picks the version by itself.
 
 **When `azimuth` is not found, the default skill uses `~/.azimuth/bin/azimuth`.** It then tells the person which line is missing in the shell profile. A person adds that line once per machine, and an agent's shell on the same machine starts from the person's profile.
 
-Example: drim-dev's CI job runs the install line. The script sees `GITHUB_PATH` and appends `~/.azimuth/bin`, and the next step calls `azimuth run --lane commit` by name. On a developer's Mac the printed line goes into `~/.zshrc` once.
+Example: the CI job of `payouts` runs the install line. The script sees `GITHUB_PATH` and appends `~/.azimuth/bin`, and the next step calls `azimuth run --lane commit` by name. On a developer's Mac the printed line goes into `~/.zshrc` once.
 
-Example: drim-dev's project file pins `0.2.0-alpha.2` and a developer still has `alpha.1`. `azimuth run` refuses, names both versions and prints the line. The developer runs it at the root of drim-dev, and the script installs `alpha.2`. The CI job of drim-dev holds the same line.
+Example: the project file of `payouts` pins `0.2.0-alpha.2` and a developer still has `alpha.1`. `azimuth run` refuses, names both versions and prints the line. The developer runs it at the root of `payouts`, and the script installs `alpha.2`. The CI job of `payouts` holds the same line.
 
 Example: in `payouts-cli`, `curl -fsSL https://azimuth.sh/install | sh` reads `payouts = "../payouts"`, finds `cli = "0.3.0"` in `../payouts/azimuth/project.toml`, and installs 0.3.0.
 
@@ -491,7 +491,7 @@ The CLI's version is not part of the fingerprint. The scheme name is. An upgrade
 
 The cost. Every upgrade is a change that a person merges, and then every machine installs the new file. A person who works in two repositories with different pins needs two versions on one machine. No version switcher is built for that.
 
-Example: drim-dev already pins its .NET SDK in `global.json` and a dotnet tool in `.config/dotnet-tools.json` with roll forward turned off. The project file gets one more line of the same kind. A change that raises it shows in `azimuth change diff` as class D with "CLI version changed".
+Example: `payouts` already pins its .NET SDK in `global.json` and a dotnet tool in `.config/dotnet-tools.json` with roll forward turned off. The project file gets one more line of the same kind. A change that raises it shows in `azimuth change diff` as class D with "CLI version changed".
 
 **Two costs.** Early work is proven by a weaker core: when Challenges arrive they are owed for every earlier Check, and some of those Checks may turn out weak. And record formats change between increments, which is cheap on the core rung because the local store is shared with nobody and can be emptied.
 
@@ -520,7 +520,7 @@ The cost. The core and the server need the adapter for `cargo test`, because bot
 
 Example: increment 5 adds the build closure. It is a change in the Azimuth repository with its own Requirement and Scenarios. Its Checks are marked Rust tests, run through the adapter for `cargo test` under the CLI pinned at increment 4.
 
-Example: for increment 1 the list has lines such as "`azimuth lint` fails when a marker names an unknown Check" and "`azimuth run` records a result in the local store". One session writes tests from them against the sample repository, another writes the code, and the increment is done when the first change in drim-dev shows its Scenarios proven.
+Example: for increment 1 the list has lines such as "`azimuth lint` fails when a marker names an unknown Check" and "`azimuth run` records a result in the local store". One session writes tests from them against the sample repository, another writes the code, and the increment is done when the first change in a real project shows its Scenarios proven.
 
 **This document has no rule ids. A behavior quotes the sentence it comes from.**
 
@@ -580,7 +580,7 @@ Example: the Requirement `payout-is-sent-at-once` carries `Context: payouts.inst
 
 | Rule | Why |
 | --- | --- |
-| A Requirement of a capability and its Scenarios speak about the system as somebody outside it meets it: a learner, an admin, an operator, another system | that somebody does not know where the website ends and the API begins. A cut by component repeats the architecture in the model |
+| A Requirement of a capability and its Scenarios speak about the system as somebody outside it meets it: a partner, an admin, an operator, another system | that somebody does not know where the website ends and the API begins. A cut by component repeats the architecture in the model |
 | A Requirement names a component boundary only when the promise is made at that boundary to somebody outside it | a security boundary must hold when somebody goes around the component in front of it. A consumer that is not the team's own, or is released apart, was promised the address and the answer |
 | A Scenario may have Checks at several doors, in several suites. The claim of each Check says through which door it looks | a Scenario about the whole can look proven while one layer is untested. The Checks part of the review judges whether the Checks together show the Scenario |
 | The contract between the team's own components is realization. It is proposed in the plan and kept in `realization.md` when the code follows it and its Requirement's review is required | it can change without any change of what was promised |
@@ -591,17 +591,17 @@ Example: the Requirement `payout-is-sent-at-once` carries `Context: payouts.inst
 
 Example: partners are told that they may create 100 payouts a minute, so the Requirement says 100, and its Check makes 100 creations and is refused on the next. Operations tune the limit on balance reads, and partners are told only that reads are limited, so that Requirement says "the configured limit", and its Check may configure a limit of 5.
 
-Example: in drim-dev an admin gives a user access to a lab. The Scenario says that an admin gives a grant for a lab to a user, and that the user then holds access. Its first Check looks through the API, because no page for an admin exists yet, and its claim says so. When the page is built, a Check in a browser is added to the same Scenario. The address `POST /api/grants` and its statuses are in the plan. The Requirement `private-api-admits-only-the-bff` below is the other case: its promise is made at the API itself, to whoever goes around the website.
+Example: in the payouts product an admin gives a user the right to approve payouts. The Scenario says that an admin gives the right to a user, and that the user then holds it. Its first Check looks through the API, because no page for an admin exists yet, and its claim says so. When the page is built, a Check in a browser is added to the same Scenario. The address `POST /api/approvers` and its statuses are in the plan. The Requirement `api-admits-only-the-website` below is the other case: its promise is made at the API itself, to whoever goes around the website.
 
 **The written form: a heading with a structure word and an id, free prose under it, and declaration lines.**
 
 In `intent.md`:
 
 ```markdown
-### Requirement: private-api-admits-only-the-bff
-The private API serves the BFF and refuses every other caller.
+### Requirement: api-admits-only-the-website
+The private API serves `website` and refuses every other caller.
 
-#### Scenario: other-service-credential-is-refused
+#### Scenario: another-service-is-refused
 A caller presents a valid credential that belongs to another service.
 The API answers 403 and runs no handler.
 ```
@@ -609,11 +609,11 @@ The API answers 403 and runs no handler.
 In `verification.md`:
 
 ```markdown
-### Requirement: private-api-admits-only-the-bff
+### Requirement: api-admits-only-the-website
 Review: required
 
-#### Scenario: other-service-credential-is-refused
-- Check: other-service-credential-is-refused
+#### Scenario: another-service-is-refused
+- Check: another-service-is-refused
   Suite: api-tests
   The API answers 403 to a valid credential of another service.
 ```
@@ -713,7 +713,7 @@ Example: the payouts project declares a component `postgres` with the area `payo
 
 **A structure profile and its provider stack attach per area.**
 
-Example: in drim-dev the area `deployment` is owned by the repository that owns the environment, not by the code repository. A Check about what the deployment declares lives there, and that repository plans it.
+Example: in the payouts project the area `deployment` is owned by `payouts-deploy`, the repository that owns the environment, not by the code repository. A Check about what the deployment declares lives there, and that repository plans it.
 
 **Every file belongs to exactly one area, and areas do not overlap.**
 
@@ -729,7 +729,7 @@ The cost. The first split is real work: `azimuth init` writes one area that moun
 
 **Without `--all`, lint checks the files of the repository it runs in, and no others.** The files are the committed ones and the new ones that git does not ignore. A committed file that is deleted in the worktree is not one of them. `azimuth/repository.toml` and the model in `azimuth/` are files of their repository like any other, so they lie under a mount too. Without `--all`, lint never checks the files of another checkout. It reads the mounts of the areas from the `repository.toml` of this repository, and the names of the areas from the project file of its model checkout. `azimuth lint --all` lints, in any repository of the project, this repository and each repository named in `.azimuth/checkouts.toml`, each as its own lint would: its files against its own areas, and its markers against the model. Each finding names its repository. The command ends with status 1 when any repository has a finding. A repository of the project with no entry is skipped, and lint prints it as "not read here". A folder in which no file is placed is reported once, as that folder, and not file by file.
 
-Example: drim-dev's `frontend/` has eleven folders at its top. The area `bff` mounts some paths inside it, and `web` mounts the others. An agent creates `frontend/services/`. Lint reports it as in no area, so the commit lane fails. The agent adds the folder to `web` in the mounts of `azimuth/repository.toml`, and a person sees that change before it merges.
+Example: the `website/` folder of `payouts` has, for example, eleven folders at its top. The area `website-server` mounts some paths inside it, and `website-browser` mounts the others. An agent creates `website/services/`. Lint reports it as in no area, so the commit lane fails. The agent adds the folder to `website-browser` in the mounts of `azimuth/repository.toml`, and a person sees that change before it merges.
 
 Example: an agent adds `tools/` to `payouts-cli`. Lint in `payouts-cli` reports it as in no area, so its commit lane fails. In `payouts`, which names `payouts-cli = "../payouts-cli"`, plain `azimuth lint` reports nothing about `tools/`, and `azimuth lint --all` reports "payouts-cli: tools/ is in no area" and ends with status 1. The change adds `tools` to the mounts of the area `cli` in `azimuth/repository.toml` of `payouts-cli`, and a person sees that edit. Nothing changes in `payouts`. When `payouts-cli` later splits `tools/` into an area of its own, the project file in `payouts` gains the name `tools`.
 
@@ -778,7 +778,7 @@ The suite's declaration names its marker form, for xUnit the text `[Trait("Check
 
 A form has text before `<id>`. One that starts with `<id>` is a reading error, because nothing would say where a marker begins. The letters and digits of an id are the ASCII ones, so any other character ends it.
 
-Example: a page test carries `tag: '@Check:overview-lists-the-labs',` and the form is `@Check:<id>`. The id is `overview-lists-the-labs`, without the quote and the comma.
+Example: a page test carries `tag: '@Check:overview-lists-the-payouts',` and the form is `@Check:<id>`. The id is `overview-lists-the-payouts`, without the quote and the comma.
 
 Lint works from source alone. It finds a marker that names an unknown Check and a Check with no marker. The launch compares the two lists: a marker in source that matches no listed test, or a listed test whose Check id appears nowhere in source, is a finding, and that Check gets no result.
 
@@ -792,11 +792,11 @@ Two limits. A marker on a class enrolls several tests, so it can hide a stray ma
 
 Open for increment 3: the exact rule belongs to the adapter, which knows the language. It would report each marked piece of code that enrolls no test, as a new field of its report. Lint cannot do this work, because it starts nothing, and an adapter has to build a suite before it can list tests.
 
-Example: the API test project of drim-dev has a folder `Harnesses/` with helper code and no test methods. An agent writes two tests for one Check and puts the marker on one real test and, by mistake, on a harness method. Lint is content, because the id exists. The launch finds two marker lines and one listed test for that id, and the Check gets no result.
+Example: the API test project of `payouts` has a folder `Harnesses/` with helper code and no test methods. An agent writes two tests for one Check and puts the marker on one real test and, by mistake, on a harness method. Lint is content, because the id exists. The launch finds two marker lines and one listed test for that id, and the Check gets no result.
 
 **In the commit lane the disagreement is also a finding.** It points at the declaration of the Check in `verification.md`, because a count cannot say which marker matched nothing. The local lane prints no list of findings, so there the Check only gets no result.
 
-Example: drim-dev has 1,041 marker lines for 144 Checks. 728 of them sit on code that is not a test, all for 26 ingress Checks.
+Example, with invented numbers: the payouts project has 1,000 marker lines for 140 Checks. 700 of them sit on code that is not a test, all for 25 Checks of the deployment rules.
 
 **A marker is the test runner's own tag. Where a runner has no tags, it is a comment line in the file.** Azimuth ships no package for marking, because the core rung needs the CLI only.
 
@@ -819,7 +819,7 @@ Example: a team whose tests already carry `[Trait("Check", "smoke")]` writes `ma
 
 The cost. A tag starts with `@`, so the form is not the key and the value that xUnit has, and a person who knows one form has to learn the other.
 
-Example: a page test carries `tag: '@Check:overview-lists-the-labs'`. Lint finds that text in the file, and the adapter asks the runner for the tests whose tag starts with `@Check:`.
+Example: a page test carries `tag: '@Check:overview-lists-the-payouts'`. Lint finds that text in the file, and the adapter asks the runner for the tests whose tag starts with `@Check:`.
 
 **In Rust the marker is a doc comment, `/// <marker_key>: <id>`.** It stands on a test function, or on a module, where it means every test inside the module and its nested modules. Rust's parser keeps a doc comment on the item it documents, so the adapter parses the files and knows the item each marker stands on. It then works out each test's path from the test target and its `mod` declarations. The other candidates were a plain comment line, which the parser drops, so only line positions could join it to a test, and an attribute from a crate of Azimuth, which every project would have to depend on and pin.
 
@@ -845,7 +845,7 @@ Example: a script in the folder of its suite asks the running payouts API for pa
 
 **Azimuth never adopts a job that runs on its own timer.** A result counts only if the core produced it in one launch. A Check reads what the job left behind, through the product, and that reading is the test.
 
-Example: suppose a nightly job compares issued certificates with finished cohorts. The Check is a test that asks the API for the last run and expects "finished within a day, zero differences, more than zero items examined".
+Example: suppose a nightly job compares sent payouts with the statement of the bank. The Check is a test that asks the API for the last run and expects "finished within a day, zero differences, more than zero items examined".
 
 **A test without a marker does not exist for Azimuth.**
 
@@ -864,7 +864,7 @@ There is no count of unmarked tests, because such a figure invites a campaign to
 
 The cost. The gap between what Azimuth proves and what the tests cover is invisible in Azimuth. Somebody who wants that picture reads the list of Requirements in the model.
 
-Example: the API test project of drim-dev has 249 files with test methods. After the first change two tests carry a marker. `azimuth run` starts xUnit for those two, and the team's own workflow keeps running all of them. A failure in an unmarked test fails that workflow and changes nothing in `azimuth status`.
+Example: the API test project of `payouts` has, for example, 250 files with test methods. After the first change two tests carry a marker. `azimuth run` starts xUnit for those two, and the team's own workflow keeps running all of them. A failure in an unmarked test fails that workflow and changes nothing in `azimuth status`.
 
 ### The parts of a Check
 
@@ -878,7 +878,7 @@ Example: the API test project of drim-dev has 249 files with test methods. After
 
 The cost. That the two parts together show the Scenario is a judgment, and no tool makes it. The Checks part of the review does. A reader needs to see the parts, so `azimuth check show` names the tests of a Check.
 
-Example: a Scenario says that a grant that cannot be is refused. One test sends one malformed grant through the API and reads that no grant was made. Six isolated tests give the validator a well-formed grant, a kind that does not exist, a key of a wrong shape, two holders and no holder. All seven carry the marker `malformed-grant-is-refused`. The isolated tests of another operation had passed while the API answered 500 for it, because its validator never ran. Only a test through the API noticed.
+Example: a Scenario says that an approval right that cannot be is refused. One test sends one malformed right through the API and reads that no right was given. Six isolated tests give the validator a well-formed right, a kind that does not exist, a key of a wrong shape, two holders and no holder. All seven carry the marker `malformed-approver-is-refused`. The isolated tests of another operation had passed while the API answered 500 for it, because its validator never ran. Only a test through the API noticed.
 
 **A journey is one test that goes through several real operations of the system, and it may be a part of several Checks.** It shows what no test of one operation shows: that the operations fit together, for example that one writes what another reads. It carries the marker of every Check that relies on it.
 
@@ -913,7 +913,7 @@ The cost. One fault early in a journey shows as several failed Checks. And the j
 
 **A step may name the place it runs from.** Places are described under Running.
 
-Example: `Catalog_routes_are_absent_when_labs_are_off` measures that three routes answer 404 with labs off. Its control shows that the same route answers 200 with labs on. Without the control, a mistyped URL would also pass.
+Example: `Import_routes_are_absent_when_imports_are_off` measures that three routes answer 404 with imports off. Its control shows that the same route answers 200 with imports on. Without the control, a mistyped URL would also pass.
 
 ### The Check rule
 
@@ -975,7 +975,7 @@ Example: `website-tests` starts `website` and uses a stand-in for `api`. For `pa
 
 **Structure lint reports apparatus that nothing reaches and no suite loads.** Example: a builder of test payouts that no test uses and no suite names under `loads` is reported.
 
-Example: `contract-subset-cases-agree-in-both-implementations` is marked in `DrimDev.Api.Tests` and in `DrimDev.LabRelease.Tests`. It becomes two Checks. Both read the same case file, so nothing is lost.
+Example: `account-number-cases-agree-in-both-implementations` is marked in `Api.Tests` and in `Worker.Tests`. It becomes two Checks. Both read the same case file, so nothing is lost.
 
 ### Reuse
 
@@ -1015,7 +1015,7 @@ A Check that moves to another suite is not "rigor lowered", because the core can
 
 Example: the Requirement `payout-is-approved-only-by-finance` has `Review: required`. An agent rewrites one of its Scenarios and deletes that line in the same change. `azimuth change diff` prints class D, one Scenario changed, and a line that says the Requirement lost its review.
 
-Example: drim-dev's API image is built from the moving tag `mcr.microsoft.com/dotnet/aspnet:10.0`. Either the launch resolves the tag to a digest and adds it to the fingerprint, or the Check says `Reuse: never` with its reason:
+Example: the image of the payouts `api` is built from the moving tag `mcr.microsoft.com/dotnet/aspnet:10.0`. Either the launch resolves the tag to a digest and adds it to the fingerprint, or the Check says `Reuse: never` with its reason:
 
 ```markdown
 - Check: api-image-starts
@@ -1245,7 +1245,7 @@ The version is the one the adapter reports. The core compares it with nothing, a
 
 One limit. On a developer's machine a tool can change with no file changing, and the fingerprint does not move. The kept pass is then stale on that machine. The guard is the same as for an ignored file: CI runs everything.
 
-Example: drim-dev's `global.json` pins the .NET SDK with roll forward to the latest patch. A developer installs a newer patch. No file changed, so status still says "proven on this machine", although the Checks last ran under the older SDK. The next CI job runs them under the SDK of its own image.
+Example: the `global.json` of `payouts` pins the .NET SDK with roll forward to the latest patch. A developer installs a newer patch. No file changed, so status still says "proven on this machine", although the Checks last ran under the older SDK. The next CI job runs them under the SDK of its own image.
 
 **Code and other input files are hashed as exact bytes, as git stores them.** An invisible difference in code can change behavior: in C# a line ending inside a multi-line string literal is part of the value. Hashing what git stores, not what the working tree shows, keeps a Windows machine and Linux CI on the same fingerprint for the same commit.
 
@@ -1295,7 +1295,7 @@ The cost. The explanation depends on git's housekeeping, which Azimuth does not 
 
 Example: an agent runs `azimuth run` 40 times in one change, each time with a few edited files on top of the last commit. Each run stores one tree id and a handful of entries, well under a kilobyte. A full list for a repository of 3,870 files would be about half a megabyte each time.
 
-Example: the test project of drim-dev's API lists no files to compile, so .NET compiles every `.cs` file in its folder. An agent creates a new test file there and runs `azimuth run` before any `git add`. The file is an input, and the results carry a digest of the files that CI reproduces after the commit. A change to the ignored `frontend/.env.local` moves no fingerprint.
+Example: the test project of the payouts `api` lists no files to compile, so .NET compiles every `.cs` file in its folder. An agent creates a new test file there and runs `azimuth run` before any `git add`. The file is an input, and the results carry a digest of the files that CI reproduces after the commit. A change to the ignored `website/.env.local` moves no fingerprint.
 
 **Model text is normalized before hashing.** The Unicode form is NFC. Every line ending becomes LF. Spaces and tabs at line ends are removed. Nothing else is folded. Re-wrapped paragraphs and Markdown styling would need a parser inside the digest, and a parser upgrade would then make every review stale. Characters that only look alike are different text.
 
@@ -1339,12 +1339,12 @@ Open: how approvals survive a new `text` scheme.
 
 Example: the fifth increment of the core splits the files part, so the CLI moves from `parts-1` to `parts-2`. Every Check is owed once, with the method as the reason. The claim digests stay under `text-1` and the file digests under `file-1`, so the stored lists of files stay valid and one `azimuth run` settles it.
 
-Example: drim-dev has no `.gitattributes`, and 526 tracked text files contain Windows line endings. A cleanup commit changes their bytes without changing a visible character. For code, making Checks owed once is correct. For model files, normalization keeps every review and approval current.
+Example: the `payouts` repository has no `.gitattributes`, and, for example, 500 tracked text files contain Windows line endings. A cleanup commit changes their bytes without changing a visible character. For code, making Checks owed once is correct. For model files, normalization keeps every review and approval current.
 
 ```
-$ azimuth check show list-reports-returns-newest-first
+$ azimuth check show payouts-are-listed-newest-first
 Owed: inputs changed since the kept result (CI, commit 8c9d02d, 2 days ago)
-  helpers   Common/Pagination/LimitOffsetPaging.cs   changed
+  helpers   Common/Paging.cs   changed
   claim, tests, operation, global, other, environment, method: unchanged
 ```
 
@@ -1457,17 +1457,17 @@ Open until the list of increment 5: the request and the report of a provider as 
 
 Open: what status shows while the graph builder runs, and whether the commands that only read run it.
 
-Example: four files of drim-dev show the cases. `Features/Guides/CreateGuide.cs` is an input and no source: editing it can break a test and cannot change what the build includes. `DrimDev.Api.csproj` is both, because a new project reference there puts a whole folder on the list. `global.json` is both, because it chooses the SDK. `Directory.Build.props` does not exist in drim-dev, so it is a source and no input. If an agent creates it at the root and sets one compiler option, the stored reports are no longer valid, and every Check of the .NET suites is owed.
+Example: four files of `payouts` show the cases. `src/Payouts/ApprovePayout.cs` is an input and no source: editing it can break a test and cannot change what the build includes. `Api.csproj` is both, because a new project reference there puts a whole folder on the list. `global.json` is both, because it chooses the SDK. `Directory.Build.props` does not exist in `payouts`, so it is a source and no input. If an agent creates it at the root and sets one compiler option, the stored reports are no longer valid, and every Check of the .NET suites is owed.
 
-Example: drim-dev's API test project lists no `.cs` files, takes `Ingress/*.json` by a glob, and references the API project. An agent adds a feature file in the API folder: no source changed, the folder rule covers the file, and status shows the Checks owed with nothing started. An agent adds a project reference: a source changed, so the list is unknown and the Checks are owed until the next run.
+Example: the test project of the payouts `api` lists no `.cs` files, takes `Bank/*.json` by a glob, and references the API project. An agent adds a slice file in the API folder: no source changed, the folder rule covers the file, and status shows the Checks owed with nothing started. An agent adds a project reference: a source changed, so the list is unknown and the Checks are owed until the next run.
 
-Example: the .NET closure provider is a local dotnet tool, pinned in drim-dev's `.config/dotnet-tools.json` beside the adapter. An agent raises its version there. Status shows every Check of the .NET suites as owed, with nothing started. The next `azimuth run` asks the new provider and stores its report with the new version.
+Example: the .NET closure provider is a local dotnet tool, pinned in the `.config/dotnet-tools.json` of `payouts` beside the adapter. An agent raises its version there. Status shows every Check of the .NET suites as owed, with nothing started. The next `azimuth run` asks the new provider and stores its report with the new version.
 
 **Named parts.** A package supplies a splitter that returns named byte ranges of a file. The core hashes the ranges itself. Every byte outside a named range belongs to a part called rest, and every user of the file depends on rest.
 
 **The first version ships file grain only.** Big shared files are handled by a structure rule: one type per file.
 
-Example: `Common/Exceptions/Exceptions.cs` holds 9 exception classes. 233 of 372 feature files reference at least one. At file grain an edit to `InsufficientTokensException` makes the Checks of 233 files owed. At class grain, or after splitting the file, it is 2.
+Example: `Common/Errors.cs` holds, for example, 9 exception classes, and 200 of 300 slice files reference at least one. At file grain an edit to `InsufficientFundsException` makes the Checks of 200 files owed. At class grain, or after splitting the file, it is 2.
 
 ### What a graph builder gives the core
 
@@ -1602,7 +1602,7 @@ A proof is a command, and never a setting. Nothing in the tree and nothing on th
 
 An adapter starts in its suite's folder so that each stack finds its own pin. A dotnet tool is found by walking up to the tool manifest, and an npm package by walking up to the nearest `package.json`. From the root of the repository an npm adapter installed in an application's folder is not found, and plain `npx` would then turn to the registry for that name. A proof belongs to no suite, so the root is right for it.
 
-Example: drim-dev holds two web applications with their own `package.json`, in `frontend/` and in `poc/capability-learning/frontend/`. Two suites name the same command line, and each starts the adapter that its own application pins.
+Example: `payouts` holds two web applications with their own `package.json`, in `website/` and in `prototypes/website/`. Two suites name the same command line, and each starts the adapter that its own application pins.
 
 **For `discover` the adapter starts at the root of the repository.** That verb has no suite, because `azimuth init` uses it before any suite exists. An adapter that is installed only inside an application's folder is not found from there.
 
@@ -1618,7 +1618,7 @@ The cost. Init reads every package manifest of the repository, which is one smal
 
 The command line of an adapter in the project file may carry arguments of its own, for a project that cannot move its configuration. The core adds none and passes the line on as written. The cost: a configuration outside the suite's folder is outside the judge, and nothing reports that.
 
-Example: drim-dev's frontend gets two suites. `frontend/e2e` holds the journeys with a config that starts the whole stack. `frontend/web` holds the page tests with a config that starts the frontend and a stand-in API. Both name the command line `npx --no @azimuth-sh/playwright`, and both find the adapter in `frontend/node_modules`.
+Example: the payouts `website` gets two suites. `website/e2e` holds the journeys with a config that starts the whole stack. `website/tests` holds the page tests with a config that starts `website` and a stand-in for `api`. Both name the command line `npx --no @azimuth-sh/playwright`, and both find the adapter in `website/node_modules`.
 
 The cost. An argument that contains a space cannot be written. A result can depend on an environment variable that the fingerprint does not see. And on a slow machine a proof that needs more than 10 seconds reports "cannot run here" although the facility is there.
 
@@ -1626,7 +1626,7 @@ The cost. An argument that contains a space cannot be written. A result can depe
 
 The cost. A proof is only as good as its command. `docker info` shows that Docker answers and says nothing about whether it can pull the image the tests need. A bad proof costs time, since a launch then fails late where it could have been refused early. It never costs correctness.
 
-Example: the API tests of drim-dev start PostgreSQL through Testcontainers, so their suite needs `docker`. On a machine with Docker stopped, `azimuth run` runs `docker info`, lists the Checks as "owed: cannot run here (docker)" and ends with success. In CI the commit lane ends with failure for the same state, because the Checks are owed.
+Example: the API tests of `payouts` start PostgreSQL through Testcontainers, so their suite needs `docker`. On a machine with Docker stopped, `azimuth run` runs `docker info`, lists the Checks as "owed: cannot run here (docker)" and ends with success. In CI the commit lane ends with failure for the same state, because the Checks are owed.
 
 **A place is a facility a step can run from,** for example `cluster` or `public`. The word belongs to a method package. The core knows only facility names. The project supplies how each place is reached.
 
@@ -1756,9 +1756,9 @@ The request and the report do not change. An adapter has one duty: when it is as
 
 The cost. A long launch that is stopped at the limit loses every test that had passed. A partial report written while being stopped would save them, and it would make every adapter harder to write and be the least trustworthy report. A process that ignores SIGINT gets only the kill, for example a command that a shell started in the background.
 
-Unmeasured: the length of the grace, the same signals on Linux, whether the stack that drim-dev's browser tests start through its AppHost removes its database container when it is stopped, and the same mechanism on Windows, where a job object takes the place of a process group.
+Unmeasured: the length of the grace, the same signals on Linux, whether the stack that browser tests start through a .NET Aspire AppHost removes its database container when it is stopped, and the same mechanism on Windows, where a job object takes the place of a process group.
 
-Example: for a journey in drim-dev the adapter starts the Playwright runner, which starts a browser and the application host, which starts the API, the frontend and a database container. If only the adapter were killed, the stack would keep its port, and every later launch would stop because the port is taken.
+Example: for a journey of the payouts product the adapter starts the Playwright runner, which starts a browser and the application host, which starts `api`, `website` and a database container. If only the adapter were killed, the stack would keep its port, and every later launch would stop because the port is taken.
 
 **The time limit of a launch is one optional number per suite in the project file.** The key is `time_limit_minutes`, a whole number, and the default is 30. A value below 1, or one that is not a whole number, is a reading error, because a limit of zero stops every launch at once and can only be a mistake. The clock is wall time from the start of the adapter to its exit, so it includes the build. A proof keeps its own 10 seconds. The adapter is not told the number, and the runner's own limits stay the runner's business.
 
@@ -1766,7 +1766,7 @@ It is not the time limit of a lane. That one is a budget for planning and decide
 
 The cost. One number covers a launch of one test and a launch of the whole suite, so it never says that a test became slow. Somebody guesses it: too low gives a false `timed out` on a slow CI runner, and too high wastes that long on every hang. Raising it is an edit of the project file, so class D.
 
-Example: drim-dev's journey suite sets `time_limit_minutes = 20`. The stack may take up to 180 seconds to start by its config, and then the journeys run. A launch still alive after 20 minutes is stopped and reported as `timed out`.
+Example: the journey suite of `payouts` sets `time_limit_minutes = 20`. The stack may take up to 180 seconds to start by its config, and then the journeys run. A launch still alive after 20 minutes is stopped and reported as `timed out`.
 
 **The core holds the runner's output back and prints it only for a launch with trouble.** Trouble is a launch that crashed, timed out or failed its build, or one with a failed test. Then the output of that launch is printed whole on standard error, after the launch ended. A launch where every test passed prints none of it. The core prints one line when a launch starts and one when it ends, so a long launch does not look like a hang.
 
@@ -1774,9 +1774,9 @@ While a launch runs, the core writes the held output to a file under `.azimuth/`
 
 The cost. During a long launch nothing moves on the screen after the start line. A person who wants to watch the runner starts it by hand.
 
-Example: the API suite of drim-dev prints several hundred lines of build and test output. On a run where all 17 Checks pass, a person sees the two lines of the launch and the result. When one test fails, the whole output of that launch follows, with the assertion message in it.
+Example: the API suite of `payouts` prints several hundred lines of build and test output. On a run where, for example, all 20 Checks pass, a person sees the two lines of the launch and the result. When one test fails, the whole output of that launch follows, with the assertion message in it.
 
-Example: an agent leaves a syntax error in a test file of drim-dev's API test project. The project compiles every `.cs` file in its folder, so the build fails and every Check of the suite stays owed. If `azimuth run` ended with 0, a loop of "edit, run until green" would stop there with nothing proven.
+Example: an agent leaves a syntax error in a test file of the API test project of `payouts`. The project compiles every `.cs` file in its folder, so the build fails and every Check of the suite stays owed. If `azimuth run` ended with 0, a loop of "edit, run until green" would stop there with nothing proven.
 
 The cost. A CI job written without the flag runs the local lane, which passes with owed Checks. `azimuth init` prints the CI line with the flag, and the hand over step of the default skill runs the commit lane, so a person sees its outcome before a merge.
 
@@ -1875,7 +1875,7 @@ The tool searches for an input or a path that breaks the claim. A finding says t
 
 A control is a hand-picked wrong variant that must be noticed, and it runs every time. A Challenge searches for wrong variants nobody picked, and it runs on a schedule.
 
-Example: a script in the repository that owns an environment holds 13 hand-picked rewrites of the deployment chart, such as `ClusterIP` to `LoadBalancer`. Those are controls. A configuration mutation Challenge would search for such rewrites.
+Example: a script in `payouts-deploy` holds, for example, a dozen hand-picked rewrites of the deployment chart, such as `ClusterIP` to `LoadBalancer`. Those are controls. A configuration mutation Challenge would search for such rewrites.
 
 Unmeasured: how long mutation takes on component tests that start a database container.
 
@@ -1948,13 +1948,13 @@ The server keeps the same file, byte for byte. So `result-1` is a promise to the
 
 The cost. The name catches a damaged file and not a forged one: whoever rewrites a record can rename it. The core writes the canonical form itself, with no library. That stays small, because a record holds only whole numbers and text. And `actor` holds a fixed text until a later increment decides how a session names itself.
 
-Example: a pass in drim-dev with one edited file. The test name is invented, and the digests are cut short.
+Example: a pass in `payouts` with one edited file. The test name is invented, and the digests are cut short.
 
 ```json
 { "format": "result-1",
   "actor": "this machine",
   "at": "2026-11-16T09:23:28Z",
-  "subjects": [ { "kind": "check", "name": "other-service-credential-is-refused",
+  "subjects": [ { "kind": "check", "name": "another-service-is-refused",
                   "digest": "text-1:9f3a…" } ],
   "body": {
     "outcome": "passed",
@@ -1962,11 +1962,11 @@ Example: a pass in drim-dev with one edited file. The test name is invented, and
     "parts": { "claim": "text-1:9f3a…", "files": "parts-1:77b0…",
                "environment": "parts-1:0d42…", "method": "parts-1:e8a1…" },
     "tree": { "base": "c21a…",
-              "edits": [ { "path": "backend/src/DrimDev.Api/Common/Auth/CallerAuthenticationHandler.cs",
+              "edits": [ { "path": "src/Auth/CallerAuthentication.cs",
                            "mode": "100644", "id": "file-1:a3f9…" } ] },
     "method": { "schemes": ["file-1", "parts-1", "text-1"], "object_format": "sha1",
                 "adapter": { "name": "azimuth-xunit", "version": "0.2.0-alpha.1" } },
-    "tests": [ { "name": "AdmissionTests.Refuses_credential_of_another_service",
+    "tests": [ { "name": "CallerAccessTests.Refuses_another_service",
                  "outcome": "passed", "duration_ms": 412 } ],
     "where": "this machine", "commit": "3e1f…" } }
 ```
@@ -2022,7 +2022,7 @@ The cost. The store grows and nothing shrinks it. The growth is small, because a
 
 **The rule about worktrees holds on every rung,** because sync always has a local step: a harness runs `azimuth sync` before it removes a worktree.
 
-Example: a Codex reviewer in a drim-dev worktree runs `azimuth work update` under the workspace sandbox. The record lands in the worktree's outbox. The coordinator, which is not sandboxed, runs `azimuth sync` when the worker finishes, and only then removes the worktree.
+Example: a Codex reviewer in a `payouts` worktree runs `azimuth work update` under the workspace sandbox. The record lands in the worktree's outbox. The coordinator, which is not sandboxed, runs `azimuth sync` when the worker finishes, and only then removes the worktree.
 
 Measured on 2026-11-15 with Codex CLI 0.167.0: under its workspace sandbox a command may write the working tree and read `.git`, and it is denied a write inside `.git` and a `git commit` in a linked worktree. Unverified: whether a sandboxed session in a linked worktree may write the shared git directory under Codex, and how the Claude Code sandbox behaves there.
 
@@ -2056,7 +2056,7 @@ Its content in the first increment of the core:
 cli = "0.2.0-alpha.1"
 
 [repository]
-name = "drim-dev"
+name = "payouts"
 target = "main"
 
 [[area]]
@@ -2066,7 +2066,7 @@ mounts = ["."]
 [[suite]]
 name = "api-tests"
 area = "all"
-path = "backend/src/DrimDev.Api.Tests"
+path = "tests/Api.Tests"
 adapter = "dotnet azimuth-xunit"
 marker = '[Trait("Check", "<id>")]'
 needs = ["docker"]
@@ -2241,7 +2241,7 @@ The cost. Later content, such as components and reference environments, nests de
 
 **The cost.** Two folders with nearly the same name in one repository. Lint refuses a tracked file under `.azimuth/`.
 
-Example: after adoption, `azimuth/` in drim-dev holds the project file, the model, and `initiatives/first-lab/` with its map and sources. The first change adds `changes/<name>/proposal.md` and the first `intent.md`. The local paths to the other checkouts, which are a git-ignored file under `azimuth/` today, become `.azimuth/checkouts.toml`.
+Example: after adoption, `azimuth/` in `payouts` holds the project file, the model, and `initiatives/instant-payouts/` with its map and sources. The first change adds `changes/<name>/proposal.md` and the first `intent.md`. Local paths to other checkouts that stood in a git-ignored file under `azimuth/` move to `.azimuth/checkouts.toml`.
 
 ### The commit record
 
@@ -2276,7 +2276,7 @@ The server keeps one commit record per CI run on a commit.
 
 **A project declares a list of reference environments in the model repository.** Each is a CI image. A reference result is a result from any of them. The environment is an input of the fingerprint, so results of two environments never mix. Changing the list is a change of rigor that a person accepts. A Check passes the gate with a result from any listed environment that can run it, so two environments with the same facilities must be equally strict.
 
-Example: drim-dev lists the CI image of drim-dev with .NET, Node and Docker, and a CI image for the repository `drim` with the Rust toolchain.
+Example: `payouts` lists the CI image of `payouts` with .NET, Node and Docker, and a CI image for the repository `payouts-cli` with the Rust toolchain.
 
 | Result from | Counts on |
 | --- | --- |
@@ -2404,7 +2404,7 @@ An entry of `markers` holds `file`, the path from the root of the repository, an
 
 The cost. Every result grows by the names of its tests. And after an edit that adds a test, the second list lacks that test until the next run. The first list shows its marker at once.
 
-Example: the Check `admin-takes-back-a-grant` has three tests in two classes. `azimuth check show` prints two marker lines, one on a class and one on a method, and under the result three names, each with "passed". Without the second list a reader sees a Check that passed and cannot tell that two of its three tests are isolated tests of a validator.
+Example: the Check `admin-takes-back-an-approval-right` has three tests in two classes. `azimuth check show` prints two marker lines, one on a class and one on a method, and under the result three names, each with "passed". Without the second list a reader sees a Check that passed and cannot tell that two of its three tests are isolated tests of a validator.
 
 **The structured form is one JSON document, asked for with `--json`.**
 
@@ -2433,7 +2433,7 @@ The cost. A reader cannot tell a field that does not apply from a field this ver
 
 The cost. These are two rules where one would be simpler to remember. Whoever writes a reader must know whether it holds a document or a record.
 
-Example: `azimuth lint --json` in drim-dev with a clean model prints `"findings": []`. A tracked file found under `.azimuth/` gives one finding with `file` and no `line`. The record of a run on a clean commit holds `tree.base` and no `edits`.
+Example: `azimuth lint --json` in `payouts` with a clean model prints `"findings": []`. A tracked file found under `.azimuth/` gives one finding with `file` and no `line`. The record of a run on a clean commit holds `tree.base` and no `edits`.
 
 Example: `azimuth status --json` for one Requirement whose Check is kept.
 
@@ -2442,16 +2442,16 @@ Example: `azimuth status --json` for one Requirement whose Check is kept.
   "format": "status-2",
   "requirements": [
     {
-      "id": "private-api-admits-only-the-bff",
-      "capability": "api/admission",
+      "id": "api-admits-only-the-website",
+      "capability": "api/access",
       "state": "proven",
       "review": { "state": "not reviewed" },
       "approval": "not recorded",
       "scenarios": [
         {
-          "id": "other-service-credential-is-refused",
+          "id": "another-service-is-refused",
           "checks": [
-            { "id": "other-service-credential-is-refused", "state": "kept" }
+            { "id": "another-service-is-refused", "state": "kept" }
           ]
         }
       ]
@@ -2542,7 +2542,7 @@ A launch with no result stores nothing, so a later `azimuth status` shows such a
 
 The cost. These words are fixed. Rewording one changes its meaning for a reader, so it needs a new format number.
 
-Example: a suite that does not build. `azimuth run --json` reports each of its Checks as `{ "id": "other-service-credential-is-refused", "state": "owed", "reason": "no result", "detail": "the suite did not build" }`.
+Example: a suite that does not build. `azimuth run --json` reports each of its Checks as `{ "id": "another-service-is-refused", "state": "owed", "reason": "no result", "detail": "the suite did not build" }`.
 
 **Adding a field does not change the number of a format.** A reader ignores a field it does not know. Only renaming, removing or changing the meaning of a field does.
 
@@ -2554,9 +2554,9 @@ Example: `azimuth run --json` after an agent broke one of two Checks. The ids of
 { "format": "run-1", "lane": "local", "outcome": "failure",
   "suites": [ { "name": "api-tests", "launch": "ok" } ],
   "checks": [
-    { "id": "other-service-credential-is-refused", "state": "passed", "duration_ms": 412 },
-    { "id": "request-without-credential-is-refused", "state": "failed",
-      "failing_tests": ["AdmissionTests.Refuses_request_without_credential"],
+    { "id": "another-service-is-refused", "state": "passed", "duration_ms": 412 },
+    { "id": "anonymous-request-is-refused", "state": "failed",
+      "failing_tests": ["CallerAccessTests.Refuses_anonymous_request"],
       "duration_ms": 388 }
   ] }
 ```
@@ -2579,7 +2579,7 @@ The cost. A script that only looks at the status cannot tell a failed Check from
 
 **`azimuth change diff` is what a person reads before a merge on the core rung**, where the merge stands for the approval. A removed Check and a loosened `Reuse:` appear there.
 
-Example: on the branch of the first change in drim-dev, `azimuth change diff` prints one Requirement added with its Scenarios, two Checks added, class D because Requirements changed, and nothing removed. After `azimuth run`, `azimuth status` prints one line, because the only Requirement in the model is proven.
+Example: on the branch of the first change in `payouts`, `azimuth change diff` prints one Requirement added with its Scenarios, two Checks added, class D because Requirements changed, and nothing removed. After `azimuth run`, `azimuth status` prints one line, because the only Requirement in the model is proven.
 
 **The base of `azimuth change diff` is the target as the remote has it.** The CLI takes the target branch from the first remote that has it, `origin` first, and compares the working tree with the common ancestor. A target that the clone does not have ends with status 2.
 
@@ -2726,9 +2726,7 @@ Scanning the running images for known vulnerabilities fits the model as a Check 
 
 **A merge does not wait for Checks in other repositories that it made owed. Only the deployment gate waits for them.** A commit in one repository can make a Check in another owed. That is computed on any project tree, and status shows it. Repositories therefore meet in two places: at a change that spans them, and at a release.
 
-Example, supposed: the repository `drim` holds the Rust CLI of drim-dev. Suppose it has tests that start the API and the gateway, which are the components `web-api` and `cli-gateway` built from drim-dev. A commit in `Features/CliAuth/` in drim-dev makes those Checks in `drim` owed, though nothing in `drim` changed. The pull request in drim-dev merges without them. A deployment of the new API waits for them.
-
-What `drim` has today is different, and the examples of this section that start `web-api` describe a test that does not exist yet. The CLI and its tests exist only on the branch `cli/first-release` of `drim`, and its `main` holds a placeholder. There `tests/contracts.rs` answers the CLI from a stub server written by hand in `tests/support/mod.rs`, so nothing crosses the boundary and nothing ties the stub to the API. One test, `tests/docker_launch.rs`, reads released lab packages, which are built from the area `lab-release` of drim-dev.
+Example, supposed: the repository `payouts-cli` holds a command line tool of the payouts product, written in Rust. Suppose it has tests that start the components `api` and `worker`, both built from `payouts`. A commit in `Payouts/` in `payouts` makes those Checks in `payouts-cli` owed, though nothing in `payouts-cli` changed. The pull request in `payouts` merges without them. A deployment of the new `api` waits for them.
 
 **Across a repository boundary an input has one of three grains.**
 
@@ -2746,11 +2744,11 @@ What `drim` has today is different, and the examples of this section that start 
 
 **An area is a hand-written list, so an area never narrows an input by itself.** Without an input provider, every file of the repository is an input of every Check. Only a provider narrows, because it computes its list from the build. While the fingerprint is coarse, the inputs of a Check are its claim and every file of the repository its suite lives in. A file of another repository is not an input until a build record names it.
 
-Example: in drim-dev the area `api` mounts the API project and its test project. The API project references `Aspire.ServiceDefaults`, which sits at the repository root, and `global.json` at the root chooses the SDK. A fingerprint cut to the area would keep a result after an edit to either one, and nothing would show it. The MSBuild provider finds the reference by itself.
+Example: in `payouts` the area `api` mounts the API project and its test project. The API project references `ServiceDefaults`, which sits at the repository root, and `global.json` at the root chooses the SDK. A fingerprint cut to the area would keep a result after an edit to either one, and nothing would show it. The MSBuild provider finds the reference by itself.
 
 **The cost of the finer grain.** The other component must be able to say what it served, through its logs or traces. The saving is unmeasured: a file that everything references still makes everything owed.
 
-Example, supposed: tests of the CLI in `drim` call the device login routes of a started gateway, which forwards them to endpoints in `Features/CliAuth/` of drim-dev. A commit in `Features/Blog/` changes the component `web-api`. At component grain every such Check is owed. At unit grain none is, because no digest of a CliAuth endpoint changed.
+Example, supposed: tests in `payouts-cli` call the import routes of a started `api`, which the slice `Payouts/ImportPayouts` offers. A commit in `Approvals/` of `payouts` changes the component `api`. At component grain every such Check is owed. At unit grain none is, because no digest of `Payouts/ImportPayouts` changed.
 
 **A build record links a built artifact to the content it was built from.** An artifact is any built thing: an image, a package, a binary.
 
@@ -2767,9 +2765,9 @@ Example, supposed: tests of the CLI in `drim` call the device login routes of a 
 
 **The cost.** Checks across repositories can run only against builds that exist. A team that wants them on every merge must build an image on every merge.
 
-Example: drim-dev builds images only in its release workflow. So a Check in `drim` that starts the API could run only against release candidates. The release workflow builds the API image and writes a build record for `web-api`. The CI of `drim` pulls that image by digest and runs the Check. The deployment gate then finds a reference result for the candidate content.
+Example: `payouts` builds images only in its release workflow. So a Check in `payouts-cli` that starts the API could run only against release candidates. The release workflow builds the API image and writes a build record for `api`. The CI of `payouts-cli` pulls that image by digest and runs the Check. The deployment gate then finds a reference result for the candidate content.
 
-Example of an artifact that is not an image: a lab package of drim-dev is built by `labs/release/package.py` from `labs/sources` in the area `lab-release`, and it is not tracked in git. The test `tests/docker_launch.rs` in `drim` reads such packages. With a build record per package and the digests reported by the test, a commit in `labs/sources` makes that Check owed, because no result exists for a package built from the new content.
+Example of an artifact that is not an image: an export template package of `payouts` is built by `templates/package.py` from `templates/exports` in the area `export-templates`, and it is not tracked in git. The test `tests/templates.rs` in `payouts-cli` reads such packages. With a build record per package and the digests reported by the test, a commit in `templates/exports` makes that Check owed, because no result exists for a package built from the new content.
 
 **What qualifies a path depends on what the path is for.**
 
@@ -2786,7 +2784,7 @@ Example of an artifact that is not an image: a lab package of drim-dev is built 
 
 **The cost.** More areas to declare, and every folder needs a home.
 
-Example: a grant for agent-written fixes is scoped to area `gateway`, mount `source`, which today is `backend/src/DrimDev.Gateway` in drim-dev. If the gateway later moves into a repository of its own, the grant holds with no edit, and only the topology changes. The work records of the old fixes still say drim-dev and the old paths, which is what happened. A change that also edits `.github/workflows/` is not covered by that grant, because that folder belongs to another area.
+Example: a grant for agent-written fixes is scoped to area `worker`, mount `source`, which today is `src/Worker` in `payouts`. If `worker` later moves into a repository of its own, the grant holds with no edit, and only the topology changes. The work records of the old fixes still say `payouts` and the old paths, which is what happened. A change that also edits `.github/workflows/` is not covered by that grant, because that folder belongs to another area.
 
 **Correctness does not depend on one repository telling another.** A dispatch between CI systems only makes a new result arrive sooner.
 
@@ -2872,7 +2870,7 @@ steps:
 
 Example: a pull request of `payouts-cli` from the branch `instant-payouts` checks out `payouts` on `instant-payouts`. After `payouts` merges that branch and deletes it, a new run of the job checks out `main` of `payouts`.
 
-Example: for the change `cli-login`, both drim-dev and `drim` have a branch `cli-login`. Lint in `drim` reads the model from the local drim-dev checkout and prints "drim-dev: ../drim-dev, branch cli-login". If that checkout is on `main`, the line says "branch main, while a branch cli-login exists there", and a marker for an unknown Check is explained.
+Example: for the change `bulk-import`, both `payouts` and `payouts-cli` have a branch `bulk-import`. Lint in `payouts-cli` reads the model from the local `payouts` checkout and prints "payouts: ../payouts, branch bulk-import". If that checkout is on `main`, the line says "branch main, while a branch bulk-import exists there", and a marker for an unknown Check is explained.
 
 **A change that spans repositories has one verdict.**
 
@@ -2887,7 +2885,7 @@ Example: for the change `cli-login`, both drim-dev and `drim` have a branch `cli
 
 **Two costs.** No merge across repositories exists. After the first merge the second pull request can turn red because its target branch moved. Then the target branches hold a model that the code does not meet, status shows it as unproven, and the deployment gate holds. And the slowest CI decides: the pull request in the model repository waits for the CI of every repository of the change.
 
-Example: the change `cli-login` edits the model and `Features/CliAuth/` in drim-dev and `src/` in `drim`. Both pull requests come from a branch `cli-login` and show one verdict. It waits for the approval of the Scenarios, for reviews that are current for both contents, for the API tests from the CI of drim-dev, and for the Checks behind `tests/contracts.rs` in `drim`. Today `drim` has no CI, so no reference environment can run its Checks. Until one is listed, every one of them needs a person's acceptance of a local result.
+Example: the change `bulk-import` edits the model and `Payouts/ImportPayouts.cs` in `payouts` and `src/` in `payouts-cli`. Both pull requests come from a branch `bulk-import` and show one verdict. It waits for the approval of the Scenarios, for reviews that are current for both contents, for the API tests from the CI of `payouts`, and for the Checks behind `tests/payouts.rs` in `payouts-cli`. Suppose `payouts-cli` has no CI yet, so no reference environment can run its Checks. Until one is listed, every one of them needs a person's acceptance of a local result.
 
 ## Structure and packages
 
@@ -3208,7 +3206,7 @@ When the test neither failed in one of them nor passed in all, the entry is `not
 
 The cost. The result does not name the browser, so a person reads the runner's output to learn which one failed. And removing a browser from the config weakens the proof quietly: it is an edit inside the suite's folder, so class C, and it is not reported as rigor lowered, because no marker and no Check went away.
 
-Example: drim-dev's config has one browser project, `chromium`. If the team adds `firefox`, the config changed inside the suite's folder, so every Check of that suite is owed and runs again in both browsers. A journey that passes in Chromium and fails in Firefox is one failed test.
+Example: the Playwright config of `payouts` has one browser project, `chromium`. If the team adds `firefox`, the config changed inside the suite's folder, so every Check of that suite is owed and runs again in both browsers. A journey that passes in Chromium and fails in Firefox is one failed test.
 
 **An adapter reports the first attempt of each test and turns the runner's own retries off.** It is a rule of the contract, for every adapter. A test that fails and then passes inside one launch is a fail and a pass on one fingerprint, which is a contradiction, and a runner that retries hides the fail. The adapter owns the runner's command line, so it turns retries off whatever the runner's configuration says. Running again belongs to the core, where every attempt is a result. The runner's own setting keeps its meaning for a person who starts the runner by hand.
 
@@ -3218,7 +3216,7 @@ Example: drim-dev's config has one browser project, `chromium`. If the team adds
 
 The cost. Every unstable test shows as a failed Check. On the core rung nothing is recorded across CI jobs, so a team sees more failed jobs and runs them again by hand.
 
-Example: drim-dev's Playwright config sets `retries` to 2 in CI. A journey test times out once because the stack started slowly, and passes on the second attempt. The runner calls it flaky and the job passes. Under the rule the adapter passes `--retries=0`, and the Check failed in that job.
+Example: the Playwright config of `payouts` sets `retries` to 2 in CI. A journey test times out once because the stack started slowly, and passes on the second attempt. The runner calls it flaky and the job passes. Under the rule the adapter passes `--retries=0`, and the Check failed in that job.
 
 **The code under test is built and started by the launch.** An adapter does not let the runner use a process that was started before it. Otherwise a test can pass against a server from another branch, and the pass is stored under the fingerprint of the current tree. Nothing can detect that afterwards. The exception is a Check on a running system, where the place is a declared facility.
 
@@ -3232,13 +3230,13 @@ The Playwright adapter refuses a config that would reuse a server, and a config 
 
 The cost. Every local launch of a Check that needs the whole stack pays a full start of it, which pushes such Checks to CI. And the rule is only as strong as each adapter. The word `crashed` now covers an adapter that broke, an adapter that is missing and a config that was refused, so an agent that reads only `run-1` cannot tell them apart and reads standard error.
 
-Example: drim-dev's config turns reuse on outside CI when one environment variable is set. A developer keeps the stack running for manual work and starts `azimuth run` for a journey. The adapter refuses and names the setting. With reuse off, Playwright stops because the port is taken. Either way the developer stops the stack first, or the team gives the test stack a port of its own.
+Example: the config of `payouts` turns reuse on outside CI when one environment variable is set. A developer keeps the stack running for manual work and starts `azimuth run` for a journey. The adapter refuses and names the setting. With reuse off, Playwright stops because the port is taken. Either way the developer stops the stack first, or the team gives the test stack a port of its own.
 
 **A test that needs a second stack built builds it in its own set-up.** An adapter builds the suite of its own stack and knows no other. So a test of one runner that starts an application of another stack builds that application before it starts it. The core gets no command that prepares a suite, because it knows no tools, and a prepared build that somebody declared fresh is the setting the rule above forbids. The suite declares a facility for what the build needs.
 
 The cost. Every launch of such a test pays the other build. A machine without the facility cannot run the suite, so a project may give these tests a suite of their own.
 
-Example: two tests of drim-dev's API test project start the built frontend and watch what reaches the API. With the build in their set-up they cannot pass against the frontend of yesterday. Before, they ran only behind an environment switch and used whatever build lay in the folder.
+Example: two tests of the API test project of `payouts` start the built `website` and watch what reaches the API. With the build in their set-up they cannot pass against the `website` of yesterday. Before, they ran only behind an environment switch and used whatever build lay in the folder.
 
 The request goes through standard input and not through arguments, because a lane may ask for hundreds of Check ids, and command lines have length limits and quoting rules that differ between systems.
 
@@ -3268,8 +3266,8 @@ Example: a run of one Check. The test name is invented.
 
 ```json
 { "format": "adapter-request-1", "verb": "run",
-  "suite": "backend/src/DrimDev.Api.Tests", "marker_key": "Check",
-  "checks": ["other-service-credential-is-refused"] }
+  "suite": "tests/Api.Tests", "marker_key": "Check",
+  "checks": ["another-service-is-refused"] }
 ```
 
 ```json
@@ -3277,8 +3275,8 @@ Example: a run of one Check. The test name is invented.
   "adapter": { "name": "azimuth-xunit", "version": "0.2.0-alpha.1" },
   "build": "ok",
   "tests": [
-    { "name": "AdmissionTests.Refuses_credential_of_another_service",
-      "checks": ["other-service-credential-is-refused"],
+    { "name": "CallerAccessTests.Refuses_another_service",
+      "checks": ["another-service-is-refused"],
       "outcome": "passed", "duration_ms": 412 }
   ] }
 ```
@@ -3301,7 +3299,7 @@ The cost. An agent that reads only `run-1` cannot tell a missing adapter from a 
 
 Not built: a first question that the core sends to an adapter before a launch, so that no answer means `not started`. It was open for the second increment and was left out there, because it needs a new verb in the contract and one more start of the adapter for each launch. It is not in the accepted list of increment 3, which adds report fields and keeps the contract numbers.
 
-Example: a developer clones drim-dev on a new machine and runs `azimuth run` before `dotnet tool restore`. The .NET suite shows `crashed`, its Checks are owed with `no result`, and dotnet's own message says which command to run.
+Example: a developer clones `payouts` on a new machine and runs `azimuth run` before `dotnet tool restore`. The .NET suite shows `crashed`, its Checks are owed with `no result`, and dotnet's own message says which command to run.
 
 **The CLI carries a small table of the runners it knows.** That is how `azimuth init` sees a stack whose adapter is absent.
 
@@ -3331,7 +3329,7 @@ Adapters are not bundled in the CLI. The .NET adapter must load the test assembl
 
 The cost. Starting takes two installs for a stack, and Azimuth publishes to several registries.
 
-Example: drim-dev already pins one tool in `.config/dotnet-tools.json`. The .NET adapter is a second entry there, and CI runs `dotnet tool restore` before `azimuth run`.
+Example: `payouts` already pins one tool in `.config/dotnet-tools.json`. The .NET adapter is a second entry there, and CI runs `dotnet tool restore` before `azimuth run`.
 
 **The .NET adapter is the package `Azimuth.Xunit`, and its command is `azimuth-xunit`.** The tool manifest lists the package, and the project file says `dotnet azimuth-xunit`. The id follows the family of Azimuth's packages on nuget.org, so that a reserved prefix `Azimuth.` can cover it. Its code is in `adapters/xunit/` of the Azimuth repository. Azimuth's own tests pack it into a local folder feed and write the sample's tool manifest themselves, so they need no registry.
 
@@ -3376,7 +3374,7 @@ The cost. The printed line ties the adapter to the CLI's version. A team that wa
 
 The cost. The adapter decides by itself what a test is, so in a rare case it can disagree with xUnit. The launch is the guard: it gives no result when the tests run differ from the tests listed.
 
-Example: three of drim-dev's API tests carry `[RealBffFact]`, an attribute of their own that derives from `[Fact]`. The adapter follows the base types and lists them as tests.
+Example: three API tests of `payouts` carry `[RealWebsiteFact]`, an attribute of their own that derives from `[Fact]`. The adapter follows the base types and lists them as tests.
 
 Open: whether nuget.org reserves the prefix `Azimuth.` for the project. A person asks for it.
 
@@ -3395,14 +3393,14 @@ Open: whether nuget.org reserves the prefix `Azimuth.` for the project. A person
 **Two rules keep the cost per stack low.**
 
 - **Use what the stack already has.** The runner's own tags and filters, the build tool's own graph, existing architecture test tools. An implementation is a thin wrapper with a common report.
-- **Many kinds are path templates.** "A slice is a file `Features/{Domain}/{Name}.cs`" needs no parser. A generic template resolver covers most kinds in any language.
+- **Many kinds are path templates.** "A slice is a file `{Domain}/{Name}.cs`" needs no parser. A generic template resolver covers most kinds in any language.
 
-Example: drim-dev has three stacks in one project.
+Example: the payouts product has three stacks in one project.
 
 | Area | Adapter | Marker form | Input provider | Structure |
 | --- | --- | --- | --- | --- |
 | `api` | xUnit | An attribute on a test | MSBuild project graph, then a reference graph | Vertical slice |
-| `web`, `bff` | Jest, Playwright | The runner's own tags | The package and import graph | None yet |
+| `website` | Jest, Playwright | The runner's own tags | The package and import graph | None yet |
 | `deployment` | conftest | A comment line in the policy file | The chart folder and values files | None yet |
 
 ### Several graph builders
@@ -3466,7 +3464,7 @@ Two more things can happen to a review that do not make it stale.
 | Apparatus without `measuring = true` changed | A note next to the review |
 | A Challenge reported a finding | The review waits for a disposition |
 
-Example: for the ingress suite, `Harnesses/Ingress*.cs`, `Features/Ingress/IngressExpectations.cs` and `Common/Assurance/` are apparatus with `measuring = true`.
+Example: for the suite that checks the open ports, `Harnesses/Ports*.cs`, `Deployment/PortExpectations.cs` and `Common/Probes/` are apparatus with `measuring = true`.
 
 ### States of one Check
 
@@ -3519,14 +3517,14 @@ The cost. Two people can read different status for one commit, because each mach
 ### The view per Requirement
 
 ```
-Requirement private-api-enforces-caller-authority
+Requirement api-enforces-the-callers-role
   Evidence for this tree: incomplete
-    registered-endpoints-match-caller-authorization   owed: cannot run here (docker)
-    caller-principal-follows-admitted-service         passed, kept (CI)   unstable: 17 of 20
+    every-endpoint-states-its-role   owed: cannot run here (docker)
+    the-role-comes-from-the-website  passed, kept (CI)   unstable: 17 of 20
   review: current, apparatus changed since the review
 ```
 
-The Check ids are real. The states are invented for the example.
+The Check ids and the states are invented for the example.
 
 ### Where each view comes from
 
@@ -3614,7 +3612,7 @@ Unit: folder src/Approvals, in website
 - **A Challenge selects roots.** It loses method precision. Named parts of a file can bring that back later.
 - **A reverse view is derived:** for a slice, the Requirements that name it.
 
-Example: all of drim-dev would need 103 root lines for 43 Requirements. 28 of the 43 need one or two.
+Example: all of `payouts` would need, for example, 100 root lines for 40 Requirements, and 30 of the 40 need one or two.
 
 **Where an area has no structure profile, a root may only be a file or a folder.** A `Unit:` line there that names a unit of a structure profile's kind, or a `Kind:` line, is a lint finding of its own: "this line names a kind, and the area has no structure profile. Use a `file` or `folder` unit." It is not reported as a name that matches nothing, which would send the author looking for a typo.
 
@@ -3627,7 +3625,7 @@ The first increment of the core has no structure units. A unit built there would
 - **A unit may be several files.** Example: the unit `folder src/Approvals` is every file of that folder.
 - **A unit smaller than a file resolves to the whole file.**
 
-Example: `stored-cli-secrets-disclose-no-credentials` has five roots: four entities and the file `Features/CliAuth/CliCredentialOperations.cs`.
+Example: `api-keys-are-never-disclosed` has five roots: four entities and the file `Partners/ApiKeyOperations.cs`.
 
 **An EF configuration is not a part of its entity's unit.** A .NET structure profile may make it a shared unit of its own that is reached with its entity, see Code that nothing references. Owned code stops at it, as at any shared unit. Example: a root names the entity `Payout`, and `PayoutConfiguration` joins the review only through a `Unit:` line of its own.
 
@@ -3678,7 +3676,7 @@ Example: an entry reads `Unit: slice Payouts/ApprovePayout, in api`. The slice r
 |  | Owned code | Roots plus everything they reference |
 | --- | --- | --- |
 | Review goes stale when | A unit of the owned code changes | Any file in the closure changes |
-| Effect of a shared file | None | `Common/Exceptions/Exceptions.cs` makes 233 feature files stale at once |
+| Effect of a shared file | None | `Common/Errors.cs` makes, for example, 200 slice files stale at once |
 | Risk | A change outside what the review watches is not seen by it | People approve stale reviews without reading |
 
 Example: an edit of the approval policy makes the review of `payout-is-approved-only-by-finance` stale, and the reviewer reads the policy again. An edit of the money type keeps the review current, and the Checks that depend on the money type become owed.
@@ -3766,7 +3764,7 @@ Example: `payout-is-approved-only-by-finance` has a Scenario in which a support 
 
 **A person who wants to understand a Requirement reads the same three things as the reviewer.** That is why `realization.md` must stay small.
 
-Example: `stored-cli-secrets-disclose-no-credentials` is a Requirement where a project could demand a person, because a missed fifth place for a secret is costly.
+Example: `api-keys-are-never-disclosed` is a Requirement where a project could demand a person, because a missed fifth place for a key is costly.
 
 **An agent reviewer always runs in a fresh session.** It never sees the author's reasoning. It reads the model and the code, not the author's report.
 
@@ -3826,7 +3824,7 @@ Example:
 
 **It is written with the code, once the code works.** It is not written before the code.
 
-Example: `model/api/ingress/realization.md` is 44,760 bytes for two Requirements. The estimate under this rule is 2 to 3 KB.
+Example, with invented numbers: a `realization.md` written without this rule is 40 KB for two Requirements. The estimate under this rule is 2 to 3 KB.
 
 ### Links
 
@@ -3921,7 +3919,7 @@ An agent moves the step that checks the role after the step that runs the endpoi
 
 **The cost.** The person may change a Scenario at the stop, and the plan then has to follow. For a large change the person asks for two sittings: the Scenarios first, and the plan after them.
 
-Example: a change adds a Requirement about grants of access, and its review is required. At the Intent stop the person reads its Scenarios, the claims of its Checks, and a plan. The plan proposes one entity whose holder is a user or a group, one table, and one unique index over the holder and the thing. The Build needs two indexes, one for each kind of holder. The hand over names the proposed choice that the code does not follow, and the reason.
+Example: a change adds a Requirement about approval rights, and its review is required. At the Intent stop the person reads its Scenarios, the claims of its Checks, and a plan. The plan proposes one entity whose holder is a user or a team, one table, and one unique index over the holder and the account. The Build needs two indexes, one for each kind of holder. The hand over names the proposed choice that the code does not follow, and the reason.
 
 **The plan and the model files have no heading for each topic. The default process asks the topics as questions.** The skill that writes a plan carries the list, and the brief of each review carries the same list.
 
@@ -3940,7 +3938,7 @@ Example: a change adds a Requirement about grants of access, and its review is r
 
 The cost. Nothing records that a question was asked. A plan that is silent about two requests at the same moment may mean "it cannot happen" or "nobody thought of it". The reviewer asks the same questions again, and that is the only guard.
 
-Example: a plan for grants named the unique index that decides between two admins, because its author thought of it. It did not ask how a refusal reaches the caller. The answer would have been "through the validation step", and a look at that step would have shown that it skips every operation that answers nothing. A control found it instead, after the code was written.
+Example: a plan for approval rights named the unique index that decides between two admins, because its author thought of it. It did not ask how a refusal reaches the caller. The answer would have been "through the validation step", and a look at that step would have shown that it skips every operation that answers nothing. A control found it instead, after the code was written.
 
 ### Sizes of work
 
@@ -3962,7 +3960,7 @@ Example: a plan for grants named the unique index that decides between two admin
 
 **The cost.** Whether one change is too big and should have been an initiative stays a judgment. The one-page rule for a proposal, below, is the only signal.
 
-Example: in drim-dev a fix for a wrong status code in `Features/CliAuth/` is a branch with no folder. Renaming the learner routes from `…/runs` to `…/executions` changes Scenarios, so it is one change with a short proposal and no initiative. The lab engine needs many changes, so it gets a map.
+Example: in `payouts` a fix for a wrong status code in `Payouts/` is a branch with no folder. Renaming the partner routes from `…/transfers` to `…/payouts` changes Scenarios, so it is one change with a short proposal and no initiative. Instant payouts need many changes, so they get a map.
 
 **A proposal has five parts and fits on one page.**
 
@@ -3991,7 +3989,7 @@ Example: in drim-dev a fix for a wrong status code in `Features/CliAuth/` is a b
 
 **The cost.** A one-page proposal says little about how the change will be built. A reader who wants that reads the Scenarios and the code. A proposal that describes the build becomes a second, unproven copy of the model.
 
-Example: in drim-dev a proposal for a change that removes a set-aside feature reads as follows. Outcome: the API admits a request only from the BFF with a user, and the removed code is gone from the target branch. Sources: two decision notes and an earlier specification. Boundary: the old tables stay, see the map row that drops them. Decisions: a request with the removed service's credential is refused, instead of keeping the credential valid for a later service. Approver: the project owner.
+Example: in `payouts` a proposal for a change that removes a set-aside feature reads as follows. Outcome: the API admits a request only from `website` with a user, and the removed code is gone from the target branch. Sources: two decision notes and an earlier specification. Boundary: the old tables stay, see the map row that drops them. Decisions: a request with the removed service's credential is refused, instead of keeping the credential valid for a later service. Approver: the project owner.
 
 **An initiative is a folder with shared `sources/` and one map.** The sources follow the rules of a change's sources. The map lists the candidate changes.
 
@@ -3999,14 +3997,14 @@ The word names the work, not the talk. Exploring is how a person and an agent wo
 
 The cost. Other tools call similar things an epic or a project, and Jira's planning has an "initiative" above its epics, so a reader may expect a tracker item. An initiative here is a folder in the tree.
 
-Example: `first-lab` in drim-dev is an initiative. The talk in which its owner and an agent split it into rows was its exploration.
+Example: `instant-payouts` in `payouts` is an initiative. The talk in which its owner and an agent split it into rows was its exploration.
 
 ```
 | Change              | Takes from the sources             | After        |
 |---------------------|------------------------------------|--------------|
-| cli-access          | proposal, "CLI authorization"      |              |
-| gateway-v1-routes   | proposal, "Gateway"                | cli-access   |
-| lab-stand-lifecycle | journey-requirements, sections 2-4 | cli-access   |
+| api-keys            | proposal, "Partner keys"           |              |
+| partner-routes-v1   | proposal, "Partner routes"         | api-keys     |
+| instant-sending     | journey-requirements, sections 2-4 | api-keys     |
 ```
 
 The table shows the form only. It is not a split of any real work.
@@ -4026,19 +4024,19 @@ The table shows the form only. It is not a split of any real work.
 
 The cost. A change that merged with no folder leaves its row looking unfinished. The design gives every change a folder, so only a fix that was wrongly given a row shows this.
 
-Example: in drim-dev the row `lab-access` is finished, because `azimuth/changes/lab-access/` stands on `main`. The initiative `first-lab` has not ended, because `lab-access-admin` has no folder there.
+Example: in `payouts` the row `approval-rights` is finished, because `azimuth/changes/approval-rights/` stands on `main`. The initiative `instant-payouts` has not ended, because `approval-rights-admin` has no folder there.
 
 **Why the map may change and a proposal may not.** A proposal records what was understood when one change started. A map is a plan for work not yet started.
 
 **The cost.** The map is free text that nothing verifies. A row that was split or dropped without an edit misleads the next agent. The only guard is the computed state, which shows a row whose change never appeared. Whether a note bears on a row is a judgment. A note left out of a row stays unseen by that row's change, which may then decide again what was decided. A line in a row is a second, shorter wording of a source. Where the two differ, the source holds. A row dropped for a trivial reason costs a note too.
 
-Example: an initiative in drim-dev lists eight candidates with a column for dependencies. When one candidate was split, a section was added under the table to explain it. Under these rules the table itself is edited: the row becomes two rows, and git keeps the earlier version.
+Example: an initiative in `payouts` lists eight candidates with a column for dependencies. When one candidate was split, a section was added under the table to explain it. Under these rules the table itself is edited: the row becomes two rows, and git keeps the earlier version.
 
-Example: in drim-dev the note `admin-pages-are-their-own-row` was written in the same commit that added it to two rows, `lab-access` and `lab-access-admin`.
+Example: in `payouts` the note `the-approvals-page-is-its-own-row` was written in the same commit that added it to two rows, `approval-rights` and `approval-rights-admin`.
 
-Example: in drim-dev the row `certificate-date-by-the-admins-day` names a decision and an inventory, and adds one line: three certificate operations count "today" in UTC, and the admin's date picker counts it in the admin's own time.
+Example: in `payouts` the row `payout-date-by-the-finance-users-day` names a decision and an inventory, and adds one line: three payout operations count "today" in UTC, and the date picker of a finance user counts it in the user's own time.
 
-Example: if the row `further-stacks` of drim-dev were dropped, the same commit would add a note such as `sources/decisions/<day>-no-further-stacks.md` with the date, who decided, and why.
+Example: if the row `further-currencies` of `payouts` were dropped, the same commit would add a note such as `sources/decisions/<day>-no-further-currencies.md` with the date, who decided, and why.
 
 **Every leftover of a change is a row in the map. The model never holds a promise.**
 
@@ -4073,11 +4071,11 @@ The cost. An older fault that the agent saw stays in the product until its row i
 
 Example: while it builds `gift-card-payment`, the agent finds that an order total rounds wrongly in a currency with no cents. The fault is older than the change, and no Scenario of the change speaks of rounding, so it becomes the row `round-totals-without-cents`. The agent also finds that a card is refused when it covers the total exactly. An approved Scenario says that a card can pay a whole order, so that is repaired inside.
 
-Example: `FeatureFlagsOptions` in drim-dev has the flags `Labs` and `CliAuth`, and the project's rules say that deleting a flag is part of "done". The map of the lab engine gets a row such as `remove-cli-auth-flag`, with "After" naming the change that ships CLI access. The flag is then visible work with a name, and its state is computed like any other row.
+Example: `FeatureFlagsOptions` in `payouts` has the flags `InstantPayouts` and `BulkImport`, and the project's rules say that deleting a flag is part of "done". The map of `instant-payouts` gets a row such as `remove-bulk-import-flag`, with "After" naming the change that ships bulk import. The flag is then visible work with a name, and its state is computed like any other row.
 
-Example: the change that renames the learner routes from `…/runs` to `…/executions` keeps the old routes for one release. It creates the initiative `learner-routes` with two rows: itself, and `remove-old-learner-routes`.
+Example: the change that renames the partner routes from `…/transfers` to `…/payouts` keeps the old routes for one release. It creates the initiative `partner-routes` with two rows: itself, and `remove-old-partner-routes`.
 
-Example, with a supposed change: a change with no initiative adds a second flag to the labs pages of drim-dev. The row for removing that flag goes into the open initiative `first-lab`, not into a new one.
+Example, with a supposed change: a change with no initiative adds a second flag to the payout pages of `payouts`. The row for removing that flag goes into the open initiative `instant-payouts`, not into a new one.
 
 **Change folders and initiatives live in the repository that holds the model.** A change is a change of intent, and intent lives in the model. A repository without Requirements has nothing to propose.
 
@@ -4091,7 +4089,7 @@ Example, with a supposed change: a change with no initiative adds a second flag 
 
 **The cost.** An agent that edits code in another repository must also have the model repository checked out, because the proposal, the plan and the sources are there. A change merges in more than one place, and the merges are not atomic.
 
-Example: the change `cli-login` has its folder in drim-dev at `azimuth/changes/cli-login/`. It adds Scenarios in drim-dev and Rust code in the repository `drim`. There are two branches and two pull requests, and one change page.
+Example: the change `bulk-import` has its folder in `payouts` at `azimuth/changes/bulk-import/`. It adds Scenarios in `payouts` and Rust code in the repository `payouts-cli`. There are two branches and two pull requests, and one change page.
 
 ### Exploring
 
@@ -4192,7 +4190,7 @@ The cost. Until then a developer picks the next ready row, nothing but a pushed 
 
 The cost. A document that ten changes rely on stands ten times in the tree. Git stores equal content once, so only the checkout grows. Nothing verifies yet that a copy equals its origin, or that a path in a proposal names a file. Lint reports both from increment 3 on.
 
-Example: in drim-dev the 61 decision notes of the initiative `first-lab` are 104 KB together, and its largest document is 92 KB. A change that relies on five notes and one document copies six files, and its proposal names `sources/decisions/2026-11-19-a-grant-names-a-user-or-a-group.md`.
+Example: suppose the 60 decision notes of the initiative `instant-payouts` are 100 KB together, and its largest document is 90 KB. A change that relies on five notes and one document copies six files, and its proposal names `sources/decisions/2026-11-19-an-approver-is-a-user-or-a-team.md`.
 
 **Azimuth ships no downloader, and the core never parses the folder.** A person, or an agent with a connector, takes the snapshot. The default process tells the author and the reviewing agent to read it.
 
@@ -4205,11 +4203,11 @@ Example: in drim-dev the 61 decision notes of the initiative `first-lab` are 104
 | A proposal cites the notes it relies on | the approver sees which decisions shaped the change |
 | A note binds nobody by itself. It becomes binding when a person approves Scenarios that follow it | approval stays the only act that commits a person |
 | Decision notes stand together in `sources/decisions/`, one note to a file | a reader finds every decision in one folder, and a change's copy keeps the same path |
-| A note's file name is the day of the decision and a short name, as `2026-11-19-admin-pages-are-their-own-row.md`. A row of the map cites the note by the short name alone | the map stays readable, and the folder lists the decisions in the order they were made |
+| A note's file name is the day of the decision and a short name, as `2026-11-19-the-approvals-page-is-its-own-row.md`. A row of the map cites the note by the short name alone | the map stays readable, and the folder lists the decisions in the order they were made |
 
 **The cost.** To know what holds now, a reader goes through the notes in order. If that hurts, the map may carry a short list of the notes in force, which is only a pointer. The folder is a convention that the core does not read. A note written elsewhere in `sources/` is still a note, and nothing reports it. A short name must be unique in the initiative, and nothing verifies it.
 
-Example: while the lab of drim-dev was being split, its owner first decided to deploy only after all changes, and an hour later to deploy after each merge, to see problems early. That is one note with the final decision and its reason. The proposal of the first change cites it, because the note explains why that change already removes a service from the deployment chart.
+Example: while the work on instant payouts was being split, its owner first decided to deploy only after all changes, and an hour later to deploy after each merge, to see problems early. That is one note with the final decision and its reason. The proposal of the first change cites it, because the note explains why that change already removes a service from the deployment chart.
 
 **Why the tree and not the server.** In the tree a source works on the core rung, and an agent with no network can read it.
 
@@ -4219,7 +4217,7 @@ Example: while the lab of drim-dev was being split, its owner first decided to d
 - The copy is readable by everyone with access to the repository.
 - An author could edit a snapshot to fit its Scenarios. The guard is the authorship record per file, so the change page can show who changed a source.
 
-Example: in drim-dev the folder of the lab engine change holds 14 entries. Its `proposal.md` links to seven of them, such as `journey-requirements.md`. Under this rule those seven sit in `sources/`, and working files such as a plan stay outside it.
+Example: in `payouts` the folder of the `instant-sending` change holds, for example, 14 entries. Its `proposal.md` links to seven of them, such as `journey-requirements.md`. Under this rule those seven sit in `sources/`, and working files such as a plan stay outside it.
 
 ### Increments
 
@@ -4249,7 +4247,7 @@ To be discussed: what the reviewer judges and records, who reviews, and when.
 
 The cost. Nothing verifies it. A reused name makes the command of the skill print the day of the earlier folder.
 
-Example: after `first-lab` in drim-dev has finished, the next lab work gets a new name, such as `second-lab`, and not `first-lab` again.
+Example: after `instant-payouts` in `payouts` has finished, the next work on instant payouts gets a new name, such as `instant-payouts-abroad`, and not `instant-payouts` again.
 
 **The result.** On any change branch, `changes/` holds only open changes at the top and everything else under `finished/`.
 
@@ -4263,7 +4261,7 @@ The process reads the day in a clone that has the whole history of the target br
 
 **After merge the change page is frozen and stays on the server.** Its records are keyed by content, so they remain true whatever happens to the commits.
 
-Example: the rebuilt lab engine change in drim-dev merges on 2 December 2026 with its folder at `azimuth/changes/lab-engine/`. A week later a change for the second lab starts. Its first commit moves the folder to `azimuth/changes/finished/2026-12-02-lab-engine/`. From then on the branch shows one open folder.
+Example: the `bulk-import` change in `payouts` merges on 2 December 2026 with its folder at `azimuth/changes/bulk-import/`. A week later a change for partner keys starts. Its first commit moves the folder to `azimuth/changes/finished/2026-12-02-bulk-import/`. From then on the branch shows one open folder.
 
 ## Claims, structure and explanations
 
@@ -4289,7 +4287,7 @@ Requirements, Scenarios, roots and choices are not always enough to understand a
 
 **Free documents stay outside Azimuth.** `docs/`, notes and wiki pages are never read by the core.
 
-Example: `LabExecutionState` has seven states. The machine with its transitions is a claim and belongs to a Requirement. The list of the seven states is a structure, derived from the enum. How an execution travels from the CLI through the gateway to the stand crosses several Requirements, so it is a sequence diagram in an explanation.
+Example: `PayoutState` has seven states. The machine with its transitions is a claim and belongs to a Requirement. The list of the seven states is a structure, derived from the enum. How a payout travels from `payouts-cli` through `api` and `worker` to the bank crosses several Requirements, so it is a sequence diagram in an explanation.
 
 **An explanation must not grow into a description of the code.** Its guards are the staleness mark and a size that the reviewer enforces.
 
@@ -4368,7 +4366,7 @@ Focus: can a support agent approve a payout by any other path?
 
 **The cost.** A Scenario and its Checks sit in two files. A reader who wants to know how a Scenario is proven opens the second file or reads the computed view.
 
-Example: `intent.md` has the Scenario "a learner without a grant gets 404 on the overview". `verification.md` has one line under that Scenario id: a Check and its claim. An agent adds a second Check for a signed-out visitor by editing only `verification.md` and the test file. No approval is owed.
+Example: `intent.md` has the Scenario "a user without the finance role gets 404 on the approvals page". `verification.md` has one line under that Scenario id: a Check and its claim. An agent adds a second Check for a signed-out visitor by editing only `verification.md` and the test file. No approval is owed.
 
 **A Requirement id is unique in the whole project and does not contain the capability path.** Moving a capability is a rename of a folder, and no Requirement gets a new identity.
 
@@ -4386,7 +4384,7 @@ Scenario names repeat by nature, and a rule for the whole project would force a 
 
 The cost. A Scenario and its Check cannot always share an id. Where two Scenarios share a name, their Check ids must still differ, so the Check id carries the context that the Scenario id leaves out.
 
-Example: two Requirements each have a Scenario `signed-out-visitor-is-refused`. Both are valid. Their Checks are `overview-refuses-signed-out-visitor` and `session-start-refuses-signed-out-visitor`, because a marker names a Check with nothing else beside it.
+Example: two Requirements each have a Scenario `signed-out-visitor-is-refused`. Both are valid. Their Checks are `overview-refuses-signed-out-visitor` and `import-refuses-signed-out-visitor`, because a marker names a Check with nothing else beside it.
 
 ### The README of a capability
 
@@ -4420,7 +4418,7 @@ The reviewing agent of the increment that changed the shape looks at a stale REA
 
 The cost. Until then a changed definition is one more line in a diff, and nothing tells the person at merge which Requirements lean on it.
 
-Example: the planned model of the lab engine has `labs/platform/catalog`, `labs/platform/sessions`, `labs/platform/engine` and `labs/content/backend-request-execution`. A fourth capability under `labs/platform` makes the README of `labs/platform` stale and leaves the README of `labs` current.
+Example: the planned model of the payouts product has `money/payouts/approvals`, `money/payouts/sending`, `money/payouts/imports` and `money/partners/api-keys`. A fourth capability under `money/payouts` makes the README of `money/payouts` stale and leaves the README of `money` current.
 
 **A `realization.md` may open with a shared part, before the entries of its Requirements.** A choice in the shared part applies to every Requirement of the file, and to every Requirement of the capabilities or mechanisms nested in it. A choice in an entry applies only to its Requirement. A choice needs no approval of its own. When a choice changes, the review of every Requirement it applies to goes stale, because that review asks whether the code follows each choice.
 
@@ -4726,7 +4724,7 @@ Text above the first Requirement of a file stays prose, whatever it looks like. 
 
 The cost. One misplaced line stops every command until it is fixed.
 
-Example: an agent in drim-dev writes `Reuse: never, the probe reads the running cluster` under the Scenario in `intent.md`, and not under the Check. Without the rule lint is clean, the Check passes once on a developer's machine, and from then on it is kept.
+Example: an agent in `payouts` writes `Reuse: never, the probe reads the running cluster` under the Scenario in `intent.md`, and not under the Check. Without the rule lint is clean, the Check passes once on a developer's machine, and from then on it is kept.
 
 Example: an agent copies a Requirement heading from one capability into another and forgets to change the id. `azimuth status` prints that the id is declared in two capabilities, with both paths, and nothing else. Had the agent only forgotten to mark a test, `azimuth status` would work and show that Check as having no marked test.
 
@@ -4736,7 +4734,7 @@ Example: an agent copies a Requirement heading from one capability into another 
 - It does not report review obligations. They belong to owed work and to the merge gate.
 - It resolves no tag links in product code and builds no manifests or worksets. None of them exist in this design.
 
-Example: someone renames `Features/CliAuth/CliCredentialOperations.cs`. The root of `stored-cli-secrets-disclose-no-credentials` now matches nothing, and `azimuth lint` reports it at once.
+Example: someone renames `Partners/ApiKeyOperations.cs`. The root of `api-keys-are-never-disclosed` now matches nothing, and `azimuth lint` reports it at once.
 
 ## Records and the server
 
@@ -4840,7 +4838,7 @@ Example: an instance moves from one host name to another at a reset. There is no
 
 **One limit.** One `azimuth work update` writes into two capabilities, so the two parts can be out of step for a moment. No rule reads both.
 
-Example: a Codex worker in drim-dev edits `CliCredentialOperations.cs`. The fact says: this session, model `gpt-6.1-sol` at high effort by the harness's report, answering a failed Check, digest d0 to d1. The measurement says how long it took and how many tokens it used. When a reviewer submits a review of that file, Assurance compares sessions and never looks at the tokens.
+Example: a Codex worker in `payouts` edits `ApiKeyOperations.cs`. The fact says: this session, model `gpt-6.1-sol` at high effort by the harness's report, answering a failed Check, digest d0 to d1. The measurement says how long it took and how many tokens it used. When a reviewer submits a review of that file, Assurance compares sessions and never looks at the tokens.
 
 **Two things are fixed from the first day,** because history cannot be filled in later:
 
@@ -4884,11 +4882,11 @@ Example: a team runs Superpowers on a change in `Payouts/`. The step labelled "t
 - Two sessions in one working tree get each other's edits, because their windows overlap. That is safe for independence and wrong for cost per session. One worktree per worker avoids it.
 - A merge that combines both sides creates a new version. Outside a `begin` and an `update`, it is a gap.
 
-Example: `CliCredentialOperations.cs` on a change branch in drim-dev goes from d0 on `main` to d1 by a worker (record d0 to d1), to d2 by a hand edit with no record, to d3 by a fixing agent (record d2 to d3). Looking up d3 finds the fixing agent's record. It starts from d2, and no record ends in d2. The authors are the worker, the fixing agent and one unknown.
+Example: `ApiKeyOperations.cs` on a change branch in `payouts` goes from d0 on `main` to d1 by a worker (record d0 to d1), to d2 by a hand edit with no record, to d3 by a fixing agent (record d2 to d3). Looking up d3 finds the fixing agent's record. It starts from d2, and no record ends in d2. The authors are the worker, the fixing agent and one unknown.
 
 Later: shared evidence about configurations across organizations on the hosted instance. Every new model release resets a team's trust in a configuration, and evidence from other organizations shortens that. It is opt-in per organization and shares aggregates, never records. A public rating of models is a by-product. Nothing is built for this now.
 
-Example: suppose the `api/cli-access` Requirements declare a person as reviewer and the review lived in a file next to the model. An agent that fixes `Digest` in `Features/CliAuth/CliCredentialOperations.cs` could edit that file in the same commit. With the record in the server it cannot.
+Example: suppose the `partners/api-keys` Requirements declare a person as reviewer and the review lived in a file next to the model. An agent that fixes `Digest` in `Partners/ApiKeyOperations.cs` could edit that file in the same commit. With the record in the server it cannot.
 
 Later: a hash chain over records, only for the hosted server, when customers want to verify that the operator did not rewrite their history. A chain shows that a stored record was changed or removed. It does not stop a false record, and it needs an anchor outside the server. A team does not need it to trust its own install.
 
@@ -4930,7 +4928,7 @@ Later: a hash chain over records, only for the hosted server, when customers wan
 
 **By rung.** On the server rung the approval is a record made on a page. On the core rung it is not recorded, and the person's merge on the git host stands for it.
 
-Example: increment 2 of the lab engine adds `revocation-ends-the-grant` and `disabled-learner-loses-cli-access` to `cli-grants-end-when-revoked`. While building, the author adds `inactive-grant-cannot-refresh`. The approval of that Requirement is owed from the first edit. The person may approve after the agent's look and before any code, or after increment 4 together with three other Requirements. The merge waits until they do.
+Example: increment 2 of `instant-payouts` adds `removed-approver-cannot-approve` and `disabled-user-cannot-approve` to `approval-rights-end-when-revoked`. While building, the author adds `expired-right-cannot-approve`. The approval of that Requirement is owed from the first edit. The person may approve after the agent's look and before any code, or after increment 4 together with three other Requirements. The merge waits until they do.
 
 **Approving Scenarios is a separate right on the server.** The project owner gives it to named people.
 
@@ -4944,7 +4942,7 @@ Example: increment 2 of the lab engine adds `revocation-ends-the-grant` and `dis
 
 **The cost.** An approver who cannot read code must understand a Scenario from its text alone. That puts pressure on how Scenarios are written.
 
-Example: in drim-dev one person holds every right today. Suppose a second instructor writes `opening-activity-content.md` for the first lab. They get a login with only the right to approve. They read the Requirements written from their file on the change page and approve them. The first person accepts the change.
+Example: in `payouts` one person holds every right today. Suppose a finance lead writes `approval-rules.md` for the first release. They get a login with only the right to approve. They read the Requirements written from their file on the change page and approve them. The first person accepts the change.
 
 Later: a right limited to some capabilities.
 
@@ -5004,11 +5002,11 @@ Open: the name of the review kind for the early look.
 
 **The cost.** A team with many Checks that need special hardware gets many "local result only" parts, and each one needs a person.
 
-Example: drim-dev's CI runs on `ubuntu-24.04`. Suppose a Check of the lab's CLI needs the macOS keychain. It can never have a reference result. It runs on a developer's Mac, the change page shows "local result only" for it, and the merge waits for a person's acceptance even if a grant covers the rest.
+Example: the CI of `payouts` runs on `ubuntu-24.04`. Suppose a Check of `payouts-cli` needs the macOS keychain. It can never have a reference result. It runs on a developer's Mac, the change page shows "local result only" for it, and the merge waits for a person's acceptance even if a grant covers the rest.
 
 **The server holds a token for the git host that can write commit statuses and nothing else.** Where the server cannot reach the git host, a CI job asks the server and waits. This is an adapter per git host.
 
-Example: the branch `lab-engine-and-first-lab` gets its page on the first sync. A person accepts while CI is still running. If an agent then pushes a fix to one file, the status goes back to pending and the page shows that one file as changed since acceptance.
+Example: the branch `instant-payouts` gets its page on the first sync. A person accepts while CI is still running. If an agent then pushes a fix to one file, the status goes back to pending and the page shows that one file as changed since acceptance.
 
 ### The deployment gate
 
@@ -5035,7 +5033,7 @@ Example: the branch `lab-engine-and-first-lab` gets its page on the first sync. 
 
 **The cost.** With only the first adapter, a person with cluster access can still deploy anything. The verdict then informs and does not prevent.
 
-Example: in drim-dev a release is a pull request in the repository that owns the environment, and it names images by digest. The server sets a status on that pull request when nothing is owed for the release content, the image scans are clean and a person accepted the deployment on a page. The person merges and the deployment tool applies it. The server never holds a credential for the cluster.
+Example: in `payouts` a release is a pull request in `payouts-deploy`, the repository that owns the environment, and it names images by digest. The server sets a status on that pull request when nothing is owed for the release content, the image scans are clean and a person accepted the deployment on a page. The person merges and the deployment tool applies it. The server never holds a credential for the cluster.
 
 **What the gate waits for.**
 
@@ -5048,7 +5046,7 @@ Example: in drim-dev a release is a pull request in the repository that owns the
 
 **The cost.** A deployment of one service waits for the CI of every repository whose Checks start that service. With component grain that is nearly every consumer.
 
-Example: a release changes only the component `web-api` of drim-dev. The gate waits for the Requirements with a root in the areas `api` or `lab-release`. If Checks in the repository `drim` start `web-api`, it waits for their Requirements too. A Requirement that lives only in the area `web` is not waited for. If such Checks in `drim` have not run against the new API content, the verdict names them, and the person either waits or accepts with that written down.
+Example: a release changes only the component `api` of `payouts`. The gate waits for the Requirements with a root in the areas `api` or `export-templates`. If Checks in the repository `payouts-cli` start `api`, it waits for their Requirements too. A Requirement that lives only in the area `website` is not waited for. If such Checks in `payouts-cli` have not run against the new API content, the verdict names them, and the person either waits or accepts with that written down.
 
 ### Exploratory testing
 
@@ -5064,7 +5062,7 @@ Alpha.14 builds no server code for the pages by audience, the deployment's count
 
 **A grant does not accept a file whose authorship chain has a gap.** That part waits for a person, the same way as a part above the ceiling, and the page says which version has no record. There are two reasons. A grant is suspended after a failure attributed to work done under it, and with no author nothing can be attributed. And the trial behind the grant measured recorded work, so an unrecorded edit is work the trial never saw. Independence is not the reason: a reference reviewer is a fresh session started by the runner job, whoever the author was.
 
-Example: a fixing agent on a runner repairs `CliCredentialOperations.cs` after a failed Check. Before the merge, somebody pushes a hand edit to the same branch. The grant accepts the rest of the change and leaves this file for a person, marked "author unknown".
+Example: a fixing agent on a runner repairs `ApiKeyOperations.cs` after a failed Check. Before the merge, somebody pushes a hand edit to the same branch. The grant accepts the rest of the change and leaves this file for a person, marked "author unknown".
 
 **A grant never removes** the approval of Scenarios, a review where the Requirement requires a person, or the overruling or deferring of an issue.
 
@@ -5082,7 +5080,7 @@ Example: a fixing agent on a runner repairs `CliCredentialOperations.cs` after a
 
 **The cost.** Attribution follows the authorship chain per file, so it is coarse. A grant may be suspended for a failure it did not cause, only because its work touched the file. That errs on the safe side and costs a person's attention.
 
-Example: a grant covers `Features/CliAuth/` in drim-dev with ceiling A. A fix to `CliCredentialOperations.cs` merges under it. After the next deployment a Check on the running system fails, and the chain of that file leads to the fixing agent's record. The grant goes back to trial. A second pull request that it had accepted now waits for a person. The person reads the failure and either activates the grant again with a reason or leaves it in trial.
+Example: a grant covers `Partners/` in `payouts` with ceiling A. A fix to `ApiKeyOperations.cs` merges under it. After the next deployment a Check on the running system fails, and the chain of that file leads to the fixing agent's record. The grant goes back to trial. A second pull request that it had accepted now waits for a person. The person reads the failure and either activates the grant again with a reason or leaves it in trial.
 
 **The class of a change is computed from what differs between the two trees.** Nobody names it, and an agent cannot label its own change.
 
@@ -5115,7 +5113,7 @@ The suite's folder is a hand-written list. It is allowed here because it can onl
 
 The cost. A harmless file in a test folder, such as a note or a data file, makes a change class C.
 
-Example: the API test project of drim-dev holds a folder `Harnesses/` whose files have no test method and so no marker. One of them is the code every component test calls the API through. An agent fixes a bug in a feature and, to make a test pass, changes that harness so that it retries a failed request. No marked test changed. The change is class C, and `azimuth change diff` lists the harness file under "the judge changed".
+Example: the API test project of `payouts` holds a folder `Harnesses/` whose files have no test method and so no marker. One of them is the code every component test calls the API through. An agent fixes a bug in a feature and, to make a test pass, changes that harness so that it retries a failed request. No marked test changed. The change is class C, and `azimuth change diff` lists the harness file under "the judge changed".
 
 **A change to a rigor declaration is class D.** The gate computes from the change's own tree, because new Requirements exist only there. So a change could delete a declared review and need less proof for itself. Counting it as a change of intent means that no grant ever covers it and a person sees it on the change page.
 
@@ -5147,7 +5145,7 @@ The preview builds nothing, so it knows marker lines and never test names. Count
 
 The cost. On the core rung an agent can delete one test from a marked class, and the preview reports class C. The person's reading of the diff at merge is the only guard there.
 
-Example: a test class in drim-dev has 14 tests and its markers sit on the class. An agent removes one of the 14 to get a green run. No marker line changes. On the core rung `azimuth change diff` prints class C and names that file as not compared. On the server rung the result at the head lists 13 test names where the target's result lists 14, and the change is class D.
+Example: a test class in `payouts` has 14 tests and its markers sit on the class. An agent removes one of the 14 to get a green run. No marker line changes. On the core rung `azimuth change diff` prints class C and names that file as not compared. On the server rung the result at the head lists 13 test names where the target's result lists 14, and the change is class D.
 
 **The class is status.** It exists only when there is content to compare, and it is computed again after every push. The CLI can compute it from the working tree as a preview. The gate uses only the class the server computes for the head.
 
@@ -5173,7 +5171,7 @@ Example: a branch is 22 commits ahead of `main` and 3 behind. Compared with the 
 
 **One risk.** The author can see the class and the ceiling, so an agent may skip a test it should write in order to stay in class A. The guards are the reference review and the suspension of the grant after one attributed failure.
 
-Example: an edit to `Features/CliAuth/CliCredentialOperations.cs` alone is class A. Add an edit to `DrimDev.Api.Tests/Features/CliAuth/CliCredentialStateTests.cs` and the change becomes class C. A grant with ceiling A accepts the first change and leaves the second for a person. A fix that needs a new test is class C at once, so a ceiling of A gives autonomy only for fixes that existing tests already catch.
+Example: an edit to `Partners/ApiKeyOperations.cs` alone is class A. Add an edit to `tests/Api.Tests/Partners/ApiKeyStateTests.cs` and the change becomes class C. A grant with ceiling A accepts the first change and leaves the second for a person. A fix that needs a new test is class C at once, so a ceiling of A gives autonomy only for fixes that existing tests already catch.
 
 **A grant starts as a trial.** In trial it does everything except accept.
 
@@ -5195,7 +5193,7 @@ Example: an edit to `Features/CliAuth/CliCredentialOperations.cs` alone is class
 
 **Two limits.** A trial costs tokens, because reviews run that no gate needs. A person who accepts without reading produces false agreement, so later failures are the stronger signal.
 
-Example: a trial grant covers `Features/CliAuth/` in drim-dev with ceiling A and the CI runner class. The developer accepts changes as usual for a month. The page then shows the changes of class A, how many were agreements, and each case where the reference review was clean and the developer still asked for a fix.
+Example: a trial grant covers `Partners/` in `payouts` with ceiling A and the CI runner class. The developer accepts changes as usual for a month. The page then shows the changes of class A, how many were agreements, and each case where the reference review was clean and the developer still asked for a fix.
 
 ### Runners
 
@@ -5211,7 +5209,7 @@ Example: a trial grant covers `Features/CliAuth/` in drim-dev with ceiling A and
 
 **They combine freely.** Author and reviewer are roles, not kinds of agent. The same configuration can author in one task and review in another. A runner can start an authoring agent, a reviewing agent, or no agent at all: a CI job that only runs Checks is a runner with no agent in it. An agent can also work with no runner, under a person's login.
 
-Example: in drim-dev today a Codex worker writes code and a second Codex session reviews it, both under the developer's login. The job in `.github/workflows/assurance-main-model.yaml` is a runner with no agent. In an autonomous loop the first two move under runner classes: a pool worker that fixes a failed Check is an author on a runner, and a second runner session reviews its work.
+Example: in `payouts` today a Codex worker writes code and a second Codex session reviews it, both under the developer's login. The job in `.github/workflows/checks.yaml` is a runner with no agent. In an autonomous loop the first two move under runner classes: a pool worker that fixes a failed Check is an author on a runner, and a second runner session reviews its work.
 
 **The rules that decide whether a review counts look only at the author and the reviewer.** Independence compares the reviewing session with the authoring session. The weak-evidence mark compares their configurations. The reference rule looks at the credential the review arrived under. None of them looks at any other record.
 
@@ -5221,7 +5219,7 @@ Example: in drim-dev today a Codex worker writes code and a second Codex session
 
 **One limit.** A coordinator writes the reviewer's brief, so it can influence a review without authoring anything, and the rules do not see that. For a local review the accepting person is the backstop. For a reference review the runner takes its handoff from the server and its guidance from the target branch, so no coordinator stands in between.
 
-Example: in drim-dev a coordinating session on one vendor's model starts authoring and reviewing workers on another vendor's model. Without a coordinating record the work log shows the workers' cost for each increment and hides the coordinator's share.
+Example: in `payouts` a coordinating session on one vendor's model starts authoring and reviewing workers on another vendor's model. Without a coordinating record the work log shows the workers' cost for each increment and hides the coordinator's share.
 
 **A runner credential is issued to a runner class, not to a person.** It lives only where the runner works, such as the CI secret store or the environment of a pool worker. The session that wrote the code never holds it. A record that arrives under it was produced where the authoring session had no hands.
 
@@ -5241,7 +5239,7 @@ Example: in drim-dev a coordinating session on one vendor's model starts authori
 
 **The credential proves where work ran, not that the work was good.**
 
-Example: the drim-dev job in `.github/workflows/assurance-main-model.yaml` runs on a fresh `ubuntu-24.04` machine and reads its token from the CI secret store. A session on a developer's laptop cannot submit under that identity. A worker started in a worktree on the same laptop has neither fresh files nor a credential of its own.
+Example: the job of `payouts` in `.github/workflows/checks.yaml` runs on a fresh `ubuntu-24.04` machine and reads its token from the CI secret store. A session on a developer's laptop cannot submit under that identity. A worker started in a worktree on the same laptop has neither fresh files nor a credential of its own.
 
 **A runner takes work only from the server.** The server computes what is owed: Checks, reviews and failures. A runner asks for it.
 
@@ -5267,7 +5265,7 @@ Example: an edit of the approval policy makes the review of `payout-is-approved-
 
 **Azimuth sets no size limit.** The batch size is on the work record, so the work log can show whether batched reviews miss more than single ones. A fixed limit would be a guess.
 
-Example: an edit to `Features/CliAuth/CliCredentialOperations.cs` makes stale the review of every Requirement rooted in that file. One runner job takes them all. A harness may start one session per review, or one session that reads the file once and writes one review record per Requirement.
+Example: an edit to `Partners/ApiKeyOperations.cs` makes stale the review of every Requirement rooted in that file. One runner job takes them all. A harness may start one session per review, or one session that reads the file once and writes one review record per Requirement.
 
 **Taking a task prevents duplicate work, not wrong work.** Correctness comes from digests. A record is submitted against the content it applies to, and it is refused only when that content has moved.
 
@@ -5280,7 +5278,7 @@ Example: an edit to `Features/CliAuth/CliCredentialOperations.cs` makes stale th
 
 **There is one time limit per role, set by the project.** A review and a fix differ a lot in length. There is no extension and no heartbeat.
 
-Example: a runner takes the review of `stored-cli-secrets-disclose-no-credentials` and its machine is cancelled halfway. Nothing is written. After the limit, the next run takes the same review. Had the first runner only been slow, its late review would still count, because `CliCredentialOperations.cs` did not change in between.
+Example: a runner takes the review of `api-keys-are-never-disclosed` and its machine is cancelled halfway. Nothing is written. After the limit, the next run takes the same review. Had the first runner only been slow, its late review would still count, because `ApiKeyOperations.cs` did not change in between.
 
 Unmeasured: the default length of each time limit.
 
@@ -5290,7 +5288,7 @@ A runner class lists the paths that define it, each as an area with a path insid
 
 **The cost is accepted.** A change that improves the review guidance is reviewed under the guidance in force before it.
 
-Example: drim-dev keeps the reviewer's guidance in `.agents/skills/azimuth-review-realization` and the runner's job in `.github/workflows/`. A change that edits `CliCredentialOperations.cs` and also softens that skill is still reviewed under the skill as it stands on `main`, and it needs a person's acceptance because it touches a defining path.
+Example: `payouts` keeps the reviewer's guidance in `.agents/skills/azimuth-review` and the runner's job in `.github/workflows/`. A change that edits `ApiKeyOperations.cs` and also softens that skill is still reviewed under the skill as it stands on `main`, and it needs a person's acceptance because it touches a defining path.
 
 **A runner may run anywhere, including a developer's laptop.** A runner is a role with a credential and a registered class. It is not a place. What matters is one separation: the session that writes the code cannot read the runner's credential.
 
@@ -5323,7 +5321,7 @@ Example: a Codex reviewer started by the coordinator under the developer's own u
 
 **Under a grant the same content may be reviewed twice.** Once locally and once as a reference. The reference review reuses nothing from the local one, because that would defeat its independence. In a loop with no developer machine there is only one review.
 
-Example: an agent on a laptop edits `Features/CliAuth/CliCredentialOperations.cs`. A local reviewer finds an issue, the author fixes it, and a second local review is clean. After the push, a runner asks the server what is owed. With no grant covering the change, the answer is nothing, and the developer accepts on the page. With a grant, a reference review of `stored-cli-secrets-disclose-no-credentials` is owed, the runner does it, and a clean result turns the gate green with no person involved.
+Example: an agent on a laptop edits `Partners/ApiKeyOperations.cs`. A local reviewer finds an issue, the author fixes it, and a second local review is clean. After the push, a runner asks the server what is owed. With no grant covering the change, the answer is nothing, and the developer accepts on the page. With a grant, a reference review of `api-keys-are-never-disclosed` is owed, the runner does it, and a clean result turns the gate green with no person involved.
 
 **What Azimuth ships for runners is a loop of three steps.** It does not ship a harness.
 
@@ -5347,7 +5345,7 @@ Example: an agent on a laptop edits `Features/CliAuth/CliCredentialOperations.cs
 
 Later: the server calls a webhook when work appears, through one more adapter.
 
-Example: a scheduled Check fails on `main` in drim-dev at night. No pull request exists, so no CI trigger fires. A job in `.github/workflows/` asks the server on a timer, finds the failure owed to an author, and starts a fixing agent.
+Example: a scheduled Check fails on `main` in `payouts` at night. No pull request exists, so no CI trigger fires. A job in `.github/workflows/` asks the server on a timer, finds the failure owed to an author, and starts a fixing agent.
 
 **Three commands in the group `work` are the whole interface between the core and any process.**
 
@@ -5430,7 +5428,7 @@ Example: the first round on `payout-is-approved-only-by-finance` raises one issu
 
 **The cost.** A wrong issue from a weak reviewer blocks until someone deals with it. The way out is the loop above: the author answers once, and then a reviewer withdraws the issue or a person overrules it.
 
-Example, with a supposed issue: a reviewer of `stored-cli-secrets-disclose-no-credentials` in drim-dev raises one issue, that `RefreshAsync` writes the presented refresh token to a log. The author starts a second reviewer, which finds nothing. The obligation stays open, because issue 1 of the first record has no outcome. After the fix in `CliCredentialOperations.cs`, a reviewer marks it fixed on the new content, and the obligation closes.
+Example, with a supposed issue: a reviewer of `api-keys-are-never-disclosed` in `payouts` raises one issue, that `RotateAsync` writes the presented API key to a log. The author starts a second reviewer, which finds nothing. The obligation stays open, because issue 1 of the first record has no outcome. After the fix in `ApiKeyOperations.cs`, a reviewer marks it fixed on the new content, and the obligation closes.
 
 **A reviewer raises two kinds of things: an issue and a remark.** An issue says that the code breaks a Scenario or a choice, with the input that shows it, or that the code does something nothing asks for. Anything else is a remark: structure, naming, a doubt, a possible improvement. The reviewer sorts them when raising them, by naming what each is measured against. An issue blocks until it has an outcome. A remark blocks nothing, needs no act of anybody and never keeps an owed review open. A remark is a part of the review record like an issue, numbered with the issues and marked as a remark.
 
@@ -5456,7 +5454,7 @@ The cost. A real defect can sit among the remarks, when the reviewer could not n
 
 Unmeasured: whether a limit of remarks for one Requirement, or their age in the status, is needed against a list that only grows.
 
-Example: a reviewer of `lab-overview-lists-the-labs` raises one issue and two remarks. The issue: the page shows a lab that the labs flag hides, with the request that shows it. The remarks: a helper duplicates one of the catalog, and a name misleads. The author fixes the issue. The remarks stay on the Requirement. Three weeks later a change edits that Requirement's Scenario, and its first stop lists both remarks.
+Example: a reviewer of `overview-lists-the-payouts` raises one issue and two remarks. The issue: the page shows an instant payout that the flag for instant payouts hides, with the request that shows it. The remarks: a helper duplicates one of the approvals page, and a name misleads. The author fixes the issue. The remarks stay on the Requirement. Three weeks later a change edits that Requirement's Scenario, and its first stop lists both remarks.
 
 **An issue is a part of the review record that raised it.** A review record with several issues is one statement by one reviewer about one content, so it is one record, and its issues are numbered. An issue is named by the digest of that record plus its number.
 
@@ -5473,7 +5471,7 @@ Example: a reviewer of `lab-overview-lists-the-labs` raises one issue and two re
 
 **Issues are never files in the tree and never entries in the team's issue tracker.** They follow the path of every record: the outbox, the store, then the server. On the core rung they do not leave the clone, so another machine and CI never see them.
 
-Example: a reviewer of `stored-cli-secrets-disclose-no-credentials` finds that a refresh writes the presented token to a log line in `CliCredentialOperations.cs`. Its review record holds that as issue 1. The author removes the value from the log line. The next review record says "issue 1 of that review: fixed" and raises nothing new.
+Example: a reviewer of `api-keys-are-never-disclosed` finds that a rotation writes the presented API key to a log line in `ApiKeyOperations.cs`. Its review record holds that as issue 1. The author removes the key from the log line. The next review record says "issue 1 of that review: fixed" and raises nothing new.
 
 **One review kind is built in, the review of a Requirement, and a project may declare more.**
 
@@ -5517,7 +5515,7 @@ Example: for `payout-is-approved-only-by-finance` an edit of the approval policy
 
 **The status shows the count of findings judged "not a violation",** so such a result never looks the same as a clean one.
 
-Example: a Challenge on `stored-cli-secrets-disclose-no-credentials` changes `Digest` in `CliCredentialOperations.cs` so that it stores the raw secret, and the tests in `CliCredentialStateTests.cs` still pass. That is finding 1. The author adds an assertion that the stored value differs from the presented secret, the next run is clean, and finding 1 is gone. A second finding comes from a changed log message. No Scenario speaks about that message, so the reviewer records "not a violation" with that reason.
+Example: a Challenge on `api-keys-are-never-disclosed` changes `Digest` in `ApiKeyOperations.cs` so that it stores the raw secret, and the tests in `ApiKeyStateTests.cs` still pass. That is finding 1. The author adds an assertion that the stored value differs from the presented secret, the next run is clean, and finding 1 is gone. A second finding comes from a changed log message. No Scenario speaks about that message, so the reviewer records "not a violation" with that reason.
 
 **The group is named `work`, not `workflow`,** because no workflow definition exists anywhere, and the terms "work record" and "work log" already use the word.
 
@@ -5565,7 +5563,7 @@ The answer on the sources of a reference graph now stands in What a graph builde
 
 | Number | Why it matters |
 | --- | --- |
-| Real duration of each suite in drim-dev | Sets lane time limits and the referee period |
+| Real duration of each suite in a real project | Sets lane time limits and the referee period |
 | Cost of isolation in CI | It is always on there |
 | Cost of serial runs for recording per test | Decides whether coverage is worth building |
 | Duration of mutation on component tests with a database container | Decides how often Challenges can run |
