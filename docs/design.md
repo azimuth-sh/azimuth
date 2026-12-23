@@ -1047,9 +1047,53 @@ An input is anything that can change a Check's result.
 
 **The suite's list is the outer boundary.** It is the build closure plus runtime files listed by hand.
 
-**A Check's list is cut from the suite's list.** It is the narrowed code part, plus everything that is not code from the suite's list.
+**A Check's list is cut from the suite's list.** It is the Check's code part, see The code part, plus the files that are not units, see Files that are not units.
 
 **Without a structure profile, a suite stays at build closure.**
+
+### The code part
+
+**The core computes each Check's code part from the facts of the graph builder.** It holds these:
+
+- global code and what it uses;
+- what the Check's tests reach by route needs and direct references;
+- the tests and their apparatus;
+- the database schema;
+- other files, see Files that are not units.
+
+A setup and what it uses join as the roles table says.
+
+Example: a test of `ApprovePayout` needs the route `POST /api/payouts/{id}/approve`. The slice `Payouts/ApprovePayout` and the approval policy that it references join the code part. So does the middleware that reads who sent each request, which is global. The slice `Payouts/RefundPayout` does not join.
+
+**Global code and what it uses join every Check whose suite starts its component.** Example: the middleware reads the list of sessions through a shared helper. An edit of the helper owes every Check that starts `api`.
+
+**The core does not follow the implementations of a discovery interface.** Example: `Program.cs` finds every slice through `IEndpoint`. The slices do not become part of global code for that.
+
+**The database schema is one unit: all migrations together.** It is an input of every Check that starts the API. Example: a new migration adds a column to the payouts table. It owes every Check that starts `api`, also a Check whose test never reads a payout.
+
+**A Check is not narrowed when the core cannot tell what its tests reach.** That happens when a test has a route that the builder could not read, when a test needs a route that no unit offers, or when the builder failed. Such a Check is owed by every edit, and the reason says which of the three it is. Example: a test of `ApprovePayout` builds its URL from a variable that the builder cannot read. An edit of `RefundPayout` then owes that Check too.
+
+### Files that are not units
+
+**One rule covers the files that are not units of a code kind.** Such a file is an input of the Checks whose suites use its area. A suite uses an area when the area builds a component that the suite starts, holds the suite, or is run by the suite's wiring. The rule of use narrows only when a graph builder computes the uses.
+
+**A unit that no reference reaches and no suite loads owes only the floor. A file that is in no unit owes every Check of the suites that use its area.** The net of the core makes such a unit of the role operation, private or shared a finding, see Code that nothing references. A unit outside the managed folders takes the global fallback instead. The rule for a file in no unit is the global fallback, which also serves the units outside managed folders, see Code that nothing references.
+
+Example: the text of the email that asks for an approval is in no unit. Its area builds `api`. An edit of it owes every Check of the suites that start `api`.
+
+**An area that no suite uses owes every Check of its repository.** Example: an agent edits a file of an area `payouts-scripts` that no suite uses. Every Check of the repository is owed.
+
+**The area `model`, which holds the model files, owes no Check by the code part.** Example: an edit of a claim in a `verification.md` changes the claim part of its Check and no code part.
+
+### The floor
+
+**An edit to files a suite counts that owes no Check of that suite owes the suite's Check with the fewest tests. A suite the edit does not touch owes nothing.**
+
+The files a suite counts are the files of the areas it uses. The suite's floor Check is its Check with the fewest tests; between two with the same number, the one whose id sorts first. The fingerprint of the floor Check has one more part, floor: the digests of the files the suite counts that no Check of the suite has among its inputs. An edit to one of those files changes that part, so the floor Check is owed.
+
+When a Check is added or removed, the floor part changes, so the floor Check is owed once.
+
+Example: an agent edits `Common/PayoutExport`, which nothing references and no suite loads. No Check of `api-tests` has it among its inputs. The floor Check of `api-tests` is `payouts-are-listed-newest-first`, which has one test. The digest of `Common/PayoutExport` sits in the floor part of that Check, so the edit makes it owed. `website-tests` starts `website` and uses a stand-in for `api`. The edit does not touch it, so it owes nothing.
 
 ### Fingerprint
 
@@ -1057,7 +1101,21 @@ A fingerprint answers one question for one Check: is everything that could chang
 
 **A part is one kind of thing that could change the outcome.** Each part has its own digest, so when a fingerprint differs, Azimuth can say which kind of thing changed.
 
-**A fingerprint is a hash of named parts:** claim, tests, private unit, helpers, start-up, other files, environment, method.
+**A fingerprint is a hash of named parts:** claim, tests, operation, helpers, global, other, floor, environment, method.
+
+| Part | What it holds |
+| --- | --- |
+| claim | the Check's claim text and its effective condition |
+| tests | the Check's test files and the apparatus they reach |
+| operation | the operations its tests reach |
+| helpers | the shared, private and setup units its code part reaches |
+| global | global code, what global code uses, and the database schema |
+| other | files of no unit the Check owes |
+| floor | the digests of the files the suite counts that no Check of the suite has among its inputs; only the floor Check has it |
+| environment | where the run happens |
+| method | how the measuring was done |
+
+Example: an edit of the approval policy changes the helpers part of a Check of `ApprovePayout`. An edit of the slice `Payouts/ApprovePayout` changes its operation part.
 
 **The method part says how the measuring was done.** A result obtained in another way is not comparable. The part holds the provider stack with its versions, the structure profile digest and the digests of the packages used.
 
@@ -1068,7 +1126,7 @@ A fingerprint answers one question for one Check: is everything that could chang
 | Part | Without a provider | With providers |
 | --- | --- | --- |
 | Claim | the Check's claim text followed by its effective condition, normalized | the same |
-| Files | one part for every file of the repository. The tree is stored as a commit's tree id plus the entries that differ from it | split into tests, private unit, helpers, start-up and other files |
+| Files | one part for every file of the repository. The tree is stored as a commit's tree id plus the entries that differ from it | split into tests, operation, helpers, global, other and floor |
 | Environment | one fixed value on a developer's machine. No fact is measured | the name of the reference environment |
 | Method | the scheme names and the object format of the repository | plus providers, structure profile and packages |
 
@@ -1186,10 +1244,31 @@ Example: drim-dev has no `.gitattributes`, and 526 tracked text files contain Wi
 $ azimuth check show list-reports-returns-newest-first
 Owed: inputs changed since the kept result (CI, commit 8c9d02d, 2 days ago)
   helpers   Common/Pagination/LimitOffsetPaging.cs   changed
-  claim, tests, slice, start-up, other files, environment: unchanged
+  claim, tests, operation, global, other, environment, method: unchanged
 ```
 
 The Check id in this example is invented.
+
+### Why a Check is owed
+
+**There is no `azimuth plan` command.** `azimuth check show <id>` prints why a Check is owed, beside the changed part and files. `azimuth status --json` carries the same for every owed Check.
+
+| Reason | What it means |
+| --- | --- |
+| global | an edit of global code or of what it uses |
+| reached | an edit of code that the Check's tests reach by a route need or a reference |
+| test | an edit of the Check's test or of apparatus that the test reaches |
+| schema | an edit of the database schema |
+| setup | an edit of code that joins through a setup, because the code part holds a unit that the setup or its start tasks use directly |
+| fallback | an edit of a file in no unit, or of a unit outside managed folders, which takes the global fallback: it owes every Check of the suites that use its area |
+| floor | the edit owes no other Check of the suite, and this Check has the fewest tests |
+| read by | an edit of a file that a unit reads, as a `[[reads]]` entry of the structure profile says, where the Check reaches that unit |
+| unnarrowed, unread route | a test has a route that the builder could not read |
+| unnarrowed, no offer | a test needs a route that no unit offers |
+| unnarrowed, builder failed | the builder failed |
+| would owe if managed | what planning would owe if the units outside managed folders were in managed folders, see Layers |
+
+Example: `azimuth check show` for a Check of `ApprovePayout` says "schema" and names the new migration.
 
 ### Two roles for methods
 
@@ -1218,16 +1297,16 @@ Providers combine as layers in a stack. Each layer narrows inside what the previ
 | Layer | What it does |
 | --- | --- |
 | Build closure | Sets the boundary and supplies everything that is not code |
-| Reference graph with the structure profile | Keeps the code files reachable from the operation, the tests and global units |
+| Reference graph with the structure profile | The graph builder reports facts, and the core computes the code part from them, see The code part |
 | Coverage. Later | Keeps only the code that ran in this Check's tests |
 
-**A layer removes only what it understands.** A provider declares which roles it may narrow. If its list drops a file of another role, that is a finding and the file is added back.
+**A layer that reports a list of files removes only what it understands.** Its provider declares which roles it may narrow. If its list drops a file of another role, that is a finding and the file is added back.
 
 **A disagreement is a finding.** If coverage shows code that ran and the graph did not reference, the graph has a hole. The code is added and reported.
 
 **Coverage must not drop constants, attributes or declarations.** The graph's entries for them stay.
 
-**Planning follows the managed folders.** A unit outside them takes the global fallback, see Managed folders. Planning also says what it would owe if those units were in managed folders, as "would owe if managed". `azimuth check show <id>` and `azimuth status --json` print it beside the other reasons. Example: `Approvals/` of the payouts `api` is not managed. An edit of a slice there owes every Check that starts `api`, and "would owe if managed" shows the smaller set.
+**Planning follows the managed folders.** A unit outside them takes the global fallback, see Managed folders. Planning also says what it would owe if those units were in managed folders, as "would owe if managed". `azimuth check show <id>` and `azimuth status --json` print it beside the other reasons. Example: `Approvals/` of the payouts `api` is not managed. An edit of a slice there owes every Check of the suites that use the area `api`, and "would owe if managed" shows the smaller set.
 
 **The stack and its versions are part of the fingerprint.** Machines may use different stacks. A developer computes closure and graph. CI adds coverage and stores the lists.
 
@@ -1303,7 +1382,7 @@ Example: the builder reports that a test of `ApprovePayout` needs a route, that 
 
 **The builder returns facts of exactly the files as they are now.** Where it could not read some files, it returns those facts plus the files it could not read, with the reason. It never returns facts of an older tree. The core gives an unreadable file the global fallback.
 
-Example: `Payouts/ApprovePayout.cs` is saved half written, and the builder cannot read it. The builder returns the facts of the files as they are and names this file with the reason. The core plans an edit of it as an edit of global code.
+Example: `Payouts/ApprovePayout.cs` is saved half written, and the builder cannot read it. The builder returns the facts of the files as they are and names this file with the reason. An edit of it owes every Check of the suites that use its area.
 
 **The .NET graph builder keeps a cache on disk.** It holds the facts of each file under the digest of the file, an index of names, and the compile inputs from MSBuild. A pass that reads the whole project without the cache is a cold pass. A pass that starts from the cache is a warm pass. To bind a file is to work out what each name in it refers to.
 
@@ -2705,7 +2784,7 @@ Example: `Program.cs` of `api` finds every slice through `IEndpoint`, so the kin
 2. **Graph builders that model conventions.** A structure profile declares the file conventions of a framework as references. Example: the Next.js profile of `website` declares `layout`, `error` and `not-found`, so `layout.tsx` is referenced by the pages below its folder.
 3. **The net of the core.** A unit of the role operation, private or shared that no link or reference reaches and no suite loads is a finding of structure lint. For planning it owes only the floor. Inside a managed folder the finding stops the merge, so the team declares how the code is loaded, or deletes it. Tests, global units and apparatus stand outside the net. The net works inside managed folders. Outside them, every unit takes the global fallback. Example: nothing references `Common/PayoutExport`, and no suite loads it. Structure lint names it. An edit of it owes only the floor. The merge stops until the team adds `discovered_through` to its kind, adds a `loads` entry to the suite that runs it, or deletes the file.
 
-**The global fallback treats a file or a unit as global code of its component.** It serves a file that no kind claims and the units outside managed folders, see Managed folders. So no Check that starts the component is left out because of it.
+**The global fallback makes a file or a unit an input of every Check of the suites that use its area.** Files that are not units says when a suite uses an area. It serves a file that no kind claims and the units outside managed folders, see Managed folders. So no Check that starts the component is left out because of it.
 
 **A kind may count its members by use,** such as the DbSet members of a database context and navigation properties. It is a property on the kind. Counting by use changes only planning. Structure rules see every reference.
 
@@ -2798,7 +2877,7 @@ Open: the route collision validation has to be written. Open: whether the one-en
 
 **Inside a managed folder every rule applies.** A broken rule is a finding of structure lint, unless the rule is declared `level = "warn"`. Inside a managed folder, a file that no kind claims is a finding of structure lint, and it takes the global fallback until a kind claims it. Outside managed folders, such a file is no finding, and it takes the global fallback.
 
-**Units outside managed folders take the global fallback.** So an edit there is planned as an edit of global code.
+**Units outside managed folders take the global fallback.** So an edit there owes every Check of the suites that use its area.
 
 **Outside managed folders, a structure rule only warns:** its findings are shown, and they fail nothing. A rule declared `level = "warn"` only warns everywhere. A new rule that does not pass in every managed folder yet is declared `level = "warn"` until it does. The trial mode of a provider gets its name at the server rung.
 
