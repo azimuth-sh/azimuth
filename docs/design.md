@@ -1000,7 +1000,7 @@ The cost. A reason is one line, however long.
 
 **"Rigor lowered" covers every rigor declaration that a change removes.** A removed `Reuse:` line counts, and so does a removed `Checks: required` or `Review: required`. Class D alone does not tell the person, because every edit of `intent.md` is class D, and a deleted review would hide among edits of text.
 
-In `change-1`, `rigor_lowered` is a list with one entry for each removed declaration. An entry holds its `kind`, which is `reuse`, `checks` or `review`, and the `check` or the `requirement` that lost it. A Requirement or a Check that the change removes whole is on its removed list and is not counted here.
+In `change-2`, `rigor_lowered` is a list with one entry for each removed declaration. An entry holds its `kind`, which is `reuse`, `checks` or `review`, and the `check` or the `requirement` that lost it. A Requirement or a Check that the change removes whole is on its removed list and is not counted here.
 
 A Check that moves to another suite is not "rigor lowered", because the core cannot rank suites. `azimuth change diff` names it with both suites, and the review or the person judges it.
 
@@ -2282,6 +2282,7 @@ Commands are grouped by noun.
 | `azimuth logout` | Removes the credential |
 | `azimuth sync` | Sends local records to the server and brings the records of others for the current tree into the local cache. Results, reviews and work records all travel this way |
 | `azimuth check show <id>` | Shows one Check's state and the reason |
+| `azimuth change page` | Renders a page of the change in progress, see The `change page` command |
 
 **A command with no noun acts on the whole tree. A command with a noun acts on one named thing.**
 
@@ -2302,12 +2303,59 @@ A lane is wider than Checks. Later it also runs Challenges and the start-up guar
 
 Example: an agent adds `Payouts/RefundPayout.cs` and runs `azimuth structure units` to see that the file is the unit `slice Payouts/RefundPayout`.
 
+**Five commands are for reviews.**
+
+| Command | Does |
+| --- | --- |
+| `azimuth status` | shows, for each Requirement, whether its review is current, and why it is owed |
+| `azimuth review show <requirement>` | prints what the review watches and what the reviewer reads and judges in a round |
+| `azimuth review record <requirement>` | records one round of one reviewer, with its findings. It refuses when a file the review watches is not committed |
+| `azimuth review reopen` | opens a current review again, with the reason, so that its reviewers record another round. A Challenge finding that arrives later reopens it too |
+| `azimuth review dismiss` | records an outcome without a fix for one open issue: withdrawn, by the reviewer who raised it, or overruled, by a person, with the reason. A deferral stays a person's decision, see The review loop |
+
+Example: the reviewer of `payout-is-approved-only-by-finance` runs `azimuth review show`, reads the code and runs `azimuth review record` with one finding. `azimuth status` then shows the review as owed.
+
+**`azimuth review show` prints what one round reads and judges.**
+
+| It prints | Content |
+| --- | --- |
+| What the review watches | the parts in the table of When a review is current |
+| The questions | the four questions of the code part and the question of the Checks part, see What the reviewer judges |
+| `Focus:` | the question that the Requirement adds |
+| Rules over the units the review watches | each `leaves` as a question, and each rule with `level = "review"` by its `says` |
+
+In a later round it lists only the rules over units that changed since the round before. It also lists the files that changed since the round before and the files of open findings. A finding may name a rule id. The reviewer is not asked to answer every question in writing. An edit of the `guide` or the `leaves` of a rule makes no review stale.
+
+Example: the second round on `payout-is-approved-only-by-finance`, after the author fixed one finding in `ApprovePayout.cs`. The money type is shared code, so the review does not watch it.
+
+```text
+review of payout-is-approved-only-by-finance, round 2
+watches
+  payouts/intent.md            the Requirement and its Scenarios
+  payouts/realization.md       its entry
+  payouts/verification.md      its section
+  owned code                   Payouts/ApprovePayout.cs, Auth/ApprovalPolicy.cs
+  marked tests                 ApprovePayoutTests.cs
+read in this round
+  Payouts/ApprovePayout.cs     changed since round 1, open finding 1
+questions
+  Are the roots complete?
+  Does the code follow each choice?
+  Does the code do anything the Requirement does not ask for?
+  Does the code do what each Scenario says?
+  Are the Checks, their controls and their Challenges adequate for the Requirement?
+  Focus: can a support agent approve a payout by any other path?
+rules over changed units
+  one-unit-per-file            Does the slice do one operation?
+  to judge: policy-decides-roles   An approval rule lives in the approval policy.
+```
+
 **Four commands are for reading, from the widest to the narrowest.**
 
 | Command | Answers | Quiet when |
 | --- | --- | --- |
-| `azimuth status` | where does the project tree stand? It lists every Requirement that has less than full evidence, with the reason | everything is proven, and then it prints one line |
-| `azimuth requirement show <id>` | how does this Requirement stand? Its Scenarios, the Checks under each with their state, its reviews, its approval | never |
+| `azimuth status` | where does the project tree stand? It lists every Requirement that has less than full evidence, with the reason | nothing is incomplete, and then it prints one line |
+| `azimuth requirement show <id>` | how does this Requirement stand? Its Scenarios, the Checks under each with their state, its review, its approval | never |
 | `azimuth check show <id>` | why is this Check in this state? | never |
 | `azimuth change diff` | what did this change do to the model? Added, changed and removed Requirements, Scenarios and Checks, the class of the change, and "rigor lowered" where it applies. By default it compares the branch with its target | the change touches no model file and no test, and then it prints one line |
 
@@ -2348,7 +2396,7 @@ Example: the Check `admin-takes-back-a-grant` has three tests in two classes. `a
 | The flag is `--json`, on the reading commands, `azimuth lint` and `azimuth run` | one flag with one meaning everywhere |
 | With the flag, standard output holds exactly one JSON document, and progress goes to standard error | an agent can parse the output without cleaning it |
 | Nothing is detected. Without the flag the output is text, also when it is piped | no behavior is chosen from the environment |
-| Every document names its format, as in `"format": "status-1"` | a skill can refuse a format it does not know |
+| Every document names its format, as in `"format": "status-2"` | a skill can refuse a format it does not know |
 | States and reasons are the same words as in the text output | one vocabulary for a person and an agent |
 | A reading error is a document too, with the format `error-1`, the file, the line and the message | the agent learns where to fix without reading prose |
 
@@ -2374,14 +2422,13 @@ Example: `azimuth status --json` for one Requirement whose Check is kept.
 
 ```json
 {
-  "format": "status-1",
+  "format": "status-2",
   "requirements": [
     {
       "id": "private-api-admits-only-the-bff",
       "capability": "api/admission",
       "state": "proven",
-      "verification": { "state": "not reviewed" },
-      "realization": { "state": "not reviewed" },
+      "review": { "state": "not reviewed" },
       "approval": "not recorded",
       "scenarios": [
         {
@@ -2398,14 +2445,14 @@ Example: `azimuth status --json` for one Requirement whose Check is kept.
 }
 ```
 
-**The documents of the first increment and their fields.**
+**The documents and their fields.** `status-2` and `requirement-2` hold one `review`. `status-1` and `requirement-1` held `verification` and `realization` in its place. In `change-2` the kinds of `rigor_lowered` are `checks` and `review`, and `change-1` held `verification` and `realization` in their place.
 
 | Format | Printed by | Fields |
 | --- | --- | --- |
-| `status-1` | `azimuth status` | `requirements`, each with `id`, `capability`, `state`, `verification`, `realization`, `approval` and `scenarios`. Each Scenario has `id` and `checks`. Each Check has `id`, `state`, `reason` and `detail`. Then `skipped_records` and `process` |
-| `requirement-1` | `azimuth requirement show` | `format`, and beside it the fields of one Requirement entry of `status-1` |
+| `status-2` | `azimuth status` | `requirements`, each with `id`, `capability`, `state`, `review`, `approval` and `scenarios`. Each Scenario has `id` and `checks`. Each Check has `id`, `state`, `reason` and `detail`. Then `skipped_records` and `process` |
+| `requirement-2` | `azimuth requirement show` | `format`, and beside it the fields of one Requirement entry of `status-2` |
 | `check-1` | `azimuth check show` | `id`, `requirement`, `scenario`, `suite`, `claim`, `reuse`, `state`, `reason`, `detail`, `parts_changed`, `files_changed`, `failing_tests`, and `result` with `where`, `commit`, `edited_paths` and `at`. Also `markers` with `file` and `line`, and `tests` with `name`, `outcome` and `duration_ms` |
-| `change-1` | `azimuth change diff` | `target`, `base`, `class`, then `requirements`, `scenarios` and `checks`, each with `added`, `changed` and `removed`. Then `markers_removed`, `not_compared`, `rigor_lowered` and `suites_moved` |
+| `change-2` | `azimuth change diff` | `target`, `base`, `class`, then `requirements`, `scenarios` and `checks`, each with `added`, `changed` and `removed`. Then `markers_removed`, `not_compared`, `rigor_lowered` and `suites_moved` |
 | `lint-1` | `azimuth lint` | `findings`, each with `kind`, `file`, `line` and `message`. Under `--all` each finding also has `repository`, the name of its repository |
 | `run-1` | `azimuth run` and `azimuth check run` | `lane`, `outcome`, `suites` with `name`, `launch` and `duration_ms`, `checks` with `id`, `state`, `reason`, `detail`, `failing_tests` and `duration_ms`, and `findings` in the commit lane. Under `--all` each entry of `suites` and of `checks` also has `repository`, the name of the repository that plans it |
 | `error-1` | any command, on a reading error | `errors`, each with `kind`, `file`, `line` and `message` |
@@ -2414,12 +2461,12 @@ Example: `azimuth status --json` for one Requirement whose Check is kept.
 
 | Format | Fields added |
 | --- | --- |
-| `status-1` | `patterns`, every pattern of the project, each with `name`, `folder`, `requirement`, `realization` and `uses`, the Requirement ids of its uses. A Requirement entry of a use has `pattern`, the name of its pattern |
-| `requirement-1` | for a use, `pattern`, `fills`, each with `term` and `value`, and `text`, the assembled Requirement as the text output prints it. Given the id of a pattern's Requirement, the fields of its entry in `patterns`, and `text` with its terms marked and no fillings |
+| `status-2` | `patterns`, every pattern of the project, each with `name`, `folder`, `requirement`, `review` and `uses`, the Requirement ids of its uses. A Requirement entry of a use has `pattern`, the name of its pattern |
+| `requirement-2` | for a use, `pattern`, `fills`, each with `term` and `value`, and `text`, the assembled Requirement as the text output prints it. Given the id of a pattern's Requirement, the fields of its entry in `patterns`, and `text` with its terms marked and no fillings |
 | `check-1` | `pattern`, the name of the pattern whose claim the Check takes, absent for a Check with prose. `claim` holds the claim with the use's fillings |
-| `change-1` | `patterns`, with `added`, `changed` and `removed` as lists of pattern names. `uses_reached`, the Requirement ids of the uses that a changed pattern reaches. `checks_with_own_claim`, the Checks with prose of their own under a changed claim |
+| `change-2` | `patterns`, with `added`, `changed` and `removed` as lists of pattern names. `uses_reached`, the Requirement ids of the uses that a changed pattern reaches. `checks_with_own_claim`, the Checks with prose of their own under a changed claim |
 
-The cost. `requirement-1` gains `text`, the only prose in any document. An agent needs the assembled Requirement, and building it from `fills` would repeat the core's assembly in every skill.
+The cost. `requirement-2` holds `text`, the only prose in any document. An agent needs the assembled Requirement, and building it from `fills` would repeat the core's assembly in every skill.
 
 **In `run-1`, `suites` has one entry per launch, so a suite's name can occur more than once.** Each entry gains `condition`, `checks`, the ids requested for that launch, and `components`, the collected reads. Its `launch` and `duration_ms` describe that launch. The top-level `checks` still holds each Check's state once. Text shows the suite, condition, duration and requested Checks for each launch, including a launch that failed before the next one ran. The start and end lines name the condition too. These are added fields, and the format keeps its number.
 
@@ -2445,10 +2492,10 @@ Names are lowercase with underscores. Ids and states are this document's own wor
 | `contradicted` | a reason. The state is `owed` |
 | A Check with `Reuse: never` on a developer's machine | the state is `owed` and the reason is `runs in CI` |
 | `parts_changed`, `files_changed` | a list of part names, and a list of paths from the repository root. When git no longer has the tree, the second is empty and `detail` says `files changed` |
-| `requirements` in `status-1` | every Requirement, also the proven ones. The text output lists only the incomplete ones |
-| `state` of a Requirement in `status-1` | `proven` or `incomplete` |
+| `requirements` in `status-2` | every Requirement, also the proven ones. The text output lists only the incomplete ones, and its quiet line counts the ones not assessed apart |
+| `state` of a Requirement in `status-2` | `proven`, `incomplete` or `not assessed`, see Not assessed |
 | `capability` | the folder path under `azimuth/capabilities` |
-| `verification`, `realization` | `state` is `not reviewed` or `owed`, with `reason` when owed. A review has its own `reason`, and in increments 1 to 3 its only value is `this version records no reviews` |
+| `review` | `state` is `not reviewed`, `current` or `owed`, with `reason` when owed. A review has its own reasons, see below. `detail` says more, such as the part that changed |
 | `approval`, `process` | `approval` is `not recorded`. `process` is `default` or `differs` |
 | `outcome`, `launch` in `run-1` | `outcome` is `success` or `failure`. `launch` is `ok`, `build failed`, `crashed` or `not started` |
 | `findings` in `run-1` | present only in the commit lane |
@@ -2456,10 +2503,23 @@ Names are lowercase with underscores. Ids and states are this document's own wor
 | `duration_ms` of a Check in `run-1` | the sum of the durations of its tests in this run. Absent when the Check did not run |
 | `duration_ms` of a suite in `run-1` | the wall time of the launch in this run, with the build. Absent when the adapter did not start. It is printed and not stored |
 | `result.commit`, `reuse` in `check-1` | the full commit id, of which text shows 7 characters. `reuse` is absent, or holds `value` and `reason` |
-| `change-1` | `class` is one letter. Lists hold ids, a Scenario as `requirement/scenario`. `markers_removed` is a number. `rigor_lowered` is a list whose entries hold `kind` and either `check` or `requirement`. `suites_moved` is a list whose entries hold `check`, `from` and `to`. With nothing to show, the text is one line and the document says class `A` with empty lists |
+| `change-2` | `class` is one letter. Lists hold ids, a Scenario as `requirement/scenario`. `markers_removed` is a number. `rigor_lowered` is a list whose entries hold `kind` and either `check` or `requirement`. `suites_moved` is a list whose entries hold `check`, `from` and `to`. With nothing to show, the text is one line and the document says class `A` with empty lists |
 | `error-1` | `file` is a path from the repository root, `line` counts from 1, and for the project file it is the line of the key |
 | `file` of a finding in `lint-1` | a path from the root of the repository that its `repository` names. Without `--all` it is a path from the root of this repository |
-| `uses` in `status-1` | a list of Requirement ids, empty for a pattern that no capability uses |
+| `uses` in `status-2` | a list of Requirement ids, empty for a pattern that no capability uses |
+
+**An owed review has one reason,** the first in this table that applies.
+
+| `reason` of a review | When |
+| --- | --- |
+| `this version records no reviews` | always, in increments 1 to 3 |
+| `never recorded` | no round is recorded |
+| `stale, Checks failing` | a watched file or section changed, and a Check of the Requirement has failed on these inputs |
+| `stale` | a watched file or section changed, and no Check of the Requirement has failed on these inputs |
+| `open findings` | the last round of a reviewer left an open finding |
+| `waits for more reviewers` | the review asks for `<n> reviewers`, and fewer than n have recorded a round |
+
+Example: `payout-is-approved-only-by-finance` has `Review: required, 2 reviewers`, and one reviewer has recorded a round with no findings. Its entry holds `"review": { "state": "owed", "reason": "waits for more reviewers", "detail": "1 of 2 reviewers" }`.
 
 A launch with no result stores nothing, so a later `azimuth status` shows such a Check with the reason it had before the run.
 
@@ -2506,7 +2566,7 @@ Example: on the branch of the first change in drim-dev, `azimuth change diff` pr
 
 **The base of `azimuth change diff` is the target as the remote has it.** The CLI takes the target branch from the first remote that has it, `origin` first, and compares the working tree with the common ancestor. A target that the clone does not have ends with status 2.
 
-**Each list of `change-1` names the thing whose own text changed.**
+**Each list of `change-2` names the thing whose own text changed.**
 
 | Thing | It is changed when |
 | --- | --- |
@@ -2515,6 +2575,14 @@ Example: on the branch of the first change in drim-dev, `azimuth change diff` pr
 | A Check | its claim, its Requirement, its Scenario, its `Suite:` line or its `Reuse:` line changed |
 
 Blank lines at either end of a text do not count.
+
+#### The `change page` command
+
+`azimuth change page` renders one static HTML page of the change in progress from the working tree, with no web server. The page follows one reading order: the proposal, then each Requirement the change adds or changes, with its Scenarios, its entry in `realization.md` and its Checks; each changed pattern appears once, and the full text of each Requirement is folded under it. Content that is not committed yet is marked as such. The command prints the path of the page. With `--open`, it also opens the page in the default browser: `open` on macOS, `xdg-open` on Linux, `start` on Windows. Where no browser can be opened, such as over SSH, the command still prints the path and says that it could not open it, with exit status 0.
+
+The page that the server shows is another one, see The change page.
+
+Example: an agent changes a Scenario of `payout-is-approved-only-by-finance` and has not committed it. The person runs `azimuth change page --open` and reads the Requirement, marked as not committed, before the merge.
 
 ### Signing in
 
