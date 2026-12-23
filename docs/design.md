@@ -643,6 +643,15 @@ The declaration words are `Context`, `Checks`, `Review`, `Focus`, `Reuse`, `Patt
 
 The cost. A sentence of prose cannot start with one of these words and a colon. And the near-miss rule is a heuristic: it catches a slip of the keyboard and misses a wrong word such as `Audit: required`.
 
+### Security rules
+
+**Security rules are Requirements.** Azimuth has no separate kind of intent for security. A security rule takes one of four homes.
+
+- A refused role is a Scenario of the product Requirement it guards. For example, `payout-is-approved-only-by-finance` has a Scenario in which a support agent's approval is refused.
+- A promise that several capabilities share is a mechanism's Requirement, such as `only-the-hash-of-an-api-key-is-stored`.
+- A convention that code must follow is a structure rule with an enforcer, such as "every endpoint declares an authorization policy".
+- The rules of the delivery platform, such as CI, deployment and clusters, live in a project of their own, with its own Requirements and Checks.
+
 ### Three vocabularies
 
 | Vocabulary | Words | Who defines it |
@@ -1023,6 +1032,14 @@ Example: drim-dev's API image is built from the moving tag `mcr.microsoft.com/do
 | The thing exists on its own | Its identity: an image digest, or a deployment |
 
 The situation is computed from what the Check examines. It is not declared.
+
+### Formal verification
+
+Azimuth supports formal verification with its existing rules. A proof is a test: an adapter lists it, runs it and reports on it, and a marker enrolls it in a Check. For example, a Kani harness marked `/// Check: parts-add-up-to-the-amount` is one test of a proof suite. A proof that is neither proved nor refuted, such as a timeout, is inconclusive, and the Check has no result (see The Check rule). Bounds and assumptions that weaken a pass are shown next to it (see Marks that weaken a pass). Under a Scenario of a capability, a proof counts as a part in isolation, so the Check also needs a test through a door (see The parts of a Check). Postponed: a `Bounds:` line, a model proof that is tied to the code, ranges stated in Scenarios, solver versions, and sampled property-based testing.
+
+Azimuth encourages proofs through the gap it shows, not by naming a tool. Status shows how strong each pass is, including the marks that weaken it, such as a sampled input range. A team that wants a stronger pass chooses a proof and a tool for it, and an adapter for that tool makes the proof a test like any other.
+
+The first proof suite is a Kani suite on Azimuth's own Rust core.
 
 ## Change tracking
 
@@ -3084,8 +3101,6 @@ A package is a folder with declarations, commands, libraries and guidance. It ha
 
 **What a package cannot change:** the fixed vocabularies, the roles, the enforcer contract, the report format, and the rule that only an input provider decides whether a result is kept.
 
-Unverified: a .NET tool for the file reference graph. It is likely a small Roslyn tool.
-
 ### Stack support
 
 **The core knows no language.** It knows files, hashes, the model and a few report formats. Stack support answers in those formats, through commands or the report callback of a component.
@@ -3476,6 +3491,7 @@ They are shown next to the pass and never hidden.
 - Local result only, with no reference result yet.
 - The review is stale, or apparatus changed since the review.
 - A Scenario has no Check at all.
+- Bounds, assumptions or a sampled input range that an adapter reports for a test, such as a proof bounded to ten loop turns.
 - The Checks are not challenged for the current code.
 
 **The mark "local result only" exists only when the project names a server.** Without one, every result is local, and a mark on everything is a mark on nothing. The quiet line of status then says where the evidence is from.
@@ -4585,12 +4601,19 @@ The cost. A fix the publisher makes reaches no team that does not notice it.
 | --- | --- |
 | A Check with no marked test | The model with the markers in source |
 | A Check with marked tests in two suites | The model with the markers in source |
+| A marker that names an unknown Check | The markers in source with the model |
+| A line whose first word is one or two letters away from a declaration word | The model files with the declaration words |
 | A root that matches nothing | `realization.md` with the structure profile's units |
 | Roots that disagree with the operations of the Requirement's Checks | `realization.md` with the Checks' inputs |
 | A Requirement that names roots and whose Checks' tests enter a component where it names none | `realization.md` with the needs and references of the Checks' tests |
 | A Challenge that changes a file no selected Check depends on | The Challenge with the inputs of its Checks |
 | A Check on a running system without `Reuse: for N days` or `never` | The declaration alone |
 | A broken structure rule | The structure profile's static enforcers with the code |
+| A reference to an operation from a unit that is neither a test nor global, reported by structure lint | The references with the structure profile's roles |
+| A file that holds units of a code role and units of the role test or apparatus, reported by structure lint | The structure profile's units with their files |
+| A file in a managed folder that no kind claims, reported by structure lint | The files of the managed folders with the structure profile's kinds |
+| A unit of the role operation, private or shared, in a managed folder, that no link or reference reaches and no suite loads, reported by structure lint | The structure profile's units with the links, the references and each suite's `loads` |
+| A test that called two endpoints, reported by structure lint | The harness log alone |
 | Apparatus that nothing reaches and no suite loads, reported by structure lint | The structure profile's units with the references and each suite's `loads` |
 | A `[[reads]]` pattern that matches no file, reported by structure lint | The `[[reads]]` entry with the files |
 | A `[[reads]]` reader that is no unit, reported by structure lint | The `[[reads]]` entry with the structure profile's units |
@@ -4601,6 +4624,7 @@ The cost. A fix the publisher makes reaches no team that does not notice it.
 | A `Context:` key that no component with a `report` can apply: a key listed only for components that declare no `report` | `execution-context.toml` with `project.toml` |
 | A Check whose condition has a key that no started component is listed for | The condition, key declaration and suite's `starts` |
 | A file of this repository under no mount of an area that names it, or a mount of an area of this repository that matches no file in it | The files of this repository with the areas in `project.toml` |
+| A tracked file under `.azimuth/` | The tracked files of this repository alone |
 | A `Pattern:` that names no pattern | The use with the folders of `azimuth/patterns/` |
 | A term of the pattern that a use leaves unfilled, or a use's filling for a term the pattern does not have | The use's fillings with the pattern's `Term:` lines |
 | A heading in a use's `verification.md` that its assembled Requirement does not have | The use's `verification.md` with the pattern and the use |
@@ -4613,6 +4637,7 @@ The cost. A fix the publisher makes reaches no team that does not notice it.
 | `Mechanism:` lines that form a cycle | The `realization.md` files alone |
 | A `Mechanism:` line that the graph does not bear out, where a structure profile exists | `realization.md` with the graph |
 | A Scenario with no Check, where `Checks: required` applies to its Requirement | `intent.md` with `verification.md` |
+| A Requirement whose review is required and that has no root | The model alone |
 | An entry whose review is required and that holds only `Mechanism:` lines | The entry with the Requirement's declaration |
 | A `Unit:` line naming a unit that a named mechanism already names | The entry with the mechanism's `realization.md` |
 | A Requirement whose review is required and that names a mechanism with no review of its own | The entry with the declarations of both |
@@ -4620,6 +4645,12 @@ The cost. A fix the publisher makes reaches no team that does not notice it.
 | A link end that names a component or a component side that the project file does not declare | `realization.md` with `project.toml` |
 | A component side that the structure profile reading the component does not publish | `project.toml` with the structure profile |
 | A `file` or `folder` unit, in an area that a structure profile reads, for a file that a kind of the structure profile claims | `realization.md` with the structure profile's kinds |
+| A `Unit:` line that names a unit of a structure profile's kind, or a `Kind:` line, in an area with no structure profile | `realization.md` with the structure profiles of the areas |
+| A term that a child capability defines again, once approvals are built | The terms of a capability with those of the capabilities above it |
+| A change that removes an anchor and does not deal with what is anchored there | The change with the anchors of its deferred issues and open remarks |
+| A change name that already exists on the target branch, with a date in front of it or without | The change folders with those of the target branch |
+| From increment 3 on, a copy in a proposal's sources that differs from its origin, or a path in a proposal that names no file | The proposal and its sources with the files they name |
+| Later, a finished initiative whose map has a row with no change folder in the tree | The maps in `initiatives/finished/` with the change folders |
 
 **An unreadable condition is a reading error; a readable condition that disagrees with declarations is lint.** `Context:` without exactly one `key=value` assignment, an invalid key spelling, an unfinished JSON string or malformed number is a reading error. An unknown key, a well-formed value of the wrong declared type, a one-of value not listed, and contradicting assignments are findings. Both running commands leave affected Checks owed with "context not applied" until their condition can be applied. Checks without the faulty condition can still run.
 
@@ -4627,7 +4658,7 @@ The cost. The local lane can start while lint names a contradiction elsewhere, b
 
 Example: `Context: payouts.instant="true"` reads as a string but the key is boolean, so lint names the type mismatch. `Context: payouts.instant=true payouts.region="no"` is a reading error: two assignments need two lines.
 
-**One more finding: a Requirement whose review is required and that has no root.** The author asked for a review and gave the reviewer no place to start. It is compared in the model alone. An entry that holds only `Mechanism:` lines gets the finding for that case instead, because it says exactly what is wrong.
+**A Requirement whose review is required and that has no root is a finding.** The author asked for a review and gave the reviewer no place to start. It is compared in the model alone. An entry that holds only `Mechanism:` lines gets the finding for that case instead, because it says exactly what is wrong.
 
 **A Requirement whose review is not required needs no roots and no `realization.md`.** That is the routine feature. Its status reads "not reviewed", which blocks nothing. The declaration stands in `verification.md`, and removing or loosening it makes the change class D, so an agent cannot quietly lower the rigor.
 
@@ -4938,6 +4969,12 @@ Open: the name of the review kind for the early look.
 
 **The release page is the same view with another pair of trees:** what runs now against the candidate. A Requirement has its own page, which shows it on any tree.
 
+### Pages by audience
+
+**Server pages by audience:** Requirement, mechanism, Check, change, release and deployment pages; promises for intent owners, mechanisms for engineers; deferral rights follow the kind of Check. Example: an analyst opens the page of the Requirement `payout-is-approved-only-by-finance`, and an engineer opens the page of the mechanism `limit-cache`.
+
+**A deployment has no status of its own.** It shows the counts of the statuses of its Requirements, those of its mechanisms included, and its findings, like a change. Example: the page of a deployment of the payouts product counts its proven and incomplete Requirements and lists its findings.
+
 ### The merge gate
 
 **The gate is a commit status that the server sets on the head of the pull request.** It is set when three facts are true. The order does not matter, and the status turns green when the last fact arrives.
@@ -5012,6 +5049,12 @@ Example: in drim-dev a release is a pull request in the repository that owns the
 **The cost.** A deployment of one service waits for the CI of every repository whose Checks start that service. With component grain that is nearly every consumer.
 
 Example: a release changes only the component `web-api` of drim-dev. The gate waits for the Requirements with a root in the areas `api` or `lab-release`. If Checks in the repository `drim` start `web-api`, it waits for their Requirements too. A Requirement that lives only in the area `web` is not waited for. If such Checks in `drim` have not run against the new API content, the verdict names them, and the person either waits or accepts with that written down.
+
+### Exploratory testing
+
+**Exploratory testing is one small server feature, built after the server's evidence features:** a session record on a deployment with optional links to Requirements or Scenarios and its findings, never worded as passed. Adapters import runs from testing tools, keep their origin, and map a tool's pass to "looked at, found nothing". No scripted manual regression, test cases, steps or plans. Example: a person tries to approve payouts on a deployment for an hour, and the record links `payout-is-approved-only-by-finance` and holds one finding.
+
+Alpha.14 builds no server code for the pages by audience, the deployment's counts or exploratory testing.
 
 ### Grants
 
@@ -5502,6 +5545,9 @@ This part lists everything that is not settled, so that nothing is lost between 
 | Question | Part |
 | --- | --- |
 | What status shows while the graph builder runs, and whether the commands that only read run it | Change tracking |
+| The vocabulary of rules, and Datalog as its meaning | Structure |
+| A middle step: an input provider that reads only build files (`.csproj`, `Cargo.toml`, `package.json`) and checks the mapping from components to areas | Change tracking |
+| Whether a project may declare an area "not an input", with lint checking that it holds no code. It touches the rule that a hand-written list never narrows an input | Change tracking |
 | How to prove that a place called `public` is truly outside | Running |
 | Which environment facts a suite declares | Results |
 | How the server supplies the model to the CI of a code repository | Release |
@@ -5510,6 +5556,10 @@ This part lists everything that is not settled, so that nothing is lost between 
 | The route collision validation of the start-up guard | Structure |
 | Whether the one-endpoint rule needs the database shape stated in intent | Structure |
 | The shim, the program per component that reports for a component. Its shape is not agreed yet | Release |
+
+Two things are not designed yet. The first is a Check that reads a live system read-only, such as the settings of a repository or the access rules of a cluster. The second is a home for a rule that spans several projects, such as "no credential of one project reaches another".
+
+The answer on the sources of a reference graph now stands in What a graph builder gives the core.
 
 ### Unmeasured
 
@@ -5525,7 +5575,8 @@ This part lists everything that is not settled, so that nothing is lost between 
 
 | Assumption | Part |
 | --- | --- |
-| A .NET tool exists or is easy to write for the file reference graph | Structure |
 | A .NET tool gives coverage per test at acceptable overhead | Change tracking |
 | Class-level selection beats method-level end to end, as published for Java | Change tracking |
 | Each runner can list its tests together with their markers, for the comparison at a launch. Lint no longer depends on it | Stack support, Lint |
+
+The answer on a .NET tool for the reference graph also stands in What a graph builder gives the core: a proof of concept of that builder found 1,094 units, with 3.0 s of loading.
