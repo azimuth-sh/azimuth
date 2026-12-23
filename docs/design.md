@@ -3516,9 +3516,13 @@ Unit: file src/Payouts/ApprovePayout.cs, in api
 Unit: folder src/Approvals, in website
 ```
 
+**A `Kind:` line names every unit of the kind, now and later.** Each of them is a root, so a new unit of the kind joins the owned code and makes the review stale. A `Kind:` line on a kind with many units makes the review stale often; a `Unit:` line, or a structure rule that keeps a choice true, is then the better tool. Example: with `Kind: endpoint, in api`, an agent adds the endpoint that refunds a payout, and the review goes stale.
+
+**A Requirement realized in several components names roots in each of them.** A root belongs to every Requirement that names it, so an edit of a slice that two Requirements name makes both reviews stale. Lint reports a Requirement that names roots and whose Checks' tests enter a component where it names none. A test enters the component its own needs name: an API test enters `api`, a browser test enters `website`. A test with no needs enters the component of the units it references directly. A component that the tests reach only further along, through a page's call, is not reported: the author and the reviewer decide whether it realizes the Requirement or only serves it data. Example: the browser tests of `payout-is-approved-only-by-finance` open the approval page of `website`, so lint reports an entry of that Requirement that names roots only in `api`.
+
 - **Roots may sit in different areas.** Each is resolved by the structure profile of its own area.
 - **A name that matches nothing is a lint finding.**
-- **A long list is a prompt to use a kind.**
+- **A long list of `Unit:` lines may become a `Kind:` line,** at the cost that every new unit of the kind makes the review stale.
 - **A Challenge selects roots.** It loses method precision. Named parts of a file can bring that back later.
 - **A reverse view is derived:** for a slice, the Requirements that name it.
 
@@ -3532,10 +3536,26 @@ The first increment of the core has no structure units. A unit built there would
 
 **A root is a name. The structure profile resolves it to source files.** The resolved files are derived each time and are never stored in the account.
 
-- **A unit may be several files.** The kind "entity" is a class plus its EF configuration.
+- **A unit may be several files.** Example: the unit `folder src/Approvals` is every file of that folder.
 - **A unit smaller than a file resolves to the whole file.**
 
 Example: `stored-cli-secrets-disclose-no-credentials` has five roots: four entities and the file `Features/CliAuth/CliCredentialOperations.cs`.
+
+**An EF configuration is not a part of its entity's unit.** A .NET structure profile may make it a shared unit of its own that is reached with its entity, see Code that nothing references. Owned code stops at it, as at any shared unit. Example: a root names the entity `Payout`, and `PayoutConfiguration` joins the review only through a `Unit:` line of its own.
+
+### Owned code
+
+**Owned code starts from every unit a root names, except global units.** It takes every unit those units reach by reference within the component, except units whose role is global, shared or operation; an operation joins only when a root names it.
+
+Example: an entry reads `Unit: slice Payouts/ApprovePayout, in api`. The slice references the approval policy, and the policy references the money type. The slice is named, so it is owned. The approval policy is private, so it joins, and it joins the owned code of every Requirement whose roots reach it. The money type is shared, so it stays outside, and owned code takes nothing further through it.
+
+**A reference from one operation to another does not bring the other operation into the review.** Such a reference breaks the core rule and is reported by structure lint. Example: `ApprovePayout` uses a response type that `Payouts/GetPayout.cs` declares, and that file stays outside the review of a Requirement whose roots name only `ApprovePayout`.
+
+**A setup group joins when its setup registers an owned unit or lists an owned unit as a start task.** Example: `PayoutsSetup` lists the loading of payout limits as a start task, so it joins a review whose roots name the limits loader. A setup group whose start task only calls owned code does not join: a start task of the approvals setup calls the limits loader, and that setup stays out. Planning keeps the wider rule: a setup is an input of the Checks whose code part holds a unit that it or its start tasks use directly, other than global units.
+
+**Shared code is watched by its own Requirement, through the roots of that Requirement, or by a `Unit:` line of a Requirement that cares about it.** A Requirement that uses a mechanism names it with `Mechanism:`, and its review stays current when the mechanism's code changes. `azimuth status` lists the units of shared code that no review watches. Example: no Requirement names the money type, so status lists it.
+
+**Shared code that keeps a promise gets a mechanism's Requirement.** A helper with no behavior worth stating may stay unwatched, guarded by its Checks. Example: the cache of payout limits promises that a changed limit is used within a minute, so it belongs to the mechanism `limit-cache`.
 
 ### When a realization review is current
 
@@ -3543,29 +3563,35 @@ Example: `stored-cli-secrets-disclose-no-credentials` has five roots: four entit
 
 | Part | Changes when |
 | --- | --- |
-| The Requirement | Its text or a Scenario changes |
-| Its entry in `realization.md` | A root or a choice changes |
-| The root files | A file that a named root resolves to changes |
+| The Requirement and its Scenarios, as raw text | Their text changes |
+| Its entry in `realization.md`, as raw text | A line or a choice of the entry changes |
+| The shared part of its file and of the capabilities or mechanisms above it | A choice or another line in it changes |
+| Its owned code | A unit of the owned code changes, or a unit joins or leaves it |
 | The mechanisms that its `Mechanism:` lines name | A Requirement or Scenario of such a mechanism changes |
 | The units that its `Resource:` lines find | A unit starts or stops defining or using the resource |
+| Its searches | The result of a search changes |
+
+**A changed choice makes stale the review of every Requirement it applies to,** because that review asks whether the code follows each choice. Example: a choice in the shared part of `payouts/realization.md` changes, and every review under `payouts/` goes stale.
+
+**The review watches the raw content of its model sections.** An Azimuth upgrade that rewrites model files makes reviews stale once. Example: an upgrade rewrites how a `Unit:` line is written, and each rewritten entry is reviewed once more.
 
 **Validity follows content.** The review stores a digest per part. Equal digests mean the review is current, on any branch and after any revert. A stale review names the part that changed, and only that part needs a new look.
 
-**A kind root contributes only its name.** A new unit of the kind does not make the review stale. The units are guarded by an enforcer or a Check. A kind root with neither is a review issue.
-
-**No code list is stored.** The reviewer follows references from the roots. A tool may show the referenced code as a reading aid, and that list plays no part in validity.
+**Reads never affect validity.** What a review watches does not depend on which files its reviewer opened. With a structure profile, owned code and measuring apparatus are computed, and leaving code out is justified only by enforced rules. Without a structure profile, a review watches path patterns and text searches, and status marks cross-cutting reviews as weak. Example: in a payouts project with no structure profile, the reviewer of `payout-is-approved-only-by-finance` opens the money type to understand the slice, and a later edit of it keeps the review current.
 
 **Checks guard behaviour. The review guards a judgment.** A fingerprint already covers every file a test depends on. The review says that this is the right place and that the choices were followed. It does not watch the whole closure a second time.
 
-|  | Roots only | Roots plus everything they reference |
+|  | Owned code | Roots plus everything they reference |
 | --- | --- | --- |
-| Review goes stale when | A root file changes | Any file in the closure changes |
+| Review goes stale when | A unit of the owned code changes | Any file in the closure changes |
 | Effect of a shared file | None | `Common/Exceptions/Exceptions.cs` makes 233 feature files stale at once |
-| Risk | A change outside the roots is not seen by the review | People approve stale reviews without reading |
+| Risk | A change outside what the review watches is not seen by it | People approve stale reviews without reading |
 
-Example: a change in `Features/CliAuth/CliCredentialOperations.cs` makes the review of `stored-cli-secrets-disclose-no-credentials` stale, and the reviewer reads that one file again. A change in a helper it calls keeps the review current, and the Checks that depend on the helper become owed.
+Example: an edit of the approval policy makes the review of `payout-is-approved-only-by-finance` stale, and the reviewer reads the policy again. An edit of the money type keeps the review current, and the Checks that depend on the money type become owed.
 
-**The cost.** `Program.cs` line 262 registers `ServiceAdmissionMiddleware`. If that line is deleted, the middleware file is unchanged and the review stays current. Only a Check catches it, unless `Program.cs` is declared as a root.
+**A Check that fails with no watched file changed leaves the review current.** A fix that touches only unwatched files raises a question about the review's searches. Example: a Check of the approval fails, and the fix is in the money type. The person asks whether a search of the entry should have watched it.
+
+**The cost.** `Program.cs` of `api` adds the middleware that reads who sent each request. If that line is deleted, the middleware's own file is unchanged. No review sees it unless a search of its entry watches the line. Without such a search, only a Check catches it.
 
 ### Roots and Checks
 
@@ -3604,7 +3630,12 @@ Example: `stored-cli-secrets-disclose-no-credentials` says that stored records h
 | Outcome | Accepted, or issues |
 | Reviewer | Who reviewed |
 | Digests | The parts the review covered |
+| Additions | The roots and searches that the reviewer added to the entry |
 | Issues | Each names a question and a place. Each is fixed by a new increment |
+
+**The reviewer may add roots and searches to the entry during the review.** The record holds them as the reviewer's own additions. Removing a root stays with the author. Example: the reviewer finds that the slice `Payouts/ImportPayouts` also approves a payout, and adds `Unit: slice Payouts/ImportPayouts, in api`.
+
+**In an area that a structure profile reads, a reviewer may not add a `Unit:` line naming a `file` or `folder` unit.** The reviewer adds the unit that the structure profile's kind gives instead, or a search. In an area that no structure profile reads, a reviewer may add `file` and `folder` units.
 
 **No free notes.** If the reviewer learned something a later reader needs, it becomes a choice with its reason in `realization.md`.
 
@@ -3614,7 +3645,7 @@ Example: `stored-cli-secrets-disclose-no-credentials` says that stored records h
 
 | Reviewer | Rule |
 | --- | --- |
-| An agent | The default. It runs in a separate session and never sees the author's conversation. It reads the Requirement, the entry and the root files |
+| An agent | The default. It runs in a separate session and never sees the author's conversation. It reads the Requirement, the entry and the owned code |
 | A person | May always review in place of the agent, or after it |
 | A person, required | A Requirement may demand it. Stricter is free, looser needs a review, as with `Reuse:` |
 
@@ -3641,7 +3672,7 @@ Example: `stored-cli-secrets-disclose-no-credentials` is a Requirement where a p
 
 ### What `realization.md` holds
 
-**The realization is the current set of choices, links, resources, mechanism lines and code lines. Nothing else.** The history of a choice stays in archived plans, decision notes and git. Example: the team stops keeping payout limits in memory and reads them from the database. `realization.md` holds only the choice to read them. The earlier choice stays in the archived plan and in git.
+**The realization is the current set of choices, links, resources, mechanism lines, searches and code lines. Nothing else.** The history of a choice stays in archived plans, decision notes and git. Example: the team stops keeping payout limits in memory and reads them from the database. `realization.md` holds only the choice to read them. The earlier choice stays in the archived plan and in git.
 
 **An entry may hold choices and these lines.** The lines `Unit:` and `Kind:` are the code lines.
 
@@ -3650,6 +3681,7 @@ Example: `stored-cli-secrets-disclose-no-credentials` is a Requirement where a p
 | `Link: <kind> <address>, <from> to <to>` | a link, see Links |
 | `Resource: <kind> <name>, in <area>` | a resource, see Resources |
 | `Mechanism: <name>` | a mechanism that the code relies on, see Mechanisms |
+| `Search: <search>` | a search whose result the review watches, see Searches |
 | `Unit: <kind> <name>, in <area>` | one unit |
 | `Kind: <kind>, in <area>` | every unit of a kind |
 
@@ -3719,6 +3751,32 @@ Example: a Kubernetes manifest, a Prometheus rule file and the slice that emits 
 **A resource is not limited to infrastructure, and a code unit is never a resource.** A resource has a kind, a name and an area, and a path relative to its area only where the path is part of its identity. It is written `Resource: <kind> <name>, in <area>`, as in `Resource: table payouts, in payouts-db`. A Requirement measured over time may name its objective.
 
 **A resource is named only when a promise depends on who else touches it.** Naming one makes no Check owed. A manifest is a unit; a cluster object is a resource only when something relies on its name. Example: a Requirement that says a payout is never sent twice names the table `payouts`, because a new script that writes to it can break the promise.
+
+### Searches
+
+**A search is one concept with two vocabularies:** text without a structure profile, and graph with one. A graph search reuses the selections of structure rules. A review watches the result of each `Search:` line of its entry.
+
+| Search | What the review watches | Example |
+| --- | --- | --- |
+| text | which files match | `Search: text "ApprovePayout" in website/**` |
+| lines | the matching lines | `Search: lines "app\.Use" in src/Api/Program.cs` |
+| graph | the result that the graph gives | `Search: fact pipeline_step` |
+
+**A lines search is preferred over a `file` root for a shared file.** An edit of another line of the file then keeps the review current.
+
+**A graph search over a declared fact is written as a `Search:` line.** The review record keeps its rows with their columns and without their line numbers, so a row that only moves changes nothing.
+
+**Text searches are coarse, and only the author narrows them.**
+
+Example: the structure profile of `api` declares a fact `pipeline_step`, one row for each step that `Program.cs` adds to the request pipeline, with the position of the step. An entry reads:
+
+```text
+### Requirement: payout-is-approved-only-by-finance
+Unit: slice Payouts/ApprovePayout, in api
+Search: fact pipeline_step
+```
+
+An agent moves the step that checks the role after the step that runs the endpoint. The rows of the search change, and the review goes stale. An agent adds a comment to `Program.cs`, and the review stays current.
 
 ### Tags
 
@@ -4415,6 +4473,7 @@ The cost. A fix the publisher makes reaches no team that does not notice it.
 | A Check with marked tests in two suites | The model with the markers in source |
 | A root that matches nothing | `realization.md` with the structure profile's units |
 | Roots that disagree with the operations of the Requirement's Checks | `realization.md` with the Checks' inputs |
+| A Requirement that names roots and whose Checks' tests enter a component where it names none | `realization.md` with the needs and references of the Checks' tests |
 | A Challenge that changes a file no selected Check depends on | The Challenge with the inputs of its Checks |
 | A Check on a running system without `Reuse: for N days` or `never` | The declaration alone |
 | A broken structure rule | The structure profile's static enforcers with the code |
@@ -5258,7 +5317,7 @@ Example: a reviewer of `stored-cli-secrets-disclose-no-credentials` finds that a
 | --- | --- | --- |
 | Question | does the code at the roots do what each Scenario says, and were the choices followed | are the Checks, their controls and their Challenges adequate for the Requirement |
 | Declared by | `Realization:` on the Requirement | `Verification:` on the Requirement |
-| Stale when | the Requirement, its roots or choices, or a root file changes | a marked test file changes, or apparatus with `measuring = true` changes |
+| Stale when | something it watches changes, see When a realization review is current | a marked test file changes, or apparatus with `measuring = true` changes |
 | Also waits for | nothing | a valid Challenge result, and a disposition for every Challenge finding |
 | The change class that touches its subject | A and B | C |
 
@@ -5272,7 +5331,7 @@ Example: for `stored-cli-secrets-disclose-no-credentials` an edit to `CliCredent
 | --- | --- | --- | --- |
 | Review kind | realization | verification | its declared name |
 | Subject | a Requirement, by id | a Requirement, by id | whatever it declares, for example a capability |
-| Parts, each with a digest | the Requirement, its entry with roots and choices, the root files | the Requirement, the marked test files, the apparatus with `measuring = true` | the parts its declaration names |
+| Parts, each with a digest | what it watches, see When a realization review is current | the Requirement, the marked test files, the apparatus with `measuring = true` | the parts its declaration names |
 | Answers | to the kind's questions | to the kind's questions | to the kind's questions |
 | Issues | numbered | numbered | numbered |
 
