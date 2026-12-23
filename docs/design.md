@@ -655,15 +655,22 @@ The cost. A sentence of prose cannot start with one of these words and a colon. 
 
 **Kinds vary, roles are fixed.** The core does not know what a slice is. A structure profile maps each kind to one of these roles.
 
-| Role | Meaning for planning |
-| --- | --- |
-| Private unit | An input only of its own Checks |
-| Shared code | An input of the Checks that reference it |
-| Start-up code | An input of every Check in the suite |
-| Test | The marked tests of a Check |
-| Apparatus | Code the tests need in order to run |
-| Measuring code | Apparatus that decides what a test observes |
-| Other files | Everything that is not code |
+| Role | Meaning for planning | Example |
+| --- | --- | --- |
+| operation | the code of one operation that a caller starts through a door, such as a route handler, a message consumer or a job handler; an input of the Checks whose tests reach it, through its link or by referencing it when they test it in isolation | `ApprovePayout`, the handler of `POST /api/payouts/{id}/approve` |
+| shared | code that serves units of several capabilities; an input of the Checks whose code part reaches it by reference | the money type that payouts, approvals and limits all use |
+| private | code that serves the units of one capability; an input of the Checks whose code part reaches it by reference, as for shared | the approval policy that every payouts slice uses |
+| global | code every start or request passes through; an input of every Check whose suite starts its component | the middleware that reads who sent each request |
+| setup | code that registers units when the component starts, and may list start tasks; an input of the Checks whose code part holds a unit that it or its start tasks use directly, other than global units | `PayoutsSetup`, which registers the payout slices when `api` starts |
+| test | an edit owes the Checks whose markers the test carries | `ApprovePayoutTests` |
+| apparatus | code the tests need in order to run; an input of the Checks whose tests reach it; with `measuring = true`, also a part of the verification review | a builder of test payouts |
+| other | everything that is not code; an edit owes every Check of the suites that use its area | the text of the email that asks for an approval |
+
+For planning, private and shared mean the same. They differ for owned code: owned code follows a reference to a private unit and stops at a shared one.
+
+A start task is work that a setup runs once when the component starts. Example: `PayoutsSetup` lists the loading of payout limits as a start task, so a Check whose code part holds the limits loader owes `PayoutsSetup`.
+
+**`measuring = true` is a flag on a kind of the role apparatus.** It marks apparatus that decides what a test observes. Example: the stand-in for a bank records what `worker` sent to it, so its kind declares `measuring = true`.
 
 A kind should exist only if an enforcer, the planner or a review uses it.
 
@@ -1189,12 +1196,14 @@ The Check id in this example is invented.
 
 **Only an input provider can make a result kept.**
 
+**"Input provider" is the general term:** a build closure, a reference graph with a structure profile, and coverage are input providers. "Graph builder" names only the provider of the reference graph. A graph builder reads a structure profile and reports facts. Example: a graph builder reports that `ApprovePayout` references the approval policy. The build closure is an input provider and not a graph builder.
+
 **Default ranking.**
 
 1. Checks that failed last time.
-2. Checks whose own private unit or test changed.
+2. Checks whose own operation or test changed.
 3. Checks whose referenced helper changed.
-4. Checks touched only through start-up or shared code.
+4. Checks touched only through global or shared units.
 
 Inside a group, Checks that never ran come first, then the cheapest.
 
@@ -1205,7 +1214,7 @@ Providers combine as layers in a stack. Each layer narrows inside what the previ
 | Layer | What it does |
 | --- | --- |
 | Build closure | Sets the boundary and supplies everything that is not code |
-| Reference graph with the structure profile | Keeps the code files reachable from the private unit, the tests and start-up |
+| Reference graph with the structure profile | Keeps the code files reachable from the operation, the tests and global units |
 | Coverage. Later | Keeps only the code that ran in this Check's tests |
 
 **A layer removes only what it understands.** A provider declares which roles it may narrow. If its list drops a file of another role, that is a finding and the file is added back.
@@ -1600,7 +1609,7 @@ A Check asks whether the code does what the Scenario says. A Challenge asks whet
 
 **A Challenge never produces or changes a Check result.** Everything it runs on changed code is thrown away.
 
-**The validity rule is strict on purpose.** A change in shared code makes many Challenges owed. The scheduled lane absorbs that cost.
+**The validity rule is strict on purpose.** A change in a shared unit makes many Challenges owed. The scheduled lane absorbs that cost.
 
 **A free validation.** A Challenge that changes a file none of its selected Checks depend on is a finding at planning time. No Check could ever notice it.
 
@@ -1619,7 +1628,7 @@ The tool changes something on purpose and sees whether a Check notices. A findin
 | Code mutation | Operators, conditions, return values |
 | Body removal | A whole method body is replaced by a default return. Cheap. It catches code that runs but is never verified |
 | Configuration mutation | Chart values, policies, settings |
-| Unverified code search | Nothing. It lists code in the Check's own private unit that no selected test runs |
+| Unverified code search | Nothing. It lists code in the Check's own operation that no selected test runs |
 
 **Varying unstated context keys to find a missing condition is left for Challenges.** It gives no ordinary evidence for a Scenario's condition. Open: which deployment observation supplies those values, what counts as a finding, and when this Challenge is owed again.
 
@@ -2593,12 +2602,12 @@ Example: the vertical-slice structure profile for the drim-dev API.
 
 | Kind | Which code is one | Role | Proven by |
 | --- | --- | --- | --- |
-| Slice | A static class in `Features/{Domain}/{Name}.cs` | Private unit | Static enforcer |
-| Endpoint | The nested `Endpoint` of a slice | Start-up code behind the guard | Compiler and the start-up guard |
-| Shared helper | Code under `Common/`, `Domain/`, `Database/` | Shared code | Reference graph |
-| Start-up | `Program.cs` and what it wires | Start-up code | Reference graph |
-| Slice test | `{Name}Tests` in the mirrored folder | Test | Static enforcer and the harness log |
-| Harness | `Harnesses/`, `Fixtures/` | Apparatus | Reference graph |
+| Slice | A static class in `Features/{Domain}/{Name}.cs` | operation | Static enforcer |
+| Endpoint | The nested `Endpoint` of a slice | global behind the guard | Compiler and the start-up guard |
+| Shared helper | Code under `Common/`, `Domain/`, `Database/` | shared | Reference graph |
+| Start-up | `Program.cs` and what it wires | global | Reference graph |
+| Slice test | `{Name}Tests` in the mirrored folder | test | Static enforcer and the harness log |
+| Harness | `Harnesses/`, `Fixtures/` | apparatus | Reference graph |
 
 ### Three levels of enforcement
 
@@ -3024,11 +3033,11 @@ A verification review judges whether the Checks, their controls and their Challe
 | What changed after the review | Effect |
 | --- | --- |
 | A marked test file | The review is stale. Blocking |
-| Measuring code that the suite names | The review is stale. Blocking |
+| Apparatus with `measuring = true` | The review is stale. Blocking |
 | Other apparatus | A note next to the review |
 | A Challenge reported a finding | The review waits for a disposition |
 
-Example: for the ingress suite the named measuring code is `Harnesses/Ingress*.cs`, `Features/Ingress/IngressExpectations.cs` and `Common/Assurance/`.
+Example: for the ingress suite, `Harnesses/Ingress*.cs`, `Features/Ingress/IngressExpectations.cs` and `Common/Assurance/` are apparatus with `measuring = true`.
 
 ### States of one Check
 
@@ -3219,7 +3228,7 @@ Example: a change in `Features/CliAuth/CliCredentialOperations.cs` makes the rev
 | Disagreement | Finding |
 | --- | --- |
 | A root that no Check of the Requirement depends on | The Checks never run the code said to realize it |
-| A private unit the Checks depend on that is not a root | A root is probably missing |
+| An operation the Checks depend on that is not a root | A root is probably missing |
 
 **Without Checks a missing root has no mechanical guard.** The reviewer judges whether the roots are complete, and the Requirement's view says that its evidence is a review only.
 
@@ -3355,7 +3364,7 @@ Example: `model/api/ingress/realization.md` is 44,760 bytes for two Requirements
 
 ### Resources
 
-**A resource is a named thing that exists when the system runs, apart from the code:** a table, a queue, a flag, a content folder, a cluster object, a metric, an alert or an objective. Units are what people write; a unit defines or uses a resource, and a graph builder reports those edges. A graph builder is the provider of the reference graph: it reads a structure profile and reports facts.
+**A resource is a named thing that exists when the system runs, apart from the code:** a table, a queue, a flag, a content folder, a cluster object, a metric, an alert or an objective. Units are what people write; a unit defines or uses a resource, and a graph builder reports those edges.
 
 **A `Resource:` line is the short form of one graph search:** the units that define or use the resource. Like every search, it watches which units are in its result, not what they contain. When a unit starts or stops defining or using the resource, the review goes stale. Where no graph builder reads an area, the line finds no units there and only tells the reviewer what the promise depends on.
 
@@ -3387,7 +3396,7 @@ Example: a Kubernetes manifest, a Prometheus rule file and the slice that emits 
 - **A choice starts in the plan as proposed.** It moves to `realization.md` only if the finished code follows it.
 - **The plan has no history.** It says what remains to be done now.
 - **A person approves the plan.** It is the cheapest place to control an agent, because no code exists yet.
-- **A work package is a set of slices.** Slices do not reference each other, so two workers cannot collide. Shared code stays with the coordinator.
+- **A work package is a set of slices.** Slices do not reference each other, so two workers cannot collide. Shared units stay with the coordinator.
 
 **A change needs a plan where a Requirement declares `Realization:`. The person reads the plan at the Intent stop.**
 
@@ -4059,7 +4068,7 @@ The cost. A fix the publisher makes reaches no team that does not notice it.
 | A Check with no marked test | The model with the markers in source |
 | A Check with marked tests in two suites | The model with the markers in source |
 | A root that matches nothing | `realization.md` with the structure profile's units |
-| Roots that disagree with the private units of the Requirement's Checks | `realization.md` with the Checks' inputs |
+| Roots that disagree with the operations of the Requirement's Checks | `realization.md` with the Checks' inputs |
 | A Challenge that changes a file no selected Check depends on | The Challenge with the inputs of its Checks |
 | A Check on a running system without `Reuse: for N days` or `never` | The declaration alone |
 | A broken structure rule | The structure profile's static enforcers with the code |
@@ -4900,7 +4909,7 @@ Example: a reviewer of `stored-cli-secrets-disclose-no-credentials` finds that a
 | --- | --- | --- |
 | Question | does the code at the roots do what each Scenario says, and were the choices followed | are the Checks, their controls and their Challenges adequate for the Requirement |
 | Declared by | `Realization:` on the Requirement | `Verification:` on the Requirement |
-| Stale when | the Requirement, its roots or choices, or a root file changes | a marked test file changes, or the measuring code that the suite names |
+| Stale when | the Requirement, its roots or choices, or a root file changes | a marked test file changes, or apparatus with `measuring = true` changes |
 | Also waits for | nothing | a valid Challenge result, and a disposition for every Challenge finding |
 | The change class that touches its subject | A and B | C |
 
@@ -4914,7 +4923,7 @@ Example: for `stored-cli-secrets-disclose-no-credentials` an edit to `CliCredent
 | --- | --- | --- | --- |
 | Review kind | realization | verification | its declared name |
 | Subject | a Requirement, by id | a Requirement, by id | whatever it declares, for example a capability |
-| Parts, each with a digest | the Requirement, its entry with roots and choices, the root files | the Requirement, the marked test files, the measuring code | the parts its declaration names |
+| Parts, each with a digest | the Requirement, its entry with roots and choices, the root files | the Requirement, the marked test files, the apparatus with `measuring = true` | the parts its declaration names |
 | Answers | to the kind's questions | to the kind's questions | to the kind's questions |
 | Issues | numbered | numbered | numbered |
 
