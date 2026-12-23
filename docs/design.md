@@ -954,6 +954,18 @@ The cost. A suite can prove a condition through a stand-in for another component
 
 Example: `website-tests` starts `website` and uses a stand-in for `api`. For `payouts.instant`, listed for both components, it must report only `website`. A suite that starts neither cannot prove that condition.
 
+**A suite joins only the components its `starts` names.** A need on another component reaches a stand-in. Example: a page of `website` calls `GET /api/payouts/{id}`. In `website-tests` that need reaches the stand-in, so an edit of `Payouts/GetPayout` owes no Check of `website-tests`.
+
+**A suite that no graph builder reads is not narrowed among its Checks.** An edit inside its build closure, or inside its area where it has no build closure, owes every Check of it, with the reason "no builder reads this suite". Example: the project's graph builders read .NET and TypeScript, and a new suite holds its tests in Python and has no build closure. An edit inside its area owes every Check of that suite.
+
+**A suite names under `loads` the files its runner loads.** Some files of a suite have no reference from any test: the runner loads them before the tests start. For example, `playwright.config.ts`, a script that starts the website, and a stand-in that answers in place of the API.
+
+**An edit to a file a suite loads owes every Check of that suite, and nothing in the other suites.** For example, an edit to the stand-in that `website-tests` loads owes every Check of `website-tests` and none of `api-tests`. The files a suite loads are part of the other part of every Check of that suite.
+
+**A file that several suites load stands in the `loads` of each of them.** For example, `global.json` pins the SDK for `api-tests` and `worker-tests`, so it stands in the `loads` of both, and an edit to it owes the Checks of each.
+
+**Structure lint reports apparatus that nothing reaches and no suite loads.** Example: a builder of test payouts that no test uses and no suite names under `loads` is reported.
+
 Example: `contract-subset-cases-agree-in-both-implementations` is marked in `DrimDev.Api.Tests` and in `DrimDev.LabRelease.Tests`. It becomes two Checks. Both read the same case file, so nothing is lost.
 
 ### Reuse
@@ -1073,6 +1085,58 @@ Example: a test of `ApprovePayout` needs the route `POST /api/payouts/{id}/appro
 
 **A Check is not narrowed when the core cannot tell what its tests reach.** That happens when a test has a route that the builder could not read, when a test needs a route that no unit offers, or when the builder failed. Such a Check is owed by every edit, and the reason says which of the three it is. Example: a test of `ApprovePayout` builds its URL from a variable that the builder cannot read. An edit of `RefundPayout` then owes that Check too.
 
+### Addresses and reach
+
+**An address names a component, a method and a path**, such as `api: GET /api/payouts/{id}`. How a need meets an offer is said under Links.
+
+**The graph builder reads the method and the path from the call.** A `[[reach]]` entry of the structure profile says which component the call reaches.
+
+**A `[[reach]]` entry picks out calls by their receiver type, function name, client name, base or host.** The component that those calls reach comes from the wiring: the setting key that holds the base and the code that starts the components and fills that key. Where the wiring lies outside the repository, or no graph builder reads it, the entry names the component itself. For example, an entry picks out `factory.CreateClient("bank")` by its client name, and another picks out `new Uri(WebsiteUrl, "sitemap.xml")` by its base.
+
+**The first wiring reader is for .NET Aspire orchestration.** Alpha.14 builds it. Example: `website` calls `api` through a client that joins each path to a base, and the base comes from the setting key `API_URL`. The AppHost starts `api` and `website` and fills `API_URL` with the address of `api`. A `[[reach]]` entry picks out the calls by that base and names no component. The wiring reader reads the AppHost, so a call of `/api/payouts/{id}` with GET gives the need `api: GET /api/payouts/{id}`.
+
+**The first entry that matches a call decides.** A call that no entry matches is unread, so its Check stays unnarrowed and is owed by every edit. A team does not have to type its clients. A team that wants typed clients makes them a convention with a structure rule.
+
+**A segment with a hole keeps its fixed text when routes are matched.** A hole is a part of the path that the code fills at run time. Example: a call of `/api/payouts/export-${month}.csv` does not meet `GET /api/payouts/summary`, although a hole alone would stand for any segment.
+
+**The builder reads a helper whose path parameter goes straight into the call.** Example: a test of `website-e2e` has a helper `open(path)` that hands `path` to `page.goto`. The call `open("/payouts")` gives the need `website: GET /payouts`.
+
+**A call inside a loop is unread.** Example: a test opens the page of each payout in a loop. Its Check stays unnarrowed.
+
+### Links in planning
+
+**A structure profile narrows through a link kind only where an enforced rule guards its finder.** A finder is the part of a structure profile that finds an offer or a need in code. Such a rule guarantees that the finder sees every need. A link whose finder no such rule guards is still matched by lint, but it does not narrow: every unit of the component at its other end counts. Example: an enforced rule of the payouts `website` says that only one client module calls `fetch`. The route finder then sees every call to `api`, and the link narrows.
+
+**A link through an address joins a unit that calls a route and the unit that offers it; they share no code.** For example, the page `website/app/payouts/[id]/page.tsx` calls `GET /api/payouts/{id}`, which the slice `Payouts/GetPayout` offers.
+
+**A link through an address counts for planning and not for owned code.** Planning follows the link, so an edit of `Payouts/GetPayout.cs` owes the Checks whose browser tests open that page. Owned code does not follow the link, so the page is not a referrer of the slice, and the slice stays in the owned code of the Requirement that owns it. Owned code therefore stays within one component.
+
+### Landing addresses
+
+A test that follows a link by a click reaches a page the builder cannot see from the click.
+
+**A test's stated landing address is a need, like a page it opens.** For example, the test `payout-row-leads-to-the-payout-page` opens `/payouts`, clicks a row and waits with `WaitForURLAsync("**/payouts/42")`. The need `website: GET /payouts/42` meets the page of one payout, so an edit of that page owes the Check.
+
+**A click whose test states no landing address adds no need.**
+
+**A landing call is a reach entry like any other.** The structure profile names its receiver, its methods and its verb. For example, it names Playwright's `WaitForURLAsync` and `ToHaveURLAsync`. Its component comes as for any reach entry.
+
+**The key `address` says in which form the call states its address.**
+
+| `address` | What the builder reads |
+| --- | --- |
+| `path` | the default: a path, as in any other call |
+| `glob` | the path, without a leading `**`, the query and the fragment |
+| `regex` | the path, only when the pattern is a plain path. Otherwise the call is unread |
+
+For example, `WaitForURLAsync("**/payouts/42")` with `address = "glob"` gives the need `website: GET /payouts/42`.
+
+**A form that names only part of a path gives no need, and the call stays unread.** A guess would meet the wrong pages. Example: Cypress's `cy.url().should('include', '/payouts')`.
+
+**The builder knows no test library by name.** It reads only what the structure profile declares.
+
+**An assertion that takes the page's address and checks it in the test's own code is counted, not read.** Example: a test takes the address of the page as a text and asserts that it ends with `/payouts/42`. That assertion gives no need.
+
 ### Files that are not units
 
 **One rule covers the files that are not units of a code kind.** Such a file is an input of the Checks whose suites use its area. A suite uses an area when the area builds a component that the suite starts, holds the suite, or is run by the suite's wiring. The rule of use narrows only when a graph builder computes the uses.
@@ -1081,9 +1145,29 @@ Example: a test of `ApprovePayout` needs the route `POST /api/payouts/{id}/appro
 
 Example: the text of the email that asks for an approval is in no unit. Its area builds `api`. An edit of it owes every Check of the suites that start `api`.
 
+**A file that a suite names under `loads` is owed through `loads` and not through its area:** an edit of it owes every Check of the suites that load it and no other.
+
 **An area that no suite uses owes every Check of its repository.** Example: an agent edits a file of an area `payouts-scripts` that no suite uses. Every Check of the repository is owed.
 
 **The area `model`, which holds the model files, owes no Check by the code part.** Example: an edit of a claim in a `verification.md` changes the claim part of its Check and no code part.
+
+### Files that code reads by path
+
+Some files are read by code at run time through a path, not through a reference. For example, `api` reads the folder of export templates at every start, and the path stands only in a settings file.
+
+**A `[[reads]]` entry of the structure profile names the files code reads by path and the unit that reads them.** It holds the pattern of the files and the unit.
+
+```toml
+[[reads]]
+files = "templates/exports/**"
+by = "Payouts.Api.Exports.TemplateReader"
+```
+
+**An edit to a file under the pattern counts as an edit to the unit that reads it.** Such a file is owed through its reader and not through its area. For example, an edit to an export template owes the Checks whose tests reach the template reader.
+
+**Structure lint reports a pattern that matches no file, and a reader that is no unit.**
+
+**The builder does not follow settings files to find such paths**, because a rule that read them would depend on one framework's configuration.
 
 ### The floor
 
@@ -1110,7 +1194,7 @@ A fingerprint answers one question for one Check: is everything that could chang
 | operation | the operations its tests reach |
 | helpers | the shared, private and setup units its code part reaches |
 | global | global code, what global code uses, and the database schema |
-| other | files of no unit the Check owes |
+| other | files of no unit the Check owes, and the files its suite names under `loads` |
 | floor | the digests of the files the suite counts that no Check of the suite has among its inputs; only the floor Check has it |
 | environment | where the run happens |
 | method | how the measuring was done |
@@ -1262,10 +1346,12 @@ The Check id in this example is invented.
 | setup | an edit of code that joins through a setup, because the code part holds a unit that the setup or its start tasks use directly |
 | fallback | an edit of a file in no unit, or of a unit outside managed folders, which takes the global fallback: it owes every Check of the suites that use its area |
 | floor | the edit owes no other Check of the suite, and this Check has the fewest tests |
+| loaded | an edit of a file that the suite names under `loads` |
 | read by | an edit of a file that a unit reads, as a `[[reads]]` entry of the structure profile says, where the Check reaches that unit |
 | unnarrowed, unread route | a test has a route that the builder could not read |
 | unnarrowed, no offer | a test needs a route that no unit offers |
 | unnarrowed, builder failed | the builder failed |
+| no builder reads this suite | no graph builder reads the suite, and the edit is inside its build closure, or inside its area where it has no build closure |
 | would owe if managed | what planning would owe if the units outside managed folders were in managed folders, see Layers |
 
 Example: `azimuth check show` for a Check of `ApprovePayout` says "schema" and names the new migration.
@@ -1350,7 +1436,7 @@ The cost. Folder grain is coarser than the real build: an edit to a README insid
 
 Two holes stay. A provider may miss a file that the build takes from outside its folders, and isolation in CI is the guard, because the suite is built there in a folder that holds only the listed files. And a provider may forget a place where its build tool looks. Isolation does not catch that one, because a file that changes compiler options breaks no build when it is missing. The referee is the only guard there: it runs kept Checks again and reports a contradiction, at most one referee period later. A provider installed outside the tree can also change with no file changing, which is the limit already stated for an adapter, with the same guard: CI restores the pinned version and computes everything itself.
 
-Open until the list of increment 5: the request and the report of a provider as formats, the name of a stored report's file, the reason shown for an unknown list, and the way a suite lists files that its tests read at run time.
+Open until the list of increment 5: the request and the report of a provider as formats, the name of a stored report's file, the reason shown for an unknown list, and the way a suite with no structure profile lists files that its tests read at run time.
 
 Open: what status shows while the graph builder runs, and whether the commands that only read run it.
 
@@ -4332,6 +4418,9 @@ The cost. A fix the publisher makes reaches no team that does not notice it.
 | A Challenge that changes a file no selected Check depends on | The Challenge with the inputs of its Checks |
 | A Check on a running system without `Reuse: for N days` or `never` | The declaration alone |
 | A broken structure rule | The structure profile's static enforcers with the code |
+| Apparatus that nothing reaches and no suite loads, reported by structure lint | The structure profile's units with the references and each suite's `loads` |
+| A `[[reads]]` pattern that matches no file, reported by structure lint | The `[[reads]]` entry with the files |
+| A `[[reads]]` reader that is no unit, reported by structure lint | The `[[reads]]` entry with the structure profile's units |
 | A `Context:` naming an undeclared key, giving a value of the wrong type or outside its one-of list | The condition with `execution-context.toml` |
 | Contradicting `Context:` lines on one heading, or a Scenario contradicting its Requirement | The conditions in `intent.md` |
 | A key that begins another at a segment boundary, or a key listed for no component | `execution-context.toml` alone |
