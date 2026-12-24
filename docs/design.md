@@ -719,6 +719,10 @@ Example: the payouts project declares a component `postgres` with the area `payo
 
 Example: in the payouts project the area `deployment` is owned by `payouts-deploy`, the repository that owns the environment, not by the code repository. A Check about what the deployment declares lives there, and that repository plans it.
 
+**An area names its structure profile with `profile` in the `repository.toml` that holds its mounts.** The value is the path of the profile file from the root of that repository, and the file lives there. The profile reads the files under the area's mounts, and the component whose `areas` holds the area. An area with no `profile` has no structure profile. Example: the area `api` of `payouts` has `profile = "azimuth/structure/api.toml"`, and the profile reads the component `api`.
+
+**An area with a `profile` belongs to one component.** Two components that list such an area are a reading error, because the profile could not say which component offers the routes it finds.
+
 **Every file belongs to exactly one area, and areas do not overlap.**
 
 | Rule | What it means |
@@ -1491,6 +1495,10 @@ Example: the builder reports that a test of `ApprovePayout` needs a route, that 
 
 Example: `Payouts/ApprovePayout.cs` is saved half written, and the builder cannot read it. The builder returns the facts of the files as they are and names this file with the reason. An edit of it owes every Check of the suites that use its area.
 
+**The core starts a graph builder as a command and reads one document from its output.** It passes the root of the repository with `--root`, the profile with `--profile`, the project file with `--project-file` and the cache folder with `--cache`. The document names its format, `graph-1`. A document of another format stops the command with exit status 2. Example: for the area `api`, the core passes `--profile azimuth/structure/api.toml` and `--cache .azimuth/graph/api/`.
+
+**The cache of a graph builder lives in the worktree, in `.azimuth/graph/<area>/`.** A builder rewrites its cache files whole, so two worktrees writing one cache at once would spoil it. Example: two worktrees of `payouts` each keep their own `.azimuth/graph/api/`, and the first pass in a new worktree is a cold pass.
+
 **The .NET graph builder keeps a cache on disk.** It holds the facts of each file under the digest of the file, an index of names, and the compile inputs from MSBuild. A pass that reads the whole project without the cache is a cold pass. A pass that starts from the cache is a warm pass. To bind a file is to work out what each name in it refers to.
 
 | Change | What a warm pass binds again |
@@ -1901,6 +1909,7 @@ Results are never committed. They live in a folder of the working tree that git 
 <worktree>/.azimuth/
   .gitignore                                                     contains *
   outbox/<record-digest>.json                                    written by the session, waits for azimuth sync
+  graph/<area>/                                                  the cache of the graph builder that reads the area
 
 <shared git directory>/azimuth/
   cache/results/<check-id>/<record-digest>.json                  one file per result
@@ -4623,6 +4632,7 @@ The cost. A fix the publisher makes reaches no team that does not notice it.
 | Apparatus that nothing reaches and no suite loads, reported by structure lint | The structure profile's units with the references and each suite's `loads` |
 | A `[[reads]]` pattern that matches no file, reported by structure lint | The `[[reads]]` entry with the files |
 | A `[[reads]]` reader that is no unit, reported by structure lint | The `[[reads]]` entry with the structure profile's units |
+| A `loads` path that matches no file | The suite's `loads` with the files |
 | A `Context:` naming an undeclared key, giving a value of the wrong type or outside its one-of list | The condition with `execution-context.toml` |
 | Contradicting `Context:` lines on one heading, or a Scenario contradicting its Requirement | The conditions in `intent.md` |
 | A key that begins another at a segment boundary, or a key listed for no component | `execution-context.toml` alone |
