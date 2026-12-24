@@ -1,6 +1,6 @@
 # alpha.14, names and declarations: behaviors
 
-A row is one observable fact, and a test shows it. This list has no rows of prose. The second cell is copied exactly from `docs/design.md`. A plain test fails when a quoted sentence is no longer in that file. A behavior with no sentence to quote is not built, so each such point is a question at the end and has no row. This list covers steps 1 to 7 of the alpha.14 build order, one section for each step. Each section has three tables: the behaviors the step adds or changes, the older rows that the changed ones replace, and the older rows that the step removes. A table with no rows is left out. A row that is replaced or removed stands in its older list no longer.
+A row is one observable fact, and a test shows it. This list has no rows of prose. The second cell is copied exactly from `docs/design.md`. A plain test fails when a quoted sentence is no longer in that file. A behavior with no sentence to quote is not built and has no row. This list covers steps 1 to 7 of the alpha.14 build order, one section for each step. Each section has three tables: the behaviors the step adds or changes, the older rows that the changed ones replace, and the older rows that the step removes. A table with no rows is left out. A row that is replaced or removed stands in its older list no longer.
 
 Status of this list: not read yet.
 
@@ -134,7 +134,7 @@ Status of this list: not read yet.
 | A line that starts with `Context`, `Checks`, `Review`, `Focus` or `Reuse` and a colon is read as a declaration, wherever it stands under its heading | A line that starts with a declaration word and a colon is a declaration, wherever it stands under its heading |
 | A review is declared as `Review: required`, in `verification.md` | A review is declared as `Review: required`, in `verification.md`. |
 | A line whose first word is one or two letters away from `Checks`, `Review` or `Focus` is a lint finding | a line whose first word is one or two letters away from a declaration word is a lint finding |
-| `Checks:`, `Review:` and `Focus:` lines above the first Requirement heading of a `verification.md` are read as declarations and not as prose | the lines `Checks:`, `Review:` and `Focus:` in `verification.md`. |
+| `Checks:` and `Review:` lines above the first Requirement heading of a `verification.md` are read as declarations and not as prose | the lines `Checks:`, `Review:` and `Focus:` in `verification.md`. |
 | A declaration at the top of a capability's `verification.md` applies to every Requirement of that capability | One at the top applies to every Requirement of the capability and of the capabilities nested in it |
 | A declaration at the top of a capability's `verification.md` applies to every Requirement of the capabilities nested in it | One at the top applies to every Requirement of the capability and of the capabilities nested in it |
 | A nested capability cannot turn off a declaration of a capability above it | and a nested capability cannot turn it off. |
@@ -147,7 +147,7 @@ Status of this list: not read yet.
 | `Review: required, 1 reviewer` is a reading error | `Review: required, 1 reviewer` is one too. |
 | A `Checks:` or `Review:` line in `intent.md` is a reading error | **A declaration that stands where it has no meaning is a reading error.** |
 | A `Checks:` or `Review:` line under a Scenario heading in `verification.md` is a reading error | **A declaration that stands where it has no meaning is a reading error.** |
-| A `Focus:` line that stands under no `Review:` line is a reading error | under `Review:` in `verification.md` |
+| A `Focus:` line under a Requirement whose review is not required at any level is a reading error | under a Requirement in `verification.md` whose review is required by a `Review:` at any level |
 | Lint does not report a Scenario that has no Check, unless `Checks: required` applies to its Requirement | A Scenario with no Check is not a lint finding, unless `Checks: required` applies to its Requirement. |
 | Lint reports each Scenario that has no Check where `Checks: required` applies to its Requirement | a Check for each Scenario. A Scenario with no Check is a lint finding |
 | A Scenario of the pattern's, never given a Check by a use, is a gap and not a lint finding when `Checks: required` does not apply | A Scenario with no Check is not a lint finding, unless `Checks: required` applies to its Requirement. |
@@ -173,7 +173,13 @@ Status of this list: not read yet.
 | A change that lowers the count of reviewers is class D | Lowering the count of reviewers loosens the declaration. |
 | A change that lowers the count of reviewers prints "rigor lowered" | A lower count of reviewers loosens a declaration and counts too. |
 | The entry for a lower count of reviewers, with the review still required, has the kind `reviewers` | The kind `reviewers` means that the count of reviewers went down while the review stays required. |
-| A Requirement whose review declaration changed is on the changed list of `change-2` | its text above its first Scenario, its capability or its review declarations changed. |
+| A Requirement whose review declaration changed is on the changed list of `change-2` | its text above its first Scenario, its capability, or its evidence declarations changed |
+| A changed `Checks:`, `Review:` or `Focus:` at any level puts the Requirement on the changed list of `change-2` | what `Checks:`, `Review:` and `Focus:` require of it, from every level. |
+| A declaration removed from the top of a capability gives one `rigor_lowered` entry for each Requirement whose required evidence goes down | A declaration removed from the top of a capability gives one entry for each Requirement whose required evidence goes down. |
+| Moving a top line under each Requirement adds no entry to `rigor_lowered` | A change that moves that line under each of the three Requirements lowers nothing and adds no entry. |
+| A `Focus:` line may rest on a `Review: required` at any level | The `Review: required` may stand under the Requirement, at the top of its capability or of a capability above, or come from its pattern. |
+| Two `Focus:` lines are two questions | Two `Focus:` lines add two questions, and the review answers each. |
+| A `Focus:` line above the first Requirement heading is a reading error | A `Focus:` above the first Requirement heading is a reading error, because a question belongs to one Requirement. |
 
 | Replaces | In |
 | --- | --- |
@@ -200,7 +206,7 @@ Status of this list: not read yet.
 
 | Removed | From | Why |
 | --- | --- | --- |
-| A `Verification:` or `Realization:` line in `verification.md` is a reading error | `1.md` | The design has no `Verification:` or `Realization:` declaration any more; what a line left from before does is a question below. |
+| A `Verification:` or `Realization:` line in `verification.md` is a reading error | `1.md` | The design has no `Verification:` or `Realization:` declaration any more; alpha.14 reads no such line and gives it no error, because the one project on the old forms moves in one sweep. |
 
 ## Step 4. A use takes its pattern's declarations
 
@@ -211,6 +217,7 @@ Status of this list: not read yet.
 | A use that asks for more reviewers than its pattern does is not a lint finding | A use may raise them, such as asking for more reviewers, and may not lower them. |
 | A use that declares `Review: required` under a pattern that asks for 2 reviewers is a lint finding | A lower declaration in a use is a lint finding, because the pattern promises its rigor for every use. |
 | That finding compares the use's `verification.md` with the pattern's | The use's `verification.md` with the pattern's |
+| A use that declares fewer reviewers than its pattern still asks for the pattern's count | The review of such a use still asks for the pattern's count, here two reviewers. |
 
 ## Step 5. One review in the documents, and "not assessed"
 
@@ -223,6 +230,7 @@ Status of this list: not read yet.
 | `azimuth requirement show <id>` prints the Scenarios, the Checks under each with their state, the review and the approval | how does this Requirement stand? Its Scenarios, the Checks under each with their state, its review, its approval |
 | A `requirement-2` document holds one `review` | `status-2` and `requirement-2` hold one `review`. |
 | Each entry of `patterns` in `azimuth status --json` has `name`, `folder`, `requirement`, `review` and `uses` | each with `name`, `folder`, `requirement`, `review` and `uses` |
+| `status-2` prints no `independence`, because no review has a record in this version | `independence` stands only in a review that has a record, and it is `not checked` until work records exist. |
 | The `state` of a Requirement in `status-2` is `proven`, `incomplete` or `not assessed` | `proven`, `incomplete` or `not assessed`, see Not assessed |
 | A Requirement with no Check required, no review required and no Check under any Scenario is not assessed | **A Requirement is not assessed when no Check and no review is required of it and none of its Scenarios has a Check.** |
 | `azimuth status` shows a Requirement that is not assessed as neither proven nor incomplete | Status shows it as neutral: it is neither proven nor incomplete |
@@ -255,10 +263,14 @@ Status of this list: not read yet.
 | An area of an external component may mount nothing | Such an area may mount nothing, or mount the files the project keeps for the component. |
 | A component may declare `sides`, the names of its component sides | **A component may declare sides with the optional key `sides` on its `[[component]]` entry.** |
 | A component with no structure profile may have any side names | A component with no structure profile may have any names. |
-| Lint reports a `Context:` key that is listed only for components that declare no `report` | a key listed only for components that declare no `report` |
+| Lint reports a `Context:` key that is listed only for components that declare no `report` | A key listed only for components that declare no `report`, whether or not a `Context:` line names it |
+| Lint reports such a key also when no `Context:` line names it | A key listed only for components with no `report` is a lint finding, whether or not a `Context:` line names it, because no launch can apply it. |
 | A condition on a key that only a component with no `report` would apply never matches | a condition on a key that only such a component would apply never matches |
 | The run request carries `components`, one entry with `name` and `report` path for each component in the suite's `starts` that declares a `report` | and `components`, one entry with `name` and `report` path for each component in `starts` that declares a `report`. |
 | A component in `starts` with no `report` gets no entry in the request and gives no reads | A component in `starts` with no `report` gets no entry and gives no reads. |
+| Any area may have `mounts = []`, and no key marks a component as external | **Any area may have `mounts = []`, and no key marks a component as external.** |
+| A launch never expects a component with no `report` | A component with no `report` is never expected, because it gives no reads. |
+| Lint does not count a started component with no `report` for the finding on a Check's condition | A started component with no `report` does not count for this finding. |
 
 | Replaces | In |
 | --- | --- |
@@ -274,7 +286,7 @@ Status of this list: not read yet.
 | Removed | From | Why |
 | --- | --- | --- |
 | A component with no `report` is a reading error | `contexts-components.md` | The design makes `report` optional, so a component with no `report` is no error. |
-| An `[[area]]` with an empty `mounts` is a reading error | `several-repositories.md` | The design lets an area of an external component mount nothing and no longer lists an empty `mounts` as a reading error. |
+| An `[[area]]` with an empty `mounts` is a reading error | `several-repositories.md` | The design lets any area have `mounts = []` and no longer lists an empty `mounts` as a reading error. |
 
 ## Step 7. The term registry and generated vocabulary tables
 
@@ -285,16 +297,3 @@ Status of this list: not read yet.
 | The table under "Three vocabularies" is built from the vocabularies of the entries | The table under "Three vocabularies" is built from the vocabularies of the entries. |
 | A test fails when a vocabulary table of the design differs from the registry | It fails when a vocabulary table differs from the registry. |
 | Run with `AZIMUTH_WRITE_TERMS=1`, that test writes the tables from the registry | Run with `AZIMUTH_WRITE_TERMS=1`, it writes the tables from the registry instead. |
-
-## Questions
-
-- Step 2. The design does not say what a command does with a `specification.md` left from before. By the design it is a file like any other, so its Requirements would vanish without a word.
-- Step 3. The maintainer answered that a `Realization:` or `Verification:` line left from before is a reading error whose message shows the new line. The design has no sentence for it, and by "a line that starts with any word other than a declaration word, and a colon, is prose" such a line is prose. It needs a sentence in the design before it gets a row.
-- Step 3. A declaration removed from the top of a capability lowers the rigor of several Requirements, and an entry of `rigor_lowered` names a `check` or a `requirement`. The design does not say which entries the change lists.
-- Step 3. The changed list of `change-2` names a Requirement whose "review declarations" changed. The design does not say whether a changed `Checks:` declaration puts the Requirement on it.
-- Step 3. `Focus:` stands "under `Review:`". The design does not say whether a `Focus:` under a Requirement may rest on a `Review:` at the top of the file or of a capability above, or what two `Focus:` lines under one `Review:` are.
-- Step 4. The design says that a lower declaration in a use is a lint finding. It does not say how many reviewers that use's review then asks for. `Checks:` has one value, so a use cannot declare it lower.
-- Step 5. The design says that `independence` is `not checked` until work records exist. It does not say whether an owed or absent review in this version prints the field. The build order puts it with review records.
-- Step 6. The design does not say whether an area that no external component holds may have an empty `mounts`, and it has no key that marks a component as external.
-- Step 6. The design does not say whether the finding for a key that only components with no `report` are listed for is made when no `Context:` line names the key.
-- Step 6. A key may be listed for a component with a `report` and for one without. A launch "expects every component that is both in `starts` and listed for that key", and a component with no `report` gives no reads. The design does not say whether such a launch applies the condition.
