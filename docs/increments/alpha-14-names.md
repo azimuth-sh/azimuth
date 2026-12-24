@@ -20,7 +20,7 @@ Status of this list: not read yet.
 | In a capability, lint reads a `Term:` line as prose and knows no `Term` | Lint reads it as prose and knows no `Term`. |
 | In a capability, a `Term:` line draws no near-miss finding | a line that starts with any word other than a declaration word, and a colon, is prose |
 | A Requirement in a capability with a `Pattern: <name>` line is a use of that pattern | A use is a Requirement in a capability that names a pattern. |
-| A marker names the id of the use's Check, so a capability that becomes a use moves no test | Markers name the use's Check ids, so a capability that becomes a use moves no test. |
+| A Requirement that becomes a use keeps the markers of its tests, because a marker names the id of the use's Check | Markers name the use's Check ids, so a Requirement that becomes a use keeps the markers of its tests. |
 | A pattern that no capability uses is shown as used by nothing | A pattern that no capability uses is shown as used by nothing, so it never reads as a promise. |
 | `azimuth status` names a pattern that no capability uses | A pattern that no capability uses is shown as used by nothing. |
 | A capability that becomes a use has a gap for each Scenario of the pattern that it never had, until its test exists | A Scenario of the pattern that the capability never had is a gap until its test exists. |

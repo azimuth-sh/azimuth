@@ -974,7 +974,7 @@ fn that_finding_compares_the_uses_verification_with_the_pattern_and_the_use() {
     }
 }
 
-// behavior-alpha-14-names: A marker names the id of the use's Check, so a capability that becomes a use moves no test
+// behavior-alpha-14-names: A Requirement that becomes a use keeps the markers of its tests, because a marker names the id of the use's Check
 #[test]
 fn a_marker_names_the_id_of_the_uses_check_so_a_module_that_becomes_a_use_moves_no_test() {
     let repo = module_that_will_become_a_use();
