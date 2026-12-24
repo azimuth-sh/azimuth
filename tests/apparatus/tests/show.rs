@@ -9,7 +9,7 @@ fn known_fail() -> Repo {
     repo
 }
 
-// behavior: `azimuth requirement show <id>` prints the Scenarios, the Checks under each with their state, the reviews and the approval
+// behavior-alpha-14-names: `azimuth requirement show <id>` prints the Scenarios, the Checks under each with their state, the review and the approval
 #[test]
 fn requirement_show_prints_the_whole_requirement() {
     let repo = known_fail();
@@ -50,7 +50,7 @@ fn check_show_prints_state_and_reason() {
         .expect_status(2);
 }
 
-// behavior: The document of `azimuth requirement show` is `requirement-2`: `format`, and beside it the fields that one Requirement entry has in `status-2`
+// behavior-alpha-14-names: The document of `azimuth requirement show` is `requirement-2`: `format`, and beside it the fields that one Requirement entry has in `status-2`
 #[test]
 fn requirement_document_matches_its_status_entry() {
     let repo = known_fail();

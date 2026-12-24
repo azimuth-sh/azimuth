@@ -13,7 +13,6 @@ Status of this list: read and accepted by a person on 2026-12-01.
 | A Check's `Suite:` line is read and names the suite that holds its tests | **`Suite:` names the suite that holds the Check's tests.** |
 | `Suite:` stands on its own line under the Check, in the form `Suite: <name>` | It is required, on its own line under the Check: `Suite: <name>`, where the name is a suite of the project file. |
 | The declaration of a Check is read as its id, its claim, `Suite:`, and `Reuse:` when present | The declaration is the id, the claim, `Suite:`, and `Reuse:` when present. |
-| `Suite:` is one of the declaration words that read the same wherever they stand under the Check, before or after the claim or `Reuse:` | `Context:`, `Realization:`, `Verification:`, `Reuse:` and `Suite:` all read the same way. |
 | A Check whose suite lives in a repository that is not read here is placed by its `Suite:`, with no checkout of that repository | A Check names its suite so that lint, status and a reader know where its evidence comes from without reading a test, also when its tests live in a checkout that is not read here. |
 | The Check's suite gives its area, and the area its repository | **One chain.** A Check belongs to one suite. A suite belongs to one area. An area belongs to one repository. |
 | A Check whose suite is in another repository's area is listed as living there | A Check of another area is listed as living there. |
@@ -26,8 +25,6 @@ Status of this list: read and accepted by a person on 2026-12-01.
 | A Check with no `Suite:` line is a reading error | A Check with no `Suite:` line, or with two. |
 | A Check with two `Suite:` lines is a reading error | A Check with no `Suite:` line, or with two. |
 | A `Suite:` that names no suite of the project file is a reading error | A `Suite:` that names no suite of the project file |
-| A `Suite:` under a Requirement in `specification.md` is a reading error | **A declaration that stands where it has no meaning is a reading error.** |
-| A `Suite:` under a Scenario in `specification.md` is a reading error | **A declaration that stands where it has no meaning is a reading error.** |
 | A `Suite:` under a Scenario heading in `verification.md`, outside any Check, is a reading error | **A declaration that stands where it has no meaning is a reading error.** |
 | The message for a misplaced `Suite:` names the file and the place where the line belongs | The message names the file and the place where the line belongs. |
 | When a Check with no `Suite:` has markers in exactly one suite, the message names that suite | When a Check with no `Suite:` has markers in exactly one suite, the message names that suite, so the line can be written from the message. |
@@ -78,9 +75,6 @@ Status of this list: read and accepted by a person on 2026-12-01.
 | Behavior | Quote from the design |
 | --- | --- |
 | A Check that moves to another suite is named with both suites | `azimuth change diff` names it with both suites |
-| A Check that moves to another suite is not an entry of `rigor_lowered` in `change-1` | In `change-1`, `rigor_lowered` is a list with one entry for each removed declaration. |
-| `change-1` lists a Check whose `Suite:` line changed as changed | its claim, its Requirement, its Scenario, its `Suite:` line or its `Reuse:` line changed |
-| `change-1` holds `suites_moved` | Then `markers_removed`, `not_compared`, `rigor_lowered` and `suites_moved` |
 | Each entry of `suites_moved` holds `check`, `from` and `to` | `suites_moved` is a list whose entries hold `check`, `from` and `to`. |
 | With nothing to show, `suites_moved` is an empty list | With nothing to show, the text is one line and the document says class `A` with empty lists |
 

@@ -145,7 +145,7 @@ fn an_empty_model_prints_one_line() {
     );
 }
 
-// behavior: It names a Scenario that has no Check
+// behavior-alpha-14-names: `azimuth status` names a Scenario with no Check when its Requirement has at least one Check, or a `Checks:` or `Review:` declaration
 #[test]
 fn status_names_a_scenario_without_a_check() {
     let repo = Repo::sample();
@@ -212,7 +212,7 @@ fn an_unmarked_failing_test_leaves_status_quiet() {
     assert!(is_quiet_line_for_two(&lines[0]), "{}", lines[0]);
 }
 
-// behavior: For a Requirement that declares no Verification Review it says "verification: not reviewed"
+// behavior-alpha-14-names: For a Requirement whose review is not required, `azimuth status` says "not reviewed"
 #[test]
 fn no_declared_verification_review_reads_not_reviewed() {
     let repo = Repo::sample();
@@ -225,7 +225,7 @@ fn no_declared_verification_review_reads_not_reviewed() {
     assert!(text.contains("verification: not reviewed"), "{text}");
 }
 
-// behavior: For a Requirement that declares no Realization Review it says "realization: not reviewed"
+// behavior-alpha-14-names: For a Requirement whose review is not required, `azimuth status` says "not reviewed"
 #[test]
 fn no_declared_realization_review_reads_not_reviewed() {
     let repo = Repo::sample();
@@ -521,7 +521,7 @@ fn reading_commands_answer_with_zero() {
     }
 }
 
-// behavior: Its document is `status-2` with these fields
+// behavior-alpha-14-names: The document of `azimuth status` is `status-2` with these fields
 #[test]
 fn status_document_has_its_fields() {
     let repo = known_fail();
@@ -679,7 +679,7 @@ fn every_reason_is_one_of_the_named_reasons() {
     );
 }
 
-// behavior: The `status-2` document lists every Requirement, also the proven ones, and the text lists only the incomplete ones
+// behavior-alpha-14-names: The `status-2` document lists every Requirement, also the proven ones, and the text lists only the incomplete ones
 #[test]
 fn the_document_lists_proven_requirements_and_the_text_does_not() {
     let repo = known_fail();
@@ -709,7 +709,7 @@ fn the_document_lists_proven_requirements_and_the_text_does_not() {
     assert_eq!(count(&proven.status_json()["requirements"]), 2);
 }
 
-// behavior: `capability` is the folder path under `azimuth/capabilities`
+// behavior-alpha-14-names: `capability` is the folder path under `azimuth/capabilities`
 #[test]
 fn module_is_the_folder_path_under_the_model() {
     let repo = Repo::sample();
@@ -724,7 +724,7 @@ fn module_is_the_folder_path_under_the_model() {
     );
 }
 
-// behavior: `verification` and `realization` hold a `state` of `not reviewed` or `owed`, with a `reason` when owed
+// behavior-alpha-14-names: In `status-2`, `review` holds a `state` of `not reviewed` or `owed`, with a `reason` when owed
 #[test]
 fn reviews_hold_a_state_and_a_reason_when_owed() {
     let repo = Repo::sample();
@@ -793,7 +793,7 @@ fn an_error_names_the_file_from_the_root_and_the_line_from_one() {
     );
 }
 
-// behavior: The `reason` of an owed review is exactly `this version records no reviews`
+// behavior-alpha-14-names: The `reason` of an owed review is exactly `this version records no reviews`
 #[test]
 fn an_owed_review_has_its_own_reason() {
     assert!(

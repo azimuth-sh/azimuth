@@ -8,14 +8,11 @@ Status of this list: read and accepted by a person on 2026-11-24.
 
 | Behavior | Quote from the design |
 | --- | --- |
-| The reader accepts `Context:` under a Requirement in `specification.md` | under a Requirement or Scenario in `specification.md` |
-| The reader accepts `Context:` under a Scenario in `specification.md` | under a Requirement or Scenario in `specification.md` |
 | A `Context:` under a Check in `verification.md` is a reading error | **A declaration that stands where it has no meaning is a reading error.** |
 | A `Context:` under a Requirement or Scenario in `verification.md` is a reading error | **A declaration that stands where it has no meaning is a reading error.** |
 | A `Context:` above the first Requirement stays prose | Text above the first Requirement of a file stays prose, whatever it looks like. |
 | A `Context:` line states one key and one exact value as `Context: <key>=<value>` | **One `Context:` line states one key and one exact value, as `Context: <key>=<value>`.** |
 | Spaces and tabs around `=` change nothing | Spaces and tabs around `=` are ignored. |
-| Several keys are read from several lines under the same heading | Several keys use several lines under the same heading in `specification.md`. |
 | Spaces and `=` inside a one-of value's JSON string are part of its value | A one-of value is a JSON string, so spaces and `=` inside its quotes are values, not separators. |
 | Boolean values are unquoted | Booleans and numbers are unquoted. |
 | Number values are unquoted | Booleans and numbers are unquoted. |
@@ -93,7 +90,6 @@ Status of this list: read and accepted by a person on 2026-11-24.
 | One-of values in the claim part use the JSON string spelling of RFC 8785 | One-of values use the JSON string spelling of RFC 8785. |
 | Inherited and repeated lines contribute each key once to the claim part | Inherited and repeated lines contribute each key once. |
 | A Check with no condition keeps the digest of its claim text alone | A Check with no condition keeps the digest of its claim text alone. |
-| Changing a condition makes the Check owed with "claim changed" | A changed condition makes the Check owed with "claim changed", also when a provider has removed the specification file from its files. |
 | The fingerprint gains no extra context part | No extra fingerprint part holds context; reported values of unstated keys are not fingerprint inputs of their own. |
 
 ## Checks whose condition cannot be applied

@@ -1022,7 +1022,7 @@ fn a_check_with_no_condition_keeps_the_digest_of_its_claim_text() {
     }
 }
 
-// behavior-contexts-conditions: Changing a condition makes the Check owed with "claim changed"
+// behavior-alpha-14-names: Changing a condition makes the Check owed with "claim changed"
 #[test]
 fn changing_a_condition_makes_the_check_owed_with_a_changed_claim() {
     let repo = payouts_with_results();

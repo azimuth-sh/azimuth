@@ -956,7 +956,7 @@ pub fn write_record(dir: &Path, value: &Value) -> PathBuf {
 }
 
 /// The lists of behaviors the tests are written from, under `docs/increments/`.
-pub const BEHAVIOR_LISTS: [&str; 20] = [
+pub const BEHAVIOR_LISTS: [&str; 21] = [
     "increments/1.md",
     "increments/2.md",
     "increments/2-follow-up.md",
@@ -977,6 +977,7 @@ pub const BEHAVIOR_LISTS: [&str; 20] = [
     "increments/several-repositories.md",
     "increments/check-names-its-suite.md",
     "increments/patterns.md",
+    "increments/alpha-14-names.md",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

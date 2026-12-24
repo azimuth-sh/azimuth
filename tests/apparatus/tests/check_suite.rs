@@ -167,7 +167,7 @@ fn a_check_is_read_as_id_claim_suite_and_reuse() {
     assert!(plain.get("reuse").is_none(), "{plain:#}");
 }
 
-// behavior-check-names-its-suite: `Suite:` is one of the declaration words that read the same wherever they stand under the Check, before or after the claim or `Reuse:`
+// behavior-alpha-14-names: `Suite:` is one of the declaration words that read the same wherever they stand under the Check, before or after the claim or `Reuse:`
 #[test]
 fn the_suite_reads_the_same_wherever_it_stands() {
     // The marker stays in api-tests, so only the line can make the suite api-image.
@@ -286,14 +286,14 @@ fn a_suite_line_that_names_no_suite_is_a_reading_error() {
     assert_eq!(named.len(), 1, "{document:#}");
 }
 
-// behavior-check-names-its-suite: A `Suite:` under a Requirement in `specification.md` is a reading error
+// behavior-alpha-14-names: A `Suite:` under a Requirement in `intent.md` is a reading error
 #[test]
 fn a_suite_line_under_a_requirement_in_the_specification_is_a_reading_error() {
     let repo = payouts();
     misplaced(&repo, RETURNS_SPEC, "### Requirement: late-return-owes-a-fine\n", "Suite: desk-checks");
 }
 
-// behavior-check-names-its-suite: A `Suite:` under a Scenario in `specification.md` is a reading error
+// behavior-alpha-14-names: A `Suite:` under a Scenario in `intent.md` is a reading error
 #[test]
 fn a_suite_line_under_a_scenario_in_the_specification_is_a_reading_error() {
     let repo = payouts();
@@ -758,7 +758,7 @@ fn a_check_that_moves_is_named_with_both_suites() {
     assert!(line.find("api-tests").unwrap() < line.find("api-image").unwrap(), "{line}");
 }
 
-// behavior-check-names-its-suite: A Check that moves to another suite is not an entry of `rigor_lowered` in `change-1`
+// behavior-alpha-14-names: A Check that moves to another suite is not an entry of `rigor_lowered` in `change-2`
 #[test]
 fn a_check_that_moves_is_not_rigor_lowered() {
     let repo = the_check_moves_to_another_suite();
@@ -766,7 +766,7 @@ fn a_check_that_moves_is_not_rigor_lowered() {
     assert_eq!(document["rigor_lowered"], json!([]), "{document:#}");
 }
 
-// behavior-check-names-its-suite: `change-1` lists a Check whose `Suite:` line changed as changed
+// behavior-alpha-14-names: `change-2` lists a Check whose `Suite:` line changed as changed
 #[test]
 fn a_check_whose_suite_line_changed_is_listed_as_changed() {
     let repo = the_check_moves_to_another_suite();
@@ -776,7 +776,7 @@ fn a_check_whose_suite_line_changed_is_listed_as_changed() {
     assert_eq!(document["checks"]["removed"], json!([]), "{document:#}");
 }
 
-// behavior-check-names-its-suite: `change-1` holds `suites_moved`
+// behavior-alpha-14-names: `change-2` holds `suites_moved`
 #[test]
 fn change_1_holds_suites_moved() {
     let repo = the_check_moves_to_another_suite();

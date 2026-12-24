@@ -223,7 +223,7 @@ fn lint_reports_a_check_marked_in_two_suites() {
     );
 }
 
-// behavior: It reports a heading in `verification.md` whose id exists nowhere in `specification.md`
+// behavior-alpha-14-names: It reports a heading in `verification.md` whose id exists nowhere in `intent.md`
 #[test]
 fn lint_reports_a_verification_heading_with_an_unknown_requirement() {
     let repo = Repo::sample();
@@ -237,7 +237,7 @@ fn lint_reports_a_verification_heading_with_an_unknown_requirement() {
     assert_eq!(findings_at(&findings, LENDING_VERIFICATION, Some(line)).len(), 1, "{findings:#?}");
 }
 
-// behavior: It reports a heading in `verification.md` whose id exists nowhere in `specification.md`
+// behavior-alpha-14-names: It reports a heading in `verification.md` whose id exists nowhere in `intent.md`
 #[test]
 fn lint_reports_a_verification_heading_with_an_unknown_scenario() {
     let repo = Repo::sample();
@@ -251,7 +251,7 @@ fn lint_reports_a_verification_heading_with_an_unknown_scenario() {
     assert_eq!(findings_at(&findings, LENDING_VERIFICATION, Some(line)).len(), 1, "{findings:#?}");
 }
 
-// behavior: Text above the first Requirement in `specification.md` is prose, also under a heading that says `Term`, and gives no finding
+// behavior-alpha-14-names: Text above the first Requirement in `intent.md` is prose, also under a heading that says `Term`, and gives no finding
 #[test]
 fn text_above_the_first_requirement_is_prose() {
     let repo = Repo::sample();
@@ -286,7 +286,7 @@ fn lint_resolves_no_root_and_needs_no_profile() {
     assert!(repo.lint_findings(0).is_empty());
 }
 
-// behavior: It does not report a Scenario that has no Check
+// behavior-alpha-14-names: Lint does not report a Scenario that has no Check, unless `Checks: required` applies to its Requirement
 #[test]
 fn lint_does_not_report_a_scenario_without_a_check() {
     let repo = Repo::sample();

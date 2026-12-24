@@ -37,7 +37,7 @@ fn lint_is_clean(repo: &Repo) {
     assert_eq!(count(&document["findings"]), 0, "{document:#}");
 }
 
-// behavior: The model is read from capability folders at any depth under `azimuth/capabilities/`
+// behavior-alpha-14-names: The model is read from capability folders at any depth under `azimuth/capabilities/`
 #[test]
 fn modules_are_read_at_any_depth() {
     let repo = Repo::sample();
@@ -48,7 +48,7 @@ fn modules_are_read_at_any_depth() {
     assert_eq!(returns["module"], "desk/returns", "{returns:#}");
 }
 
-// behavior: A capability folder may lack any of its files, and that is not a finding
+// behavior-alpha-14-names: A capability folder may lack any of its files, and that is not a finding
 #[test]
 fn a_module_folder_without_files_is_no_finding() {
     // `azimuth/model/desk/` holds only a child folder, and no module of the sample has a README
@@ -83,7 +83,7 @@ fn any_heading_level_holds_a_structure_word() {
     assert_eq!(scenario_ids(&document, LOAN_LIMIT), vec![SIXTH_LOAN, RETURNED_BOOK]);
 }
 
-// behavior: A line that starts with `Context`, `Realization`, `Verification` or `Reuse` and a colon is read as a declaration, wherever it stands under its heading
+// behavior-alpha-14-names: A line that starts with `Context`, `Checks`, `Review`, `Focus` or `Reuse` and a colon is read as a declaration, wherever it stands under its heading
 #[test]
 fn a_declaration_is_read_in_the_middle_of_prose() {
     let repo = Repo::sample();
@@ -264,7 +264,7 @@ fn expect_reuse_reading_error(line: &str) {
     repo.expect_reading_error(Some(RETURNS_VERIFICATION), Some(number));
 }
 
-// behavior: A review is declared as `Verification: reviewed` or `Realization: reviewed`
+// behavior-alpha-14-names: A review is declared as `Review: required`, in `verification.md`
 #[test]
 fn reviews_are_declared_with_the_word_reviewed() {
     let repo = Repo::sample();
@@ -423,7 +423,7 @@ fn a_scenario_without_its_requirement_heading_is_a_reading_error_in_verification
     repo.expect_reading_error(Some(LENDING_VERIFICATION), Some(line));
 }
 
-// behavior: Two Requirements with one id in different capabilities are a reading error
+// behavior-alpha-14-names: Two Requirements with one id in different capabilities are a reading error
 #[test]
 fn one_requirement_id_in_two_modules_is_a_reading_error() {
     let repo = Repo::sample();
@@ -510,7 +510,7 @@ fn misplaced(file: &str, after: &str, line: &str) -> serde_json::Value {
     entries[0].clone()
 }
 
-// behavior: A `Reuse:` line in `specification.md`, or in `verification.md` under no Check, is a reading error
+// behavior-alpha-14-names: A `Reuse:` line in `intent.md`, or in `verification.md` under no Check, is a reading error
 #[test]
 fn a_reuse_line_outside_a_check_is_a_reading_error() {
     misplaced(
@@ -556,7 +556,7 @@ fn a_misplaced_declaration_names_where_it_belongs() {
     }
 }
 
-// behavior: A `Reuse:` line in `specification.md`, or in `verification.md` under no Check, is a reading error
+// behavior-alpha-14-names: A `Reuse:` line in `intent.md`, or in `verification.md` under no Check, is a reading error
 #[test]
 fn declarations_above_the_first_requirement_stay_prose() {
     // Text above the first Requirement of a file is prose, whatever it looks like, so the same
@@ -668,7 +668,7 @@ fn a_finding_does_not_stop_run_or_the_reading_commands() {
     assert_eq!(status_checks(&status)[LATE_RETURN]["state"], "owed", "{status:#}");
 }
 
-// behavior: Moving a capability folder changes no Requirement id and no fingerprint of a claim
+// behavior-alpha-14-names: Moving a capability folder changes no Requirement id and no fingerprint of a claim
 #[test]
 fn moving_a_module_keeps_ids_and_claim_digests() {
     let repo = Repo::sample();
@@ -999,7 +999,7 @@ fn context_is_read_at(place: impl Fn(&Repo, &[&str])) {
     lint_names_the_specification(&control);
 }
 
-// behavior-contexts-conditions: The reader accepts `Context:` under a Requirement in `specification.md`
+// behavior-alpha-14-names: The reader accepts `Context:` under a Requirement in `intent.md`
 #[test]
 fn the_reader_accepts_context_under_a_requirement() {
     context_is_read_at(on_requirement);
@@ -1009,7 +1009,7 @@ fn the_reader_accepts_context_under_a_requirement() {
     assert_eq!(scenario_ids(&status(&repo), SENT_AT_ONCE), vec![REACHES_THE_CARD, WAITS_FOR_REVIEW]);
 }
 
-// behavior-contexts-conditions: The reader accepts `Context:` under a Scenario in `specification.md`
+// behavior-alpha-14-names: The reader accepts `Context:` under a Scenario in `intent.md`
 #[test]
 fn the_reader_accepts_context_under_a_scenario() {
     context_is_read_at(on_reaches);
@@ -1116,7 +1116,7 @@ fn spaces_and_tabs_around_the_equals_sign_change_nothing() {
     claim_is(&region, REACHES_THE_CARD, REACHES_CLAIM, &[("payouts.region", "\"se\"")]);
 }
 
-// behavior-contexts-conditions: Several keys are read from several lines under the same heading
+// behavior-alpha-14-names: Several keys are read from several lines under the same heading
 #[test]
 fn several_keys_are_read_from_several_lines() {
     let repo = started_payouts_with_results();
@@ -1465,7 +1465,7 @@ fn a_component_is_made_from_several_areas() {
     lint_is_clean(&repo);
 }
 
-// behavior-contexts-components: A component's `report` is the absolute path where its report is exposed
+// behavior-alpha-14-names: A component's `report`, when it has one, is the absolute path where its report is exposed
 #[test]
 fn a_report_is_an_absolute_path() {
     for report in ["/internal/azimuth", "/", "/internal/azimuth/report", "/a-b/c_d"] {
@@ -1576,13 +1576,13 @@ const AREAS: &str = "areas = [\"all\"]";
 const REPORT: &str = "report = \"/internal/azimuth\"";
 const STARTS: &str = "starts = [\"api\", \"website\"]";
 
-// behavior-contexts-components: A component with no `name` is a reading error
+// behavior-alpha-14-names: A component with no `name` is a reading error
 #[test]
 fn a_component_with_no_name_is_a_reading_error() {
     project_reading_error(&format!("{NAME}\n"), "");
 }
 
-// behavior-contexts-components: A component with no `areas` is a reading error
+// behavior-alpha-14-names: A component with no `areas` is a reading error
 #[test]
 fn a_component_with_no_areas_is_a_reading_error() {
     project_reading_error(&format!("{AREAS}\n"), "");
@@ -1594,7 +1594,7 @@ fn a_component_with_no_report_is_a_reading_error() {
     project_reading_error(&format!("{REPORT}\n"), "");
 }
 
-// behavior-contexts-components: A component whose `areas` names an undeclared area is a reading error
+// behavior-alpha-14-names: A component whose `areas` names an undeclared area is a reading error
 #[test]
 fn a_component_built_from_an_undeclared_area_is_a_reading_error() {
     for areas in ["areas = [\"nowhere\"]", "areas = [\"all\", \"nowhere\"]", "areas = [\"All\"]"] {
@@ -1617,7 +1617,7 @@ fn a_component_with_empty_areas_is_a_reading_error() {
     }
 }
 
-// behavior-contexts-components: A `report` path that does not start with `/` is a reading error
+// behavior-alpha-14-names: A `report` path that does not start with `/` is a reading error
 #[test]
 fn a_report_path_without_a_leading_slash_is_a_reading_error() {
     for report in ["internal/azimuth", "", "./azimuth", " /azimuth", "http://localhost/azimuth"] {
@@ -1625,7 +1625,7 @@ fn a_report_path_without_a_leading_slash_is_a_reading_error() {
     }
 }
 
-// behavior-contexts-components: A component field of the wrong TOML type is a reading error
+// behavior-alpha-14-names: A component field of the wrong TOML type is a reading error
 #[test]
 fn a_component_field_of_the_wrong_type_is_a_reading_error() {
     for (from, to) in [
@@ -1644,7 +1644,7 @@ fn a_component_field_of_the_wrong_type_is_a_reading_error() {
     }
 }
 
-// behavior-contexts-components: A `starts` that is not a list of names is a reading error
+// behavior-alpha-14-names: A `starts` that is not a list of names is a reading error
 #[test]
 fn starts_that_is_not_a_list_of_names_is_a_reading_error() {
     for starts in [

@@ -18,6 +18,7 @@
 //! Projects of several repositories use `// behavior-several-repositories:` for their accepted list.
 //! A Check naming its suite uses `// behavior-check-names-its-suite:` for its accepted list.
 //! Patterns use `// behavior-patterns:` for their accepted list.
+//! The names and declarations of alpha.14 use `// behavior-alpha-14-names:` for theirs.
 //! Rows of prose need no annotation, and an annotation naming one is an error.
 
 use std::collections::BTreeSet;
@@ -54,6 +55,7 @@ fn every_behavior_of_the_increment_has_a_test() {
                         .trim_start()
                         .starts_with("// behavior-check-names-its-suite:")
                     || line.trim_start().starts_with("// behavior-patterns:")
+                    || line.trim_start().starts_with("// behavior-alpha-14-names:")
                     || line.trim_start().starts_with("// behavior-contexts-keys:")
                     || line.trim_start().starts_with("// behavior-contexts-conditions:")
                     || line.trim_start().starts_with("// behavior-contexts-components:")
@@ -94,6 +96,9 @@ fn every_behavior_of_the_increment_has_a_test() {
                             || lines[next]
                                 .trim_start()
                                 .starts_with("// behavior-patterns:")
+                            || lines[next]
+                                .trim_start()
+                                .starts_with("// behavior-alpha-14-names:")
                             || lines[next]
                                 .trim_start()
                                 .starts_with("// behavior-contexts-keys:")
@@ -230,6 +235,12 @@ fn every_behavior_of_the_increment_has_a_test() {
                 {
                     named.insert((
                         "increments/2-follow-up.md".to_string(),
+                        behavior.trim_end().to_string(),
+                    ));
+                } else if let Some(behavior) = line.trim_start().strip_prefix("// behavior-alpha-14-names: ")
+                {
+                    named.insert((
+                        "increments/alpha-14-names.md".to_string(),
                         behavior.trim_end().to_string(),
                     ));
                 } else if let Some(behavior) = line.trim_start().strip_prefix("// behavior-patterns: ")

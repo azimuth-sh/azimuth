@@ -13,7 +13,6 @@ Status of this list: read and accepted by a person on 2026-11-24.
 | A component's `areas` names the areas it is built from | `areas`, the names of the areas it is built from |
 | A component is made from one area | Something that runs, made from one or more areas |
 | A component is made from several areas | Something that runs, made from one or more areas |
-| A component's `report` is the absolute path where its report is exposed | `report`, the absolute path under its existing door where its report is exposed |
 | A project file with no component declares none | **A project with no contexts needs neither this file nor a component declaration.** |
 | `azimuth init` writes no component | `azimuth init` writes no `execution-context.toml` and no components, and leaves `starts` omitted. |
 
@@ -32,14 +31,7 @@ Status of this list: read and accepted by a person on 2026-11-24.
 
 | Behavior | Quote from the design |
 | --- | --- |
-| A component with no `name` is a reading error | a missing component `name`, `areas` or `report`; an undeclared area; a report path that does not start with `/`; a field of the wrong TOML type, including `starts` other than a list of names |
-| A component with no `areas` is a reading error | a missing component `name`, `areas` or `report`; an undeclared area; a report path that does not start with `/`; a field of the wrong TOML type, including `starts` other than a list of names |
-| A component with no `report` is a reading error | a missing component `name`, `areas` or `report`; an undeclared area; a report path that does not start with `/`; a field of the wrong TOML type, including `starts` other than a list of names |
-| A component whose `areas` names an undeclared area is a reading error | a missing component `name`, `areas` or `report`; an undeclared area; a report path that does not start with `/`; a field of the wrong TOML type, including `starts` other than a list of names |
 | A component with an empty `areas` is a reading error | A component with an empty `areas` is a reading error. |
-| A `report` path that does not start with `/` is a reading error | a missing component `name`, `areas` or `report`; an undeclared area; a report path that does not start with `/`; a field of the wrong TOML type, including `starts` other than a list of names |
-| A component field of the wrong TOML type is a reading error | a missing component `name`, `areas` or `report`; an undeclared area; a report path that does not start with `/`; a field of the wrong TOML type, including `starts` other than a list of names |
-| A `starts` that is not a list of names is a reading error | a missing component `name`, `areas` or `report`; an undeclared area; a report path that does not start with `/`; a field of the wrong TOML type, including `starts` other than a list of names |
 | Two components with the same name are a reading error | Two entries of one table with the same name. |
 | A field of a component table that the CLI does not know is a reading error | a key or a table that the CLI does not know is a reading error |
 | A component reading error names the line of the key in the project file | for the project file it is the line of the key |

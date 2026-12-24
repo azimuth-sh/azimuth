@@ -515,7 +515,7 @@ fn a_missing_ancestor_is_named_and_no_class_is_guessed() {
     assert!(!json.stdout.contains("\"class\""), "{}", json.stdout);
 }
 
-// behavior: Its document is `change-1` with these fields
+// behavior-alpha-14-names: The document of `azimuth change diff` is `change-2` with these fields
 #[test]
 fn change_document_has_its_fields() {
     let repo = Repo::sample();
@@ -576,7 +576,7 @@ fn the_class_is_printed() {
     assert!(text.stdout.contains("class C"), "{}", text.stdout);
 }
 
-// behavior: A change to `specification.md`, a rigor declaration, the project file or an installed skill file makes the class D
+// behavior-alpha-14-names: A change to `intent.md`, a rigor declaration, the project file or an installed skill file makes the class D
 #[test]
 fn an_installed_skill_change_is_class_d() {
     let repo = Repo::sample();
@@ -659,7 +659,7 @@ fn an_exploration_skill_link_change_is_class_d() {
     }
 }
 
-// behavior: A change to `specification.md`, a rigor declaration, the project file or an installed skill file makes the class D
+// behavior-alpha-14-names: A change to `intent.md`, a rigor declaration, the project file or an installed skill file makes the class D
 #[test]
 fn a_specification_change_is_class_d() {
     let (class, document, _) =
@@ -667,7 +667,7 @@ fn a_specification_change_is_class_d() {
     assert_eq!(class, "D", "{document:#}");
 }
 
-// behavior: A change to `specification.md`, a rigor declaration, the project file or an installed skill file makes the class D
+// behavior-alpha-14-names: A change to `intent.md`, a rigor declaration, the project file or an installed skill file makes the class D
 #[test]
 fn a_prose_only_specification_change_is_class_d() {
     let (class, document, _) = class_of(|repo| {
@@ -680,7 +680,7 @@ fn a_prose_only_specification_change_is_class_d() {
     assert_eq!(class, "D", "{document:#}");
 }
 
-// behavior: A change to `specification.md`, a rigor declaration, the project file or an installed skill file makes the class D
+// behavior-alpha-14-names: A change to `intent.md`, a rigor declaration, the project file or an installed skill file makes the class D
 #[test]
 fn a_project_file_change_is_class_d() {
     let (class, document, _) =
@@ -688,7 +688,7 @@ fn a_project_file_change_is_class_d() {
     assert_eq!(class, "D", "{document:#}");
 }
 
-// behavior: A change to `specification.md`, a rigor declaration, the project file or an installed skill file makes the class D
+// behavior-alpha-14-names: A change to `intent.md`, a rigor declaration, the project file or an installed skill file makes the class D
 #[test]
 fn a_rigor_declaration_change_is_class_d() {
     let repo = Repo::sample_with(|root| {
@@ -947,7 +947,7 @@ fn removing_a_review_declaration_lowers_rigor() {
     }
 }
 
-// behavior: An entry of `rigor_lowered` holds the kind `reuse`, `verification` or `realization`, and the Check or the Requirement that lost the declaration
+// behavior-alpha-14-names: An entry of `rigor_lowered` holds the kind `reuse`, `checks`, `review` or `reviewers`, and the Check or the Requirement that lost the declaration
 #[test]
 fn each_lowered_declaration_is_an_entry_with_its_kind_and_owner() {
     let repo = Repo::sample_with(|root| {
@@ -1112,7 +1112,7 @@ fn a_change_outside_model_and_tests_prints_one_line() {
     }
 }
 
-// behavior: In `change-1`, `class` is one letter, a Scenario is written `requirement/scenario`, `markers_removed` is a number and `rigor_lowered` is a list
+// behavior-alpha-14-names: In `change-2`, `class` is one letter, a Scenario is written `requirement/scenario`, `markers_removed` is a number and `rigor_lowered` is a list
 #[test]
 fn change_document_values_have_their_fixed_forms() {
     let repo = Repo::sample();

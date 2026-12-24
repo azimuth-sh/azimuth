@@ -427,7 +427,7 @@ fn the_request_of_a_launch_with_no_condition_carries_an_empty_condition() {
     assert!(free.request.get("condition").is_some_and(|condition| condition.is_object()), "{free:#?}");
 }
 
-// behavior-contexts-launches: The run request carries `components`, one entry with `name` and `report` path for each component in the suite's `starts`
+// behavior-alpha-14-names: The run request carries `components`, one entry with `name` and `report` path for each component in the suite's `starts` that declares a `report`
 #[test]
 fn the_run_request_lists_each_started_component_with_its_report_path() {
     let repo = four_launches();

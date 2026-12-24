@@ -50,7 +50,6 @@ Status of this list: read and accepted by a person on 2026-11-24.
 | The request keeps the number `adapter-request-1` | Contexts add fields to `adapter-request-1` and `adapter-report-1` and keep both numbers. |
 | The run request carries `condition`, the same object as `AZIMUTH_CONTEXT` | The run request gains `condition`, the same object of normalized text values as `AZIMUTH_CONTEXT` |
 | The request of a launch with no condition carries `{}` as its condition | A launch with no condition gets `{}`, replacing any inherited variable, and expects no component report. |
-| The run request carries `components`, one entry with `name` and `report` path for each component in the suite's `starts` | and `components`, one entry with `name` and `report` path for each component in `starts`. |
 | The request lists the components of `starts` even when the condition needs none of their keys | The request lists components even when this condition needs none of their keys. |
 | An adapter that predates the new fields still proves a launch with `{}` as its condition | An adapter that predates these fields can still prove a launch with `{}` as its condition. |
 

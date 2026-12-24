@@ -337,7 +337,7 @@ fn a_folder_under_the_patterns_folder_is_a_pattern() {
     assert_eq!(pattern_in(&status, PATTERN)["requirement"], PATTERN_REQUIREMENT, "{status:#}");
 }
 
-// behavior-patterns: A pattern's folder holds `specification.md`, `verification.md` and `realization.md`, like a capability
+// behavior-alpha-14-names: A pattern's folder holds `intent.md`, `verification.md` and `realization.md`, like a capability
 #[test]
 fn a_patterns_folder_holds_the_three_files_of_a_module() {
     let repo = uses_with_realization();
@@ -432,7 +432,7 @@ fn the_name_finding_compares_the_folders_of_the_patterns_folder_alone() {
     assert_lint_clean(&repo);
 }
 
-// behavior-patterns: A pattern's `specification.md` holds its terms, then one Requirement with its Scenarios
+// behavior-alpha-14-names: A pattern's `intent.md` holds its terms, then one Requirement with its Scenarios
 #[test]
 fn a_patterns_specification_holds_its_terms_then_one_requirement_with_its_scenarios() {
     let repo = uses();
@@ -445,7 +445,7 @@ fn a_patterns_specification_holds_its_terms_then_one_requirement_with_its_scenar
     assert_lint_clean(&repo);
 }
 
-// behavior-patterns: A pattern's `verification.md` holds the headings again and, under each Scenario heading, its claim as plain prose
+// behavior-alpha-14-names: A pattern's `verification.md` holds the headings again, the declarations of the pattern's Requirement and, under each Scenario heading, its claim as plain prose
 #[test]
 fn a_patterns_verification_holds_the_headings_again_and_a_claim_under_each_scenario() {
     let repo = uses();
@@ -484,7 +484,7 @@ fn a_pattern_has_no_evidence_of_its_own() {
     repo.azimuth(&["check", "show", AT_LIMIT]).expect_status(2);
 }
 
-// behavior-patterns: A folder under `azimuth/patterns/` with no `specification.md` is not a pattern and only organizes
+// behavior-alpha-14-names: A folder under `azimuth/patterns/` with no `intent.md` is not a pattern and only organizes
 #[test]
 fn a_folder_with_no_specification_is_not_a_pattern_and_only_organizes() {
     let repo = uses();
@@ -523,7 +523,7 @@ fn a_scenario_with_no_claim_gives_a_use_a_check_with_prose_of_its_own() {
     assert_eq!(repo.check_show(CREATE_AT)["claim"], CREATE_AT_CLAIM, "the other Scenario still has its claim");
 }
 
-// behavior-patterns: A pattern whose Requirement declares no `Realization:` is read with no `realization.md`
+// behavior-alpha-14-names: A pattern whose Requirement's review is not required is read with no `realization.md`
 #[test]
 fn a_pattern_declaring_no_realization_is_read_with_no_realization_file() {
     let repo = uses();
@@ -552,7 +552,7 @@ fn a_term_line_names_something_a_use_fills_in() {
     assert!(findings_at(&findings, BALANCE_SPEC, None).is_empty(), "{findings:#?}");
 }
 
-// behavior-patterns: `Term` is a declaration word in a pattern
+// behavior-alpha-14-names: `Term` is a declaration word in a pattern
 #[test]
 fn term_is_a_declaration_word_in_a_pattern() {
     let repo = uses();
@@ -562,7 +562,7 @@ fn term_is_a_declaration_word_in_a_pattern() {
     assert!(!findings_at(&findings, PATTERN_SPEC, Some(line)).is_empty(), "a near miss of `Term` in a pattern is not a finding: {findings:#?}");
 }
 
-// behavior-patterns: The `Term:` lines of a pattern stand at the top of its `specification.md`, above the first heading
+// behavior-alpha-14-names: The `Term:` lines of a pattern stand at the top of its `intent.md`, above the first heading
 #[test]
 fn the_term_lines_of_a_pattern_stand_at_the_top_above_the_first_heading() {
     let repo = uses();
@@ -574,7 +574,7 @@ fn the_term_lines_of_a_pattern_stand_at_the_top_above_the_first_heading() {
     }
 }
 
-// behavior-patterns: A `Term:` line above the first Requirement of a pattern's `specification.md` is read as a term and not as prose
+// behavior-alpha-14-names: A `Term:` line above the first Requirement of a pattern's `intent.md` is read as a term and not as prose
 #[test]
 fn a_term_line_above_the_first_requirement_is_read_as_a_term_and_not_as_prose() {
     let repo = uses();
@@ -605,7 +605,7 @@ fn other_text_above_the_first_requirement_of_a_file_stays_prose() {
     repo.status_json();
 }
 
-// behavior-patterns: A `Term:` line stands where it has a meaning above the first heading of a pattern's `specification.md`
+// behavior-alpha-14-names: A `Term:` line stands where it has a meaning above the first heading of a pattern's `intent.md`
 #[test]
 fn a_term_line_has_its_meaning_above_the_first_heading_of_a_patterns_specification() {
     let repo = uses();
@@ -615,7 +615,7 @@ fn a_term_line_has_its_meaning_above_the_first_heading_of_a_patterns_specificati
     assert!(!findings_at(&findings, PATTERN_SPEC, Some(line)).is_empty(), "{findings:#?}");
 }
 
-// behavior-patterns: A `Term:` line under a Requirement of a pattern's `specification.md` is a reading error
+// behavior-alpha-14-names: A `Term:` line under a Requirement of a pattern's `intent.md` is a reading error
 #[test]
 fn a_term_line_under_a_requirement_of_a_pattern_is_a_reading_error() {
     let repo = uses();
@@ -634,14 +634,14 @@ fn the_message_for_a_term_line_under_a_requirement_names_the_file_and_the_place(
     assert!(message.contains("heading"), "the message does not name the place: {message}");
 }
 
-// behavior-patterns: `Pattern` is a declaration word
+// behavior-alpha-14-names: `Pattern` is a declaration word
 #[test]
 fn pattern_is_a_declaration_word() {
     let repo = uses();
     misplaced(&repo, PATTERN_SPEC, "#### Scenario: request-at-the-limit-is-served\n", "Pattern: rate-limiting");
 }
 
-// behavior-patterns: `Fill` is a declaration word
+// behavior-alpha-14-names: `Fill` is a declaration word
 #[test]
 fn fill_is_a_declaration_word() {
     let repo = uses();
@@ -686,7 +686,7 @@ fn module_with_a_term_line() -> Repo {
     repo
 }
 
-// behavior-patterns: In a capability, a `Term:` line stays prose
+// behavior-alpha-14-names: In a capability, a `Term:` line stays prose
 #[test]
 fn in_a_module_a_term_line_stays_prose() {
     let repo = module_with_a_term_line();
@@ -698,7 +698,7 @@ fn in_a_module_a_term_line_stays_prose() {
     assert_lint_clean(&above);
 }
 
-// behavior-patterns: In a capability, lint reads a `Term:` line as prose and knows no `Term`
+// behavior-alpha-14-names: In a capability, lint reads a `Term:` line as prose and knows no `Term`
 #[test]
 fn in_a_module_lint_reads_a_term_line_as_prose_and_knows_no_term() {
     let repo = module_with_a_term_line();
@@ -707,7 +707,7 @@ fn in_a_module_lint_reads_a_term_line_as_prose_and_knows_no_term() {
     assert!(findings.is_empty(), "a module's term line or its italics were read as a term: {findings:#?}");
 }
 
-// behavior-patterns: In a capability, a `Term:` line draws no near-miss finding
+// behavior-alpha-14-names: In a capability, a `Term:` line draws no near-miss finding
 #[test]
 fn in_a_module_a_term_line_draws_no_near_miss_finding() {
     let repo = module_with_a_term_line();
@@ -716,7 +716,7 @@ fn in_a_module_a_term_line_draws_no_near_miss_finding() {
     assert!(findings_at(&findings, LENDING_SPEC, None).is_empty(), "{findings:#?}");
 }
 
-// behavior-patterns: A `Pattern:` line stands where it has a meaning under a Requirement in a capability's `specification.md`
+// behavior-alpha-14-names: A `Pattern:` line stands where it has a meaning under a Requirement in a capability's `intent.md`
 #[test]
 fn a_pattern_line_has_its_meaning_under_a_requirement_in_a_modules_specification() {
     let repo = uses();
@@ -734,7 +734,7 @@ fn a_pattern_line_under_a_scenario_is_a_reading_error() {
     misplaced(&in_a_plain_module, RETURNS_SPEC, "#### Scenario: late-return-is-fined\n", "Pattern: rate-limiting");
 }
 
-// behavior-patterns: A `Pattern:` line under a Requirement of a pattern's `specification.md` is a reading error
+// behavior-alpha-14-names: A `Pattern:` line under a Requirement of a pattern's `intent.md` is a reading error
 #[test]
 fn a_pattern_line_under_a_requirement_of_a_pattern_is_a_reading_error() {
     let repo = uses();
@@ -750,7 +750,7 @@ fn a_pattern_line_in_a_verification_file_is_a_reading_error() {
     misplaced(&in_a_pattern, PATTERN_VERIFICATION, "#### Scenario: request-at-the-limit-is-served\n", "Pattern: rate-limiting");
 }
 
-// behavior-patterns: A `Fill:` line stands where it has a meaning under a Requirement in `specification.md` that has `Pattern:`
+// behavior-alpha-14-names: A `Fill:` line stands where it has a meaning under a Requirement in `intent.md` that has `Pattern:`
 #[test]
 fn a_fill_line_has_its_meaning_under_a_requirement_that_has_a_pattern_line() {
     let repo = uses();
@@ -789,7 +789,7 @@ fn the_message_for_a_misplaced_fill_line_names_the_file_and_the_place() {
 
 // A use
 
-// behavior-patterns: A Requirement in a capability with a `Pattern: <name>` line is a use of that pattern
+// behavior-alpha-14-names: A Requirement in a capability with a `Pattern: <name>` line is a use of that pattern
 #[test]
 fn a_requirement_with_a_pattern_line_is_a_use_of_that_pattern() {
     let repo = uses();
@@ -974,7 +974,7 @@ fn that_finding_compares_the_uses_verification_with_the_pattern_and_the_use() {
     }
 }
 
-// behavior-patterns: A marker names the id of the use's Check, so a capability that becomes a use moves no test
+// behavior-alpha-14-names: A marker names the id of the use's Check, so a capability that becomes a use moves no test
 #[test]
 fn a_marker_names_the_id_of_the_uses_check_so_a_module_that_becomes_a_use_moves_no_test() {
     let repo = module_that_will_become_a_use();
@@ -1066,7 +1066,7 @@ fn a_marked_word_that_is_another_form_of_a_term_names_no_term() {
     assert!(!text.contains("callers ("), "a form of a term got the filling: {text}");
 }
 
-// behavior-patterns: A word marked in a pattern's `specification.md` that names no term of it is a lint finding
+// behavior-alpha-14-names: A word marked in a pattern's `intent.md` that names no term of it is a lint finding
 #[test]
 fn a_word_marked_in_a_patterns_specification_that_names_no_term_is_a_lint_finding() {
     let repo = uses();
@@ -1076,7 +1076,7 @@ fn a_word_marked_in_a_patterns_specification_that_names_no_term_is_a_lint_findin
     assert!(!findings_at(&findings, PATTERN_SPEC, Some(line)).is_empty(), "{findings:#?}");
 }
 
-// behavior-patterns: A word marked in a pattern's `verification.md` that names no term of it is a lint finding
+// behavior-alpha-14-names: A word marked in a pattern's `verification.md` that names no term of it is a lint finding
 #[test]
 fn a_word_marked_in_a_patterns_verification_that_names_no_term_is_a_lint_finding() {
     let repo = uses();
@@ -1352,7 +1352,7 @@ fn run_runs_the_checks_of_a_use_that_stand_under_the_scenarios_it_takes_from_its
     assert!(repo.requested_checks().is_superset(&set_of(&[CREATE_AT, CREATE_OVER, READ_AT])), "{:?}", repo.requested_checks());
 }
 
-// behavior-patterns: A Scenario of the pattern's, never given a Check by a use, is a gap and not a lint finding
+// behavior-alpha-14-names: A Scenario of the pattern's, never given a Check by a use, is a gap and not a lint finding when `Checks: required` does not apply
 #[test]
 fn a_scenario_of_the_pattern_that_a_use_never_gave_a_check_is_a_gap_and_not_a_lint_finding() {
     let repo = uses();
@@ -1559,7 +1559,7 @@ fn a_pattern_is_an_entry_of_its_own_in_change_diff() {
     assert!(document["requirements"]["changed"].as_array().is_some_and(|list| !list.iter().any(|id| id == PATTERN_REQUIREMENT)), "the pattern is listed among the Requirements: {document:#}");
 }
 
-// behavior-patterns: A pattern that no capability uses is shown as used by nothing
+// behavior-alpha-14-names: A pattern that no capability uses is shown as used by nothing
 #[test]
 fn a_pattern_that_no_module_uses_is_shown_as_used_by_nothing() {
     let repo = uses();
@@ -1568,7 +1568,7 @@ fn a_pattern_that_no_module_uses_is_shown_as_used_by_nothing() {
     assert!(text.contains("used by nothing"), "{text}");
 }
 
-// behavior-patterns: `azimuth status` names a pattern that no capability uses
+// behavior-alpha-14-names: `azimuth status` names a pattern that no capability uses
 #[test]
 fn status_names_a_pattern_that_no_module_uses() {
     let repo = uses();
@@ -1578,7 +1578,7 @@ fn status_names_a_pattern_that_no_module_uses() {
     assert!(line.contains("used by nothing") || text[first_at(&text, "fast-refusal")..].contains("used by nothing"), "{text}");
 }
 
-// behavior-patterns: `azimuth status` names a pattern whose Requirement declares `Realization:`, with that review owed
+// behavior-alpha-14-names: `azimuth status` names a pattern whose Requirement's review is required, with that review owed
 #[test]
 fn status_names_a_pattern_that_declares_a_realization_review_with_that_review_owed() {
     let repo = proven_with_realization();
@@ -1588,7 +1588,7 @@ fn status_names_a_pattern_that_declares_a_realization_review_with_that_review_ow
     assert_eq!(entry["realization"]["state"], "owed", "{entry:#}");
 }
 
-// behavior-patterns: The reason for that pattern says "this version records no reviews"
+// behavior-alpha-14-names: The reason for that pattern says "this version records no reviews"
 #[test]
 fn the_reason_for_that_pattern_says_this_version_records_no_reviews() {
     let repo = proven_with_realization();
@@ -1598,7 +1598,7 @@ fn the_reason_for_that_pattern_says_this_version_records_no_reviews() {
     assert!(text[first_at(&text, PATTERN)..].contains("this version records no reviews"), "{text}");
 }
 
-// behavior-patterns: A pattern whose Requirement declares no `Realization:` and that a capability uses is not named by `azimuth status`
+// behavior-alpha-14-names: A pattern whose Requirement's review is not required and that a capability uses is not named by `azimuth status`
 #[test]
 fn a_pattern_that_declares_no_realization_and_that_a_module_uses_is_not_named_by_status() {
     let repo = proven();
@@ -1718,7 +1718,7 @@ fn status_names_each_gap_that_a_use_has_from_a_scenario_it_takes_from_its_patter
     assert!(text[first_at(&text, CREATION)..].contains(OVER_LIMIT), "{text}");
 }
 
-// behavior-patterns: A capability that becomes a use has a gap for each Scenario of the pattern that it never had, until its test exists
+// behavior-alpha-14-names: A capability that becomes a use has a gap for each Scenario of the pattern that it never had, until its test exists
 #[test]
 fn a_module_that_becomes_a_use_has_a_gap_for_each_scenario_of_the_pattern_it_never_had() {
     let repo = module_that_will_become_a_use();
@@ -1962,7 +1962,7 @@ fn a_scenario_removed_from_the_pattern_stays_in_a_use_as_its_own_when_the_same_c
     assert!(!findings_at(&findings, BALANCE_VERIFICATION, None).is_empty(), "the other use did not: {findings:#?}");
 }
 
-// behavior-patterns: A capability that becomes a use has each Check that now takes the pattern's claim owed
+// behavior-alpha-14-names: A capability that becomes a use has each Check that now takes the pattern's claim owed
 #[test]
 fn a_module_that_becomes_a_use_has_each_check_that_now_takes_the_patterns_claim_owed() {
     let repo = module_that_will_become_a_use();
@@ -1977,7 +1977,7 @@ fn a_module_that_becomes_a_use_has_each_check_that_now_takes_the_patterns_claim_
     assert!(!parts_changed_set(&own).contains("claim"), "a Check with prose of its own kept its claim: {own:#}");
 }
 
-// behavior-patterns: A capability that becomes a use keeps the ids of its Checks
+// behavior-alpha-14-names: A capability that becomes a use keeps the ids of its Checks
 #[test]
 fn a_module_that_becomes_a_use_keeps_the_ids_of_its_checks() {
     let repo = module_that_will_become_a_use();
@@ -2022,7 +2022,7 @@ fn module_edit(file: &'static str) -> impl FnOnce(&Repo) {
     }
 }
 
-// behavior-patterns: A pattern's files take the class of a capability's file with the same name in `azimuth change diff`
+// behavior-alpha-14-names: A pattern's files take the class of a capability's file with the same name in `azimuth change diff`
 #[test]
 fn a_patterns_files_take_the_class_of_a_modules_file_with_the_same_name() {
     for file in [PATTERN_SPEC, PATTERN_VERIFICATION, PATTERN_REALIZATION, PATTERN_README] {
@@ -2030,31 +2030,31 @@ fn a_patterns_files_take_the_class_of_a_modules_file_with_the_same_name() {
     }
 }
 
-// behavior-patterns: A change to a pattern's `specification.md` is class D
+// behavior-alpha-14-names: A change to a pattern's `intent.md` is class D
 #[test]
 fn a_change_to_a_patterns_specification_is_class_d() {
     assert_eq!(class_after(pattern_edit(PATTERN_SPEC)), "D");
 }
 
-// behavior-patterns: A change to a pattern's `verification.md` is class C
+// behavior-alpha-14-names: A change to a pattern's `verification.md` is class C
 #[test]
 fn a_change_to_a_patterns_verification_is_class_c() {
     assert_eq!(class_after(pattern_edit(PATTERN_VERIFICATION)), "C");
 }
 
-// behavior-patterns: A change to a pattern's `realization.md` is class B
+// behavior-alpha-14-names: A change to a pattern's `realization.md` is class B
 #[test]
 fn a_change_to_a_patterns_realization_is_class_b() {
     assert_eq!(class_after(pattern_edit(PATTERN_REALIZATION)), "B");
 }
 
-// behavior-patterns: A change to a pattern's `README.md` is class A
+// behavior-alpha-14-names: A change to a pattern's `README.md` is class A
 #[test]
 fn a_change_to_a_patterns_readme_is_class_a() {
     assert_eq!(class_after(pattern_edit(PATTERN_README)), "A");
 }
 
-// behavior-patterns: An edit of a pattern raises the class of a change as the same edit in a capability would
+// behavior-alpha-14-names: An edit of a pattern raises the class of a change as the same edit in a capability would
 #[test]
 fn an_edit_of_a_pattern_raises_the_class_of_a_change_as_the_same_edit_in_a_module_would() {
     assert_eq!(class_after(|repo| { pattern_edit(PATTERN_README)(repo); pattern_edit(PATTERN_VERIFICATION)(repo); }), "C");
@@ -2070,7 +2070,7 @@ fn error_messages(document: &Value) -> Vec<String> {
     document["errors"].as_array().unwrap().iter().map(|error| error["message"].as_str().unwrap_or_default().to_string()).collect()
 }
 
-// behavior-patterns: A pattern's `specification.md` with no Requirement is a reading error
+// behavior-alpha-14-names: A pattern's `intent.md` with no Requirement is a reading error
 #[test]
 fn a_patterns_specification_with_no_requirement_is_a_reading_error() {
     let repo = uses();
@@ -2078,7 +2078,7 @@ fn a_patterns_specification_with_no_requirement_is_a_reading_error() {
     repo.expect_reading_error(Some(PATTERN_SPEC), None);
 }
 
-// behavior-patterns: A pattern's `specification.md` with two Requirements is a reading error
+// behavior-alpha-14-names: A pattern's `intent.md` with two Requirements is a reading error
 #[test]
 fn a_patterns_specification_with_two_requirements_is_a_reading_error() {
     let repo = uses();
@@ -2104,7 +2104,7 @@ fn a_suite_line_in_a_patterns_verification_is_a_reading_error() {
     repo.expect_reading_error(Some(PATTERN_VERIFICATION), Some(line));
 }
 
-// behavior-patterns: A Requirement id of a pattern that is also the id of a Requirement in a capability is a reading error
+// behavior-alpha-14-names: A Requirement id of a pattern that is also the id of a Requirement in a capability is a reading error
 #[test]
 fn a_requirement_id_of_a_pattern_that_is_also_the_id_of_a_requirement_in_a_module_is_a_reading_error() {
     let repo = uses();
@@ -2151,7 +2151,7 @@ fn a_scenario_of_a_use_with_the_id_of_one_of_its_patterns_scenarios_is_a_reading
     repo.expect_reading_error(Some(CREATION_SPEC), None);
 }
 
-// behavior-patterns: A `verification.md` in a folder under `azimuth/patterns/` with no `specification.md` is a reading error
+// behavior-alpha-14-names: A `verification.md` in a folder under `azimuth/patterns/` with no `intent.md` is a reading error
 #[test]
 fn a_verification_in_a_folder_under_the_patterns_folder_with_no_specification_is_a_reading_error() {
     let repo = uses();
@@ -2159,7 +2159,7 @@ fn a_verification_in_a_folder_under_the_patterns_folder_with_no_specification_is
     repo.expect_reading_error(Some("azimuth/patterns/limits/stray/verification.md"), None);
 }
 
-// behavior-patterns: A `realization.md` in a folder under `azimuth/patterns/` with no `specification.md` is a reading error
+// behavior-alpha-14-names: A `realization.md` in a folder under `azimuth/patterns/` with no `intent.md` is a reading error
 #[test]
 fn a_realization_in_a_folder_under_the_patterns_folder_with_no_specification_is_a_reading_error() {
     let repo = uses();
@@ -2269,7 +2269,7 @@ fn a_finding_about_a_pattern_ends_lint_with_status_1() {
     assert!(!findings_naming(&repo.lint_findings(1), BALANCE_SPEC, &["window"]).is_empty());
 }
 
-// behavior-patterns: A Scenario that a use takes from its pattern and gives no Check is no lint finding
+// behavior-alpha-14-names: A Scenario that a use takes from its pattern and gives no Check is no lint finding when `Checks: required` does not apply
 #[test]
 fn a_scenario_that_a_use_takes_from_its_pattern_and_gives_no_check_is_no_lint_finding() {
     let repo = uses();
@@ -2291,7 +2291,7 @@ fn with_an_unused_pattern() -> Repo {
     repo
 }
 
-// behavior-patterns: The documents `status-2`, `requirement-2`, `check-1` and `change-1` keep their format names with patterns
+// behavior-alpha-14-names: The documents `status-2`, `requirement-2`, `check-1` and `change-2` keep their format names with patterns
 #[test]
 fn the_four_documents_keep_their_format_names_with_patterns() {
     let repo = uses();
@@ -2314,7 +2314,7 @@ fn status_json_has_patterns_one_entry_for_every_pattern_of_the_project() {
     assert_eq!(status["patterns"].as_array().map(Vec::len), Some(2), "{status:#}");
 }
 
-// behavior-patterns: Each entry of `patterns` in `azimuth status --json` has `name`, `folder`, `requirement`, `realization` and `uses`
+// behavior-alpha-14-names: Each entry of `patterns` in `azimuth status --json` has `name`, `folder`, `requirement`, `review` and `uses`
 #[test]
 fn each_entry_of_patterns_has_name_folder_requirement_realization_and_uses() {
     let repo = with_an_unused_pattern();
@@ -2338,7 +2338,7 @@ fn uses_of_a_pattern_holds_the_requirement_ids_of_its_uses() {
     assert_eq!(ids_of(&entry["uses"]), set_of(&[CREATION, BALANCE]), "{entry:#}");
 }
 
-// behavior-patterns: `uses` of a pattern that no capability uses is an empty list
+// behavior-alpha-14-names: `uses` of a pattern that no capability uses is an empty list
 #[test]
 fn uses_of_a_pattern_that_no_module_uses_is_an_empty_list() {
     let repo = with_an_unused_pattern();
