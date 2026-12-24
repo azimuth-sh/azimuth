@@ -41,7 +41,7 @@ pub fn requirement(id: &str, json: bool) -> i32 {
         (None, None) => unreachable!("a missing Requirement ended the command above"),
     };
     if json {
-        document["format"] = "requirement-1".into();
+        document["format"] = "requirement-2".into();
         output::document(&document);
     } else {
         print!("{text}");

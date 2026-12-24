@@ -1,6 +1,6 @@
 //! The model: Requirements and Scenarios from `specification.md`, Checks from `verification.md`,
-//! in module folders at any depth under `azimuth/model/`. `realization.md` and `README.md` are
-//! prose until a later increment gives them a reader.
+//! in capability folders at any depth under `azimuth/capabilities/`. `realization.md` and
+//! `README.md` are prose until a later increment gives them a reader.
 
 mod condition;
 mod keys;
@@ -13,7 +13,7 @@ pub use markdown::is_valid_id;
 pub use patterns::{marks, prose};
 pub use reader::read;
 
-pub const MODEL_FOLDER: &str = "azimuth/model";
+pub const MODEL_FOLDER: &str = "azimuth/capabilities";
 pub const PATTERNS_FOLDER: &str = "azimuth/patterns";
 pub const KEY_FILE: &str = "azimuth/execution-context.toml";
 
@@ -28,7 +28,7 @@ pub struct Model {
     pub keys: Vec<Key>,
     pub requirements: Vec<Requirement>,
     /// In the order of their folders' paths. A pattern's Requirement is not among `requirements`:
-    /// totals and the reading commands count Requirements of modules.
+    /// totals and the reading commands count Requirements of capabilities.
     pub patterns: Vec<Pattern>,
     pub checks: Vec<Check>,
     /// Requirement and Scenario headings of `verification.md`, which must name ids of
@@ -55,8 +55,8 @@ pub enum KeyType {
 #[derive(Debug)]
 pub struct Requirement {
     pub id: String,
-    /// The folder path under `azimuth/model`.
-    pub module: String,
+    /// The folder path under `azimuth/capabilities`.
+    pub capability: String,
     pub file: String,
     pub line: u64,
     pub verification_review: bool,

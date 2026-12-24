@@ -198,7 +198,7 @@ fn requirement_lists(before: &Model, after: &Model) -> Lists {
             None => lists.added.push(requirement.id.clone()),
             Some(old) => {
                 let same = content(&old.text) == content(&requirement.text)
-                    && old.module == requirement.module
+                    && old.capability == requirement.capability
                     && old.verification_review == requirement.verification_review
                     && old.realization_review == requirement.realization_review;
                 if !same {

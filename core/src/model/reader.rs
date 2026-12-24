@@ -18,13 +18,13 @@ pub fn read(source: &dyn Source) -> (Model, Vec<ReadingError>) {
     let (keys, errors) = super::keys::read(source);
     reader.model.keys = keys;
     reader.errors.extend(errors);
-    let mut modules = Vec::new();
-    collect_modules(source, "", &mut modules);
-    for module in &modules {
-        let folder = if module.is_empty() { MODEL_FOLDER.to_string() } else { format!("{MODEL_FOLDER}/{module}") };
+    let mut capabilities = Vec::new();
+    collect_capabilities(source, "", &mut capabilities);
+    for capability in &capabilities {
+        let folder = if capability.is_empty() { MODEL_FOLDER.to_string() } else { format!("{MODEL_FOLDER}/{capability}") };
         let specification = format!("{folder}/specification.md");
         if let Some(text) = source.read_text(&specification) {
-            reader.specification(&text, &specification, module, false);
+            reader.specification(&text, &specification, capability, false);
         }
     }
     let mut folders = Vec::new();
@@ -32,8 +32,8 @@ pub fn read(source: &dyn Source) -> (Model, Vec<ReadingError>) {
     for folder in &folders {
         reader.pattern(source, folder);
     }
-    for module in &modules {
-        let folder = if module.is_empty() { MODEL_FOLDER.to_string() } else { format!("{MODEL_FOLDER}/{module}") };
+    for capability in &capabilities {
+        let folder = if capability.is_empty() { MODEL_FOLDER.to_string() } else { format!("{MODEL_FOLDER}/{capability}") };
         let verification = format!("{folder}/verification.md");
         if let Some(text) = source.read_text(&verification) {
             reader.verification(&text, &verification);
@@ -44,18 +44,18 @@ pub fn read(source: &dyn Source) -> (Model, Vec<ReadingError>) {
     (reader.model, reader.errors)
 }
 
-/// Module folders below the model folder, the model folder itself first, sorted by path so that
+/// Capability folders below the model folder, the model folder itself first, sorted by path so that
 /// every machine reads them in one order.
-fn collect_modules(source: &dyn Source, module: &str, modules: &mut Vec<String>) {
-    let folder = if module.is_empty() { MODEL_FOLDER.to_string() } else { format!("{MODEL_FOLDER}/{module}") };
+fn collect_capabilities(source: &dyn Source, capability: &str, capabilities: &mut Vec<String>) {
+    let folder = if capability.is_empty() { MODEL_FOLDER.to_string() } else { format!("{MODEL_FOLDER}/{capability}") };
     let Some(mut children) = source.folders(&folder) else {
         return;
     };
-    modules.push(module.to_string());
+    capabilities.push(capability.to_string());
     children.sort();
     for child in children {
-        let path = if module.is_empty() { child.clone() } else { format!("{module}/{child}") };
-        collect_modules(source, &path, modules);
+        let path = if capability.is_empty() { child.clone() } else { format!("{capability}/{child}") };
+        collect_capabilities(source, &path, capabilities);
     }
 }
 
@@ -129,7 +129,7 @@ impl Reader {
     /// Reads the Requirements of a `specification.md`, and for a pattern's the `Term:` lines above
     /// its first heading. Each Requirement goes to `model.requirements`, and a pattern takes its own
     /// back from there.
-    fn specification(&mut self, text: &str, file: &str, module: &str, in_pattern: bool) -> Vec<Term> {
+    fn specification(&mut self, text: &str, file: &str, capability: &str, in_pattern: bool) -> Vec<Term> {
         let first = self.model.requirements.len();
         let mut terms = Vec::new();
         let mut current: Option<usize> = None;
@@ -148,7 +148,7 @@ impl Reader {
                         self.id("Requirement", id, file, line);
                         self.model.requirements.push(Requirement {
                             id: id.to_string(),
-                            module: module.to_string(),
+                            capability: capability.to_string(),
                             file: file.to_string(),
                             line,
                             verification_review: false,
@@ -259,12 +259,12 @@ impl Reader {
             self.misplaced(
                 file,
                 line,
-                format!("`Pattern:` has a meaning only under a Requirement of a module's specification.md, so it does nothing under a Scenario. Move the line under the heading of the Requirement in {file}, above its first Scenario"),
+                format!("`Pattern:` has a meaning only under a Requirement of a capability's specification.md, so it does nothing under a Scenario. Move the line under the heading of the Requirement in {file}, above its first Scenario"),
             );
             return;
         }
         if in_pattern {
-            self.misplaced(file, line, format!("`Pattern:` has a meaning only under a Requirement of a module's specification.md, and a pattern is not a use. Remove the line from {file}"));
+            self.misplaced(file, line, format!("`Pattern:` has a meaning only under a Requirement of a capability's specification.md, and a pattern is not a use. Remove the line from {file}"));
             return;
         }
         let name = value.trim_matches([' ', '\t']);
@@ -381,7 +381,7 @@ impl Reader {
                 }
                 Some((word @ ("Pattern" | "Fill"), _)) => {
                     let specification = sibling(file, "specification.md");
-                    self.misplaced(file, line, format!("`{word}:` has a meaning only under a Requirement in a module's specification.md, so it does nothing here. Remove the line, or move it under the right Requirement in a module's {specification}"));
+                    self.misplaced(file, line, format!("`{word}:` has a meaning only under a Requirement in a capability's specification.md, so it does nothing here. Remove the line, or move it under the right Requirement in a capability's {specification}"));
                     continue;
                 }
                 Some((word @ ("Verification" | "Realization"), _)) => {
@@ -621,7 +621,7 @@ impl Reader {
         for (index, requirement) in declared.iter().enumerate() {
             if let Some(first) = declared[..index].iter().find(|first| first.id == requirement.id) {
                 let message = format!(
-                    "the Requirement id `{}` is declared twice, in {} line {} and in {} line {}. A Requirement id is unique in the whole project, in modules and in patterns; rename one",
+                    "the Requirement id `{}` is declared twice, in {} line {} and in {} line {}. A Requirement id is unique in the whole project, in capabilities and in patterns; rename one",
                     requirement.id, first.file, first.line, requirement.file, requirement.line
                 );
                 errors.push(ReadingError::new("duplicate id", &requirement.file, requirement.line, message));
@@ -644,7 +644,7 @@ fn scenario_without_requirement(id: &str) -> String {
     format!("the Scenario `{id}` has no Requirement heading above it. Put it under the heading of its Requirement")
 }
 
-/// Another model file of the same module.
+/// Another model file of the same capability.
 fn sibling(file: &str, name: &str) -> String {
     match file.rsplit_once('/') {
         Some((folder, _)) => format!("{folder}/{name}"),

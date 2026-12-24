@@ -45,7 +45,7 @@ fn review_text(declared: bool) -> String {
     }
 }
 
-/// One Requirement entry of `status-1`, which is also the body of `requirement-1`.
+/// One Requirement entry of `status-2`, which is also the body of `requirement-2`.
 pub fn requirement_entry(survey: &Survey, requirement: &Requirement) -> Value {
     let scenarios: Vec<Value> = requirement
         .scenarios
@@ -68,7 +68,7 @@ pub fn requirement_entry(survey: &Survey, requirement: &Requirement) -> Value {
         .collect();
     let mut entry = json!({
         "id": requirement.id,
-        "module": requirement.module,
+        "capability": requirement.capability,
         "state": requirement_state(survey, requirement),
         "verification": review(requirement.verification_review),
         "realization": review(requirement.realization_review),
@@ -79,7 +79,7 @@ pub fn requirement_entry(survey: &Survey, requirement: &Requirement) -> Value {
     entry
 }
 
-/// One pattern entry of `status-1`. A pattern has no evidence, so it has no Scenarios or Checks
+/// One pattern entry of `status-2`. A pattern has no evidence, so it has no Scenarios or Checks
 /// here and no state that could read "proven".
 pub fn pattern_entry(survey: &Survey, pattern: &Pattern) -> Value {
     json!({
@@ -150,7 +150,7 @@ fn render(survey: &Survey, requirement: &Requirement, assembled: bool) -> String
     let mut text = format!(
         "Requirement {} ({}): {}\n",
         requirement.id,
-        if requirement.module.is_empty() { "." } else { &requirement.module },
+        if requirement.capability.is_empty() { "." } else { &requirement.capability },
         requirement_state(survey, requirement)
     );
     if assembled {

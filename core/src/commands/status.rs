@@ -26,7 +26,7 @@ pub fn run(json: bool) -> i32 {
 
     if json {
         output::document(&json!({
-            "format": "status-1",
+            "format": "status-2",
             "requirements": requirements.iter().map(|requirement| views::requirement_entry(&survey, requirement)).collect::<Vec<_>>(),
             "patterns": workspace.model.patterns.iter().map(|pattern| views::pattern_entry(&survey, pattern)).collect::<Vec<_>>(),
             "skipped_records": skipped,
