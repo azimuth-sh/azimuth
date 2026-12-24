@@ -713,6 +713,8 @@ A kind should exist only if an enforcer, the planner or a review uses it.
 
 Example: the payouts project declares a component `postgres` with the area `payouts-db`, and a component `bank` with the area `bank`. The project file declares the area `bank` for the repository `payouts`. The project keeps no file for the bank, so the area `bank` in the `repository.toml` of `payouts` has `mounts = []`. The bank declares no `report`.
 
+**Any area may have `mounts = []`, and no key marks a component as external.** Lint does not ask which components are external. A folder that an area forgot is still found, because its files are in no area. Example: the area `bank` mounts nothing, and an area of `api` could mount nothing by mistake. The files of `api` would then be in no area, and lint would report them.
+
 **A component may declare sides with the optional key `sides` on its `[[component]]` entry.** A component side is a named part of a component, such as `browser` or `server`, whose code reaches the other parts only over a link. A side qualifies a component at a link end, written `website (browser)`. Where a structure profile reads the component, its sides must be among those the profile publishes. The profile publishes the sides that its kinds declare, see Structure profile. A component with no structure profile may have any names.
 
 **A structure profile and its provider stack attach per area.**
@@ -965,7 +967,7 @@ about = "The API from its build, on a real Postgres. The bank never runs; a stan
 
 **A suite declares no default context.** Azimuth applies only the keys in the Scenario's condition. Every unstated key keeps the value of the component's own sources in the test setup. Differences in unstated keys do not split a Check or decide whether its result applies.
 
-**A suite names under `starts` the real components its tests run against.** A component in its own process and a host built inside the test process both count. A stand-in does not. The core expects the components the condition needs from this declaration, even when the runner's configuration forgets one. Lint names a Check whose condition states a key that no component its suite starts is listed for.
+**A suite names under `starts` the real components its tests run against.** A component in its own process and a host built inside the test process both count. A stand-in does not. The core expects the components the condition needs from this declaration, even when the runner's configuration forgets one. Lint names a Check whose condition states a key that no component its suite starts is listed for. A started component with no `report` does not count for this finding.
 
 The cost. A suite can prove a condition through a stand-in for another component; the fidelity of the stand-in stays the suite's concern. The names in `starts` are also in the runner's configuration. A name the suite does not start shows at launch as a missing report. A real component the suite starts without naming it is never read, so its Checks can pass or fail although the condition never reached it.
 
@@ -1018,6 +1020,8 @@ The cost. A reason is one line, however long.
 **"Rigor lowered" covers every rigor declaration that a change removes.** A removed `Reuse:` line counts, and so does a removed `Checks: required` or `Review: required`. A lower count of reviewers loosens a declaration and counts too. Class D alone does not tell the person, because every edit of `intent.md` is class D, and a deleted review would hide among edits of text.
 
 In `change-2`, `rigor_lowered` is a list with one entry for each removed or loosened declaration. An entry holds its `kind`, which is `reuse`, `checks`, `review` or `reviewers`, and the `check` or the `requirement` that lost it. The kind `reviewers` means that the count of reviewers went down while the review stays required. Example: a change turns `Review: required, 2 reviewers` into `Review: required`, and the entry holds `reviewers` and the Requirement's id. A Requirement or a Check that the change removes whole is on its removed list and is not counted here.
+
+A declaration removed from the top of a capability gives one entry for each Requirement whose required evidence goes down. The change compares what each Requirement requires before and after, from every level: under the Requirement, at the top of its capability or mechanism or of a capability above, and from its pattern. Example: a change deletes `Checks: required` from the top of `payouts/verification.md`, above three Requirements, and `rigor_lowered` holds three entries of the kind `checks`. A change that moves that line under each of the three Requirements lowers nothing and adds no entry.
 
 A Check that moves to another suite is not "rigor lowered", because the core cannot rank suites. `azimuth change diff` names it with both suites, and the review or the person judges it.
 
@@ -1582,7 +1586,7 @@ Example: `website-tests` requests `payout-is-sent-at-once` with `payouts.instant
 5. It hashes the inputs again.
 6. It applies the Check rule and writes each result with its fingerprint and part digests.
 
-**Before applying the Check rule, the core compares the component reports with the launch's condition.** For each stated key it expects every component that is both in `starts` and listed for that key. Each expected report must give the stated typed value, applied by Azimuth. This must hold in both reads, for a separate process or a host inside the test process. A difference in an unstated key or in a read's time changes nothing. A condition that no started component can apply gives "context not applied" in both `azimuth run` and `azimuth check run`, also in a suite with Checks that have no condition.
+**Before applying the Check rule, the core compares the component reports with the launch's condition.** For each stated key it expects every component that is both in `starts` and listed for that key. A component with no `report` is never expected, because it gives no reads. Example: `bank.sandbox` is listed for `api` and `bank`, and the suite starts both. The launch expects the value only in the report of `api`. Each expected report must give the stated typed value, applied by Azimuth. This must hold in both reads, for a separate process or a host inside the test process. A difference in an unstated key or in a read's time changes nothing. A condition that no started component can apply gives "context not applied" in both `azimuth run` and `azimuth check run`, also in a suite with Checks that have no condition.
 
 **A launch owns the processes it reads.** A stack started outside the launch cannot serve Checks with a condition.
 
@@ -2204,9 +2208,9 @@ mounts = ["."]
 
 A component with an empty `areas` is a reading error.
 
-**A component with no `report` reports no applied context.** An external component has none. The Collector reads no report from it, and a condition on a key that only such a component would apply never matches. A `Context:` key that no component with a `report` can apply is a lint finding.
+**A component with no `report` reports no applied context.** An external component has none. The Collector reads no report from it, and a condition on a key that only such a component would apply never matches. A key listed only for components with no `report` is a lint finding, whether or not a `Context:` line names it, because no launch can apply it.
 
-Example: `bank` declares no `report`. A Scenario with `Context: bank.sandbox=true` is a lint finding, because no component with a report can apply that key.
+Example: `bank` declares no `report`, and `bank.sandbox` is listed only for `bank`. Lint reports the key even when no Scenario names it in `Context: bank.sandbox=true`.
 
 Example: a payouts project adds these tables and this suite field:
 
@@ -2545,7 +2549,7 @@ Names are lowercase with underscores. Ids and states are this document's own wor
 | `requirements` in `status-2` | every Requirement, also the proven ones. The text output lists only the incomplete ones, and its quiet line counts the ones not assessed apart |
 | `state` of a Requirement in `status-2` | `proven`, `incomplete` or `not assessed`, see Not assessed |
 | `capability`, `mechanism` | the folder path under `azimuth/capabilities` for a Requirement of a capability, or under `azimuth/mechanisms` for a Requirement of a mechanism. An entry holds exactly one of the two |
-| `review` | `state` is `not reviewed`, `current` or `owed`, with `reason` when owed. `independence` is `not checked` until work records exist. A review has its own reasons, see below. `detail` says more, such as the part that changed |
+| `review` | `state` is `not reviewed`, `current` or `owed`, with `reason` when owed. `independence` stands only in a review that has a record, and it is `not checked` until work records exist. A review has its own reasons, see below. `detail` says more, such as the part that changed |
 | `approval`, `process` | `approval` is `not recorded`. `process` is `default` or `differs` |
 | `outcome`, `launch` in `run-1` | `outcome` is `success` or `failure`. `launch` is `ok`, `build failed`, `crashed` or `not started` |
 | `findings` in `run-1` | present only in the commit lane |
@@ -2621,7 +2625,7 @@ Example: on the branch of the first change in `payouts`, `azimuth change diff` p
 
 | Thing | It is changed when |
 | --- | --- |
-| A Requirement | its text above its first Scenario, its capability or its review declarations changed. An edited Scenario does not put its Requirement on the list |
+| A Requirement | its text above its first Scenario, its capability, or its evidence declarations changed: what `Checks:`, `Review:` and `Focus:` require of it, from every level. An edited Scenario does not put its Requirement on the list |
 | A Scenario | its text changed |
 | A Check | its claim, its Requirement, its Scenario, its `Suite:` line or its `Reuse:` line changed |
 
@@ -4073,7 +4077,7 @@ Example: `payout-is-approved-only-by-finance` has a Scenario in which a support 
 | Digests | The parts the review covered |
 | Files read | The digest of every file the round read |
 | Commit | The commit the round was made on, as information only |
-| Focus | The answer to the question that `Focus:` adds |
+| Focus | The answer to each question that a `Focus:` line adds |
 | Additions | The roots and searches that the reviewer added to the entry |
 | Issues | Each names a question and a place. Each is fixed by a new increment |
 
@@ -4728,7 +4732,7 @@ All of them are optional. A parent may hold Requirements of its own, which is th
 | `Checks: required` | a Check for each Scenario. A Scenario with no Check is a lint finding |
 | `Review: required` | the review of the Requirement. A review that a declaration requires and that has no current record is owed |
 
-**`Focus:` is optional and stands under `Review: required`.** It adds a question to the review and never replaces the questions of the review.
+**`Focus:` is optional and stands under `Review: required`.** It adds a question to the review and never replaces the questions of the review. The `Review: required` may stand under the Requirement, at the top of its capability or of a capability above, or come from its pattern. Two `Focus:` lines add two questions, and the review answers each. A `Focus:` above the first Requirement heading is a reading error, because a question belongs to one Requirement. Example: `payouts/verification.md` has `Review: required` at its top, and `Focus: can a support agent approve a payout by any other path?` under `payout-is-approved-only-by-finance`.
 
 **`Review: required, <n> reviewers` asks for n reviewers.** With no count, one reviewer is enough. Example: `Review: required, 2 reviewers`.
 
@@ -4955,7 +4959,7 @@ The cost. Until an input provider narrows the files, a pattern edit owes every C
 
 **A pattern's own review has records like a Requirement's.** `azimuth review show` and `azimuth review record` take the id of the pattern's Requirement. Example: a changed choice in the pattern `rate-limiting` owes its own review, and its reviewer records a round under that id.
 
-**A use takes its pattern's `Checks:` and `Review:` declarations.** A use may raise them, such as asking for more reviewers, and may not lower them. A lower declaration in a use is a lint finding, because the pattern promises its rigor for every use. Example: the pattern asks `Review: required, 2 reviewers`, and a use that says `Review: required` is reported.
+**A use takes its pattern's `Checks:` and `Review:` declarations.** A use may raise them, such as asking for more reviewers, and may not lower them. A lower declaration in a use is a lint finding, because the pattern promises its rigor for every use. Example: the pattern asks `Review: required, 2 reviewers`, and a use that says `Review: required` is reported. The review of such a use still asks for the pattern's count, here two reviewers.
 
 The cost. If the reviewer misses a use, that use's meaning has shifted while its approval still shows as current.
 
@@ -5010,8 +5014,8 @@ The cost. A fix the publisher makes reaches no team that does not notice it.
 | Contradicting `Context:` lines on one heading, or a Scenario contradicting its Requirement | The conditions in `intent.md` |
 | A key that begins another at a segment boundary, or a key listed for no component | `execution-context.toml` alone |
 | An undeclared component in a key's `components` or a suite's `starts` | The declarations with `project.toml` |
-| A `Context:` key that no component with a `report` can apply: a key listed only for components that declare no `report` | `execution-context.toml` with `project.toml` |
-| A Check whose condition has a key that no started component is listed for | The condition, key declaration and suite's `starts` |
+| A key listed only for components that declare no `report`, whether or not a `Context:` line names it | `execution-context.toml` with `project.toml` |
+| A Check whose condition has a key that no started component with a `report` is listed for | The condition, key declaration and suite's `starts` |
 | A file of this repository under no mount of an area that names it, or a mount of an area of this repository that matches no file in it | The files of this repository with the areas in `project.toml` |
 | A tracked file under `.azimuth/` | The tracked files of this repository alone |
 | A `Pattern:` that names no pattern | The use with the folders of `azimuth/patterns/` |
@@ -5107,7 +5111,7 @@ When a Check with no `Suite:` has markers in exactly one suite, the message name
 | `Reuse:` | under a Check in `verification.md` |
 | `Suite:` | under a Check in `verification.md` |
 | `Checks:`, `Review:` | in `verification.md`, above the first Requirement heading or under a Requirement |
-| `Focus:` | under `Review:` in `verification.md` |
+| `Focus:` | under a Requirement in `verification.md` whose review is required by a `Review:` at any level |
 | `Context:` | under a Requirement or Scenario in `intent.md` |
 | `Pattern:` | under a Requirement in a capability's `intent.md` |
 | `Fill:` | under a Requirement in `intent.md` that has `Pattern:` |
