@@ -521,7 +521,7 @@ fn reading_commands_answer_with_zero() {
     }
 }
 
-// behavior: Its document is `status-1` with these fields
+// behavior: Its document is `status-2` with these fields
 #[test]
 fn status_document_has_its_fields() {
     let repo = known_fail();
@@ -679,7 +679,7 @@ fn every_reason_is_one_of_the_named_reasons() {
     );
 }
 
-// behavior: The `status-1` document lists every Requirement, also the proven ones, and the text lists only the incomplete ones
+// behavior: The `status-2` document lists every Requirement, also the proven ones, and the text lists only the incomplete ones
 #[test]
 fn the_document_lists_proven_requirements_and_the_text_does_not() {
     let repo = known_fail();
@@ -709,7 +709,7 @@ fn the_document_lists_proven_requirements_and_the_text_does_not() {
     assert_eq!(count(&proven.status_json()["requirements"]), 2);
 }
 
-// behavior: `module` is the folder path under `azimuth/model`
+// behavior: `capability` is the folder path under `azimuth/capabilities`
 #[test]
 fn module_is_the_folder_path_under_the_model() {
     let repo = Repo::sample();

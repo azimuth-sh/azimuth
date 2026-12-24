@@ -50,7 +50,7 @@ fn check_show_prints_state_and_reason() {
         .expect_status(2);
 }
 
-// behavior: The document of `azimuth requirement show` is `requirement-1`: `format`, and beside it the fields that one Requirement entry has in `status-1`
+// behavior: The document of `azimuth requirement show` is `requirement-2`: `format`, and beside it the fields that one Requirement entry has in `status-2`
 #[test]
 fn requirement_document_matches_its_status_entry() {
     let repo = known_fail();

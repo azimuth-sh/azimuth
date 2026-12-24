@@ -37,7 +37,7 @@ fn lint_is_clean(repo: &Repo) {
     assert_eq!(count(&document["findings"]), 0, "{document:#}");
 }
 
-// behavior: The model is read from module folders at any depth under `azimuth/model/`
+// behavior: The model is read from capability folders at any depth under `azimuth/capabilities/`
 #[test]
 fn modules_are_read_at_any_depth() {
     let repo = Repo::sample();
@@ -48,7 +48,7 @@ fn modules_are_read_at_any_depth() {
     assert_eq!(returns["module"], "desk/returns", "{returns:#}");
 }
 
-// behavior: A module folder may lack any of its files, and that is not a finding
+// behavior: A capability folder may lack any of its files, and that is not a finding
 #[test]
 fn a_module_folder_without_files_is_no_finding() {
     // `azimuth/model/desk/` holds only a child folder, and no module of the sample has a README
@@ -423,7 +423,7 @@ fn a_scenario_without_its_requirement_heading_is_a_reading_error_in_verification
     repo.expect_reading_error(Some(LENDING_VERIFICATION), Some(line));
 }
 
-// behavior: Two Requirements with one id in different modules are a reading error
+// behavior: Two Requirements with one id in different capabilities are a reading error
 #[test]
 fn one_requirement_id_in_two_modules_is_a_reading_error() {
     let repo = Repo::sample();
@@ -668,7 +668,7 @@ fn a_finding_does_not_stop_run_or_the_reading_commands() {
     assert_eq!(status_checks(&status)[LATE_RETURN]["state"], "owed", "{status:#}");
 }
 
-// behavior: Moving a module folder changes no Requirement id and no fingerprint of a claim
+// behavior: Moving a capability folder changes no Requirement id and no fingerprint of a claim
 #[test]
 fn moving_a_module_keeps_ids_and_claim_digests() {
     let repo = Repo::sample();

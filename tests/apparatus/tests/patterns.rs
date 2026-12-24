@@ -337,7 +337,7 @@ fn a_folder_under_the_patterns_folder_is_a_pattern() {
     assert_eq!(pattern_in(&status, PATTERN)["requirement"], PATTERN_REQUIREMENT, "{status:#}");
 }
 
-// behavior-patterns: A pattern's folder holds `specification.md`, `verification.md` and `realization.md`, like a module
+// behavior-patterns: A pattern's folder holds `specification.md`, `verification.md` and `realization.md`, like a capability
 #[test]
 fn a_patterns_folder_holds_the_three_files_of_a_module() {
     let repo = uses_with_realization();
@@ -686,7 +686,7 @@ fn module_with_a_term_line() -> Repo {
     repo
 }
 
-// behavior-patterns: In a module, a `Term:` line stays prose
+// behavior-patterns: In a capability, a `Term:` line stays prose
 #[test]
 fn in_a_module_a_term_line_stays_prose() {
     let repo = module_with_a_term_line();
@@ -698,7 +698,7 @@ fn in_a_module_a_term_line_stays_prose() {
     assert_lint_clean(&above);
 }
 
-// behavior-patterns: In a module, lint reads a `Term:` line as prose and knows no `Term`
+// behavior-patterns: In a capability, lint reads a `Term:` line as prose and knows no `Term`
 #[test]
 fn in_a_module_lint_reads_a_term_line_as_prose_and_knows_no_term() {
     let repo = module_with_a_term_line();
@@ -707,7 +707,7 @@ fn in_a_module_lint_reads_a_term_line_as_prose_and_knows_no_term() {
     assert!(findings.is_empty(), "a module's term line or its italics were read as a term: {findings:#?}");
 }
 
-// behavior-patterns: In a module, a `Term:` line draws no near-miss finding
+// behavior-patterns: In a capability, a `Term:` line draws no near-miss finding
 #[test]
 fn in_a_module_a_term_line_draws_no_near_miss_finding() {
     let repo = module_with_a_term_line();
@@ -716,7 +716,7 @@ fn in_a_module_a_term_line_draws_no_near_miss_finding() {
     assert!(findings_at(&findings, LENDING_SPEC, None).is_empty(), "{findings:#?}");
 }
 
-// behavior-patterns: A `Pattern:` line stands where it has a meaning under a Requirement in a module's `specification.md`
+// behavior-patterns: A `Pattern:` line stands where it has a meaning under a Requirement in a capability's `specification.md`
 #[test]
 fn a_pattern_line_has_its_meaning_under_a_requirement_in_a_modules_specification() {
     let repo = uses();
@@ -789,7 +789,7 @@ fn the_message_for_a_misplaced_fill_line_names_the_file_and_the_place() {
 
 // A use
 
-// behavior-patterns: A Requirement in a module with a `Pattern: <name>` line is a use of that pattern
+// behavior-patterns: A Requirement in a capability with a `Pattern: <name>` line is a use of that pattern
 #[test]
 fn a_requirement_with_a_pattern_line_is_a_use_of_that_pattern() {
     let repo = uses();
@@ -974,7 +974,7 @@ fn that_finding_compares_the_uses_verification_with_the_pattern_and_the_use() {
     }
 }
 
-// behavior-patterns: A marker names the id of the use's Check, so a module that becomes a use moves no test
+// behavior-patterns: A marker names the id of the use's Check, so a capability that becomes a use moves no test
 #[test]
 fn a_marker_names_the_id_of_the_uses_check_so_a_module_that_becomes_a_use_moves_no_test() {
     let repo = module_that_will_become_a_use();
@@ -1559,7 +1559,7 @@ fn a_pattern_is_an_entry_of_its_own_in_change_diff() {
     assert!(document["requirements"]["changed"].as_array().is_some_and(|list| !list.iter().any(|id| id == PATTERN_REQUIREMENT)), "the pattern is listed among the Requirements: {document:#}");
 }
 
-// behavior-patterns: A pattern that no module uses is shown as used by nothing
+// behavior-patterns: A pattern that no capability uses is shown as used by nothing
 #[test]
 fn a_pattern_that_no_module_uses_is_shown_as_used_by_nothing() {
     let repo = uses();
@@ -1568,7 +1568,7 @@ fn a_pattern_that_no_module_uses_is_shown_as_used_by_nothing() {
     assert!(text.contains("used by nothing"), "{text}");
 }
 
-// behavior-patterns: `azimuth status` names a pattern that no module uses
+// behavior-patterns: `azimuth status` names a pattern that no capability uses
 #[test]
 fn status_names_a_pattern_that_no_module_uses() {
     let repo = uses();
@@ -1598,7 +1598,7 @@ fn the_reason_for_that_pattern_says_this_version_records_no_reviews() {
     assert!(text[first_at(&text, PATTERN)..].contains("this version records no reviews"), "{text}");
 }
 
-// behavior-patterns: A pattern whose Requirement declares no `Realization:` and that a module uses is not named by `azimuth status`
+// behavior-patterns: A pattern whose Requirement declares no `Realization:` and that a capability uses is not named by `azimuth status`
 #[test]
 fn a_pattern_that_declares_no_realization_and_that_a_module_uses_is_not_named_by_status() {
     let repo = proven();
@@ -1718,7 +1718,7 @@ fn status_names_each_gap_that_a_use_has_from_a_scenario_it_takes_from_its_patter
     assert!(text[first_at(&text, CREATION)..].contains(OVER_LIMIT), "{text}");
 }
 
-// behavior-patterns: A module that becomes a use has a gap for each Scenario of the pattern that it never had, until its test exists
+// behavior-patterns: A capability that becomes a use has a gap for each Scenario of the pattern that it never had, until its test exists
 #[test]
 fn a_module_that_becomes_a_use_has_a_gap_for_each_scenario_of_the_pattern_it_never_had() {
     let repo = module_that_will_become_a_use();
@@ -1962,7 +1962,7 @@ fn a_scenario_removed_from_the_pattern_stays_in_a_use_as_its_own_when_the_same_c
     assert!(!findings_at(&findings, BALANCE_VERIFICATION, None).is_empty(), "the other use did not: {findings:#?}");
 }
 
-// behavior-patterns: A module that becomes a use has each Check that now takes the pattern's claim owed
+// behavior-patterns: A capability that becomes a use has each Check that now takes the pattern's claim owed
 #[test]
 fn a_module_that_becomes_a_use_has_each_check_that_now_takes_the_patterns_claim_owed() {
     let repo = module_that_will_become_a_use();
@@ -1977,7 +1977,7 @@ fn a_module_that_becomes_a_use_has_each_check_that_now_takes_the_patterns_claim_
     assert!(!parts_changed_set(&own).contains("claim"), "a Check with prose of its own kept its claim: {own:#}");
 }
 
-// behavior-patterns: A module that becomes a use keeps the ids of its Checks
+// behavior-patterns: A capability that becomes a use keeps the ids of its Checks
 #[test]
 fn a_module_that_becomes_a_use_keeps_the_ids_of_its_checks() {
     let repo = module_that_will_become_a_use();
@@ -2022,7 +2022,7 @@ fn module_edit(file: &'static str) -> impl FnOnce(&Repo) {
     }
 }
 
-// behavior-patterns: A pattern's files take the class of a module's file with the same name in `azimuth change diff`
+// behavior-patterns: A pattern's files take the class of a capability's file with the same name in `azimuth change diff`
 #[test]
 fn a_patterns_files_take_the_class_of_a_modules_file_with_the_same_name() {
     for file in [PATTERN_SPEC, PATTERN_VERIFICATION, PATTERN_REALIZATION, PATTERN_README] {
@@ -2054,7 +2054,7 @@ fn a_change_to_a_patterns_readme_is_class_a() {
     assert_eq!(class_after(pattern_edit(PATTERN_README)), "A");
 }
 
-// behavior-patterns: An edit of a pattern raises the class of a change as the same edit in a module would
+// behavior-patterns: An edit of a pattern raises the class of a change as the same edit in a capability would
 #[test]
 fn an_edit_of_a_pattern_raises_the_class_of_a_change_as_the_same_edit_in_a_module_would() {
     assert_eq!(class_after(|repo| { pattern_edit(PATTERN_README)(repo); pattern_edit(PATTERN_VERIFICATION)(repo); }), "C");
@@ -2104,7 +2104,7 @@ fn a_suite_line_in_a_patterns_verification_is_a_reading_error() {
     repo.expect_reading_error(Some(PATTERN_VERIFICATION), Some(line));
 }
 
-// behavior-patterns: A Requirement id of a pattern that is also the id of a Requirement in a module is a reading error
+// behavior-patterns: A Requirement id of a pattern that is also the id of a Requirement in a capability is a reading error
 #[test]
 fn a_requirement_id_of_a_pattern_that_is_also_the_id_of_a_requirement_in_a_module_is_a_reading_error() {
     let repo = uses();
@@ -2291,7 +2291,7 @@ fn with_an_unused_pattern() -> Repo {
     repo
 }
 
-// behavior-patterns: The documents `status-1`, `requirement-1`, `check-1` and `change-1` keep their format names with patterns
+// behavior-patterns: The documents `status-2`, `requirement-2`, `check-1` and `change-1` keep their format names with patterns
 #[test]
 fn the_four_documents_keep_their_format_names_with_patterns() {
     let repo = uses();
@@ -2338,7 +2338,7 @@ fn uses_of_a_pattern_holds_the_requirement_ids_of_its_uses() {
     assert_eq!(ids_of(&entry["uses"]), set_of(&[CREATION, BALANCE]), "{entry:#}");
 }
 
-// behavior-patterns: `uses` of a pattern that no module uses is an empty list
+// behavior-patterns: `uses` of a pattern that no capability uses is an empty list
 #[test]
 fn uses_of_a_pattern_that_no_module_uses_is_an_empty_list() {
     let repo = with_an_unused_pattern();

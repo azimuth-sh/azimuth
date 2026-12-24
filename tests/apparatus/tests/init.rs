@@ -126,7 +126,7 @@ fn init_creates_the_ignored_folder() {
     assert!(ignore.lines().any(|line| line.trim() == "*"), "{ignore:?}");
 }
 
-// behavior: It creates no Requirement and no module
+// behavior: It creates no Requirement and no capability
 #[test]
 fn init_creates_no_model() {
     let repo = fresh("main");
