@@ -662,6 +662,10 @@ The cost. A sentence of prose cannot start with one of these words and a colon. 
 
 **The terms live in one registry file in the Azimuth repository, `docs/terms.toml`, and the vocabulary tables of this document are generated from it.** Clashes with the terms of other projects stay out of the registry. The reason behind a name lives in a decision note. Example: to change what "lane" means, a person edits the registry, and the tables are generated again.
 
+**A vocabulary table is a table whose first column is "Word" or "Role", or the table under "Three vocabularies".** Each row of a "Word" or "Role" table is one entry of `docs/terms.toml`. An entry holds the word, its meaning, the table it stands in, its vocabulary where it has one, and its example where the table has an example column. The table under "Three vocabularies" is built from the vocabularies of the entries. Example: the entry for "Suite" holds the meaning "Declared. One test project by default", the table of Suite, launch, adapter, and the vocabulary Planning.
+
+**A test keeps the tables and the registry the same.** It fails when a vocabulary table differs from the registry. Run with `AZIMUTH_WRITE_TERMS=1`, it writes the tables from the registry instead. No command of the CLI reads the registry, because it belongs to Azimuth's own repository. Example: a person edits the meaning of "lane" in `docs/terms.toml`, runs the test once with the variable set, and commits both files.
+
 **Requirements are authored.** A person or agent writes each one, and it is reviewed.
 
 **Structure is derived.** A structure profile defines kinds and their rules. The units are found in the code and are never listed by hand.
@@ -2596,6 +2600,10 @@ Blank lines at either end of a text do not count.
 #### The `change page` command
 
 `azimuth change page` renders one static HTML page of the change in progress from the working tree, with no web server. The page follows one reading order: the proposal, then each Requirement the change adds or changes, with its Scenarios, its entry in `realization.md` and its Checks; each changed pattern appears once, and the full text of each Requirement is folded under it. Content that is not committed yet is marked as such. The command prints the path of the page. With `--open`, it also opens the page in the default browser: `open` on macOS, `xdg-open` on Linux, `start` on Windows. Where no browser can be opened, such as over SSH, the command still prints the path and says that it could not open it, with exit status 0.
+
+**The page is written to `.azimuth/pages/change.html` in the worktree, again on every run.** `.azimuth/` is ignored by git, so the page never enters a commit.
+
+**The proposal is the one in the change folder that the branch adds under `azimuth/changes/`, compared with its target.** The base is the one `azimuth change diff` uses. With no such folder, the page says "no proposal" and shows the rest, as for a fix under a grant. With several, the command stops with exit status 2 and names them, and `--change <name>` chooses one. In a code repository, the folder is read from the model checkout that `.azimuth/checkouts.toml` names. Example: the branch of `bulk-import` adds `azimuth/changes/bulk-import/`, and the page opens with its proposal.
 
 The page that the server shows is another one, see The change page.
 
