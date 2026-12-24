@@ -1009,7 +1009,7 @@ The cost. A reason is one line, however long.
 
 **"Rigor lowered" covers every rigor declaration that a change removes.** A removed `Reuse:` line counts, and so does a removed `Checks: required` or `Review: required`. Class D alone does not tell the person, because every edit of `intent.md` is class D, and a deleted review would hide among edits of text.
 
-In `change-2`, `rigor_lowered` is a list with one entry for each removed declaration. An entry holds its `kind`, which is `reuse`, `checks` or `review`, and the `check` or the `requirement` that lost it. A Requirement or a Check that the change removes whole is on its removed list and is not counted here.
+In `change-2`, `rigor_lowered` is a list with one entry for each removed or loosened declaration. An entry holds its `kind`, which is `reuse`, `checks`, `review` or `reviewers`, and the `check` or the `requirement` that lost it. The kind `reviewers` means that the count of reviewers went down while the review stays required. Example: a change turns `Review: required, 2 reviewers` into `Review: required`, and the entry holds `reviewers` and the Requirement's id. A Requirement or a Check that the change removes whole is on its removed list and is not counted here.
 
 A Check that moves to another suite is not "rigor lowered", because the core cannot rank suites. `azimuth change diff` names it with both suites, and the review or the person judges it.
 
@@ -2462,11 +2462,11 @@ Example: `azimuth status --json` for one Requirement whose Check is kept.
 }
 ```
 
-**The documents and their fields.** `status-2` and `requirement-2` hold one `review`. `status-1` and `requirement-1` held `verification` and `realization` in its place. In `change-2` the kinds of `rigor_lowered` are `checks` and `review`, and `change-1` held `verification` and `realization` in their place.
+**The documents and their fields.** `status-2` and `requirement-2` hold one `review`. `status-1` and `requirement-1` held `verification` and `realization` in its place. In `change-2` the kinds of `rigor_lowered` are `checks`, `review` and `reviewers`, and `change-1` held `verification` and `realization` in place of the first two.
 
 | Format | Printed by | Fields |
 | --- | --- | --- |
-| `status-2` | `azimuth status` | `requirements`, each with `id`, `capability`, `state`, `review`, `approval` and `scenarios`. Each Scenario has `id` and `checks`. Each Check has `id`, `state`, `reason` and `detail`. Then `skipped_records` and `process` |
+| `status-2` | `azimuth status` | `requirements`, each with `id`, `capability` or `mechanism`, `state`, `review`, `approval` and `scenarios`. Each Scenario has `id` and `checks`. Each Check has `id`, `state`, `reason` and `detail`. Then `skipped_records` and `process` |
 | `requirement-2` | `azimuth requirement show` | `format`, and beside it the fields of one Requirement entry of `status-2` |
 | `check-1` | `azimuth check show` | `id`, `requirement`, `scenario`, `suite`, `claim`, `reuse`, `state`, `reason`, `detail`, `parts_changed`, `files_changed`, `failing_tests`, and `result` with `where`, `commit`, `edited_paths` and `at`. Also `markers` with `file` and `line`, and `tests` with `name`, `outcome` and `duration_ms` |
 | `change-2` | `azimuth change diff` | `target`, `base`, `class`, then `requirements`, `scenarios` and `checks`, each with `added`, `changed` and `removed`. Then `markers_removed`, `not_compared`, `rigor_lowered` and `suites_moved` |
@@ -2511,7 +2511,7 @@ Names are lowercase with underscores. Ids and states are this document's own wor
 | `parts_changed`, `files_changed` | a list of part names, and a list of paths from the repository root. When git no longer has the tree, the second is empty and `detail` says `files changed` |
 | `requirements` in `status-2` | every Requirement, also the proven ones. The text output lists only the incomplete ones, and its quiet line counts the ones not assessed apart |
 | `state` of a Requirement in `status-2` | `proven`, `incomplete` or `not assessed`, see Not assessed |
-| `capability` | the folder path under `azimuth/capabilities` |
+| `capability`, `mechanism` | the folder path under `azimuth/capabilities` for a Requirement of a capability, or under `azimuth/mechanisms` for a Requirement of a mechanism. An entry holds exactly one of the two |
 | `review` | `state` is `not reviewed`, `current` or `owed`, with `reason` when owed. A review has its own reasons, see below. `detail` says more, such as the part that changed |
 | `approval`, `process` | `approval` is `not recorded`. `process` is `default` or `differs` |
 | `outcome`, `launch` in `run-1` | `outcome` is `success` or `failure`. `launch` is `ok`, `build failed`, `crashed` or `not started` |
