@@ -4909,7 +4909,7 @@ A partner sends a creation again with the same idempotency key. The replay count
 
 **A use only adds.** It may add prose and Scenarios. It never removes, replaces or rewords one of the pattern's. A use that needs one gone shows that the pattern holds two promises, or that the capability is not a use of it.
 
-**Each Scenario of the pattern gets a Check of the use's own,** with its own id and its own `Suite:`. A Check with no prose takes the pattern's claim. A Check with prose claims its prose. Markers name the use's Check ids, so a capability that becomes a use moves no test.
+**Each Scenario of the pattern gets a Check of the use's own,** with its own id and its own `Suite:`. A Check with no prose takes the pattern's claim. A Check with prose claims its prose. Markers name the use's Check ids, so a Requirement that becomes a use keeps the markers of its tests.
 
 ```markdown
 ### Requirement: payout-creation-is-rate-limited
