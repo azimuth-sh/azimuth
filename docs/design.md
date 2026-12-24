@@ -2355,10 +2355,10 @@ Example: an agent adds `Payouts/RefundPayout.cs` and runs `azimuth structure uni
 | Command | Does |
 | --- | --- |
 | `azimuth status` | shows, for each Requirement, whether its review is current, and why it is owed |
-| `azimuth review show <requirement>` | prints what the review watches and what the reviewer reads and judges in a round |
-| `azimuth review record <requirement>` | records one round of one reviewer, with its findings. It refuses when a file the review watches is not committed |
-| `azimuth review reopen` | opens a current review again, with the reason, so that its reviewers record another round. A Challenge finding that arrives later reopens it too |
-| `azimuth review dismiss` | records an outcome without a fix for one open issue: withdrawn, by the reviewer who raised it, with the reason. An overrule and a deferral are a person's decisions, recorded from the server rung, see The review loop |
+| `azimuth review show <requirement>` | prints what the review watches and what the reviewer reads and judges in a round. With `--json` it prints `review-show-1` |
+| `azimuth review record <requirement> --reviewer <name>` | records one round of one reviewer. It reads the findings as JSON on standard input, and an empty list means accepted. It refuses when a file the review watches is not committed, and after the round limit |
+| `azimuth review reopen <requirement> --reason <text>` | opens a current review, or one that the round limit stopped, again, so that its reviewers record another round. A Challenge finding that arrives later reopens it too |
+| `azimuth review dismiss <issue> --reviewer <name> --reason <text>` | records an outcome without a fix for one open issue: withdrawn, by the reviewer who raised it, with the reason. It refuses another reviewer. An issue is named by the digest of its record and its number, such as `9f3a#1`. An overrule and a deferral are a person's decisions, recorded from the server rung, see The review loop |
 
 Example: the reviewer of `payout-is-approved-only-by-finance` runs `azimuth review show`, reads the code and runs `azimuth review record` with one finding. `azimuth status` then shows the review as owed.
 
@@ -2544,7 +2544,7 @@ Names are lowercase with underscores. Ids and states are this document's own wor
 | `requirements` in `status-2` | every Requirement, also the proven ones. The text output lists only the incomplete ones, and its quiet line counts the ones not assessed apart |
 | `state` of a Requirement in `status-2` | `proven`, `incomplete` or `not assessed`, see Not assessed |
 | `capability`, `mechanism` | the folder path under `azimuth/capabilities` for a Requirement of a capability, or under `azimuth/mechanisms` for a Requirement of a mechanism. An entry holds exactly one of the two |
-| `review` | `state` is `not reviewed`, `current` or `owed`, with `reason` when owed. A review has its own reasons, see below. `detail` says more, such as the part that changed |
+| `review` | `state` is `not reviewed`, `current` or `owed`, with `reason` when owed. `independence` is `not checked` until work records exist. A review has its own reasons, see below. `detail` says more, such as the part that changed |
 | `approval`, `process` | `approval` is `not recorded`. `process` is `default` or `differs` |
 | `outcome`, `launch` in `run-1` | `outcome` is `success` or `failure`. `launch` is `ok`, `build failed`, `crashed` or `not started` |
 | `findings` in `run-1` | present only in the commit lane |
@@ -2565,6 +2565,7 @@ Names are lowercase with underscores. Ids and states are this document's own wor
 | `never recorded` | no round is recorded |
 | `stale, Checks failing` | a watched file or section changed, and a Check of the Requirement has failed on these inputs |
 | `stale` | a watched file or section changed, and no Check of the Requirement has failed on these inputs |
+| `round limit reached, a person decides` | a reviewer has recorded the round limit, three by default, and the last round left an open finding. `azimuth review reopen` starts a new count |
 | `open findings` | the last round of a reviewer left an open finding |
 | `waits for more reviewers` | the review asks for `<n> reviewers`, and fewer than n have recorded a round |
 
@@ -3816,6 +3817,10 @@ Example: `payout-is-approved-only-by-finance` has a Scenario in which a support 
 
 **A record holds one round of one reviewer.** A round records the digest of every file it read. "Changed since the round before" compares those digests with the files as they are now. A round may also record the commit it was made on, as information only.
 
+**Review acts are records, written to the outbox and moved into the store by `azimuth sync`, like results.** A round is a record of the format `review-1`. A withdrawn issue is a `withdrawal-1`, and a reopened review is a `reopen-1`; each holds its reason. Until the server rung, `actor` is `this machine`, and the reviewer's name stands in the body. Example: the reviewer of `payout-is-approved-only-by-finance` records a round with one issue, and the outbox gets one `review-1` record whose issue 1 names `ApprovePayout.cs`.
+
+**Until work records exist, the independence rule is not checked.** The core records the reviewer's name as the reviewer gives it, and status says so. Example: an agent that wrote `ApprovePayout.cs` records a round on it, and its entry shows `independence: not checked`.
+
 **A round may be recorded only when the files it watches are committed.** Example: a reviewer finishes a round while `ApprovePayout.cs` still has an uncommitted edit. The round is recorded after the edit is committed.
 
 **The reviewer may add roots and searches to the entry during the review.** The record holds them as the reviewer's own additions. Removing a root stays with the author. Example: the reviewer finds that the slice `Payouts/ImportPayouts` also approves a payout, and adds `Unit: slice Payouts/ImportPayouts, in api`.
@@ -4684,6 +4689,10 @@ The cost. Until an input provider narrows the files, a pattern edit owes every C
 
 **One approval, as for a term.** The reviewing agent answers one fixed question for each use: does it still say what was intended? Twenty approvals for one edit would undo what the pattern saves.
 
+**A pattern's own review has records like a Requirement's.** `azimuth review show` and `azimuth review record` take the id of the pattern's Requirement. Example: a changed choice in the pattern `rate-limiting` owes its own review, and its reviewer records a round under that id.
+
+**A use takes its pattern's `Checks:` and `Review:` declarations.** A use may raise them, such as asking for more reviewers, and may not lower them. A lower declaration in a use is a lint finding, because the pattern promises its rigor for every use. Example: the pattern asks `Review: required, 2 reviewers`, and a use that says `Review: required` is reported.
+
 The cost. If the reviewer misses a use, that use's meaning has shifted while its approval still shows as current.
 
 **A Scenario removed from a pattern is intent removed from every use,** unless the same change adds it to a use as that use's own. The lint finding for the Check left under it forces that choice in each use.
@@ -4744,6 +4753,7 @@ The cost. A fix the publisher makes reaches no team that does not notice it.
 | A `Pattern:` that names no pattern | The use with the folders of `azimuth/patterns/` |
 | A term of the pattern that a use leaves unfilled, or a use's filling for a term the pattern does not have | The use's fillings with the pattern's `Term:` lines |
 | A heading in a use's `verification.md` that its assembled Requirement does not have | The use's `verification.md` with the pattern and the use |
+| A use whose `Checks:` or `Review:` declaration is lower than its pattern's | The use's `verification.md` with the pattern's |
 | Two patterns with one name | The folders of `azimuth/patterns/` alone |
 | A word marked in a pattern's `intent.md` or `verification.md` that names no term of it | The pattern's two files with its `Term:` lines |
 | A term that the pattern's statement and Scenarios never mark | The pattern's `Term:` lines with its text |
