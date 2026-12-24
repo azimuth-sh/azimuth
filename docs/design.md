@@ -2498,9 +2498,10 @@ Example: `azimuth status --json` for one Requirement whose Check is kept.
 | --- | --- | --- |
 | `status-2` | `azimuth status` | `requirements`, each with `id`, `capability` or `mechanism`, `state`, `review`, `approval` and `scenarios`. Each Scenario has `id` and `checks`. Each Check has `id`, `state`, `reason` and `detail`. Then `skipped_records` and `process` |
 | `requirement-2` | `azimuth requirement show` | `format`, and beside it the fields of one Requirement entry of `status-2` |
-| `check-1` | `azimuth check show` | `id`, `requirement`, `scenario`, `suite`, `claim`, `reuse`, `state`, `reason`, `detail`, `parts_changed`, `files_changed`, `failing_tests`, and `result` with `where`, `commit`, `edited_paths` and `at`. Also `markers` with `file` and `line`, and `tests` with `name`, `outcome` and `duration_ms` |
+| `check-1` | `azimuth check show` | `id`, `requirement`, `scenario`, `suite`, `claim`, `reuse`, `state`, `reason`, `detail`, `parts_changed`, `files_changed`, `failing_tests`, and `result` with `where`, `commit`, `edited_paths` and `at`. Also `markers` with `file` and `line`, `tests` with `name`, `outcome` and `duration_ms`, and `owed_by` with `reason`, `files` and `units` |
 | `change-2` | `azimuth change diff` | `target`, `base`, `class`, then `requirements`, `scenarios` and `checks`, each with `added`, `changed` and `removed`. Then `markers_removed`, `not_compared`, `rigor_lowered` and `suites_moved` |
 | `lint-1` | `azimuth lint` | `findings`, each with `kind`, `file`, `line` and `message`. Under `--all` each finding also has `repository`, the name of its repository |
+| `structure-lint-1` | `azimuth structure lint` | `findings`, each with `rule`, `file`, `line`, `message` and `stops_merge` |
 | `run-1` | `azimuth run` and `azimuth check run` | `lane`, `outcome`, `suites` with `name`, `launch` and `duration_ms`, `checks` with `id`, `state`, `reason`, `detail`, `failing_tests` and `duration_ms`, and `findings` in the commit lane. Under `--all` each entry of `suites` and of `checks` also has `repository`, the name of the repository that plans it |
 | `error-1` | any command, on a reading error | `errors`, each with `kind`, `file`, `line` and `message` |
 
@@ -2535,6 +2536,7 @@ Names are lowercase with underscores. Ids and states are this document's own wor
 | Field | Value |
 | --- | --- |
 | `reason` of a Check | exactly one of the reasons for owed, as written in this document. Anything more is in the text field `detail` |
+| `owed_by` in `check-1` | one entry for each reason of the table in Why a Check is owed, with `reason`, `files` and `units`. An entry whose reason is `fallback` also holds `would_owe_if_managed`, `true` when the Check would still be owed if the units were in managed folders |
 | A Check whose launch gave no result | in `run-1` the state is `owed`, the reason is `context not applied` for that case and `no result` for other launch faults, and `detail` names the cause |
 | `contradicted` | a reason. The state is `owed` |
 | A Check with `Reuse: never` on a developer's machine | the state is `owed` and the reason is `runs in CI` |
@@ -3069,6 +3071,7 @@ The test class `ListPayoutsTests` calls `client.GetAsync("/api/payouts")`. The b
 | `file_units` | file | `file`, `units`, which is a count, and `roles` |
 | `package` | package of a project | `project` and `package` |
 | `link` | link | `kind`, `address`, `from_component`, `from_side`, `to_component`, `to_side` |
+| `resource` | edge between a unit and a resource | `kind`, `name`, `area`, `unit` and `edge`, which is `defines` or `uses` |
 
 **`where` tests the columns of a row.** It tests equality, a list, a glob on a path, and a number above or below a value. Example: the payouts rule "A file holds one unit" reads as follows.
 
@@ -3936,6 +3939,32 @@ Example: a Kubernetes manifest, a Prometheus rule file and the slice that emits 
 
 **A setting is a resource of the kind `setting`.** Some units define a setting, such as `appsettings.json`, a Helm values file or the AppHost. Other units use it, such as the code that reads it. An entry writes `Resource: setting Payouts:Limits, in api`. The resource finder of a structure profile knows how its stack spells a setting. The separators that make two spellings one setting belong to that finder, such as `:` and `__` in .NET. So `Payouts:Limits` and `Payouts__Limits` are one setting.
 
+**A structure profile finds resources with `[[resource]]` entries.** An entry names the resource's `kind`, and in `edge` whether the code it matches `defines` or `uses` the resource. It picks out code with the selections of `[[fact]]` and names the argument that holds the name. Or it picks out files with `files` and reads their keys with `keys`. Example: these entries of the payouts profile find the settings of `api` and the tables that its EF configurations map.
+
+```toml
+[[resource]]
+kind = "setting"
+edge = "uses"
+select = [{ call = { receiver = ["Microsoft.Extensions.Configuration.IConfiguration"], method = ["GetValue", "GetSection"] } }]
+name = "argument_text:0"
+separators = [":", "__"]
+
+[[resource]]
+kind = "setting"
+edge = "defines"
+files = "**/appsettings*.json"
+keys = "json"
+separators = [":", "__"]
+
+[[resource]]
+kind = "table"
+edge = "defines"
+select = [{ call = { method = ["ToTable"] } }]
+name = "argument_text:0"
+```
+
+The builder reports each edge as a row of the built-in fact `resource`. A name that the builder cannot read is unread, as for a route. The area of a resource is the area that the structure profile reads.
+
 **A resource is not limited to infrastructure, and a code unit is never a resource.** A resource has a kind, a name and an area, and a path relative to its area only where the path is part of its identity. It is written `Resource: <kind> <name>, in <area>`, as in `Resource: table payouts, in payouts-db`. A Requirement measured over time may name its objective.
 
 **A resource is named only when a promise depends on who else touches it.** Naming one makes no Check owed. A manifest is a unit; a cluster object is a resource only when something relies on its name. Example: a Requirement that says a payout is never sent twice names the table `payouts`, because a new script that writes to it can break the promise.
@@ -4545,6 +4574,8 @@ Resource: table limits, in payouts-db
 **A mechanism exists only for a promise worth its own evidence.** Using one is a `Mechanism:` line, with a choice where needed, in the user's realization. No mechanism is made per service only to prove wiring: the review guards the wiring, and an enforced structure rule where wanted. Hard cases are proven once, under the shared mechanism. Example: every payout slice reads limits through `limit-cache`. The case where the cache is down is a Scenario of `limit-cache`, proven once, and no mechanism says only that one slice is wired to it.
 
 **A Requirement names a mechanism it relies on with a `Mechanism:` line.** The line stands in the Requirement's entry or in the realization of a mechanism, so lines may chain. They must not form a cycle. Where a structure profile exists, lint holds each line against the graph. A mechanism line has no effect on the status of the Requirement that holds it.
+
+**A `Mechanism:` line is borne out when the entry's owned code reaches a unit that the mechanism's realization names.** It reaches it by a reference, by a link, or because the unit is global code of the same component. Where no structure profile reads the units of the mechanism, lint leaves the line to the reviewer. Example: the entry of `payout-is-approved-only-by-finance` says `Mechanism: approval-policy`, but no code of `Payouts/ApprovePayout` references `ApprovalPolicy`, and the policy is not global. Lint reports the line.
 
 **A `Mechanism:` line watches the mechanism's Requirements and Scenarios.** When one of them changes, the review of the Requirement that names the mechanism goes stale. When the mechanism's own review is stale, the evidence of every Requirement that names the mechanism carries the mark "its mechanism's review is stale". The mark does not change status, and the Requirement's own review stays current. Example: somebody edits `CachedLimits.cs`. The review of `limit-cache` goes stale. The review of `payout-above-the-limit-is-refused` stays current, and its evidence carries the mark.
 
