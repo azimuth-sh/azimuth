@@ -1108,7 +1108,7 @@ Example: a test of `ApprovePayout` needs the route `POST /api/payouts/{id}/appro
 
 **The database schema is one unit: all migrations together.** It is an input of every Check that starts the API. Example: a new migration adds a column to the payouts table. It owes every Check that starts `api`, also a Check whose test never reads a payout.
 
-**A Check is not narrowed when the core cannot tell what its tests reach.** That happens when a test has a route that the builder could not read, when a test needs a route that no unit offers, when the harness log holds a served route that no need finder read from a test, or when the builder failed. Such a Check is owed by every edit, and the reason says which of the four it is. Example: a test of `ApprovePayout` builds its URL from a variable that the builder cannot read. An edit of `RefundPayout` then owes that Check too.
+**A Check is not narrowed when the core cannot tell what its tests reach.** That happens when a test has a route that the builder could not read, when a test needs a route that no unit offers, when the harness log holds a link that no need finder read from a test, or when the builder failed. Such a Check is owed by every edit, and the reason says which of the four it is. Example: a test of `ApprovePayout` builds its URL from a variable that the builder cannot read. An edit of `RefundPayout` then owes that Check too.
 
 ### Addresses and needs
 
@@ -1392,7 +1392,7 @@ The Check id in this example is invented.
 | read by | an edit of a file that a unit reads, as a `[[reads]]` entry of the structure profile says, where the Check reaches that unit |
 | unnarrowed, unread route | a test has a route that the builder could not read |
 | unnarrowed, no offer | a test needs a route that no unit offers |
-| unnarrowed, unseen call | the harness log holds a served route that no need finder read from a test of the Check |
+| unnarrowed, unseen call | the harness log holds a link that no need finder read from a test of the Check |
 | unnarrowed, builder failed | the builder failed |
 | no builder reads this suite | no graph builder reads the suite, and the edit is inside its build closure, or inside its area where it has no build closure |
 | would owe if managed | what planning would owe if the units outside managed folders were in managed folders, see Layers |
@@ -3108,7 +3108,7 @@ Example: structure rules of the payouts product.
 | A test class belongs to exactly one slice, by name | structure profile | Static enforcer |
 | A capability setup contains only readable registrations | structure profile | Static enforcer |
 | Start-up succeeds and routes do not collide | structure profile | Dynamic enforcer, the start-up guard |
-| The need finders see every route that a test reaches | structure profile | Dynamic enforcer, the harness log |
+| The need finders see every link that a test reaches | structure profile | Dynamic enforcer, the harness log |
 
 ### The two dynamic enforcers
 
@@ -3120,17 +3120,19 @@ Example: structure rules of the payouts product.
 
 With the guard, another slice's file is not an input of a slice's Check. Adding a slice runs the guard once and keeps the results of all other slices.
 
-**The harness log** records, per test, the routes that the API served during that test and which configuration values the host reported. It is the cross-check of the need finders. The core compares the served routes with the needs that the finders read from the test's code and from the apparatus it reaches. A served route that the finders did not read is a finding of structure lint, and the finding names the test and the route. The Checks of that test do not narrow until a finder sees the call. The test's own result stands. Example: a test of `ApprovePayout` also sends `GET /api/payouts/{id}` through a helper that no `[[need]]` entry reads. Lint names the test and `api: GET /api/payouts/{id}`, and the Checks of the test stay unnarrowed.
+**The harness log** records, per test, the links that the test reached, as the host saw them, and which configuration values the host reported. It is the cross-check of the need finders. The core compares those links with the needs that the finders read from the test's code and from the apparatus it reaches. A link that the finders did not read is a finding of structure lint, and the finding names the test and the link. The Checks of that test do not narrow until a finder sees the call. The test's own result stands. Example: a test of `ApprovePayout` also sends `GET /api/payouts/{id}` through a helper that no `[[need]]` entry reads. Lint names the test and `api: GET /api/payouts/{id}`, and the Checks of the test stay unnarrowed.
 
 **The harness log covers the tests whose host runs in the test process.** Such a test may reach several routes, so a journey there needs no exception. A test against a running stack needs its identity in each request, and that comes later. End-to-end tests are journeys against a running stack, so the log does not cover them yet. Example: the log covers a test of `api` that creates a payout and then approves it, and not a browser journey of `website`.
 
-**The harness log travels with the results and is kept in them.** `Azimuth.Context` records each route that an in-process host serves, with the name of the test that is running, and writes the records into the folder that `AZIMUTH_READS` names. The adapter puts them into its report as `served`, one entry for each test, with `test` and `routes`, and each route has `verb` and `address` as the host's route table writes them. `result-1` keeps `served` in its body, so the log lives in the store beside the result. Structure lint and the planner read the served routes of the latest result of each Check. Example: the result of a Check of `ApprovePayout` holds `served` with the test `ApprovesAPendingPayout` and the routes `POST /api/payouts/{id}/approve` and `GET /api/payouts/{id}`.
+**The harness log travels with the results and is kept in them.** `Azimuth.Context` records each link that an in-process host serves during a test, with the name of the test, and writes the records into the folder that `AZIMUTH_READS` names. It records routes, and the links of a published kind that the host's route table shows, such as a gRPC method. The adapter puts them into its report as `links`, one entry for each test, with `test` and `links`. Each link has `kind` and `address`, and the address is in the kind's own form, as in a `Link:` line. `result-1` keeps `links` in its body, so the log lives in the store beside the result. Structure lint and the planner read the links of the latest result of each Check. Example: the result of a Check of `ApprovePayout` holds the test `ApprovesAPendingPayout` with the links `{ "kind": "route", "address": "api: POST /api/payouts/{id}/approve" }` and `{ "kind": "route", "address": "api: GET /api/payouts/{id}" }`.
 
-**A report without `served` leaves the comparison undone.** The Checks are planned from the need finders alone, and structure lint says once for each suite that no harness log arrived. Example: a suite whose host does not use `Azimuth.Context` gets one line from structure lint, and its Checks still narrow by the finders.
+**Messages join the harness log with the message link kind.** A consumer often handles a message outside the flow of the test that published it. So the library puts the test's name into a header of each message it publishes, and the consumer reads it back. A test against a running stack needs the same identity. Example: a test of `ApprovePayout` publishes `PayoutApproved`, and the consumer in the same process records that link under the test's name.
 
-`adapter-report-1` gains `served`, and `result-1` gains `served` in its body. Both keep their numbers, as the context fields did.
+**A report without `links` leaves the comparison undone.** The Checks are planned from the need finders alone, and structure lint says once for each suite that no harness log arrived. Example: a suite whose host does not use `Azimuth.Context` gets one line from structure lint, and its Checks still narrow by the finders.
 
-The cost. A log of a large suite makes every result bigger. Only routes are kept, without bodies or timings, so one entry holds a few lines.
+`adapter-report-1` gains `links`, and `result-1` gains `links` in its body. Both keep their numbers, as the context fields did.
+
+The cost. A log of a large suite makes every result bigger. Only links are kept, without bodies or timings, so one entry holds a few lines.
 
 Open: the route collision validation has to be written.
 
@@ -4997,7 +4999,7 @@ The cost. A fix the publisher makes reaches no team that does not notice it.
 | A file that holds units of a code role and units of the role test or apparatus, reported by structure lint | The structure profile's units with their files |
 | A file in a managed folder that no kind claims, reported by structure lint | The files of the managed folders with the structure profile's kinds |
 | A unit of the role operation, private or shared, in a managed folder, that no link or reference reaches and no suite loads, reported by structure lint | The structure profile's units with the links, the references and each suite's `loads` |
-| A route that the API served during a test and that no need finder read, reported by structure lint | The harness log with the needs that the finders read |
+| A link that a test reached and that no need finder read, reported by structure lint | The harness log with the needs that the finders read |
 | Apparatus that nothing reaches and no suite loads, reported by structure lint | The structure profile's units with the references and each suite's `loads` |
 | A `[[reads]]` pattern that matches no file, reported by structure lint | The `[[reads]]` entry with the files |
 | A `[[reads]]` reader that is no unit, reported by structure lint | The `[[reads]]` entry with the structure profile's units |
@@ -5941,6 +5943,7 @@ This part lists everything that is not settled, so that nothing is lost between 
 | Tests that write data into production | Release |
 | The route collision validation of the start-up guard | Structure |
 | Whether lint compares the settings that a component maps in its context library with the settings that its code reads. It needs joins in the rule vocabulary | Structure |
+| Whether the harness log records the settings and tables that a test uses, as a cross-check of the resource finders. Most setting reads happen when the host starts, not during a test | Structure |
 | The shim, the program per component that reports for a component. Its shape is not agreed yet | Release |
 
 Two things are not designed yet. The first is a Check that reads a live system read-only, such as the settings of a repository or the access rules of a cluster. The second is a home for a rule that spans several projects, such as "no credential of one project reaches another".
