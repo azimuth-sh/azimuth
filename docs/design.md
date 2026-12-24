@@ -1463,7 +1463,7 @@ Two holes stay. A provider may miss a file that the build takes from outside its
 
 Open until the list of increment 5: the request and the report of a provider as formats, the name of a stored report's file, the reason shown for an unknown list, and the way a suite with no structure profile lists files that its tests read at run time.
 
-Open: what status shows while the graph builder runs, and whether the commands that only read run it.
+**The reading commands and lint run the graph builder, starting from its cache.** `azimuth status`, the other reading commands, `azimuth lint` and `azimuth structure lint` run it, because the code part and the lines held against the graph need it. The builder reads code and starts no test. While it runs, a command prints one line on standard error, such as "reading the code of area api", and its document on standard output stays the same. When the builder fails, every file of its area takes the global fallback, and the command names the fault. Example: an agent runs `azimuth status` in a new worktree of `payouts`; the builder makes a cold pass, and status prints one line about it before the list.
 
 Example: four files of `payouts` show the cases. `src/Payouts/ApprovePayout.cs` is an input and no source: editing it can break a test and cannot change what the build includes. `Api.csproj` is both, because a new project reference there puts a whole folder on the list. `global.json` is both, because it chooses the SDK. `Directory.Build.props` does not exist in `payouts`, so it is a source and no input. If an agent creates it at the root and sets one compiler option, the stored reports are no longer valid, and every Check of the .NET suites is owed.
 
@@ -3309,6 +3309,8 @@ Example: a run of one Check. The test name is invented.
 The project file names the command of each suite's adapter. The core starts that command and reads its report. The pin is a file of the repository, so it is already an input: an adapter upgrade makes the Checks owed. The adapter reports its version, which is stored with each result. A test project still references nothing, because a tool sits beside the code.
 
 A missing adapter is a named state. `azimuth run` says which command is missing and how to install it, and `azimuth init` prints the same line for each stack it found.
+
+**A graph builder is installed and pinned like an adapter.** The .NET builder is the dotnet tool `Azimuth.Graph.DotNet` with the command `azimuth-graph-dotnet`, pinned in `.config/dotnet-tools.json`. The TypeScript builder is the npm package `@azimuth-sh/graph-typescript`, a development dependency. The `[builder]` table of a structure profile names the command, as `adapter` does for a suite. A missing builder is a named state: the command says which program is missing and how to install it. Example: the profile of the area `api` of `payouts` holds `command = "dotnet azimuth-graph-dotnet"` under `[builder]`.
 
 **`not started` means that the program on the command line could not be started.** An adapter that is started through a host program, such as `dotnet azimuth-xunit`, cannot be told from a crashed one when it is missing: the host starts, ends with a failure and prints a text, and reading that text would be a guess. Such a launch is `crashed`. The host's own message goes to standard error and names the fix.
 
@@ -5560,7 +5562,6 @@ This part lists everything that is not settled, so that nothing is lost between 
 
 | Question | Part |
 | --- | --- |
-| What status shows while the graph builder runs, and whether the commands that only read run it | Change tracking |
 | The vocabulary of rules, and Datalog as its meaning | Structure |
 | A middle step: an input provider that reads only build files (`.csproj`, `Cargo.toml`, `package.json`) and checks the mapping from components to areas | Change tracking |
 | Whether a project may declare an area "not an input", with lint checking that it holds no code. It touches the rule that a hand-written list never narrows an input | Change tracking |
