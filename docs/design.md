@@ -3124,6 +3124,14 @@ With the guard, another slice's file is not an input of a slice's Check. Adding 
 
 **The harness log covers the tests whose host runs in the test process.** Such a test may reach several routes, so a journey there needs no exception. A test against a running stack needs its identity in each request, and that comes later. End-to-end tests are journeys against a running stack, so the log does not cover them yet. Example: the log covers a test of `api` that creates a payout and then approves it, and not a browser journey of `website`.
 
+**The harness log travels with the results and is kept in them.** `Azimuth.Context` records each route that an in-process host serves, with the name of the test that is running, and writes the records into the folder that `AZIMUTH_READS` names. The adapter puts them into its report as `served`, one entry for each test, with `test` and `routes`, and each route has `verb` and `address` as the host's route table writes them. `result-1` keeps `served` in its body, so the log lives in the store beside the result. Structure lint and the planner read the served routes of the latest result of each Check. Example: the result of a Check of `ApprovePayout` holds `served` with the test `ApprovesAPendingPayout` and the routes `POST /api/payouts/{id}/approve` and `GET /api/payouts/{id}`.
+
+**A report without `served` leaves the comparison undone.** The Checks are planned from the need finders alone, and structure lint says once for each suite that no harness log arrived. Example: a suite whose host does not use `Azimuth.Context` gets one line from structure lint, and its Checks still narrow by the finders.
+
+`adapter-report-1` gains `served`, and `result-1` gains `served` in its body. Both keep their numbers, as the context fields did.
+
+The cost. A log of a large suite makes every result bigger. Only routes are kept, without bodies or timings, so one entry holds a few lines.
+
 Open: the route collision validation has to be written.
 
 ### Managed folders
