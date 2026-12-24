@@ -713,7 +713,7 @@ A kind should exist only if an enforcer, the planner or a review uses it.
 
 Example: the payouts project declares a component `postgres` with the area `payouts-db`, and a component `bank` with the area `bank`. The project file declares the area `bank` for the repository `payouts`. The project keeps no file for the bank, so the area `bank` in the `repository.toml` of `payouts` has `mounts = []`. The bank declares no `report`.
 
-**A component may declare sides with the optional key `sides` on its `[[component]]` entry.** A component side is a named part of a component, such as `browser` or `server`, whose code reaches the other parts only over a link. A side qualifies a component at a link end, written `website (browser)`. Where a structure profile reads the component, its sides must be among those the profile publishes. A component with no structure profile may have any names.
+**A component may declare sides with the optional key `sides` on its `[[component]]` entry.** A component side is a named part of a component, such as `browser` or `server`, whose code reaches the other parts only over a link. A side qualifies a component at a link end, written `website (browser)`. Where a structure profile reads the component, its sides must be among those the profile publishes. The profile publishes the sides that its kinds declare, see Structure profile. A component with no structure profile may have any names.
 
 **A structure profile and its provider stack attach per area.**
 
@@ -1093,7 +1093,7 @@ An input is anything that can change a Check's result.
 **The core computes each Check's code part from the facts of the graph builder.** It holds these:
 
 - global code and what it uses;
-- what the Check's tests reach by route needs and direct references;
+- what the Check's tests reach by needs and direct references;
 - the tests and their apparatus;
 - the database schema;
 - other files, see Files that are not units.
@@ -1108,17 +1108,17 @@ Example: a test of `ApprovePayout` needs the route `POST /api/payouts/{id}/appro
 
 **The database schema is one unit: all migrations together.** It is an input of every Check that starts the API. Example: a new migration adds a column to the payouts table. It owes every Check that starts `api`, also a Check whose test never reads a payout.
 
-**A Check is not narrowed when the core cannot tell what its tests reach.** That happens when a test has a route that the builder could not read, when a test needs a route that no unit offers, or when the builder failed. Such a Check is owed by every edit, and the reason says which of the three it is. Example: a test of `ApprovePayout` builds its URL from a variable that the builder cannot read. An edit of `RefundPayout` then owes that Check too.
+**A Check is not narrowed when the core cannot tell what its tests reach.** That happens when a test has a route that the builder could not read, when a test needs a route that no unit offers, when the harness log holds a served route that no need finder read from a test, or when the builder failed. Such a Check is owed by every edit, and the reason says which of the four it is. Example: a test of `ApprovePayout` builds its URL from a variable that the builder cannot read. An edit of `RefundPayout` then owes that Check too.
 
-### Addresses and reach
+### Addresses and needs
 
 **An address names a component, a method and a path**, such as `api: GET /api/payouts/{id}`. How a need meets an offer is said under Links.
 
-**The graph builder reads the method and the path from the call.** A `[[reach]]` entry of the structure profile says which component the call reaches.
+**The graph builder reads the method and the path from the call.** A `[[need]]` entry of the structure profile says which component the call reaches.
 
-**A `[[reach]]` entry picks out calls by their receiver type, function name, client name, base or host.** The component that those calls reach comes from the wiring: the setting key that holds the base and the code that starts the components and fills that key. Where the wiring lies outside the repository, or no graph builder reads it, the entry names the component itself. For example, an entry picks out `factory.CreateClient("bank")` by its client name, and another picks out `new Uri(WebsiteUrl, "sitemap.xml")` by its base.
+**A `[[need]]` entry picks out calls by their receiver type, function name, client name, base or host.** The component that those calls reach comes from the wiring: the setting that holds the base and the code that starts the components and fills that setting. Where the wiring lies outside the repository, or no graph builder reads it, the entry names the component itself. For example, an entry picks out `factory.CreateClient("bank")` by its client name, and another picks out `new Uri(WebsiteUrl, "sitemap.xml")` by its base. An entry has a `name`. It may declare `kind`, the link kind of its needs, and the default is route. For example, an entry for the gRPC calls of `website` declares `kind = "grpc"`.
 
-**The first wiring reader is for .NET Aspire orchestration.** Alpha.14 builds it. Example: `website` calls `api` through a client that joins each path to a base, and the base comes from the setting key `API_URL`. The AppHost starts `api` and `website` and fills `API_URL` with the address of `api`. A `[[reach]]` entry picks out the calls by that base and names no component. The wiring reader reads the AppHost, so a call of `/api/payouts/{id}` with GET gives the need `api: GET /api/payouts/{id}`.
+**The first wiring reader is for .NET Aspire orchestration.** Alpha.14 builds it. Example: `website` calls `api` through a client that joins each path to a base, and the base comes from the setting `API_URL`. The AppHost starts `api` and `website` and fills `API_URL` with the address of `api`. A `[[need]]` entry picks out the calls by that base and names no component. The wiring reader reads the AppHost, so a call of `/api/payouts/{id}` with GET gives the need `api: GET /api/payouts/{id}`.
 
 **The first entry that matches a call decides.** A call that no entry matches is unread, so its Check stays unnarrowed and is owed by every edit. A team does not have to type its clients. A team that wants typed clients makes them a convention with a structure rule.
 
@@ -1130,7 +1130,23 @@ Example: a test of `ApprovePayout` needs the route `POST /api/payouts/{id}/appro
 
 ### Links in planning
 
-**A structure profile narrows through a link kind only where an enforced rule guards its finder.** A finder is the part of a structure profile that finds an offer or a need in code. Such a rule guarantees that the finder sees every need. A link whose finder no such rule guards is still matched by lint, but it does not narrow: every unit of the component at its other end counts. Example: an enforced rule of the payouts `website` says that only one client module calls `fetch`. The route finder then sees every call to `api`, and the link narrows.
+**A need finder narrows only while the rules that guard it hold.** A finder is the part of a structure profile that finds an offer or a need in code. A `[[need]]` entry is the need finder for calls, and its `guarded_by` is a list of rule ids. The finder narrows only while every named rule has an enforcer, so it is not `level = "review"`, is not `level = "warn"`, and passes on the current code. While one does not, every unit of the far component counts for every Check whose tests use that finder, because the unseen call may sit in a helper that many tests reach. A finder with no `guarded_by` never narrows. An offer finder needs no guard: a need whose offer it misses meets no offer, and its Check stays unnarrowed. The examples of narrowing in this document assume a guarded finder. Lint still matches the links of such a finder. Example: the finder `tests-call-api` of the payouts `api` reads the calls through `HttpClient`, and its guard forbids lower-level HTTP in tests.
+
+```toml
+[[rule]]
+id = "tests-use-no-lower-level-http"
+forbidden = { fact = "low_level_http", in_roles = ["test", "apparatus"] }
+
+[[need]]
+name = "tests-call-api"
+receiver = "System.Net.Http.HttpClient"
+component = "api"
+guarded_by = ["tests-use-no-lower-level-http"]
+```
+
+Here `low_level_http` is a declared fact, one row for each call that sends a request below `HttpClient`, such as a call on a `Socket`. `in_roles` keeps the rows of units of those roles. A test helper that opens a `Socket` breaks the rule. Until the code is fixed, every unit of `api` counts for the Checks whose tests use `tests-call-api`. A rule of the payouts `website` that only one client module calls `fetch` guards the finder of `website` in the same way.
+
+**A finder names its guarding rules, because a stopped merge is not enough.** A stopped merge does not say which rules make a finder complete. It does not act in a worktree before the merge, or outside the managed folders. It does not remove violations that are already on the target branch. Example: an old helper on the target branch opens a `Socket`, and `tests-call-api` does not narrow until the helper is changed.
 
 **A link through an address joins a unit that calls a route and the unit that offers it; they share no code.** For example, the page `website/app/payouts/[id]/page.tsx` calls `GET /api/payouts/{id}`, which the slice `Payouts/GetPayout` offers.
 
@@ -1144,7 +1160,7 @@ A test that follows a link by a click reaches a page the builder cannot see from
 
 **A click whose test states no landing address adds no need.**
 
-**A landing call is a reach entry like any other.** The structure profile names its receiver, its methods and its verb. For example, it names Playwright's `WaitForURLAsync` and `ToHaveURLAsync`. Its component comes as for any reach entry.
+**A landing call is a `[[need]]` entry like any other.** The structure profile names its receiver, its methods and its verb. For example, it names Playwright's `WaitForURLAsync` and `ToHaveURLAsync`. Its component comes as for any `[[need]]` entry.
 
 **The key `address` says in which form the call states its address.**
 
@@ -1365,7 +1381,7 @@ The Check id in this example is invented.
 | Reason | What it means |
 | --- | --- |
 | global | an edit of global code or of what it uses |
-| reached | an edit of code that the Check's tests reach by a route need or a reference |
+| reached | an edit of code that the Check's tests reach by a need or a reference |
 | test | an edit of the Check's test or of apparatus that the test reaches |
 | schema | an edit of the database schema |
 | setup | an edit of code that joins through a setup, because the code part holds a unit that the setup or its start tasks use directly |
@@ -1375,6 +1391,7 @@ The Check id in this example is invented.
 | read by | an edit of a file that a unit reads, as a `[[reads]]` entry of the structure profile says, where the Check reaches that unit |
 | unnarrowed, unread route | a test has a route that the builder could not read |
 | unnarrowed, no offer | a test needs a route that no unit offers |
+| unnarrowed, unseen call | the harness log holds a served route that no need finder read from a test of the Check |
 | unnarrowed, builder failed | the builder failed |
 | no builder reads this suite | no graph builder reads the suite, and the edit is inside its build closure, or inside its area where it has no build closure |
 | would owe if managed | what planning would owe if the units outside managed folders were in managed folders, see Layers |
@@ -1485,7 +1502,7 @@ Example: `Common/Errors.cs` holds, for example, 9 exception classes, and 200 of 
 | --- | --- |
 | units | the code part of each Check |
 | references between units, with the member used | the owed Checks |
-| the routes that units offer and need | the net |
+| the needs and offers of units, each with its link `kind` | the net |
 | what each test calls | the findings of lint |
 | the start roots, where start-up begins | |
 
@@ -2946,6 +2963,12 @@ Example: the kinds of the vertical-slice structure profile for the payouts `api`
 
 Example: `Payouts/ApprovePayout.cs` holds the endpoint, the request and the handler of one operation. They are parts of the unit `slice Payouts/ApprovePayout` and have no kind of their own.
 
+**A kind may declare `side`.** The sides that a structure profile publishes are the values that its kinds declare, and no other list names them. A link end takes the side of the unit it comes from. Example: the Next.js profile of the payouts `website` has a kind `client-component`, which matches the files that start with `"use client"` and declares `side = "browser"`. A `fetch` in such a file is a need of `website (browser)`. This rule keeps browser code from calling `api` directly:
+
+```toml
+forbidden = { fact = "link", where = [{ from_side = "browser", to_component = "api" }] }
+```
+
 **A kind describes the convention strictly.** A structure rule reports code that does not follow it. Example: the route that approves a payout is mapped in `Program.cs`. The kind `slice` does not widen to fit it, and a rule reports the route.
 
 **"A file holds one unit" is a structure profile rule and not a core rule.** Example: the payouts profile states it, so a second top-level class in `ApprovePayout.cs` is reported. A project with another profile may keep several units in one file.
@@ -2985,10 +3008,32 @@ Example: `PayoutsDbContext` has a DbSet for payouts and one for payout limits, a
 | Kind of rule | What states it | Example |
 | --- | --- | --- |
 | A rule from roles | the core, from the roles of the units | only tests and global units reference an operation |
-| A rule over the graph | the structure profile, with `forbidden`, `allowed` or `required`, and `from` and `to` | forbidden: from a slice to a harness |
-| A rule over facts about calls and names | the structure profile, or an outside tool whose report is read as SARIF | every HTTP call in a test names its route at the call |
+| A rule over the graph | the structure profile, with the form `reference`, which has `from` and `to` | forbidden: from a slice to a harness |
+| A rule over facts about calls and names | the structure profile, with the form `fact`, or an outside tool whose report is read as SARIF | every HTTP call in a test names its route at the call |
 
 **Rules have two homes.** The core holds the rules that follow from the roles, and they are always on. A structure profile holds everything else.
+
+**A rule states its verdict with exactly one of `forbidden`, `required` and `allowed`.** Two of them, or none, is a reading error. A rule with `level = "review"` has no verdict, see Guidance on rules.
+
+| Key | What is a violation | Example |
+| --- | --- | --- |
+| `forbidden` | every match | a reference from a slice to a harness |
+| `required` | every subject that the form names and that does not match | a class that implements `IEndpoint` and is not nested in a static class |
+| `allowed` | anything outside the list | a reference from a slice to a unit that the list does not name |
+
+For a `fact` rule, `required` asks every row of the fact to meet `where`. For a `reference` rule, it asks every unit that matches `from` to reference a unit that matches `to`.
+
+**A rule of the structure profile that the core evaluates has one of two forms: `reference` and `fact`.** The core knows no language, and neither form does. A `reference` rule speaks about references between units. A `fact` rule speaks about the rows of a fact. Example: `forbidden = { reference = { from = { kind = "slice" }, to = [{ kind = "harness" }] } }` is a `reference` rule.
+
+**Rules have no order, and they combine by "and".** A reference must satisfy every rule that speaks about it, and no rule overrides another. So a deny-all with explicit allows is one `allowed` rule over one subject. To loosen it, a team edits the list of that rule. A reference to code outside the repository, such as a framework type, is a reference to no unit and is not counted. Example: this rule of the payouts profile says what a slice may reference.
+
+```toml
+[[rule]]
+id = "slices-reference-shared-private-and-entities"
+allowed = { reference = { from = { kind = "slice" }, to = [{ role = "shared" }, { role = "private" }, { kind = "entity" }] } }
+```
+
+`ApprovePayout` references `Money`, and that is fine. A reference from `ApprovePayout` to the harness `PayoutsScene` is reported.
 
 Example: a rule of the payouts profile about setups. A capability setup contains only readable registrations. Every implementation it registers is declared under the setup's own folder. Every service type is declared there too, or is an extension point listed in the structure profile.
 
@@ -3017,6 +3062,24 @@ columns = { method = "callee_name", route_at_call = "argument_form:0", route = "
 
 The test class `ListPayoutsTests` calls `client.GetAsync("/api/payouts")`. The builder reports one row of `http_call`, with the unit, the file, the line, the method `GetAsync`, `route_at_call` as `literal` and the route `/api/payouts`. A rule over facts reads such rows, for example to report a call that does not write its route at the call.
 
+**The core and the graph builder publish built-in facts under reserved names, and a structure profile must not reuse a name.**
+
+| Fact | One row for each | Columns |
+| --- | --- | --- |
+| `file_units` | file | `file`, `units`, which is a count, and `roles` |
+| `package` | package of a project | `project` and `package` |
+| `link` | link | `kind`, `address`, `from_component`, `from_side`, `to_component`, `to_side` |
+
+**`where` tests the columns of a row.** It tests equality, a list, a glob on a path, and a number above or below a value. Example: the payouts rule "A file holds one unit" reads as follows.
+
+```toml
+forbidden = { fact = "file_units", where = [{ file = "**/*.cs", units = { above = 1 } }] }
+```
+
+**`allowed` over a fact names a `column` and its `values`.** Example: `allowed = { fact = "package", column = "package", values = ["MediatR", "FluentValidation"] }` reports every other package.
+
+**A shape that only some languages have is a declared fact of the builder that knows the language, and never a form of the core.** Example: the .NET graph builder records whether a class that implements `IEndpoint` is nested in a static class, and a rule over that fact requires it.
+
 ### Three kinds of enforcer
 
 |  | Compiler | Static enforcer | Dynamic enforcer |
@@ -3039,7 +3102,7 @@ Example: structure rules of the payouts product.
 | A test class belongs to exactly one slice, by name | structure profile | Static enforcer |
 | A capability setup contains only readable registrations | structure profile | Static enforcer |
 | Start-up succeeds and routes do not collide | structure profile | Dynamic enforcer, the start-up guard |
-| A test calls one endpoint | structure profile | Dynamic enforcer, the harness log |
+| The need finders see every route that a test reaches | structure profile | Dynamic enforcer, the harness log |
 
 ### The two dynamic enforcers
 
@@ -3051,11 +3114,11 @@ Example: structure rules of the payouts product.
 
 With the guard, another slice's file is not an input of a slice's Check. Adding a slice runs the guard once and keeps the results of all other slices.
 
-**The harness log** records, per test run, which endpoint served the test and which configuration values the host reported. A test that called two endpoints is a finding of structure lint. The test's own result stands. The narrowing that relies on one endpoint per test is not used for that test, so more Checks are owed.
+**The harness log** records, per test, the routes that the API served during that test and which configuration values the host reported. It is the cross-check of the need finders. The core compares the served routes with the needs that the finders read from the test's code and from the apparatus it reaches. A served route that the finders did not read is a finding of structure lint, and the finding names the test and the route. The Checks of that test do not narrow until a finder sees the call. The test's own result stands. Example: a test of `ApprovePayout` also sends `GET /api/payouts/{id}` through a helper that no `[[need]]` entry reads. Lint names the test and `api: GET /api/payouts/{id}`, and the Checks of the test stay unnarrowed.
 
-**A journey Check is the marked exception** to the one-endpoint rule. End-to-end tests are journeys.
+**The harness log covers the tests whose host runs in the test process.** Such a test may reach several routes, so a journey there needs no exception. A test against a running stack needs its identity in each request, and that comes later. End-to-end tests are journeys against a running stack, so the log does not cover them yet. Example: the log covers a test of `api` that creates a payout and then approves it, and not a browser journey of `website`.
 
-Open: the route collision validation has to be written. Open: whether the one-endpoint rule also needs the database shape stated in intent.
+Open: the route collision validation has to be written.
 
 ### Managed folders
 
@@ -3071,7 +3134,7 @@ Open: the route collision validation has to be written. Open: whether the one-en
 
 ### Guidance on rules
 
-**Only structure rules carry guidance. A kind has none of its own.** Every structure rule may carry `guide`, for the authoring agent, and `leaves`, for the reviewing agent. A convention that a machine cannot check is a rule with `level = "review"`. It has `says`, `guide` and `leaves` and no check. It guides and is judged, and it is not checked.
+**Only structure rules carry guidance. A kind has none of its own.** Every structure rule may carry `guide`, for the authoring agent, and `leaves`, for the reviewing agent. A convention that a machine cannot check is a rule with `level = "review"`. It has `says`, `guide` and `leaves` and no verdict. It guides and is judged, and it is not checked.
 
 **A rule names where it applies with `applies_to`:** kinds, roles or managed folders. Example: `applies_to = { kind = "slice" }`. `applies_to` is read against the path patterns of the kinds, so a file that does not exist yet gets its rules.
 
@@ -3849,7 +3912,7 @@ Example, with invented numbers: a `realization.md` written without this rule is 
 
 **A link has a kind, an address, a from end and a to end.** Each end names a component, which a component side may qualify, and links end at components. An outside party may be an end. Example: a route that the server side of `website` calls and `api` offers.
 
-**A link joins a need and an offer of the same kind.** The core knows three link kinds: route, path and setting key. Message comes later, and a structure profile may publish more. An address names the component first and then the address in the kind's own form, such as `api: GET /api/payouts/{id}` for a route. A need meets an offer when the kind, the component and the address are the same. A parameter in the offer's path, such as `{id}`, stands for any one segment of the need's path. A structure profile may say that two spellings are one setting key, such as `Payouts:Limits` and `Payouts__Limits`.
+**A link joins a need and an offer of the same kind.** The core knows one link kind now, route. Message comes later, and a structure profile may publish more. An address names the component first and then the address in the kind's own form, such as `api: GET /api/payouts/{id}` for a route. A need meets an offer when the kind, the component and the address are the same. A parameter in the offer's path, such as `{id}`, stands for any one segment of the need's path.
 
 **A `Link:` line names the kind, the address and the two ends:** `Link: route GET /api/payouts/{id}, website (server) to api`. The to end names the component that offers the link, so the address in the line leaves it out. Where Azimuth prints a need or an offer on its own, such as in `azimuth check show`, the address carries the component in front: `api: GET /api/payouts/{id}`.
 
@@ -3857,17 +3920,21 @@ Example, with invented numbers: a `realization.md` written without this rule is 
 
 **No links is a normal state** for a Requirement and for a mechanism.
 
-**A structure profile finds how its stack writes links in code.** It may publish further link kinds and the component sides it knows. The core knows only what a link holds and the link kinds. A link that a structure profile cannot match is a finding or is left to the reviewer. Example: a structure profile reads the route that a slice of `api` offers and the call that `website` makes to it.
+**A structure profile finds how its stack writes links in code.** It may publish further link kinds, and its kinds publish the component sides. The core knows only what a link holds and its own link kinds. A link that a structure profile cannot match is a finding or is left to the reviewer. Example: a structure profile reads the route that a slice of `api` offers and the call that `website` makes to it.
 
-**A table is a resource and not a link kind.**
+**A structure profile lists its further link kinds in `link_kinds`.** Needs and offers in `graph-1` carry `kind`, and the core matches every kind by kind, component and address. The names of the core's own kinds, route and later message, are reserved. Where a published kind has no finder, lint leaves a `Link:` line of that kind to the reviewer. Example: the profile of `api` has `link_kinds = ["grpc"]`, and an entry writes `Link: grpc payouts.v1.Payouts/Approve, website (server) to api`.
+
+**A table and a setting are resources and not link kinds.**
 
 ### Resources
 
-**A resource is a named thing that exists when the system runs, apart from the code:** a table, a queue, a flag, a content folder, a cluster object, a metric, an alert or an objective. Units are what people write; a unit defines or uses a resource, and a graph builder reports those edges.
+**A resource is a named thing that exists when the system runs, apart from the code:** a table, a queue, a flag, a setting, a content folder, a cluster object, a metric, an alert or an objective. Units are what people write; a unit defines or uses a resource, and a graph builder reports those edges.
 
 **A `Resource:` line is the short form of one graph search:** the units that define or use the resource. Like every search, it watches which units are in its result, not what they contain. When a unit starts or stops defining or using the resource, the review goes stale. Where no graph builder reads an area, the line finds no units there and only tells the reviewer what the promise depends on.
 
 Example: a Kubernetes manifest, a Prometheus rule file and the slice that emits an OpenTelemetry metric are units. The Deployment, the alert and the metric are resources.
+
+**A setting is a resource of the kind `setting`.** Some units define a setting, such as `appsettings.json`, a Helm values file or the AppHost. Other units use it, such as the code that reads it. An entry writes `Resource: setting Payouts:Limits, in api`. The resource finder of a structure profile knows how its stack spells a setting. The separators that make two spellings one setting belong to that finder, such as `:` and `__` in .NET. So `Payouts:Limits` and `Payouts__Limits` are one setting.
 
 **A resource is not limited to infrastructure, and a code unit is never a resource.** A resource has a kind, a name and an area, and a path relative to its area only where the path is part of its identity. It is written `Resource: <kind> <name>, in <area>`, as in `Resource: table payouts, in payouts-db`. A Requirement measured over time may name its objective.
 
@@ -4630,7 +4697,7 @@ The cost. A fix the publisher makes reaches no team that does not notice it.
 | A file that holds units of a code role and units of the role test or apparatus, reported by structure lint | The structure profile's units with their files |
 | A file in a managed folder that no kind claims, reported by structure lint | The files of the managed folders with the structure profile's kinds |
 | A unit of the role operation, private or shared, in a managed folder, that no link or reference reaches and no suite loads, reported by structure lint | The structure profile's units with the links, the references and each suite's `loads` |
-| A test that called two endpoints, reported by structure lint | The harness log alone |
+| A route that the API served during a test and that no need finder read, reported by structure lint | The harness log with the needs that the finders read |
 | Apparatus that nothing reaches and no suite loads, reported by structure lint | The structure profile's units with the references and each suite's `loads` |
 | A `[[reads]]` pattern that matches no file, reported by structure lint | The `[[reads]]` entry with the files |
 | A `[[reads]]` reader that is no unit, reported by structure lint | The `[[reads]]` entry with the structure profile's units |
@@ -4659,7 +4726,7 @@ The cost. A fix the publisher makes reaches no team that does not notice it.
 | An entry whose review is required and that holds only `Mechanism:` lines | The entry with the Requirement's declaration |
 | A `Unit:` line naming a unit that a named mechanism already names | The entry with the mechanism's `realization.md` |
 | A Requirement whose review is required and that names a mechanism with no review of its own | The entry with the declarations of both |
-| A `Link:` or `Resource:` line that names no real link or resource, where a structure profile reads the area | `realization.md` with the graph |
+| A `Link:` or `Resource:` line that names no real link or resource, where a structure profile reads the area and, for a published link kind, has a finder of that kind | `realization.md` with the graph |
 | A link end that names a component or a component side that the project file does not declare | `realization.md` with `project.toml` |
 | A component side that the structure profile reading the component does not publish | `project.toml` with the structure profile |
 | A `file` or `folder` unit, in an area that a structure profile reads, for a file that a kind of the structure profile claims | `realization.md` with the structure profile's kinds |
@@ -4716,6 +4783,7 @@ The cost. One reading error anywhere blinds every command for the whole project,
 
 | File | Reading error |
 | --- | --- |
+| A structure profile | a rule without `level = "review"` that has two of `forbidden`, `required` and `allowed`, or none. A rule with `level = "review"` that has one of them |
 | `intent.md` | a Scenario heading with no Requirement heading above it. A Scenario id used twice in one Requirement. A Requirement id used twice in the project |
 | `verification.md` | `Checks:` with a value other than `required`. `Review:` with a value other than `required` or `required, <n> reviewers` with n of 2 or more; `Review: required, 1 reviewer` is one too. A Check that stands under no Scenario heading. A second `Reuse:` line on one Check. A Check id used twice in the project. A Check with no `Suite:` line, or with two. A `Suite:` that names no suite of the project file |
 | A pattern and its uses | an `intent.md` in a pattern with no Requirement, or with two. A `- Check:` or `Suite:` line in a pattern's `verification.md`. A Requirement id of a pattern that is also the id of another Requirement in the project, in a capability, a mechanism or a pattern. Two `Pattern:` lines under one Requirement. A Check with no prose under a Scenario whose pattern gives it no claim. A Scenario of a use with the id of one of its pattern's Scenarios. A `verification.md` or `realization.md` in a folder under `azimuth/patterns/` with no `intent.md`. Two `Fill:` lines for one term under one Requirement |
@@ -5571,7 +5639,7 @@ This part lists everything that is not settled, so that nothing is lost between 
 | What follows a fail on a running system | Release |
 | Tests that write data into production | Release |
 | The route collision validation of the start-up guard | Structure |
-| Whether the one-endpoint rule needs the database shape stated in intent | Structure |
+| Whether lint compares the settings that a component maps in its context library with the settings that its code reads. It needs joins in the rule vocabulary | Structure |
 | The shim, the program per component that reports for a component. Its shape is not agreed yet | Release |
 
 Two things are not designed yet. The first is a Check that reads a live system read-only, such as the settings of a repository or the access rules of a cluster. The second is a home for a rule that spans several projects, such as "no credential of one project reaches another".
