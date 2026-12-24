@@ -941,7 +941,7 @@ Example: `Import_routes_are_absent_when_imports_are_off` measures that three rou
 | --- | --- | --- | --- |
 | The place the suite runs from | All Checks of the suite | Facility, proven before the launch | Owed, cannot run here |
 | One Check's own measurement | That Check | A step with the role control | No result: inconclusive |
-| A package's enforcer | Everyone using the package | The package's own positive control | The enforcer is not trusted |
+| A package's enforcer | Everyone using the package | The package's own planted cases | The enforcer is not trusted |
 
 **Where a control is mandatory.** A Check on a running system needs at least one control or facility. For other Checks the Checks part of the review judges whether controls are adequate.
 
@@ -1135,6 +1135,7 @@ Example: a test of `ApprovePayout` needs the route `POST /api/payouts/{id}/appro
 ```toml
 [[rule]]
 id = "tests-use-no-lower-level-http"
+says = "A test reaches api through HttpClient."
 forbidden = { fact = "low_level_http", in_roles = ["test", "apparatus"] }
 
 [[need]]
@@ -3006,7 +3007,7 @@ Example: `PayoutsDbContext` has a DbSet for payouts and one for payout limits, a
 
 ### Structure rules
 
-**Structure rules have three kinds.** Each rule ships positive controls, which are examples that break it.
+**Structure rules have three kinds.** Each rule with a verdict should have planted cases, which are examples that break it, see The structure profile file.
 
 | Kind of rule | What states it | Example |
 | --- | --- | --- |
@@ -3033,6 +3034,7 @@ For a `fact` rule, `required` asks every row of the fact to meet `where`. For a 
 ```toml
 [[rule]]
 id = "slices-reference-shared-private-and-entities"
+says = "A slice references shared code, private code and entities."
 allowed = { reference = { from = { kind = "slice" }, to = [{ role = "shared" }, { role = "private" }, { kind = "entity" }] } }
 ```
 
@@ -3155,6 +3157,256 @@ Example: the payouts profile has these two rules.
 
 An agent is about to add refunds. It runs `azimuth guide Payouts/RefundPayout.cs` before the file exists. The path matches the kind `slice`, so the command prints both guides under the file's kind. The agent writes a slice in that file and not a method in `ApprovePayout.cs`. When an entry in `realization.md` then names `Unit: file Payouts/RefundPayout.cs, in api`, lint reports it and says to write `slice Payouts/RefundPayout, in api`.
 
+### The structure profile file
+
+**A structure profile is one TOML file.** An area names it with `profile`, see Project topology. So the structure profile has no key for its folders or its component. Example: `azimuth/structure/api.toml` of `payouts` reads the files of the area `api`, and it offers the routes of the component `api`.
+
+**An unknown key is a reading error.** The graph builder that the structure profile names reports an unknown key that only it reads, and that is a reading error too. Example: `discoverd_through` on a kind is refused.
+
+**The core rules are always on.** A structure profile does not list them. Example: the payouts profile has no entry for "only tests and global units reference an operation".
+
+**Every path in a structure profile starts at the root of the repository,** as in a discovery. Example: in `payouts` the code of `api` stands at the root, so the slice that approves a payout is the path `Payouts/ApprovePayout.cs`, and its tests stand under `tests/Api.Tests`.
+
+The top level:
+
+| Key | Holds | Required or default |
+| --- | --- | --- |
+| `managed` | the managed folders, such as `["Payouts"]`; `["."]` is the whole area | default: none |
+| `link_kinds` | the further link kinds that the structure profile publishes, such as `["grpc"]` | default: none |
+| `extension_points` | the service types that a setup may register although they are declared outside its folder, such as `["Payouts.Common.ISeeder"]` | default: none |
+| `[builder]` | the graph builder and the keys that only it reads | default: no graph builder |
+| `[[kind]]` | the structure kinds, in the order in which they are tried | default: none |
+| `[[rule]]` | the structure rules | default: none |
+| `[[need]]` | the need finders for calls | default: none |
+| `[[fact]]` | the declared facts | default: none |
+| `[[resource]]` | the resource finders | default: none |
+| `[[reads]]` | the files that code reads by path | default: none |
+
+`[builder]`:
+
+| Key | Holds | Required or default |
+| --- | --- | --- |
+| `command` | the command that starts the graph builder, such as `"dotnet azimuth-graph-dotnet"` | required |
+| `solution` | .NET: the solution file, such as `"Payouts.sln"` | required by the .NET graph builder |
+| `app` | TypeScript: the folder of the application's pages and route handlers | required by the TypeScript graph builder |
+| `exclude` | TypeScript: globs of files that the graph builder leaves out | default: none |
+| `[[builder.convention]]` | TypeScript: a file convention, with `from` and `to`, which name kinds, and `in`, which is `folder` or `folder-and-above` | default: none; all three keys are required in an entry |
+| `[builder.language_pages]` | TypeScript: the pages served under language prefixes, with `folder`, `prefixes` and `unprefixed_only` | default: no language prefixes; in the table `folder` is required, `prefixes` defaults to `[""]` and `unprefixed_only` to none |
+| `[[builder.language_rewrite]]` | TypeScript: a folder that is served under another public address, with `segment` and `public_prefix` | default: none; both keys are required in an entry |
+| `[[builder.metadata_route]]` | TypeScript: a file and the route that it serves, with `file` and `route` | default: none; both keys are required in an entry |
+| `[[builder.test_call]]` | TypeScript: the function that declares a test, with `function`, `from`, which is its package, and `groups`, which are its members that group tests | default: none; `function` and `from` are required in an entry, `groups` defaults to none |
+
+`[[kind]]`:
+
+| Key | Holds | Required or default |
+| --- | --- | --- |
+| `name` | the name of the kind, such as `slice` | required |
+| `role` | one of the eight roles | required |
+| `match` | which code is a unit of the kind, see the next table; all its keys must hold | required |
+| `unit_name` | the name of a unit, with `{file}`, `{type}`, `{T}` or a part that `path` captures, such as `{Domain}/{Name}` | required |
+| `side` | the component side of the units, such as `"browser"` | default: no side |
+| `measuring` | `true` for apparatus that decides what a test observes; only the role apparatus | default: `false` |
+| `discovered_through` | an interface or a list of interfaces through which start-up finds the units; only the roles operation and setup | default: none |
+| `units` | TypeScript: `"file"` for one unit per file, or `"exports"` for one unit per exported function | default: `"file"` |
+| `follow` | .NET: `"used properties"`, so that members are counted by use | default: every reference is followed |
+| `reached_with` | .NET: `"T"`, the type argument of the implemented interface, whose unit reaches this one | default: none |
+| `serves` | TypeScript: `"page"`, `"route-handler"` or `"metadata-route"`, for units that offer routes | default: the units offer no route |
+
+The keys of `match`:
+
+| Key | Holds | Required or default |
+| --- | --- | --- |
+| `path` | by path: a pattern or a list of patterns, such as `{Domain}/{Name}.cs` | default: any path |
+| `implements` | .NET: by code, the types that implement one of these interfaces | default: not tested |
+| `nested_implements` | .NET: by code, the types that hold a nested type that implements one of these interfaces | default: not tested |
+| `derives_from` | .NET: by code, the types that derive from one of these classes | default: not tested |
+| `method_attribute` | .NET: by code, the types with a method that carries one of these attributes, such as `"Xunit.FactAttribute"` | default: not tested |
+| `dbset_of` | .NET: by code, the types that a `DbSet` of one of these database contexts holds | default: not tested |
+| `any_type` | .NET: `true` for every type | default: not tested |
+| `run_by_start_up` | .NET: `true` for the types that start-up runs | default: not tested |
+| `bound_as_options` | .NET: `true` for the types that are bound to configuration as options | default: not tested |
+| `under_suite_path` | .NET: `true` for the files under the path of a suite | default: not tested |
+| `directive` | TypeScript: by directive, such as `"use client"` | default: not tested |
+| `only_function_exports` | TypeScript: `true` for a module that exports only functions | default: not tested |
+| `no_jsx` | TypeScript: `true` for a module that draws no element | default: not tested |
+
+`[[rule]]`:
+
+| Key | Holds | Required or default |
+| --- | --- | --- |
+| `id` | the rule id | required |
+| `says` | what the rule asks, and why where that is not plain | required |
+| `level` | `"warn"` or `"review"` | default: the rule is enforced, and inside a managed folder a broken rule stops the merge |
+| `forbidden`, `required`, `allowed` | the verdict with its form, see Structure rules | exactly one; none with `level = "review"` |
+| `applies_to` | where the rule applies: `kind`, `role` or `folder`, such as `{ kind = "slice" }` | default: the whole project |
+| `guide` | the text for the authoring agent | default: none; required with `level = "review"` |
+| `leaves` | the questions for the reviewing agent | default: none; required with `level = "review"` |
+| `planted` | the folder of the planted cases | every rule without `level` should have it; none with `level = "review"` |
+| `fix` | the text of the finding that says what to do | default: the finding carries `says` alone |
+
+Whether a rule is static or dynamic follows from its enforcer, and no key says it.
+
+**A planted case is a file that breaks a rule on purpose.** Each file in the folder that `planted` names starts with a comment line that names the path where structure lint writes it: `azimuth-planted path=<path>`. Structure lint writes each planted case into the tree, runs the graph builder, and fails when the rule does not report it. A rule without `level` and without planted cases is a finding of structure lint. Example: a planted case starts with `// azimuth-planted path=tests/Api.Tests/OpensSocket.cs` and opens a `Socket` in a test.
+
+The forms of a verdict:
+
+| Key | Holds | Required or default |
+| --- | --- | --- |
+| `reference` | a table with `from` and `to` | the form over references; a verdict holds `reference` or `fact` |
+| `from` | in `reference`: a selection of units with `kind`, `role` or `path` | required |
+| `to` | in `reference`: a selection like `from`, or a list of them, of which a unit matches any | required |
+| `fact` | the name of a declared fact or of a built-in fact | the form over facts; a verdict holds `reference` or `fact` |
+| `in_roles` | in `fact`: only the rows of units of these roles | default: every row |
+| `where` | in `fact`: a list of tables that test columns; a row matches when it meets every test of one table | default: every row |
+| `column` | in `allowed` over a fact: the column that is judged | required there |
+| `values` | in `allowed` over a fact: the values that the column may hold | required there |
+
+In `allowed` over a fact, `where` picks the rows that are judged. Example: `where = [{ project = "Payouts.Api.Tests" }]` judges only the packages of the test project.
+
+A test of one column in `where`:
+
+| Key | Holds | Required or default |
+| --- | --- | --- |
+| a value | equality, such as `{ member = "UserRole" }` | one test for each column |
+| `glob` | the column holds a path that matches the glob, such as `{ glob = "**/*.cs" }` | one test for each column |
+| a list, or `in` | the column holds one of the values | one test for each column |
+| `not_in` | the column holds none of the values; a text names a list of the top level, such as `"extension_points"` | one test for each column |
+| `above`, `below` | a number above or below a value, such as `{ above = 1 }` | one test for each column |
+| `outside_folder_of_file` | `true`: the column holds a path outside the folder of the row's file | one test for each column |
+
+`[[need]]`:
+
+| Key | Holds | Required or default |
+| --- | --- | --- |
+| `name` | the name of the finder, such as `tests-call-api` | required |
+| `kind` | the link kind of its needs | default: route |
+| `guarded_by` | a list of rule ids | default: none, and then the finder never narrows |
+| `receiver` | the type that the call is made on; TypeScript writes `<package>:<Name>`, such as `"playwright-core:Page"` | one of `receiver`, `function`, `client`, `base` and `host` is required |
+| `function` | the name of the called function, such as `"fetch"` | see `receiver` |
+| `client` | the client name, such as `"bank"` | see `receiver` |
+| `base` | the base that the path is joined to, such as `"WebsiteUrl"` | see `receiver` |
+| `host` | the host of the address | see `receiver` |
+| `methods` | the methods of `receiver` that the entry picks out, such as `["GotoAsync"]` | default: every method |
+| `from_side` | the entry picks out only calls in units of this side, such as `"browser"` | default: any side |
+| `component` | the component that the calls reach | default: the wiring says it |
+| `verb` | the method of a call that names none | default: the call names it; a call that does not is unread |
+| `address` | `path`, `glob` or `regex`, see Landing addresses | default: `path` |
+| `route_argument` | the position of the argument that holds the path, from 0 | default: `0` |
+| `options_argument` | TypeScript: the position of the options that name the method | default: no options, and the method is `verb` or GET |
+| `spread_has_no_method` | TypeScript: `true` when options that are spread into the call never name a method | default: `false`, and such a call is unread |
+
+`[[fact]]`:
+
+| Key | Holds | Required or default |
+| --- | --- | --- |
+| `name` | the name of the fact; not `file_units`, `package`, `link` or `resource` | required |
+| `select` | a list of selections, see the next table; code that any one of them picks out gives a row | required |
+| `columns` | each column with its value form | required |
+
+A selection holds one of these forms:
+
+| Key | Holds | Required or default |
+| --- | --- | --- |
+| `call` | calls, by `receiver`, `receiver_not` and `method` | each of the three is optional |
+| `creation` | creations of an object, by `type` | `type` is required |
+| `declaration` | declarations of types, by `implements` | `implements` is required |
+| `argument` | .NET: arguments of a type, by `type`; `callee_outside_repository = true` keeps only calls of code outside the repository | `type` is required; the other defaults to `false` |
+| `statements` | .NET: every statement of the methods named `in_method`, in units of the role `in_role` | `in_method` is required; `in_role` defaults to any role |
+| `members` | .NET: the members of the types named `of_type_named` that are nested in a unit of the kind `nested_in_kind` | `of_type_named` is required; `nested_in_kind` defaults to any kind |
+
+The value forms of a column:
+
+| Key | Holds | Required or default |
+| --- | --- | --- |
+| `callee_name` | the name of the called method | one value form for each column |
+| `callee` | the full name of the called method, or `new` and the created type | one value form for each column |
+| `argument_form:<n>` | how argument `n` is written: `literal`, `interpolated`, `constant` or `none` | one value form for each column |
+| `argument_text:<n>` | the text of argument `n`, where the graph builder can read it | one value form for each column |
+| `type_argument:<n>` | type argument `n`; `first` and `last` are also read | one value form for each column |
+| `only_argument_type` | .NET: the type of the argument of a call that has one argument | one value form for each column |
+| `member_name`, `member_type` | .NET: the name and the type of a member | one value form for each column |
+| `type_name` | .NET: the name of a declared type | one value form for each column |
+| `container_kind`, `container_static` | .NET: what a declared type is nested in, and whether that is static | one value form for each column |
+| `{ first_of = [...] }` | the first of several value forms that gives a value | one value form for each column |
+| `{ call_on = T, reads = [...] }` | .NET: `true` when a statement is a call on a name of the type `T` and every column in `reads` was read | `call_on` is required; `reads` defaults to none |
+| `{ declared_at = column }` | .NET: the file that declares the type in another column, or `outside` | one value form for each column |
+
+`[[resource]]`:
+
+| Key | Holds | Required or default |
+| --- | --- | --- |
+| `kind` | the kind of the resource, such as `setting` or `table` | required |
+| `edge` | `"defines"` or `"uses"` | required |
+| `select` | the selections of `[[fact]]` | exactly one of `select` and `files` |
+| `name` | the value form that gives the name, such as `"argument_text:0"` | required with `select` |
+| `files` | a glob of files | exactly one of `select` and `files` |
+| `keys` | how the keys of those files are read, such as `"json"` | required with `files` |
+| `separators` | the separators that make two spellings one name, such as `[":", "__"]` | default: none |
+
+`[[reads]]`:
+
+| Key | Holds | Required or default |
+| --- | --- | --- |
+| `files` | a pattern of files | required |
+| `by` | the unit that reads them | required |
+
+Example: a structure profile of the payouts `api`.
+
+```toml
+managed = ["Payouts"]
+
+[builder]
+command = "dotnet azimuth-graph-dotnet"
+solution = "Payouts.sln"
+
+[[kind]]
+name = "start-up"
+role = "global"
+match = { path = "Program.cs" }
+unit_name = "start-up"
+
+[[kind]]
+name = "slice"
+role = "operation"
+match = { path = "{Domain}/{Name}.cs" }
+unit_name = "{Domain}/{Name}"
+discovered_through = "Payouts.Api.IEndpoint"
+
+[[kind]]
+name = "slice-test"
+role = "test"
+match = { method_attribute = "Xunit.FactAttribute" }
+unit_name = "{type}"
+
+[[fact]]
+name = "low_level_http"
+select = [
+  { call = { receiver = ["System.Net.Sockets.Socket"] } },
+  { creation = { type = ["System.Net.Sockets.Socket"] } },
+]
+columns = { api = "callee" }
+
+[[rule]]
+id = "tests-use-no-lower-level-http"
+says = "A test reaches api through HttpClient, so that Azimuth can read what it calls."
+forbidden = { fact = "low_level_http", in_roles = ["test", "apparatus"] }
+planted = "azimuth/structure/planted/tests-use-no-lower-level-http"
+fix = "Send the request with HttpClient and write the route at the call."
+
+[[need]]
+name = "tests-call-api"
+receiver = "System.Net.Http.HttpClient"
+component = "api"
+guarded_by = ["tests-use-no-lower-level-http"]
+
+[[resource]]
+kind = "setting"
+edge = "uses"
+select = [{ call = { receiver = ["Microsoft.Extensions.Configuration.IConfiguration"], method = ["GetValue", "GetSection"] } }]
+name = "argument_text:0"
+separators = [":", "__"]
+```
+
 ### One package format
 
 A package is a folder with declarations, commands, libraries and guidance. It has four optional parts.
@@ -3176,7 +3428,7 @@ A package is a folder with declarations, commands, libraries and guidance. It ha
 - **Published through git or a package manager.** No Azimuth registry is needed.
 - **Pinned by digest.** The digest is part of the fingerprint, so changing a package makes the affected results owed.
 - **Names carry an owner prefix.** The prefix `azimuth.` is reserved.
-- **Enforcers are proven with positive controls.** A package ships examples that break each rule, and its enforcers must report every one.
+- **Enforcers are proven with planted cases.** A package ships examples that break each rule, and its enforcers must report every one.
 - **A package may make passing stricter, never looser.**
 - **Content is copied, never pinned.** A pattern from a package is copied into `azimuth/patterns/` and from then on is the team's own, with its own approval. The pin by digest covers only the parts that run.
 - **A package states which Azimuth version it is built for.** The core refuses one it cannot interpret.
@@ -4824,7 +5076,7 @@ The cost. One reading error anywhere blinds every command for the whole project,
 
 | File | Reading error |
 | --- | --- |
-| A structure profile | a rule without `level = "review"` that has two of `forbidden`, `required` and `allowed`, or none. A rule with `level = "review"` that has one of them |
+| A structure profile | a rule without `level = "review"` that has two of `forbidden`, `required` and `allowed`, or none. A rule with `level = "review"` that has one of them, or `planted`. Text that is not TOML. An unknown key, selection form or value form. A missing required key. A field of the wrong TOML type. A `level` other than `warn` or `review`. A role that is not one of the eight. `measuring = true` outside the role apparatus. `discovered_through` outside the roles operation and setup. Two rules with one id. A `[[fact]]` named `file_units`, `package`, `link` or `resource`. A `link_kinds` entry that is `route` or `message`. A path of `planted` or `reads` that leaves the repository |
 | `intent.md` | a Scenario heading with no Requirement heading above it. A Scenario id used twice in one Requirement. A Requirement id used twice in the project |
 | `verification.md` | `Checks:` with a value other than `required`. `Review:` with a value other than `required` or `required, <n> reviewers` with n of 2 or more; `Review: required, 1 reviewer` is one too. A Check that stands under no Scenario heading. A second `Reuse:` line on one Check. A Check id used twice in the project. A Check with no `Suite:` line, or with two. A `Suite:` that names no suite of the project file |
 | A pattern and its uses | an `intent.md` in a pattern with no Requirement, or with two. A `- Check:` or `Suite:` line in a pattern's `verification.md`. A Requirement id of a pattern that is also the id of another Requirement in the project, in a capability, a mechanism or a pattern. Two `Pattern:` lines under one Requirement. A Check with no prose under a Scenario whose pattern gives it no claim. A Scenario of a use with the id of one of its pattern's Scenarios. A `verification.md` or `realization.md` in a folder under `azimuth/patterns/` with no `intent.md`. Two `Fill:` lines for one term under one Requirement |
