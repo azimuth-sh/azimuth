@@ -973,7 +973,7 @@ Example: `website-tests` starts `website` and uses a stand-in for `api`. For `pa
 
 **A suite joins only the components its `starts` names.** A need on another component reaches a stand-in. Example: a page of `website` calls `GET /api/payouts/{id}`. In `website-tests` that need reaches the stand-in, so an edit of `Payouts/GetPayout` owes no Check of `website-tests`.
 
-**A suite that no graph builder reads is not narrowed among its Checks.** An edit inside its build closure, or inside its area where it has no build closure, owes every Check of it, with the reason "no builder reads this suite". Example: the project's graph builders read .NET and TypeScript, and a new suite holds its tests in Python and has no build closure. An edit inside its area owes every Check of that suite.
+**A suite that no graph builder reads is not narrowed among its Checks.** An edit inside its build closure owes every Check of it, with the reason "no builder reads this suite". Where it has no build closure, any edit in its repository does, because an area never narrows an input by itself. Example: the project's graph builders read .NET and TypeScript, and a new suite holds its tests in Python and has no build closure. An edit anywhere in its repository owes every Check of that suite.
 
 **A suite names under `loads` the files its runner loads.** Some files of a suite have no reference from any test: the runner loads them before the tests start. For example, `playwright.config.ts`, a script that starts the website, and a stand-in that answers in place of the API.
 
@@ -1394,7 +1394,7 @@ The Check id in this example is invented.
 | unnarrowed, no offer | a test needs a route that no unit offers |
 | unnarrowed, unseen call | the harness log holds a link that no need finder read from a test of the Check |
 | unnarrowed, builder failed | the builder failed |
-| no builder reads this suite | no graph builder reads the suite, and the edit is inside its build closure, or inside its area where it has no build closure |
+| no builder reads this suite | no graph builder reads the suite, and the edit is inside its build closure, or anywhere in its repository where it has no build closure |
 | would owe if managed | what planning would owe if the units outside managed folders were in managed folders, see Layers |
 
 Example: `azimuth check show` for a Check of `ApprovePayout` says "schema" and names the new migration.
@@ -2357,7 +2357,7 @@ Example: an agent adds `Payouts/RefundPayout.cs` and runs `azimuth structure uni
 | --- | --- |
 | `azimuth status` | shows, for each Requirement, whether its review is current, and why it is owed |
 | `azimuth review show <requirement>` | prints what the review watches and what the reviewer reads and judges in a round. With `--json` it prints `review-show-1` |
-| `azimuth review record <requirement> --reviewer <name>` | records one round of one reviewer. It reads the findings as JSON on standard input, and an empty list means accepted. It refuses when a file the review watches is not committed, and after the round limit |
+| `azimuth review record <requirement> --reviewer <name> [--model <model> --effort <effort>]` | records one round of one reviewer. It reads the findings as JSON on standard input, and an empty list means accepted. It refuses when a file the review watches is not committed, and after the round limit |
 | `azimuth review reopen <requirement> --reason <text>` | opens a current review, or one that the round limit stopped, again, so that its reviewers record another round. A Challenge finding that arrives later reopens it too |
 | `azimuth review dismiss <issue> --reviewer <name> --reason <text>` | records an outcome without a fix for one open issue: withdrawn, by the reviewer who raised it, with the reason. It refuses another reviewer. An issue is named by the digest of its record and its number, such as `9f3a#1`. An overrule and a deferral are a person's decisions, recorded from the server rung, see The review loop |
 
@@ -4104,6 +4104,8 @@ Example: `payout-is-approved-only-by-finance` has a Scenario in which a support 
 **A Requirement may ask for N reviewers.** Each reviewer runs their own rounds and does not see another reviewer's findings before recording their own round. In the first round, all of them read the same files. The review closes when the last round of every reviewer leaves no open findings. A reviewer with no record starts with everything the review watches. Example: `payout-is-approved-only-by-finance` has `Review: required, 2 reviewers`. The first finds nothing and the second raises an issue, so the review stays open.
 
 **The record says who the reviewer was.** For an agent: its model and effort. For a person: their identity. The Requirement's view shows it.
+
+**The reviewer names itself with `azimuth review record`.** `--reviewer` gives the name, and an agent adds `--model` and `--effort`. A record with a model is an agent's, and one without is a person's. The name tells reviewers apart, because two reviewers of one Requirement may share a model and an effort, and `azimuth review dismiss` matches on it. Example: two agents review `payout-is-approved-only-by-finance` with the same model and effort, as `--reviewer reviewer-1` and `--reviewer reviewer-2`.
 
 **The project decides what is acceptable.** The core records and shows. A project may say "the reviewer must be a different model family than the author" or "security Requirements need a person".
 
