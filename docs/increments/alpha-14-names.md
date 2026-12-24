@@ -2,7 +2,7 @@
 
 A row is one observable fact, and a test shows it. This list has no rows of prose. The second cell is copied exactly from `docs/design.md`. A plain test fails when a quoted sentence is no longer in that file. A behavior with no sentence to quote is not built and has no row. This list covers steps 1 to 7 of the alpha.14 build order, one section for each step. Each section has three tables: the behaviors the step adds or changes, the older rows that the changed ones replace, and the older rows that the step removes. A table with no rows is left out. A row that is replaced or removed stands in its older list no longer.
 
-Status of this list: not read yet.
+Status of this list: read and accepted by a person on 2026-12-24.
 
 ## Step 1. Capability folders
 

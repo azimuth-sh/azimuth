@@ -57,7 +57,7 @@ fn requirement_document_matches_its_status_entry() {
     let output = repo.azimuth(&["requirement", "show", LATE_FINE, "--json"]);
     output.expect_status(0);
     let document = output.json();
-    assert_eq!(document["format"], "requirement-1");
+    assert_eq!(document["format"], "requirement-2");
     let status = repo.status_json();
     let entry = requirement_in(&status, LATE_FINE).unwrap();
     let mut flat = document.as_object().unwrap().clone();
@@ -65,7 +65,7 @@ fn requirement_document_matches_its_status_entry() {
     assert_eq!(
         serde_json::Value::Object(flat),
         *entry,
-        "requirement-1 is not the status-1 entry beside `format`:\n{document:#}\n{entry:#}"
+        "requirement-2 is not the status-2 entry beside `format`:\n{document:#}\n{entry:#}"
     );
 }
 
@@ -483,7 +483,7 @@ fn reading_documents_keep_the_exact_file_list_for_each_check() {
         let output = repo.azimuth(&["requirement", "show", requirement, "--json"]);
         output.expect_status(0);
         let shown = output.json();
-        assert_eq!(shown["format"], "requirement-1");
+        assert_eq!(shown["format"], "requirement-2");
         let checks = status_checks(&json!({"requirements":[shown]}));
         assert_eq!(checks.len(), 2);
         for (id, entry) in checks {

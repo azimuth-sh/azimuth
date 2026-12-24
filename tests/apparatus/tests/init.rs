@@ -131,7 +131,7 @@ fn init_creates_the_ignored_folder() {
 fn init_creates_no_model() {
     let repo = fresh("main");
     init(&repo);
-    let model_files = files_under(&repo.path("azimuth/model"));
+    let model_files = files_under(&repo.path("azimuth/capabilities"));
     assert!(
         model_files.is_empty(),
         "init wrote model files: {model_files:?}"

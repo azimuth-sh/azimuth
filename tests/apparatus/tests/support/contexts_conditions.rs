@@ -10,8 +10,8 @@ use std::collections::BTreeSet;
 use azimuth_tests::*;
 
 pub const PAYOUT_KEY_FILE: &str = "azimuth/execution-context.toml";
-pub const PAYOUTS_SPEC: &str = "azimuth/model/payouts/specification.md";
-pub const PAYOUTS_VERIFICATION: &str = "azimuth/model/payouts/verification.md";
+pub const PAYOUTS_SPEC: &str = "azimuth/capabilities/payouts/specification.md";
+pub const PAYOUTS_VERIFICATION: &str = "azimuth/capabilities/payouts/verification.md";
 pub const PAYOUTS_TESTS: &str = "suites/desk-checks/payouts.test";
 
 pub const SENT_AT_ONCE: &str = "payout-is-sent-at-once";

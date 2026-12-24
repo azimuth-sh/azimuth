@@ -752,14 +752,14 @@ fn a_change_to_an_unmarked_file_in_a_suite_folder_is_class_c() {
 fn a_realization_change_is_class_b() {
     let (class, document, _) = class_of(|repo| {
         repo.write(
-            "azimuth/model/lending/realization.md",
+            "azimuth/capabilities/lending/realization.md",
             "The limit is counted in desk/lending.txt.\n",
         )
     });
     assert_eq!(class, "B", "{document:#}");
     let (class, document, _) = class_of(|repo| {
         repo.write(
-            "azimuth/model/lending/realization.md",
+            "azimuth/capabilities/lending/realization.md",
             "The limit is counted in desk/lending.txt.\n",
         );
         repo.replace(
@@ -1013,7 +1013,7 @@ fn a_removed_requirement_or_check_is_not_listed_as_lowered() {
         .unwrap();
     });
     on_branch(&repo);
-    repo.remove("azimuth/model/desk");
+    repo.remove("azimuth/capabilities/desk");
     for file in [LATE_FINE_TESTS, FREE_RETURN_TESTS] {
         repo.remove(file);
     }

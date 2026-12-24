@@ -36,10 +36,10 @@ pub const LATE_FINE: &str = "late-return-owes-a-fine";
 
 pub const PROJECT_FILE: &str = "azimuth/project.toml";
 pub const REPOSITORY_FILE: &str = "azimuth/repository.toml";
-pub const LENDING_SPEC: &str = "azimuth/model/lending/specification.md";
-pub const LENDING_VERIFICATION: &str = "azimuth/model/lending/verification.md";
-pub const RETURNS_SPEC: &str = "azimuth/model/desk/returns/specification.md";
-pub const RETURNS_VERIFICATION: &str = "azimuth/model/desk/returns/verification.md";
+pub const LENDING_SPEC: &str = "azimuth/capabilities/lending/specification.md";
+pub const LENDING_VERIFICATION: &str = "azimuth/capabilities/lending/verification.md";
+pub const RETURNS_SPEC: &str = "azimuth/capabilities/desk/returns/specification.md";
+pub const RETURNS_VERIFICATION: &str = "azimuth/capabilities/desk/returns/verification.md";
 pub const LOAN_LIMIT_TESTS: &str = "suites/desk-checks/loan-limit.test";
 pub const LATE_FINE_TESTS: &str = "suites/desk-checks/late-fine.test";
 pub const FREE_RETURN_TESTS: &str = "suites/desk-checks/free-return.test";
@@ -795,7 +795,7 @@ pub fn reason_of(document: &Value, check: &str) -> String {
     checks_by_id(document)[check]["reason"].as_str().unwrap_or_default().to_string()
 }
 
-/// The Checks of a `status-1` or `requirement-1` document, by id, from inside its Requirements.
+/// The Checks of a `status-2` or `requirement-2` document, by id, from inside its Requirements.
 pub fn status_checks(document: &Value) -> BTreeMap<String, Value> {
     let mut checks = BTreeMap::new();
     let requirements = match document.get("requirements") {
@@ -1309,12 +1309,12 @@ impl Repo {
         document
     }
 
-    /// `azimuth status --json`, which must answer; returns the `status-1` document.
+    /// `azimuth status --json`, which must answer; returns the `status-2` document.
     pub fn status_json(&self) -> Value {
         let output = self.azimuth(&["status", "--json"]);
         output.expect_status(0);
         let document = output.json();
-        assert_eq!(document["format"], "status-1", "{document:#}");
+        assert_eq!(document["format"], "status-2", "{document:#}");
         document
     }
 

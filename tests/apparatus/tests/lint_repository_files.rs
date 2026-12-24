@@ -81,7 +81,7 @@ fn the_model_lies_under_a_mount() {
     workspace.mount_in_model(&[("api", &["api", "suites", "azimuth/project.toml", "azimuth/repository.toml"])]);
     let findings = workspace.model.lint_findings(1);
     assert!(
-        findings.iter().any(|finding| finding["file"].as_str().is_some_and(|file| file.starts_with("azimuth/model"))),
+        findings.iter().any(|finding| finding["file"].as_str().is_some_and(|file| file.starts_with("azimuth/capabilities"))),
         "{findings:#?}"
     );
 }

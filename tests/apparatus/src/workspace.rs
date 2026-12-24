@@ -26,8 +26,8 @@ pub const CLI_SHOWS_A_PAYOUT: &str = "cli-shows-a-payout";
 pub const DEPLOY_DECLARES_SERVICE: &str = "deployment-declares-the-service";
 
 pub const CHECKOUTS_FILE: &str = ".azimuth/checkouts.toml";
-pub const PAYOUTS_MODEL_SPEC: &str = "azimuth/model/payouts/specification.md";
-pub const PAYOUTS_MODEL_VERIFICATION: &str = "azimuth/model/payouts/verification.md";
+pub const PAYOUTS_MODEL_SPEC: &str = "azimuth/capabilities/payouts/specification.md";
+pub const PAYOUTS_MODEL_VERIFICATION: &str = "azimuth/capabilities/payouts/verification.md";
 
 /// A folder that holds the checkouts of one project.
 pub struct Workspace {

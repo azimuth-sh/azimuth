@@ -32,10 +32,10 @@ const PATTERN_SPEC: &str = "azimuth/patterns/limits/rate-limiting/specification.
 const PATTERN_VERIFICATION: &str = "azimuth/patterns/limits/rate-limiting/verification.md";
 const PATTERN_REALIZATION: &str = "azimuth/patterns/limits/rate-limiting/realization.md";
 const PATTERN_README: &str = "azimuth/patterns/limits/rate-limiting/README.md";
-const CREATION_SPEC: &str = "azimuth/model/payouts/creation/specification.md";
-const CREATION_VERIFICATION: &str = "azimuth/model/payouts/creation/verification.md";
-const BALANCE_SPEC: &str = "azimuth/model/payouts/balance/specification.md";
-const BALANCE_VERIFICATION: &str = "azimuth/model/payouts/balance/verification.md";
+const CREATION_SPEC: &str = "azimuth/capabilities/payouts/creation/specification.md";
+const CREATION_VERIFICATION: &str = "azimuth/capabilities/payouts/creation/verification.md";
+const BALANCE_SPEC: &str = "azimuth/capabilities/payouts/balance/specification.md";
+const BALANCE_VERIFICATION: &str = "azimuth/capabilities/payouts/balance/verification.md";
 const CREATION_TESTS: &str = "suites/api-tests/creation.test";
 const BALANCE_TESTS: &str = "suites/api-tests/balance.test";
 
@@ -197,7 +197,7 @@ fn show_json(repo: &Repo, id: &str) -> Value {
     let output = repo.azimuth(&["requirement", "show", id, "--json"]);
     output.expect_status(0);
     let document = output.json();
-    assert_eq!(document["format"], "requirement-1", "{document:#}");
+    assert_eq!(document["format"], "requirement-2", "{document:#}");
     document
 }
 
@@ -231,7 +231,7 @@ fn class_of_diff(repo: &Repo) -> String {
     diff_json(repo)["class"].as_str().unwrap_or_default().to_string()
 }
 
-/// The entry of `patterns` in `status-1` for a pattern.
+/// The entry of `patterns` in `status-2` for a pattern.
 fn pattern_in(status: &Value, name: &str) -> Value {
     let patterns = patterns_of(status);
     let entry = patterns.iter().find(|entry| entry["name"] == name).cloned();
@@ -240,7 +240,7 @@ fn pattern_in(status: &Value, name: &str) -> Value {
 }
 
 fn patterns_of(status: &Value) -> Vec<Value> {
-    assert!(status["patterns"].is_array(), "`status-1` has no `patterns` list: {status:#}");
+    assert!(status["patterns"].is_array(), "`status-2` has no `patterns` list: {status:#}");
     status["patterns"].as_array().cloned().unwrap_or_default()
 }
 
@@ -248,14 +248,14 @@ fn pattern_names(status: &Value) -> BTreeSet<String> {
     patterns_of(status).iter().filter_map(|entry| entry["name"].as_str().map(str::to_string)).collect()
 }
 
-/// A Requirement entry of `status-1`.
+/// A Requirement entry of `status-2`.
 fn req(status: &Value, id: &str) -> Value {
     let entry = requirement_in(status, id).cloned();
     assert!(entry.is_some(), "`requirements` has no entry for {id}: {status:#}");
     entry.unwrap_or_default()
 }
 
-/// A Scenario of a Requirement entry of `status-1`.
+/// A Scenario of a Requirement entry of `status-2`.
 fn scenario_in(status: &Value, requirement: &str, scenario: &str) -> Value {
     let found = req(status, requirement)["scenarios"].as_array().cloned().unwrap_or_default().into_iter().find(|entry| entry["id"] == scenario);
     assert!(found.is_some(), "{requirement} lists no Scenario {scenario}: {status:#}");
@@ -427,7 +427,7 @@ fn two_patterns_with_one_name_are_a_lint_finding() {
 #[test]
 fn the_name_finding_compares_the_folders_of_the_patterns_folder_alone() {
     let repo = uses();
-    repo.write("azimuth/model/rate-limiting/specification.md", "### Requirement: rate-limiting-notes-are-kept\nThe notes on rate limits are kept.\n");
+    repo.write("azimuth/capabilities/rate-limiting/specification.md", "### Requirement: rate-limiting-notes-are-kept\nThe notes on rate limits are kept.\n");
     repo.write("azimuth/patterns/organizing/rate-limiting/README.md", "A folder that only organizes.\n");
     assert_lint_clean(&repo);
 }
@@ -863,7 +863,7 @@ fn that_finding_compares_the_use_with_the_folders_of_the_patterns_folder() {
     }
     // A folder of that name elsewhere does not make a pattern of it.
     let elsewhere = uses();
-    elsewhere.git(&["mv", PATTERN_FOLDER, "azimuth/model/rate-limiting"]);
+    elsewhere.git(&["mv", PATTERN_FOLDER, "azimuth/capabilities/rate-limiting"]);
     assert!(!findings_naming(&elsewhere.lint_findings(1), CREATION_SPEC, &[PATTERN]).is_empty());
 }
 
@@ -2017,8 +2017,8 @@ fn module_edit(file: &'static str) -> impl FnOnce(&Repo) {
     move |repo: &Repo| match file {
         PATTERN_SPEC => repo.replace(LENDING_SPEC, "A loan is one book", "A loan is a single book"),
         PATTERN_VERIFICATION => repo.replace(LENDING_VERIFICATION, "The desk refuses a sixth loan", "The desk turns down a sixth loan"),
-        PATTERN_REALIZATION => repo.write("azimuth/model/lending/realization.md", "The limit is counted at the desk.\n"),
-        _ => repo.write("azimuth/model/lending/README.md", "What lending is for.\n"),
+        PATTERN_REALIZATION => repo.write("azimuth/capabilities/lending/realization.md", "The limit is counted at the desk.\n"),
+        _ => repo.write("azimuth/capabilities/lending/README.md", "What lending is for.\n"),
     }
 }
 
@@ -2295,14 +2295,14 @@ fn with_an_unused_pattern() -> Repo {
 #[test]
 fn the_four_documents_keep_their_format_names_with_patterns() {
     let repo = uses();
-    assert_eq!(repo.status_json()["format"], "status-1");
-    assert_eq!(show_json(&repo, CREATION)["format"], "requirement-1");
-    assert_eq!(show_json(&repo, PATTERN_REQUIREMENT)["format"], "requirement-1");
+    assert_eq!(repo.status_json()["format"], "status-2");
+    assert_eq!(show_json(&repo, CREATION)["format"], "requirement-2");
+    assert_eq!(show_json(&repo, PATTERN_REQUIREMENT)["format"], "requirement-2");
     assert_eq!(repo.check_show(CREATE_AT)["format"], "check-1");
     on_branch(&repo);
     spec_scenario_edit(&repo);
     assert_eq!(diff_json(&repo)["format"], "change-1");
-    assert!(repo.status_json()["patterns"].is_array(), "a pattern field is missing from status-1");
+    assert!(repo.status_json()["patterns"].is_array(), "a pattern field is missing from status-2");
 }
 
 // behavior-patterns: `azimuth status --json` has `patterns`, one entry for every pattern of the project

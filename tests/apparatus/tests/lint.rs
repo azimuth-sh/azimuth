@@ -270,7 +270,7 @@ const UNREADABLE_REALIZATION: &str = "### Requirement: Loan-Limit-Holds\nRealiza
 #[test]
 fn lint_reads_nothing_inside_realization() {
     let repo = Repo::sample();
-    repo.write("azimuth/model/lending/realization.md", UNREADABLE_REALIZATION);
+    repo.write("azimuth/capabilities/lending/realization.md", UNREADABLE_REALIZATION);
     assert!(repo.lint_findings(0).is_empty());
     repo.azimuth(&["status", "--json"]).expect_status(0);
 }
@@ -280,7 +280,7 @@ fn lint_reads_nothing_inside_realization() {
 fn lint_resolves_no_root_and_needs_no_profile() {
     let repo = Repo::sample();
     repo.write(
-        "azimuth/model/desk/returns/realization.md",
+        "azimuth/capabilities/desk/returns/realization.md",
         "### Requirement: late-return-owes-a-fine\nRoot: slice ReturnBook\nRoot: kind endpoint\nRoot: desk/no-such-file.txt\n",
     );
     assert!(repo.lint_findings(0).is_empty());
@@ -430,8 +430,8 @@ fn reading_commands_still_answer_with_either_key_finding() {
         let repo = key_finding_repo(overlap);
         key_findings_are_reported(&repo.lint_findings(1));
         for (args, format) in [
-            (vec!["status", "--json"], "status-1"),
-            (vec!["requirement", "show", LOAN_LIMIT, "--json"], "requirement-1"),
+            (vec!["status", "--json"], "status-2"),
+            (vec!["requirement", "show", LOAN_LIMIT, "--json"], "requirement-2"),
             (vec!["check", "show", SIXTH_LOAN, "--json"], "check-1"),
             (vec!["change", "diff", "--json"], "change-1"),
         ] {
@@ -439,7 +439,7 @@ fn reading_commands_still_answer_with_either_key_finding() {
             output.expect_status(0);
             let document = output.json();
             assert_eq!(document["format"], format, "{document:#}");
-            if format == "status-1" {
+            if format == "status-2" {
                 for check in ALL_CHECKS {
                     assert_eq!(status_checks(&document)[check]["state"], "owed", "{document:#}");
                 }
@@ -770,8 +770,8 @@ fn reading_commands_still_answer_with_a_component_finding() {
     for repo in component_findings() {
         repo.lint_findings(1);
         for (args, format) in [
-            (vec!["status", "--json"], "status-1"),
-            (vec!["requirement", "show", SENT_AT_ONCE, "--json"], "requirement-1"),
+            (vec!["status", "--json"], "status-2"),
+            (vec!["requirement", "show", SENT_AT_ONCE, "--json"], "requirement-2"),
             (vec!["check", "show", REACHES_THE_CARD, "--json"], "check-1"),
             (vec!["change", "diff", "--json"], "change-1"),
         ] {
@@ -779,7 +779,7 @@ fn reading_commands_still_answer_with_a_component_finding() {
             output.expect_status(0);
             let document = output.json();
             assert_eq!(document["format"], format, "{document:#}");
-            if format == "status-1" {
+            if format == "status-2" {
                 for check in all_checks() {
                     assert_eq!(status_checks(&document)[check]["state"], "owed", "{document:#}");
                 }

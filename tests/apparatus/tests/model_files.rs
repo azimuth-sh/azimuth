@@ -13,7 +13,7 @@ fn status(repo: &Repo) -> serde_json::Value {
     let output = repo.azimuth(&["status", "--json"]);
     output.expect_status(0);
     let document = output.json();
-    assert_eq!(document["format"], "status-1", "{document:#}");
+    assert_eq!(document["format"], "status-2", "{document:#}");
     document
 }
 
@@ -42,19 +42,19 @@ fn lint_is_clean(repo: &Repo) {
 fn modules_are_read_at_any_depth() {
     let repo = Repo::sample();
     let document = status(&repo);
-    let lending = requirement_in(&document, LOAN_LIMIT).expect("the Requirement of azimuth/model/lending");
-    let returns = requirement_in(&document, LATE_FINE).expect("the Requirement of azimuth/model/desk/returns");
-    assert_eq!(lending["module"], "lending", "{lending:#}");
-    assert_eq!(returns["module"], "desk/returns", "{returns:#}");
+    let lending = requirement_in(&document, LOAN_LIMIT).expect("the Requirement of azimuth/capabilities/lending");
+    let returns = requirement_in(&document, LATE_FINE).expect("the Requirement of azimuth/capabilities/desk/returns");
+    assert_eq!(lending["capability"], "lending", "{lending:#}");
+    assert_eq!(returns["capability"], "desk/returns", "{returns:#}");
 }
 
 // behavior-alpha-14-names: A capability folder may lack any of its files, and that is not a finding
 #[test]
 fn a_module_folder_without_files_is_no_finding() {
-    // `azimuth/model/desk/` holds only a child folder, and no module of the sample has a README
+    // `azimuth/capabilities/desk/` holds only a child folder, and no module of the sample has a README
     // or a realization file. One more module holds only its README.
     let repo = Repo::sample();
-    repo.write("azimuth/model/catalog/README.md", "# Catalog\n\nThe list of books the desk can lend.\n");
+    repo.write("azimuth/capabilities/catalog/README.md", "# Catalog\n\nThe list of books the desk can lend.\n");
     lint_is_clean(&repo);
     status(&repo);
 }
@@ -673,11 +673,11 @@ fn a_finding_does_not_stop_run_or_the_reading_commands() {
 fn moving_a_module_keeps_ids_and_claim_digests() {
     let repo = Repo::sample();
     repo.azimuth(&["run", "--json"]).expect_status(0);
-    std::fs::rename(repo.path("azimuth/model/desk/returns"), repo.path("azimuth/model/returns")).unwrap();
+    std::fs::rename(repo.path("azimuth/capabilities/desk/returns"), repo.path("azimuth/capabilities/returns")).unwrap();
 
     let document = status(&repo);
     let moved = requirement_in(&document, LATE_FINE).expect("the moved Requirement keeps its id");
-    assert!(!moved["module"].as_str().unwrap_or_default().contains("desk"), "{moved:#}");
+    assert!(!moved["capability"].as_str().unwrap_or_default().contains("desk"), "{moved:#}");
 
     let check = repo.check_show(LATE_RETURN);
     assert_eq!(parts_changed(&check), vec!["files"], "the move changed only files: {check:#}");
@@ -1363,8 +1363,8 @@ fn reading_commands_still_answer_with_a_condition_finding() {
         on_requirement(&repo, &lines);
         lint_names_the_specification(&repo);
         for (args, format) in [
-            (vec!["status", "--json"], "status-1"),
-            (vec!["requirement", "show", SENT_AT_ONCE, "--json"], "requirement-1"),
+            (vec!["status", "--json"], "status-2"),
+            (vec!["requirement", "show", SENT_AT_ONCE, "--json"], "requirement-2"),
             (vec!["check", "show", REACHES_THE_CARD, "--json"], "check-1"),
             (vec!["change", "diff", "--json"], "change-1"),
         ] {
@@ -1372,7 +1372,7 @@ fn reading_commands_still_answer_with_a_condition_finding() {
             output.expect_status(0);
             let document = output.json();
             assert_eq!(document["format"], format, "{lines:?}: {document:#}");
-            if format == "status-1" {
+            if format == "status-2" {
                 let checks = status_checks(&document);
                 for check in PAYOUT_CHECKS {
                     assert_eq!(checks[check]["state"], "owed", "{lines:?}: {document:#}");

@@ -134,7 +134,7 @@ fn without_a_server_the_quiet_line_says_this_machine() {
 #[test]
 fn an_empty_model_prints_one_line() {
     let repo = Repo::sample();
-    repo.remove("azimuth/model");
+    repo.remove("azimuth/capabilities");
     let output = repo.azimuth(&["status"]);
     output.expect_status(0);
     assert_eq!(
@@ -420,10 +420,10 @@ fn piped_output_without_the_flag_is_text() {
 fn every_document_names_its_format() {
     let repo = known_fail();
     for (args, format) in [
-        (&["status", "--json"][..], "status-1"),
+        (&["status", "--json"][..], "status-2"),
         (
             &["requirement", "show", LATE_FINE, "--json"][..],
-            "requirement-1",
+            "requirement-2",
         ),
         (&["check", "show", LATE_RETURN, "--json"][..], "check-1"),
         (&["change", "diff", "--json"][..], "change-1"),
@@ -480,14 +480,14 @@ fn a_reading_error_is_an_error_1_document() {
 #[test]
 fn every_command_of_the_increment_takes_json() {
     let repo = known_fail();
-    for args in [
-        &["lint", "--json"][..],
-        &["run", "--json"][..],
-        &["check", "run", SIXTH_LOAN, "--json"][..],
-        &["status", "--json"][..],
-        &["requirement", "show", LATE_FINE, "--json"][..],
-        &["check", "show", LATE_RETURN, "--json"][..],
-        &["change", "diff", "--json"][..],
+    for (args, expected) in [
+        (&["lint", "--json"][..], "lint-1"),
+        (&["run", "--json"][..], "run-1"),
+        (&["check", "run", SIXTH_LOAN, "--json"][..], "run-1"),
+        (&["status", "--json"][..], "status-2"),
+        (&["requirement", "show", LATE_FINE, "--json"][..], "requirement-2"),
+        (&["check", "show", LATE_RETURN, "--json"][..], "check-1"),
+        (&["change", "diff", "--json"][..], "change-1"),
     ] {
         let output = repo.azimuth(args);
         assert!(
@@ -495,14 +495,7 @@ fn every_command_of_the_increment_takes_json() {
             "azimuth {args:?}:\n{}",
             output.text()
         );
-        let format = output.json()["format"]
-            .as_str()
-            .unwrap_or_default()
-            .to_string();
-        assert!(
-            format.ends_with("-1"),
-            "azimuth {args:?} names format {format:?}"
-        );
+        assert_eq!(output.json()["format"], expected, "azimuth {args:?}");
     }
 }
 
@@ -532,7 +525,7 @@ fn status_document_has_its_fields() {
     for requirement in requirements {
         for field in [
             "id",
-            "module",
+            "capability",
             "state",
             "verification",
             "realization",
@@ -715,11 +708,11 @@ fn module_is_the_folder_path_under_the_model() {
     let repo = Repo::sample();
     let status = repo.status_json();
     assert_eq!(
-        requirement_in(&status, LOAN_LIMIT).unwrap()["module"],
+        requirement_in(&status, LOAN_LIMIT).unwrap()["capability"],
         "lending"
     );
     assert_eq!(
-        requirement_in(&status, LATE_FINE).unwrap()["module"],
+        requirement_in(&status, LATE_FINE).unwrap()["capability"],
         "desk/returns"
     );
 }
@@ -817,7 +810,7 @@ fn an_owed_review_has_its_own_reason() {
     let output = repo.azimuth(&["requirement", "show", LOAN_LIMIT, "--json"]);
     output.expect_status(0);
     let shown = output.json();
-    assert_eq!(shown["format"], "requirement-1", "{shown:#}");
+    assert_eq!(shown["format"], "requirement-2", "{shown:#}");
     for field in ["verification", "realization"] {
         assert_eq!(
             shown[field],
@@ -919,8 +912,8 @@ fn no_document_and_no_record_holds_null() {
         formats,
         set_of(&[
             "run-1",
-            "status-1",
-            "requirement-1",
+            "status-2",
+            "requirement-2",
             "check-1",
             "change-1",
             "lint-1",
