@@ -1017,9 +1017,9 @@ The cost. A reason is one line, however long.
 
 **Making reuse stricter is free. Making it looser always needs a person.** `Reuse:` is a rigor declaration. Removing or loosening it makes the change class D, like removing a review declaration, so no grant covers it and a person sees it on the change page. This holds whether or not the Requirement's review is required, because on the fast path no review guards `verification.md`. On the core rung the local view of the change says "rigor lowered", and the person's merge stands for it.
 
-**"Rigor lowered" covers every rigor declaration that a change removes.** A removed `Reuse:` line counts, and so does a removed `Checks: required` or `Review: required`. A lower count of reviewers loosens a declaration and counts too. Class D alone does not tell the person, because every edit of `intent.md` is class D, and a deleted review would hide among edits of text.
+**"Rigor lowered" covers every rigor declaration that a change removes.** A removed `Reuse:` line counts, and so does a removed `Checks: required` or `Review: required`. A lower count of reviewers loosens a declaration and counts too. A removed `Focus:` line counts as well, because the review no longer has to answer its question. Class D alone does not tell the person, because every edit of `intent.md` is class D, and a deleted review would hide among edits of text.
 
-In `change-2`, `rigor_lowered` is a list with one entry for each removed or loosened declaration. An entry holds its `kind`, which is `reuse`, `checks`, `review` or `reviewers`, and the `check` or the `requirement` that lost it. The kind `reviewers` means that the count of reviewers went down while the review stays required. Example: a change turns `Review: required, 2 reviewers` into `Review: required`, and the entry holds `reviewers` and the Requirement's id. A Requirement or a Check that the change removes whole is on its removed list and is not counted here.
+In `change-2`, `rigor_lowered` is a list with one entry for each removed or loosened declaration. An entry holds its `kind`, which is `reuse`, `checks`, `review`, `reviewers` or `focus`, and the `check` or the `requirement` that lost it. The kind `reviewers` means that the count of reviewers went down while the review stays required. Example: a change turns `Review: required, 2 reviewers` into `Review: required`, and the entry holds `reviewers` and the Requirement's id. The kind `focus` means that a `Focus:` line was removed, and the entry holds the Requirement's id. A Requirement or a Check that the change removes whole is on its removed list and is not counted here.
 
 A declaration removed from the top of a capability gives one entry for each Requirement whose required evidence goes down. The change compares what each Requirement requires before and after, from every level: under the Requirement, at the top of its capability or mechanism or of a capability above, and from its pattern. Example: a change deletes `Checks: required` from the top of `payouts/verification.md`, above three Requirements, and `rigor_lowered` holds three entries of the kind `checks`. A change that moves that line under each of the three Requirements lowers nothing and adds no entry.
 
@@ -2497,7 +2497,7 @@ Example: `azimuth status --json` for one Requirement whose Check is kept.
 }
 ```
 
-**The documents and their fields.** `status-2` and `requirement-2` hold one `review`. `status-1` and `requirement-1` held `verification` and `realization` in its place. In `change-2` the kinds of `rigor_lowered` are `checks`, `review` and `reviewers`, and `change-1` held `verification` and `realization` in place of the first two.
+**The documents and their fields.** `status-2` and `requirement-2` hold one `review`. `status-1` and `requirement-1` held `verification` and `realization` in its place. In `change-2` the kinds of `rigor_lowered` are `reuse`, `checks`, `review`, `reviewers` and `focus`, and `change-1` held `verification` and `realization` in place of `checks` and `review`.
 
 | Format | Printed by | Fields |
 | --- | --- | --- |

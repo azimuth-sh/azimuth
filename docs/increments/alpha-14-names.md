@@ -167,13 +167,15 @@ Status of this list: read and accepted by a person on 2026-12-24.
 | `change-2` lists a Check whose `Suite:` line changed as changed | its claim, its Requirement, its Scenario, its `Suite:` line or its `Reuse:` line changed |
 | `change-2` holds `suites_moved` | Then `markers_removed`, `not_compared`, `rigor_lowered` and `suites_moved` |
 | The documents `status-2`, `requirement-2`, `check-1` and `change-2` keep their format names with patterns | **Patterns add fields to four documents, and no format number goes up.** |
-| An entry of `rigor_lowered` holds the kind `reuse`, `checks`, `review` or `reviewers`, and the Check or the Requirement that lost the declaration | An entry holds its `kind`, which is `reuse`, `checks`, `review` or `reviewers`, and the `check` or the `requirement` that lost it. |
+| An entry of `rigor_lowered` holds the kind `reuse`, `checks`, `review`, `reviewers` or `focus`, and the Check or the Requirement that lost the declaration | An entry holds its `kind`, which is `reuse`, `checks`, `review`, `reviewers` or `focus`, and the `check` or the `requirement` that lost it. |
 | A change that removes `Checks: required` is class D | **Removing or loosening a declaration makes the change class D.** |
 | A change that removes `Review: required` is class D | **Removing or loosening a declaration makes the change class D.** |
 | A change that removes `Checks: required` prints "rigor lowered" and lists an entry of the kind `checks` | A removed `Reuse:` line counts, and so does a removed `Checks: required` or `Review: required`. |
 | A change that lowers the count of reviewers is class D | Lowering the count of reviewers loosens the declaration. |
 | A change that lowers the count of reviewers prints "rigor lowered" | A lower count of reviewers loosens a declaration and counts too. |
 | The entry for a lower count of reviewers, with the review still required, has the kind `reviewers` | The kind `reviewers` means that the count of reviewers went down while the review stays required. |
+| A change that removes a `Focus:` line is class D | **Removing or loosening a declaration makes the change class D.** |
+| A change that removes a `Focus:` line lists a `rigor_lowered` entry of the kind `focus` | The kind `focus` means that a `Focus:` line was removed, and the entry holds the Requirement's id. |
 | A Requirement whose review declaration changed is on the changed list of `change-2` | its text above its first Scenario, its capability, or its evidence declarations changed |
 | A changed `Checks:`, `Review:` or `Focus:` at any level puts the Requirement on the changed list of `change-2` | what `Checks:`, `Review:` and `Focus:` require of it, from every level. |
 | A declaration removed from the top of a capability gives one `rigor_lowered` entry for each Requirement whose required evidence goes down | A declaration removed from the top of a capability gives one entry for each Requirement whose required evidence goes down. |
