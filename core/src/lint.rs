@@ -209,6 +209,33 @@ fn model_findings(model: &Model, project: &Project, markers: &[Marker], reach: &
         }
     }
 
+    for requirement in model
+        .requirements
+        .iter()
+        .filter(|requirement| requirement.evidence.checks)
+    {
+        for scenario in &requirement.scenarios {
+            if model
+                .checks_of(&requirement.id, &scenario.id)
+                .next()
+                .is_some()
+            {
+                continue;
+            }
+            findings.push(Finding {
+                repository: String::new(),
+                kind: "scenario without check",
+                file: requirement.file.clone(),
+                // The line of a pattern's Scenario is in another file, so the use's heading stands for it.
+                line: Some(if scenario.from_pattern { requirement.line } else { scenario.line }),
+                message: format!(
+                    "the Scenario `{}` of the Requirement `{}` has no Check, and `Checks: required` applies to the Requirement. Declare a Check for the Scenario in verification.md",
+                    scenario.id, requirement.id
+                ),
+            });
+        }
+    }
+
     condition_findings(model, findings);
     unproved_condition_findings(model, project, findings);
     pattern_findings(model, project, findings);

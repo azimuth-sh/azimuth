@@ -53,7 +53,7 @@ pub struct Reached {
 }
 
 /// A Check that kept its id and named another suite. The core cannot rank suites, so it is not
-/// rigor lowered; the Verification Review or a person judges it.
+/// rigor lowered; the review or a person judges it.
 pub struct SuiteMoved {
     pub check: String,
     pub from: String,
@@ -62,7 +62,7 @@ pub struct SuiteMoved {
 
 /// One rigor declaration that the change removed from a Requirement or a Check it kept.
 pub struct Lowered {
-    /// `reuse`, `verification` or `realization`.
+    /// `reuse`, `checks`, `review`, `reviewers` or `focus`.
     pub kind: &'static str,
     /// `check` or `requirement`.
     pub subject: &'static str,
@@ -127,20 +127,43 @@ fn topology_changed(before: Option<&Project>, after: Option<&Project>) -> bool {
 }
 
 /// The declarations that Requirements and Checks present on both sides lost. A Requirement or a
-/// Check removed whole is on its removed list instead.
+/// Check removed whole is on its removed list instead. What a Requirement requires is compared
+/// from every level, so a declaration that moved and still applies lowers nothing. A pattern's
+/// Requirement counts too: its declarations stand in a file that is not class D by its path.
 fn rigor_lowered(before: &Model, after: &Model) -> Vec<Lowered> {
     let mut lowered = Vec::new();
-    for requirement in &after.requirements {
-        let Some(old) = before.requirement(&requirement.id) else {
-            continue;
+    let requirements = after
+        .requirements
+        .iter()
+        .filter_map(|requirement| Some((before.requirement(&requirement.id)?, requirement)));
+    let patterns = after.patterns.iter().filter_map(|pattern| {
+        Some((
+            &before
+                .pattern_of_requirement(&pattern.requirement.id)?
+                .requirement,
+            &pattern.requirement,
+        ))
+    });
+    for (old, requirement) in requirements.chain(patterns) {
+        let (had, has) = (&old.evidence, &requirement.evidence);
+        let review = match (had.reviewers, has.reviewers) {
+            (Some(_), None) => Some("review"),
+            (Some(had), Some(has)) if has < had => Some("reviewers"),
+            _ => None,
         };
-        for (kind, had, has) in [
-            ("verification", old.verification_review, requirement.verification_review),
-            ("realization", old.realization_review, requirement.realization_review),
-        ] {
-            if had && !has {
-                lowered.push(Lowered { kind, subject: "requirement", id: requirement.id.clone() });
-            }
+        // A question has no id, so only the count tells a removed one from a reworded one.
+        let focus = (has.focus.len() < had.focus.len()).then_some("focus");
+        for kind in (had.checks && !has.checks)
+            .then_some("checks")
+            .into_iter()
+            .chain(review)
+            .chain(focus)
+        {
+            lowered.push(Lowered {
+                kind,
+                subject: "requirement",
+                id: requirement.id.clone(),
+            });
         }
     }
     for check in &after.checks {
@@ -199,8 +222,7 @@ fn requirement_lists(before: &Model, after: &Model) -> Lists {
             Some(old) => {
                 let same = content(&old.text) == content(&requirement.text)
                     && old.capability == requirement.capability
-                    && old.verification_review == requirement.verification_review
-                    && old.realization_review == requirement.realization_review;
+                    && old.evidence == requirement.evidence;
                 if !same {
                     lists.changed.push(requirement.id.clone());
                 }

@@ -5,8 +5,9 @@
 use super::condition;
 use super::markdown::{self, StructureWord};
 use super::{
-    Check, Claim, ContextLine, DeclaredSuite, Fill, Model, Pattern, PatternLine, Requirement, Reuse, ReuseValue, Scenario, Slip, Term, VerificationHeading, MODEL_FOLDER,
-    PATTERNS_FOLDER,
+    Check, Claim, ContextLine, DeclaredSuite, Evidence, Fill, Model, Pattern, PatternLine,
+    Requirement, Reuse, ReuseValue, Scenario, Slip, Term, VerificationHeading, DECLARATION_WORDS,
+    EVIDENCE_WORDS, MODEL_FOLDER, PATTERNS_FOLDER, PATTERN_DECLARATION_WORDS,
 };
 use crate::reading::ReadingError;
 use crate::source::Source;
@@ -36,9 +37,10 @@ pub fn read(source: &dyn Source) -> (Model, Vec<ReadingError>) {
         let folder = if capability.is_empty() { MODEL_FOLDER.to_string() } else { format!("{MODEL_FOLDER}/{capability}") };
         let verification = format!("{folder}/verification.md");
         if let Some(text) = source.read_text(&verification) {
-            reader.verification(&text, &verification);
+            reader.verification(&text, &verification, capability);
         }
     }
+    reader.require_evidence();
     super::patterns::assemble(&mut reader.model, &mut reader.errors);
     reader.refuse_duplicate_ids();
     (reader.model, reader.errors)
@@ -76,6 +78,45 @@ fn collect_folders(source: &dyn Source, folder: &str, folders: &mut Vec<String>)
 struct Reader {
     model: Model,
     errors: Vec<ReadingError>,
+    /// Applied once every file is read, because a `Focus:` line may rest on a review declared in
+    /// a file read later or at another level.
+    declarations: Vec<Declared>,
+}
+
+/// One `Checks:`, `Review:` or `Focus:` line that stands where it has a meaning.
+struct Declared {
+    place: Place,
+    declaration: Declaration,
+    file: String,
+    line: u64,
+}
+
+enum Place {
+    /// The top of a capability's `verification.md`, by the capability's path.
+    Capability(String),
+    /// Under a Requirement heading, by the Requirement's id.
+    Requirement(String),
+    /// Anywhere in a pattern's `verification.md`, by the pattern's folder: a pattern has one
+    /// Requirement, so a mistyped heading must not lose the declaration.
+    Pattern(String),
+}
+
+enum Declaration {
+    Checks,
+    Review(u64),
+    Focus(String),
+}
+
+impl Declared {
+    fn require_of(&self, evidence: &mut Evidence) {
+        match &self.declaration {
+            Declaration::Checks => evidence.checks = true,
+            Declaration::Review(reviewers) => {
+                evidence.reviewers = evidence.reviewers.max(Some(*reviewers))
+            }
+            Declaration::Focus(question) => evidence.focus.push(question.clone()),
+        }
+    }
 }
 
 /// A Check whose claim lines are still being read.
@@ -119,10 +160,117 @@ impl Reader {
         if let Some((word, _)) = markdown::leading_word(raw) {
             let known = if in_pattern { markdown::is_declaration_word_in_pattern(word) } else { markdown::is_declaration_word(word) };
             if !known {
-                if let Some(declaration) = markdown::near_declaration_word(word, in_pattern) {
-                    self.model.slips.push(Slip { file: file.to_string(), line, word: word.to_string(), declaration });
-                }
+                let words: &[&'static str] = if in_pattern {
+                    &PATTERN_DECLARATION_WORDS
+                } else {
+                    &DECLARATION_WORDS
+                };
+                self.note_near(word, words, file, line);
             }
+        }
+    }
+
+    fn note_near(&mut self, word: &str, words: &[&'static str], file: &str, line: u64) {
+        if let Some(declaration) = markdown::near_declaration_word(word, words) {
+            self.model.slips.push(Slip {
+                file: file.to_string(),
+                line,
+                word: word.to_string(),
+                declaration,
+            });
+        }
+    }
+
+    /// Above the first Requirement heading of a `verification.md` a line is prose unless it
+    /// declares evidence. A near miss there would drop evidence from every Requirement below.
+    fn above_the_first_requirement(&mut self, raw: &str, place: Place, file: &str, line: u64) {
+        match markdown::leading_word(raw) {
+            Some(("Focus", _)) => self.misplaced(
+                file,
+                line,
+                format!("`Focus:` has a meaning only under a Requirement, because a question belongs to one Requirement. Move the line under the heading of its Requirement in {file}"),
+            ),
+            Some((word @ ("Checks" | "Review"), value)) => self.declare(word, value, place, file, line),
+            Some((word, _)) if !markdown::is_declaration_word(word) => self.note_near(word, &EVIDENCE_WORDS, file, line),
+            _ => {}
+        }
+    }
+
+    /// A `Checks:`, `Review:` or `Focus:` line where it has a meaning.
+    fn declare(&mut self, word: &str, value: &str, place: Place, file: &str, line: u64) {
+        let value = value.trim_matches([' ', '\t']);
+        let declaration = match word {
+            "Checks" if value == "required" => Declaration::Checks,
+            "Checks" => {
+                let message = "`Checks:` takes the one value `required`. Write `Checks: required`, or remove the line to require no Checks".to_string();
+                self.error("declaration", file, line, message);
+                return;
+            }
+            "Review" => match reviewers(value) {
+                Some(reviewers) => Declaration::Review(reviewers),
+                None => {
+                    let message = "`Review:` takes `required`, or `required, <n> reviewers` with n of 2 or more. Write `Review: required`, or remove the line to require no review".to_string();
+                    self.error("declaration", file, line, message);
+                    return;
+                }
+            },
+            _ => Declaration::Focus(value.to_string()),
+        };
+        self.declarations.push(Declared {
+            place,
+            declaration,
+            file: file.to_string(),
+            line,
+        });
+    }
+
+    /// Gives each Requirement what its declarations require, from every level, and refuses a
+    /// `Focus:` that no required review would answer.
+    fn require_evidence(&mut self) {
+        let declarations = std::mem::take(&mut self.declarations);
+        let patterns = self
+            .model
+            .patterns
+            .iter_mut()
+            .map(|pattern| (Some(pattern.folder.as_str()), &mut pattern.requirement));
+        let mut unanswered = Vec::new();
+        for (folder, requirement) in self
+            .model
+            .requirements
+            .iter_mut()
+            .map(|requirement| (None, requirement))
+            .chain(patterns)
+        {
+            let own: Vec<&Declared> = declarations
+                .iter()
+                .filter(|declared| match &declared.place {
+                    Place::Capability(capability) => {
+                        folder.is_none()
+                            && (capability.is_empty()
+                                || requirement
+                                    .capability
+                                    .strip_prefix(capability.as_str())
+                                    .is_some_and(|rest| rest.is_empty() || rest.starts_with('/')))
+                    }
+                    Place::Requirement(id) => folder.is_none() && *id == requirement.id,
+                    Place::Pattern(pattern) => folder == Some(pattern.as_str()),
+                })
+                .collect();
+            for declared in &own {
+                declared.require_of(&mut requirement.evidence);
+            }
+            requirement.evidence.focus.sort();
+            if requirement.evidence.reviewers.is_none() {
+                unanswered.extend(
+                    own.iter()
+                        .filter(|declared| matches!(declared.declaration, Declaration::Focus(_)))
+                        .map(|declared| (declared.file.clone(), declared.line)),
+                );
+            }
+        }
+        for (file, line) in unanswered {
+            let message = "`Focus:` adds a question to a review, and no `Review: required` applies to this Requirement, so nothing would answer it. Add `Review: required` under the Requirement heading, or remove the line".to_string();
+            self.misplaced(&file, line, message);
         }
     }
 
@@ -151,8 +299,7 @@ impl Reader {
                             capability: capability.to_string(),
                             file: file.to_string(),
                             line,
-                            verification_review: false,
-                            realization_review: false,
+                            evidence: Evidence::default(),
                             text: Vec::new(),
                             context: Vec::new(),
                             scenarios: Vec::new(),
@@ -191,15 +338,16 @@ impl Reader {
                 None => entry.text.push(raw.to_string()),
             }
             match markdown::leading_word(raw) {
-                Some(("Verification", value)) => {
-                    if self.review(value, "Verification", file, line) {
-                        self.model.requirements[requirement].verification_review = true;
-                    }
-                }
-                Some(("Realization", value)) => {
-                    if self.review(value, "Realization", file, line) {
-                        self.model.requirements[requirement].realization_review = true;
-                    }
+                Some((word @ ("Checks" | "Review" | "Focus"), _)) => {
+                    let verification = sibling(file, "verification.md");
+                    let id = &self.model.requirements[requirement].id;
+                    let place = if word == "Focus" {
+                        "under a Requirement whose review is required"
+                    } else {
+                        "above the first Requirement heading or under a Requirement"
+                    };
+                    let message = format!("`{word}:` has a meaning only in verification.md, {place}, so it does nothing in intent.md. Move the line under the Requirement `{id}` in {verification}");
+                    self.misplaced(file, line, message);
                 }
                 Some(("Reuse", _)) => {
                     let verification = sibling(file, "verification.md");
@@ -333,16 +481,17 @@ impl Reader {
         }
         let verification = format!("{folder}/verification.md");
         let claims = match source.read_text(&verification) {
-            Some(text) => self.pattern_verification(&text, &verification),
+            Some(text) => self.pattern_verification(&text, &verification, folder),
             None => Vec::new(),
         };
         let name = folder.rsplit('/').next().unwrap_or(folder).to_string();
         self.model.patterns.push(Pattern { name, folder: folder.to_string(), file, terms, requirement, claims });
     }
 
-    /// A pattern's `verification.md`: the headings again, and a claim as plain prose under each
-    /// Scenario heading. A Check belongs to a use, so none is declared here.
-    fn pattern_verification(&mut self, text: &str, file: &str) -> Vec<Claim> {
+    /// A pattern's `verification.md`: the headings again, the declarations of its Requirement, and
+    /// a claim as plain prose under each Scenario heading. A Check belongs to a use, so none is
+    /// declared here.
+    fn pattern_verification(&mut self, text: &str, file: &str, folder: &str) -> Vec<Claim> {
         let mut claims: Vec<Claim> = Vec::new();
         let mut under_requirement = false;
         let mut open = false;
@@ -368,6 +517,12 @@ impl Reader {
                 continue;
             }
             if !under_requirement {
+                self.above_the_first_requirement(
+                    raw,
+                    Place::Pattern(folder.to_string()),
+                    file,
+                    line,
+                );
                 continue;
             }
             if markdown::check_item(raw).is_some() {
@@ -384,9 +539,12 @@ impl Reader {
                     self.misplaced(file, line, format!("`{word}:` has a meaning only under a Requirement in a capability's intent.md, so it does nothing here. Remove the line, or move it under the right Requirement in a capability's {intent}"));
                     continue;
                 }
-                Some((word @ ("Verification" | "Realization"), _)) => {
-                    let intent = sibling(file, "intent.md");
-                    self.misplaced(file, line, format!("`{word}:` has a meaning only under a Requirement in intent.md, so it does nothing here. Move the line under the Requirement in {intent}"));
+                Some((word @ ("Checks" | "Review" | "Focus"), value)) => {
+                    if open {
+                        self.misplaced(file, line, under_a_scenario(word, file));
+                    } else {
+                        self.declare(word, value, Place::Pattern(folder.to_string()), file, line);
+                    }
                     continue;
                 }
                 Some(("Context", _)) => {
@@ -428,17 +586,7 @@ impl Reader {
         lines.push(ContextLine { line, key, value });
     }
 
-    /// A review declaration has the one value `reviewed`.
-    fn review(&mut self, value: &str, word: &str, file: &str, line: u64) -> bool {
-        if value.trim_matches([' ', '\t']) == "reviewed" {
-            return true;
-        }
-        let message = format!("`{word}:` takes the one value `reviewed`. Write `{word}: reviewed`, or remove the line to declare no review");
-        self.error("declaration", file, line, message);
-        false
-    }
-
-    fn verification(&mut self, text: &str, file: &str) {
+    fn verification(&mut self, text: &str, file: &str, capability: &str) {
         let mut requirement: Option<String> = None;
         let mut scenario: Option<String> = None;
         let mut open: Option<OpenCheck> = None;
@@ -502,6 +650,12 @@ impl Reader {
                 continue;
             }
             if requirement.is_none() {
+                self.above_the_first_requirement(
+                    raw,
+                    Place::Capability(capability.to_string()),
+                    file,
+                    line,
+                );
                 continue;
             }
             let leading = markdown::leading_word(raw);
@@ -520,14 +674,12 @@ impl Reader {
                     );
                     continue;
                 }
-                Some((word @ ("Verification" | "Realization"), _)) => {
-                    let intent = sibling(file, "intent.md");
-                    let place = requirement.as_deref().map_or(String::new(), |id| format!(" `{id}`"));
-                    self.misplaced(
-                        file,
-                        line,
-                        format!("`{word}:` has a meaning only under a Requirement in intent.md, so it does nothing here. Move the line under the Requirement{place} in {intent}"),
-                    );
+                Some((word @ ("Checks" | "Review" | "Focus"), value)) => {
+                    if scenario.is_some() {
+                        self.misplaced(file, line, under_a_scenario(word, file));
+                    } else if let Some(id) = &requirement {
+                        self.declare(word, value, Place::Requirement(id.clone()), file, line);
+                    }
                     continue;
                 }
                 Some(("Context", _)) => {
@@ -582,8 +734,8 @@ impl Reader {
         self.close(open.take());
     }
 
-    /// A declaration that stands where it has no meaning. Each such line raises rigor, so
-    /// ignoring it would lower rigor without a word.
+    /// A declaration that stands where it has no meaning. Each such line raises rigor or places
+    /// evidence, so ignoring it would lower rigor or misplace evidence without a word.
     fn misplaced(&mut self, file: &str, line: u64, message: String) {
         self.error("misplaced declaration", file, line, message);
     }
@@ -642,6 +794,25 @@ impl Reader {
 
 fn scenario_without_requirement(id: &str) -> String {
     format!("the Scenario `{id}` has no Requirement heading above it. Put it under the heading of its Requirement")
+}
+
+/// The count of reviewers that the value of a `Review:` line asks for. One reviewer has one
+/// spelling, `required`.
+fn reviewers(value: &str) -> Option<u64> {
+    let Some((required, count)) = value.split_once(',') else {
+        return (value == "required").then_some(1);
+    };
+    let mut words = count.split_whitespace();
+    let (number, noun) = (words.next()?, words.next()?);
+    let written = required.trim_end() == "required"
+        && noun == "reviewers"
+        && words.next().is_none()
+        && number.bytes().all(|byte| byte.is_ascii_digit());
+    number.parse().ok().filter(|count| written && *count >= 2)
+}
+
+fn under_a_scenario(word: &str, file: &str) -> String {
+    format!("`{word}:` has no meaning under a Scenario, because a declaration stands for a whole Requirement. Move the line under the heading of its Requirement in {file}, above its first Scenario")
 }
 
 /// Another model file of the same capability.

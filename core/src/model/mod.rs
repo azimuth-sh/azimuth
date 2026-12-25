@@ -18,10 +18,18 @@ pub const PATTERNS_FOLDER: &str = "azimuth/patterns";
 pub const KEY_FILE: &str = "azimuth/execution-context.toml";
 
 /// The words that make a line a declaration when they start it, followed by a colon.
-pub const DECLARATION_WORDS: [&str; 7] = ["Context", "Realization", "Verification", "Reuse", "Suite", "Pattern", "Fill"];
+pub const DECLARATION_WORDS: [&str; 8] = [
+    "Context", "Checks", "Review", "Focus", "Reuse", "Suite", "Pattern", "Fill",
+];
 
 /// `Term` is one more in a pattern, where its lines stand above the first heading.
-pub const PATTERN_DECLARATION_WORDS: [&str; 8] = ["Context", "Realization", "Verification", "Reuse", "Suite", "Pattern", "Fill", "Term"];
+pub const PATTERN_DECLARATION_WORDS: [&str; 9] = [
+    "Context", "Checks", "Review", "Focus", "Reuse", "Suite", "Pattern", "Fill", "Term",
+];
+
+/// The declarations of required evidence. Only these are read above the first Requirement
+/// heading of a `verification.md`.
+pub const EVIDENCE_WORDS: [&str; 3] = ["Checks", "Review", "Focus"];
 
 #[derive(Debug, Default)]
 pub struct Model {
@@ -59,8 +67,7 @@ pub struct Requirement {
     pub capability: String,
     pub file: String,
     pub line: u64,
-    pub verification_review: bool,
-    pub realization_review: bool,
+    pub evidence: Evidence,
     /// The lines between the heading and the first Scenario, which `azimuth change diff` compares.
     pub text: Vec<String>,
     /// The `Context:` lines between the heading and the first Scenario.
@@ -72,6 +79,18 @@ pub struct Requirement {
     pub fills: Vec<Fill>,
     /// For a use whose pattern is read: the pattern's statement, each term followed by its filling.
     pub statement: Vec<String>,
+}
+
+/// What the declarations of `verification.md` require of one Requirement, from every level.
+#[derive(Debug, Default, PartialEq)]
+pub struct Evidence {
+    /// Whether each Scenario must have a Check.
+    pub checks: bool,
+    /// How many reviewers the required review asks for, `None` when no review is required.
+    pub reviewers: Option<u64>,
+    /// The questions of the `Focus:` lines, sorted so that the level a line stands at changes
+    /// nothing.
+    pub focus: Vec<String>,
 }
 
 #[derive(Debug)]

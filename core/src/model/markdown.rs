@@ -60,9 +60,8 @@ pub fn is_declaration_word_in_pattern(word: &str) -> bool {
     PATTERN_DECLARATION_WORDS.contains(&word)
 }
 
-/// The declaration word that a word nearly spells: one or two letters away, not equal.
-pub fn near_declaration_word(word: &str, in_pattern: bool) -> Option<&'static str> {
-    let words: &[&'static str] = if in_pattern { &PATTERN_DECLARATION_WORDS } else { &DECLARATION_WORDS };
+/// The word of `words` that a word nearly spells: one or two letters away, not equal.
+pub fn near_declaration_word(word: &str, words: &[&'static str]) -> Option<&'static str> {
     words.iter().find(|declaration| matches!(edit_distance(word, declaration), 1 | 2)).copied()
 }
 

@@ -15,8 +15,7 @@ pub const NO_REVIEWS_RECORDED: &str = "this version records no reviews";
 pub const APPROVAL_NOT_RECORDED: &str = "not recorded";
 
 pub fn requirement_state(survey: &Survey, requirement: &Requirement) -> &'static str {
-    let proven = !requirement.verification_review
-        && !requirement.realization_review
+    let proven = requirement.evidence.reviewers.is_none()
         && !requirement.scenarios.is_empty()
         && requirement.scenarios.iter().all(|scenario| {
             let mut checks = survey.workspace.model.checks_of(&requirement.id, &scenario.id).peekable();
@@ -29,6 +28,8 @@ pub fn requirement_state(survey: &Survey, requirement: &Requirement) -> &'static
     }
 }
 
+/// Until there are review records, a required review is owed for both `verification` and
+/// `realization`.
 fn review(declared: bool) -> Value {
     if declared {
         json!({ "state": "owed", "reason": NO_REVIEWS_RECORDED })
@@ -70,8 +71,8 @@ pub fn requirement_entry(survey: &Survey, requirement: &Requirement) -> Value {
         "id": requirement.id,
         "capability": requirement.capability,
         "state": requirement_state(survey, requirement),
-        "verification": review(requirement.verification_review),
-        "realization": review(requirement.realization_review),
+        "verification": review(requirement.evidence.reviewers.is_some()),
+        "realization": review(requirement.evidence.reviewers.is_some()),
         "approval": APPROVAL_NOT_RECORDED,
         "scenarios": scenarios,
     });
@@ -86,7 +87,7 @@ pub fn pattern_entry(survey: &Survey, pattern: &Pattern) -> Value {
         "name": pattern.name,
         "folder": pattern.folder,
         "requirement": pattern.requirement.id,
-        "realization": review(pattern.requirement.realization_review),
+        "realization": review(pattern.requirement.evidence.reviewers.is_some()),
         "uses": survey.workspace.model.uses_of(pattern).map(|requirement| requirement.id.clone()).collect::<Vec<_>>(),
     })
 }
@@ -94,7 +95,7 @@ pub fn pattern_entry(survey: &Survey, pattern: &Pattern) -> Value {
 /// Why status names a pattern, or nothing when no reason stands.
 pub fn pattern_reasons(survey: &Survey, pattern: &Pattern) -> Vec<String> {
     let mut reasons = Vec::new();
-    if pattern.requirement.realization_review {
+    if pattern.requirement.evidence.reviewers.is_some() {
         reasons.push(format!("realization owed: {NO_REVIEWS_RECORDED}"));
     }
     if survey.workspace.model.uses_of(pattern).next().is_none() {
@@ -107,7 +108,7 @@ pub fn pattern_reasons(survey: &Survey, pattern: &Pattern) -> Vec<String> {
 pub fn pattern_text(survey: &Survey, pattern: &Pattern) -> String {
     let requirement = &pattern.requirement;
     let mut text = format!("Pattern {} ({})\n  Requirement {}\n", pattern.name, pattern.folder, requirement.id);
-    text.push_str(&format!("  realization: {}\n", review_text(requirement.realization_review)));
+    text.push_str(&format!("  realization: {}\n", review_text(requirement.evidence.reviewers.is_some())));
     push_lines(&mut text, "  ", &prose(&requirement.text));
     for scenario in &requirement.scenarios {
         text.push_str(&format!("  Scenario {}\n", scenario.id));
@@ -195,8 +196,9 @@ fn render(survey: &Survey, requirement: &Requirement, assembled: bool) -> String
             text.push('\n');
         }
     }
-    text.push_str(&format!("  verification: {}\n", review_text(requirement.verification_review)));
-    text.push_str(&format!("  realization: {}\n", review_text(requirement.realization_review)));
+    let required = requirement.evidence.reviewers.is_some();
+    text.push_str(&format!("  verification: {}\n", review_text(required)));
+    text.push_str(&format!("  realization: {}\n", review_text(required)));
     text.push_str(&format!("  approval: {APPROVAL_NOT_RECORDED}\n"));
     text
 }

@@ -89,7 +89,7 @@ fn lists_json(lists: &Lists) -> Value {
 
 fn document(target: &str, base: &str, change: &Change) -> Value {
     json!({
-        "format": "change-1",
+        "format": "change-2",
         "target": target,
         "base": base,
         "class": change.class.to_string(),
@@ -141,12 +141,15 @@ fn text(target: &str, base: &str, change: &Change) -> String {
         text.push_str(&format!("{} {noun} removed\n", change.markers_removed));
     }
     for lowered in &change.rigor_lowered {
-        let (noun, line) = match lowered.kind {
-            "verification" => ("Requirement", "`Verification: reviewed`"),
-            "realization" => ("Requirement", "`Realization: reviewed`"),
-            _ => ("Check", "`Reuse:` line"),
+        let id = &lowered.id;
+        let what = match lowered.kind {
+            "checks" => format!("the Requirement {id} lost its `Checks: required`"),
+            "review" => format!("the Requirement {id} lost its `Review: required`"),
+            "reviewers" => format!("the Requirement {id} asks for fewer reviewers"),
+            "focus" => format!("the Requirement {id} lost a `Focus:` line"),
+            _ => format!("the Check {id} lost its `Reuse:` line"),
         };
-        text.push_str(&format!("rigor lowered: the {noun} {} lost its {line}\n", lowered.id));
+        text.push_str(&format!("rigor lowered: {what}\n"));
     }
     for moved in &change.suites_moved {
         text.push_str(&format!("suite moved: the Check {} went from the suite {} to the suite {}\n", moved.check, moved.from, moved.to));
