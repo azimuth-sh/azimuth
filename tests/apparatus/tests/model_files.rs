@@ -1936,6 +1936,21 @@ fn focus_may_rest_on_a_review_required_at_any_level() {
     }
 }
 
+// behavior-alpha-14-names: A `Focus:` line may rest on a `Review: required` at any level
+#[test]
+fn focus_in_a_use_may_rest_on_the_review_required_of_its_pattern() {
+    let repo = Repo::sample();
+    repo.write(
+        "azimuth/patterns/fines/fine-is-recorded/intent.md",
+        "### Requirement: fines-are-recorded\nEvery fine is recorded.\n\n#### Scenario: fine-shows-on-the-account\nA fine shows on the account of the borrower.\n",
+    );
+    repo.write("azimuth/patterns/fines/fine-is-recorded/verification.md", "### Requirement: fines-are-recorded\nReview: required\n");
+    declare_under(&repo, RETURNS_SPEC, RETURNS_HEADING, "Pattern: fine-is-recorded");
+    declare_under(&repo, RETURNS_VERIFICATION, RETURNS_HEADING, "Focus: can a fine be waived?");
+    lint_is_clean(&repo);
+    expect_review_owed(&status(&repo), LATE_FINE);
+}
+
 // behavior-alpha-14-names: `Review: required, <n> reviewers` with n of 2 or more is read as a review that asks for n reviewers
 #[test]
 fn a_review_may_ask_for_two_or_more_reviewers() {

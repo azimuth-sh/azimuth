@@ -1544,6 +1544,153 @@ fn a_check_that_does_not_take_a_changed_claim_is_owed_with_the_files_that_differ
     }
 }
 
+// What a use takes from its pattern
+
+const PATTERN_HEADING: &str = "### Requirement: requests-are-rate-limited\n";
+const CREATION_HEADING: &str = "### Requirement: payout-creation-is-rate-limited\n";
+
+fn declare_under_heading(repo: &Repo, file: &str, heading: &str, line: &str) {
+    repo.replace(file, heading, &format!("{heading}{line}\n"));
+}
+
+/// A declaration in the pattern's `verification.md`, at its top or under its Requirement.
+fn declare_in_pattern(repo: &Repo, at_the_top: bool, line: &str) {
+    if at_the_top {
+        let text = repo.read(PATTERN_VERIFICATION);
+        repo.write(PATTERN_VERIFICATION, &format!("{line}\n\n{text}"));
+    } else {
+        declare_under_heading(repo, PATTERN_VERIFICATION, PATTERN_HEADING, line);
+    }
+}
+
+/// The one finding of a model in which payout creation declares less than its pattern.
+#[track_caller]
+fn expect_lower_declaration_in_creation(repo: &Repo, declaration: &str) {
+    let line = repo.line_of(CREATION_VERIFICATION, declaration);
+    let findings = repo.lint_findings(1);
+    assert_eq!(findings.len(), 1, "{findings:#?}");
+    let in_the_use = findings_at(&findings, CREATION_VERIFICATION, None);
+    assert!(
+        in_the_use.iter().any(|finding| finding["line"].as_u64() == Some(line) || finding_text(finding).contains(CREATION)),
+        "{findings:#?}"
+    );
+}
+
+// behavior-alpha-14-names: A use of a pattern takes the pattern's `Review:` declaration, so status shows the use's review as owed
+#[test]
+fn a_use_takes_the_patterns_review_so_status_shows_the_uses_review_as_owed() {
+    for at_the_top in [false, true] {
+        let repo = uses();
+        declare_in_pattern(&repo, at_the_top, "Review: required");
+        let status = repo.status_json();
+        let owed = json!({ "state": "owed", "reason": "this version records no reviews" });
+        for id in [CREATION, BALANCE] {
+            let entry = req(&status, id);
+            assert_eq!((&entry["verification"], &entry["realization"]), (&owed, &owed), "at the top: {at_the_top}, {entry:#}");
+        }
+        let other = req(&status, "loan-limit-holds");
+        assert_eq!(other["realization"]["state"], "not reviewed", "a Requirement that is no use takes nothing: {other:#}");
+    }
+}
+
+// behavior-alpha-14-names: A use of a pattern takes the pattern's `Checks:` declaration, so a Scenario of the use with no Check is a lint finding
+#[test]
+fn a_use_takes_the_patterns_checks_so_a_scenario_of_the_use_with_no_check_is_a_lint_finding() {
+    for at_the_top in [false, true] {
+        let repo = uses();
+        declare_in_pattern(&repo, at_the_top, "Checks: required");
+        assert_lint_clean(&repo);
+
+        // One Scenario that a use takes from the pattern, and one of a use's own.
+        repo.replace(BALANCE_VERIFICATION, &format!("- Check: {READ_AT}\n  Suite: api-tests\n"), "");
+        repo.replace(BALANCE_TESTS, &marker(READ_AT), "");
+        repo.replace(
+            CREATION_VERIFICATION,
+            &format!("- Check: {CREATE_REPLAY}\n  Suite: api-tests\n  A replayed creation counts toward the limit although it creates nothing.\n"),
+            "",
+        );
+        repo.replace(CREATION_TESTS, &marker(CREATE_REPLAY), "");
+
+        let findings = repo.lint_findings(1);
+        assert_eq!(findings.len(), 2, "at the top: {at_the_top}, {findings:#?}");
+        for (requirement, scenario) in [(BALANCE, AT_LIMIT), (CREATION, REPLAY)] {
+            assert!(
+                findings.iter().any(|finding| finding_text(finding).contains(requirement) && finding_text(finding).contains(scenario)),
+                "no finding names {scenario} of {requirement}: {findings:#?}"
+            );
+        }
+    }
+}
+
+// behavior-alpha-14-names: A use that asks for more reviewers than its pattern does is not a lint finding
+#[test]
+fn a_use_that_asks_for_more_reviewers_than_its_pattern_is_not_a_lint_finding() {
+    let repo = uses();
+    declare_in_pattern(&repo, false, "Review: required, 2 reviewers");
+    declare_under_heading(&repo, CREATION_VERIFICATION, CREATION_HEADING, "Review: required, 3 reviewers");
+    assert_lint_clean(&repo);
+
+    // A use may also require what its pattern does not.
+    let raised = uses();
+    declare_under_heading(&raised, CREATION_VERIFICATION, CREATION_HEADING, "Checks: required\nReview: required");
+    assert_lint_clean(&raised);
+}
+
+// behavior-alpha-14-names: A use that declares `Review: required` under a pattern that asks for 2 reviewers is a lint finding
+#[test]
+fn a_use_that_declares_one_reviewer_under_a_pattern_that_asks_for_two_is_a_lint_finding() {
+    for (asked, declared) in [
+        ("Review: required, 2 reviewers", "Review: required"),
+        ("Review: required, 3 reviewers", "Review: required, 2 reviewers"),
+    ] {
+        let repo = uses();
+        declare_in_pattern(&repo, false, asked);
+        declare_under_heading(&repo, CREATION_VERIFICATION, CREATION_HEADING, declared);
+        expect_lower_declaration_in_creation(&repo, declared);
+    }
+}
+
+// behavior-alpha-14-names: That finding compares the use's `verification.md` with the pattern's
+#[test]
+fn that_finding_compares_the_uses_verification_with_the_patterns() {
+    for at_the_top in [false, true] {
+        let repo = uses();
+        declare_in_pattern(&repo, at_the_top, "Review: required");
+        declare_under_heading(&repo, CREATION_VERIFICATION, CREATION_HEADING, "Review: required");
+        assert_lint_clean(&repo);
+        // The use's file stays as it is: only what the pattern's asks for changes. Balance reads
+        // declares nothing, so it takes the count and is not reported.
+        repo.replace(PATTERN_VERIFICATION, "Review: required\n", "Review: required, 2 reviewers\n");
+        expect_lower_declaration_in_creation(&repo, "Review: required");
+    }
+}
+
+// behavior-alpha-14-names: A use that declares fewer reviewers than its pattern still asks for the pattern's count
+#[test]
+fn a_use_that_declares_fewer_reviewers_than_its_pattern_still_asks_for_the_patterns_count() {
+    // No output prints a count, so a change diff shows it: it reports a Requirement that asks for
+    // fewer reviewers than before.
+    let repo = uses();
+    declare_in_pattern(&repo, false, "Review: required, 2 reviewers");
+    repo.commit_all("the pattern asks for two reviewers");
+    on_branch(&repo);
+    declare_under_heading(&repo, CREATION_VERIFICATION, CREATION_HEADING, "Review: required");
+    let document = diff_json(&repo);
+    assert_eq!(document["rigor_lowered"], json!([]), "the lower line takes no reviewer away: {document:#}");
+
+    // With the lower line already there, the use asked for two, so the pattern's lower count is
+    // one reviewer fewer for the use too.
+    let repo = uses();
+    declare_in_pattern(&repo, false, "Review: required, 2 reviewers");
+    declare_under_heading(&repo, CREATION_VERIFICATION, CREATION_HEADING, "Review: required");
+    repo.commit_all("payout creation declares one reviewer under a pattern that asks for two");
+    on_branch(&repo);
+    repo.replace(PATTERN_VERIFICATION, "Review: required, 2 reviewers\n", "Review: required\n");
+    let document = diff_json(&repo);
+    let lost = json!({ "kind": "reviewers", "requirement": CREATION });
+    assert!(array_field(&document, "rigor_lowered").contains(&lost), "the use asked for two reviewers: {document:#}");
+}
+
 // Status of a pattern and of its uses
 
 /// The pattern requires a review, the tree is committed and every Check has run.
@@ -1652,7 +1799,7 @@ fn under_a_pattern_it_names_status_lists_each_use_by_its_requirement_id_with_its
     assert!(pattern < creation && pattern < balance, "the uses are not listed under the pattern: {text}");
     let creation_line = text.lines().find(|line| line.contains(CREATION)).unwrap_or_default();
     let balance_line = text.lines().find(|line| line.contains(BALANCE)).unwrap_or_default();
-    assert!(creation_line.contains("proven"), "{creation_line}");
+    assert!(creation_line.contains("incomplete"), "{creation_line}");
     assert!(balance_line.contains("incomplete"), "{balance_line}");
 }
 
