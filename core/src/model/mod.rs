@@ -67,7 +67,11 @@ pub struct Requirement {
     pub capability: String,
     pub file: String,
     pub line: u64,
+    /// For a use, with its pattern's part in it.
     pub evidence: Evidence,
+    /// The `Review:` line under the Requirement's own heading that asks for the most reviewers,
+    /// which lint compares with a pattern's: `evidence` no longer tells the two apart.
+    pub own_review: Option<ReviewLine>,
     /// The lines between the heading and the first Scenario, which `azimuth change diff` compares.
     pub text: Vec<String>,
     /// The `Context:` lines between the heading and the first Scenario.
@@ -91,6 +95,21 @@ pub struct Evidence {
     /// The questions of the `Focus:` lines, sorted so that the level a line stands at changes
     /// nothing.
     pub focus: Vec<String>,
+}
+
+impl Evidence {
+    /// A pattern promises its rigor for every use, so a use never requires less than it.
+    fn take_from_pattern(&mut self, pattern: &Evidence) {
+        self.checks |= pattern.checks;
+        self.reviewers = self.reviewers.max(pattern.reviewers);
+    }
+}
+
+#[derive(Debug)]
+pub struct ReviewLine {
+    pub reviewers: u64,
+    pub file: String,
+    pub line: u64,
 }
 
 #[derive(Debug)]

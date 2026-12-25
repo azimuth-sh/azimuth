@@ -6,7 +6,7 @@ use super::condition;
 use super::markdown::{self, StructureWord};
 use super::{
     Check, Claim, ContextLine, DeclaredSuite, Evidence, Fill, Model, Pattern, PatternLine,
-    Requirement, Reuse, ReuseValue, Scenario, Slip, Term, VerificationHeading, DECLARATION_WORDS,
+    Requirement, Reuse, ReuseValue, ReviewLine, Scenario, Slip, Term, VerificationHeading, DECLARATION_WORDS,
     EVIDENCE_WORDS, MODEL_FOLDER, PATTERNS_FOLDER, PATTERN_DECLARATION_WORDS,
 };
 use crate::reading::ReadingError;
@@ -228,45 +228,58 @@ impl Reader {
     /// `Focus:` that no required review would answer.
     fn require_evidence(&mut self) {
         let declarations = std::mem::take(&mut self.declarations);
-        let patterns = self
-            .model
-            .patterns
-            .iter_mut()
-            .map(|pattern| (Some(pattern.folder.as_str()), &mut pattern.requirement));
         let mut unanswered = Vec::new();
-        for (folder, requirement) in self
-            .model
-            .requirements
-            .iter_mut()
-            .map(|requirement| (None, requirement))
-            .chain(patterns)
-        {
+        // Patterns come first, because a use takes what its pattern requires.
+        for pattern in &mut self.model.patterns {
+            let own: Vec<&Declared> = declarations
+                .iter()
+                .filter(|declared| matches!(&declared.place, Place::Pattern(folder) if *folder == pattern.folder))
+                .collect();
+            let evidence = &mut pattern.requirement.evidence;
+            for declared in &own {
+                declared.require_of(evidence);
+            }
+            evidence.focus.sort();
+            unanswered.extend(unanswered_focus(evidence, &own));
+        }
+        for requirement in &mut self.model.requirements {
             let own: Vec<&Declared> = declarations
                 .iter()
                 .filter(|declared| match &declared.place {
                     Place::Capability(capability) => {
-                        folder.is_none()
-                            && (capability.is_empty()
-                                || requirement
-                                    .capability
-                                    .strip_prefix(capability.as_str())
-                                    .is_some_and(|rest| rest.is_empty() || rest.starts_with('/')))
+                        capability.is_empty()
+                            || requirement
+                                .capability
+                                .strip_prefix(capability.as_str())
+                                .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
                     }
-                    Place::Requirement(id) => folder.is_none() && *id == requirement.id,
-                    Place::Pattern(pattern) => folder == Some(pattern.as_str()),
+                    Place::Requirement(id) => *id == requirement.id,
+                    Place::Pattern(_) => false,
                 })
                 .collect();
             for declared in &own {
                 declared.require_of(&mut requirement.evidence);
             }
-            requirement.evidence.focus.sort();
-            if requirement.evidence.reviewers.is_none() {
-                unanswered.extend(
-                    own.iter()
-                        .filter(|declared| matches!(declared.declaration, Declaration::Focus(_)))
-                        .map(|declared| (declared.file.clone(), declared.line)),
-                );
+            requirement.own_review = own
+                .iter()
+                .filter(|declared| matches!(declared.place, Place::Requirement(_)))
+                .filter_map(|declared| match declared.declaration {
+                    Declaration::Review(reviewers) => Some(ReviewLine {
+                        reviewers,
+                        file: declared.file.clone(),
+                        line: declared.line,
+                    }),
+                    _ => None,
+                })
+                .max_by_key(|review| review.reviewers);
+            let used = requirement.pattern.as_ref().and_then(|used| {
+                self.model.patterns.iter().find(|pattern| pattern.name == used.name)
+            });
+            if let Some(pattern) = used {
+                requirement.evidence.take_from_pattern(&pattern.requirement.evidence);
             }
+            requirement.evidence.focus.sort();
+            unanswered.extend(unanswered_focus(&requirement.evidence, &own));
         }
         for (file, line) in unanswered {
             let message = "`Focus:` adds a question to a review, and no `Review: required` applies to this Requirement, so nothing would answer it. Add `Review: required` under the Requirement heading, or remove the line".to_string();
@@ -300,6 +313,7 @@ impl Reader {
                             file: file.to_string(),
                             line,
                             evidence: Evidence::default(),
+                            own_review: None,
                             text: Vec::new(),
                             context: Vec::new(),
                             scenarios: Vec::new(),
@@ -790,6 +804,18 @@ impl Reader {
         }
         self.errors.extend(errors);
     }
+}
+
+/// Where each `Focus:` of these lines stands, when no required review would answer it.
+fn unanswered_focus(evidence: &Evidence, lines: &[&Declared]) -> Vec<(String, u64)> {
+    if evidence.reviewers.is_some() {
+        return Vec::new();
+    }
+    lines
+        .iter()
+        .filter(|declared| matches!(declared.declaration, Declaration::Focus(_)))
+        .map(|declared| (declared.file.clone(), declared.line))
+        .collect()
 }
 
 fn scenario_without_requirement(id: &str) -> String {

@@ -488,6 +488,20 @@ fn pattern_findings(model: &Model, project: &Project, findings: &mut Vec<Finding
             ));
             continue;
         };
+        if let (Some(own), Some(asked)) = (&requirement.own_review, pattern.requirement.evidence.reviewers) {
+            if own.reviewers < asked {
+                let noun = if own.reviewers == 1 { "reviewer" } else { "reviewers" };
+                findings.push(pattern_finding(
+                    "declaration below its pattern",
+                    &own.file,
+                    own.line,
+                    format!(
+                        "the `Review:` line of the Requirement `{}` asks for {} {noun}, and its pattern `{}` asks for {asked}. A use may raise what its pattern declares and may not lower it, so the review still asks for {asked} reviewers. Write `Review: required, {asked} reviewers`, or remove the line",
+                        requirement.id, own.reviewers, pattern.name
+                    ),
+                ));
+            }
+        }
         for term in pattern.terms.iter().filter(|term| !requirement.fills.iter().any(|fill| fill.term == term.name)) {
             findings.push(pattern_finding(
                 "term unfilled",
