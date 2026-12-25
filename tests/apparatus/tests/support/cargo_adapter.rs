@@ -556,7 +556,7 @@ The component reports how it was started.
     }
 
     pub fn add_suite_with_adapter(repo: &mut Repo, adapter: &str) {
-        repo.write("azimuth/capabilities/payouts/specification.md", SPECIFICATION);
+        repo.write("azimuth/capabilities/payouts/intent.md", SPECIFICATION);
         repo.write("azimuth/capabilities/payouts/verification.md", VERIFICATION);
         repo.append(
             PROJECT_FILE,

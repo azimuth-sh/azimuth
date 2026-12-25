@@ -36,9 +36,9 @@ pub const LATE_FINE: &str = "late-return-owes-a-fine";
 
 pub const PROJECT_FILE: &str = "azimuth/project.toml";
 pub const REPOSITORY_FILE: &str = "azimuth/repository.toml";
-pub const LENDING_SPEC: &str = "azimuth/capabilities/lending/specification.md";
+pub const LENDING_SPEC: &str = "azimuth/capabilities/lending/intent.md";
 pub const LENDING_VERIFICATION: &str = "azimuth/capabilities/lending/verification.md";
-pub const RETURNS_SPEC: &str = "azimuth/capabilities/desk/returns/specification.md";
+pub const RETURNS_SPEC: &str = "azimuth/capabilities/desk/returns/intent.md";
 pub const RETURNS_VERIFICATION: &str = "azimuth/capabilities/desk/returns/verification.md";
 pub const LOAN_LIMIT_TESTS: &str = "suites/desk-checks/loan-limit.test";
 pub const LATE_FINE_TESTS: &str = "suites/desk-checks/late-fine.test";

@@ -28,13 +28,13 @@ const READ_AT: &str = "read-balance-at-the-limit-is-served";
 const READ_OVER: &str = "read-balance-over-the-limit-is-refused";
 
 const PATTERN_FOLDER: &str = "azimuth/patterns/limits/rate-limiting";
-const PATTERN_SPEC: &str = "azimuth/patterns/limits/rate-limiting/specification.md";
+const PATTERN_SPEC: &str = "azimuth/patterns/limits/rate-limiting/intent.md";
 const PATTERN_VERIFICATION: &str = "azimuth/patterns/limits/rate-limiting/verification.md";
 const PATTERN_REALIZATION: &str = "azimuth/patterns/limits/rate-limiting/realization.md";
 const PATTERN_README: &str = "azimuth/patterns/limits/rate-limiting/README.md";
-const CREATION_SPEC: &str = "azimuth/capabilities/payouts/creation/specification.md";
+const CREATION_SPEC: &str = "azimuth/capabilities/payouts/creation/intent.md";
 const CREATION_VERIFICATION: &str = "azimuth/capabilities/payouts/creation/verification.md";
-const BALANCE_SPEC: &str = "azimuth/capabilities/payouts/balance/specification.md";
+const BALANCE_SPEC: &str = "azimuth/capabilities/payouts/balance/intent.md";
 const BALANCE_VERIFICATION: &str = "azimuth/capabilities/payouts/balance/verification.md";
 const CREATION_TESTS: &str = "suites/api-tests/creation.test";
 const BALANCE_TESTS: &str = "suites/api-tests/balance.test";
@@ -174,7 +174,7 @@ fn uses_with_realization() -> Repo {
 /// A second pattern that no module uses.
 fn add_unused_pattern(repo: &Repo) {
     repo.write(
-        "azimuth/patterns/refusal/fast-refusal/specification.md",
+        "azimuth/patterns/refusal/fast-refusal/intent.md",
         "Term: share. the part of a dependency that one kind of request may hold\n\n### Requirement: requests-beyond-the-share-are-refused-at-once\nA request beyond the *share* is refused at once.\n\n#### Scenario: request-beyond-the-share-is-refused\nA request arrives while the *share* is held. It is refused at once.\n",
     );
 }
@@ -413,7 +413,7 @@ fn moving_a_patterns_folder_renames_nothing() {
 fn two_patterns_with_one_name_are_a_lint_finding() {
     let repo = uses();
     let spec = PATTERN_SPEC_TEXT.replace("requests-are-rate-limited", "requests-are-throttled");
-    repo.write("azimuth/patterns/other/rate-limiting/specification.md", &spec);
+    repo.write("azimuth/patterns/other/rate-limiting/intent.md", &spec);
     let findings = repo.lint_findings(1);
     let named: Vec<&Value> = findings.iter().filter(|finding| finding_text(finding).contains(PATTERN)).collect();
     assert!(!named.is_empty(), "no finding names the pattern: {findings:#?}");
@@ -427,7 +427,7 @@ fn two_patterns_with_one_name_are_a_lint_finding() {
 #[test]
 fn the_name_finding_compares_the_folders_of_the_patterns_folder_alone() {
     let repo = uses();
-    repo.write("azimuth/capabilities/rate-limiting/specification.md", "### Requirement: rate-limiting-notes-are-kept\nThe notes on rate limits are kept.\n");
+    repo.write("azimuth/capabilities/rate-limiting/intent.md", "### Requirement: rate-limiting-notes-are-kept\nThe notes on rate limits are kept.\n");
     repo.write("azimuth/patterns/organizing/rate-limiting/README.md", "A folder that only organizes.\n");
     assert_lint_clean(&repo);
 }
@@ -630,7 +630,7 @@ fn the_message_for_a_term_line_under_a_requirement_names_the_file_and_the_place(
     let repo = uses();
     let error = misplaced(&repo, PATTERN_SPEC, "### Requirement: requests-are-rate-limited\n", "Term: burst. a spike");
     let message = error["message"].as_str().unwrap_or_default();
-    assert!(message.contains("specification.md"), "the message does not name the file: {message}");
+    assert!(message.contains("intent.md"), "the message does not name the file: {message}");
     assert!(message.contains("heading"), "the message does not name the place: {message}");
 }
 
@@ -783,7 +783,7 @@ fn the_message_for_a_misplaced_fill_line_names_the_file_and_the_place() {
     let repo = uses();
     let error = misplaced(&repo, LENDING_SPEC, "### Requirement: loan-limit-holds\n", "Fill: caller. a borrower");
     let message = error["message"].as_str().unwrap_or_default();
-    assert!(message.contains("specification.md"), "the message does not name the file: {message}");
+    assert!(message.contains("intent.md"), "the message does not name the file: {message}");
     assert!(message.contains("Pattern"), "the message does not name the place: {message}");
 }
 
@@ -2119,7 +2119,7 @@ fn a_requirement_id_of_a_pattern_that_is_also_the_id_of_a_requirement_in_a_modul
 #[test]
 fn a_requirement_id_of_a_pattern_that_is_also_the_id_of_another_patterns_requirement_is_a_reading_error() {
     let repo = uses();
-    repo.write("azimuth/patterns/other/throttling/specification.md", PATTERN_SPEC_TEXT);
+    repo.write("azimuth/patterns/other/throttling/intent.md", PATTERN_SPEC_TEXT);
     let document = repo.expect_reading_error(None, None);
     assert!(error_messages(&document).iter().any(|message| message.contains(PATTERN_REQUIREMENT)), "{document:#}");
 }
@@ -2449,9 +2449,9 @@ fn change_diff_json_has_patterns_with_added_changed_and_removed_as_lists_of_patt
     repo.commit_all("a pattern that no module uses");
     on_branch(&repo);
     spec_scenario_edit(&repo);
-    repo.remove("azimuth/patterns/refusal/fast-refusal/specification.md");
+    repo.remove("azimuth/patterns/refusal/fast-refusal/intent.md");
     repo.write(
-        "azimuth/patterns/queueing/bulkhead/specification.md",
+        "azimuth/patterns/queueing/bulkhead/intent.md",
         "Term: share. the part of a dependency that one kind of request may hold\n\n### Requirement: a-stuck-dependency-slows-nothing-else\nA stuck dependency never takes more than its *share*.\n\n#### Scenario: stuck-dependency-leaves-the-rest-running\nA dependency stops answering while it holds its *share*. The other requests are served.\n",
     );
     let document = diff_json(&repo);

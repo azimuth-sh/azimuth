@@ -26,7 +26,7 @@ pub const CLI_SHOWS_A_PAYOUT: &str = "cli-shows-a-payout";
 pub const DEPLOY_DECLARES_SERVICE: &str = "deployment-declares-the-service";
 
 pub const CHECKOUTS_FILE: &str = ".azimuth/checkouts.toml";
-pub const PAYOUTS_MODEL_SPEC: &str = "azimuth/capabilities/payouts/specification.md";
+pub const PAYOUTS_MODEL_SPEC: &str = "azimuth/capabilities/payouts/intent.md";
 pub const PAYOUTS_MODEL_VERIFICATION: &str = "azimuth/capabilities/payouts/verification.md";
 
 /// A folder that holds the checkouts of one project.
@@ -230,7 +230,7 @@ pub fn repository_file(model_repository: &str, name: &str, areas: &[(&str, &[&st
     text
 }
 
-/// A `specification.md` of Requirements, each with one Scenario.
+/// An `intent.md` of Requirements, each with one Scenario.
 pub fn specification(pairs: &[(&str, &str)]) -> String {
     let mut text = String::from("# Payouts\n");
     for (requirement, scenario) in pairs {

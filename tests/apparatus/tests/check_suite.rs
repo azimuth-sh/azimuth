@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 
 const CHECK: &str = "instant-payout-over-the-limit-is-refused";
 const IMAGE_CHECK: &str = "api-image-starts";
-const SPEC_FILE: &str = "azimuth/capabilities/payouts/specification.md";
+const SPEC_FILE: &str = "azimuth/capabilities/payouts/intent.md";
 const VERIFICATION_FILE: &str = "azimuth/capabilities/payouts/verification.md";
 const LIMIT_MARKER_FILE: &str = "suites/api-tests/limit.test";
 const IMAGE_MARKER_FILE: &str = "suites/api-image/image.test";

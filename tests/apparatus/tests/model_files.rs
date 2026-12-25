@@ -48,6 +48,20 @@ fn modules_are_read_at_any_depth() {
     assert_eq!(returns["capability"], "desk/returns", "{returns:#}");
 }
 
+// behavior-alpha-14-names: A capability's Requirements and Scenarios are read from its `intent.md`
+#[test]
+fn a_capabilitys_requirements_and_scenarios_are_read_from_its_intent_file() {
+    let repo = Repo::sample();
+    repo.write(
+        "azimuth/capabilities/catalog/intent.md",
+        "# Catalog\n\n### Requirement: catalog-lists-books\nThe catalog lists every book the desk can lend.\n\n#### Scenario: new-book-is-listed\nA book arrives at the desk and the catalog lists it.\n",
+    );
+    let document = status(&repo);
+    let requirement = requirement_in(&document, "catalog-lists-books").unwrap_or_else(|| panic!("status does not list the Requirement: {document:#}"));
+    assert_eq!(requirement["capability"], "catalog", "{requirement:#}");
+    assert_eq!(scenario_ids(&document, "catalog-lists-books"), vec!["new-book-is-listed"]);
+}
+
 // behavior-alpha-14-names: A capability folder may lack any of its files, and that is not a finding
 #[test]
 fn a_module_folder_without_files_is_no_finding() {
@@ -546,8 +560,8 @@ fn a_misplaced_declaration_names_where_it_belongs() {
     for (file, after, line, belongs_in, place) in [
         (RETURNS_SPEC, "The desk records a fine of three days.\n", "Reuse: never, the desk reads today's date", "verification.md", "Check"),
         (RETURNS_VERIFICATION, "#### Scenario: on-time-return-is-free\n", "Reuse: never, the calendar of the desk is read", "verification.md", "Check"),
-        (RETURNS_VERIFICATION, "### Requirement: late-return-owes-a-fine\n", "Verification: reviewed", "specification.md", "Requirement"),
-        (RETURNS_VERIFICATION, "  A return three days late records a fine of three days.\n", "  Realization: reviewed", "specification.md", "Requirement"),
+        (RETURNS_VERIFICATION, "### Requirement: late-return-owes-a-fine\n", "Verification: reviewed", "intent.md", "Requirement"),
+        (RETURNS_VERIFICATION, "  A return three days late records a fine of three days.\n", "  Realization: reviewed", "intent.md", "Requirement"),
     ] {
         let error = misplaced(file, after, line);
         let message = error["message"].as_str().unwrap_or_default();
@@ -1333,7 +1347,7 @@ fn a_misplaced_context_message_names_the_file() {
     for (after, line) in CONTEXT_IN_VERIFICATION {
         let error = misplaced_context(PAYOUTS_VERIFICATION, after, line);
         let message = error["message"].as_str().unwrap_or_default();
-        assert!(message.contains("specification.md"), "{line:?} after {after:?}: the message does not name the file the line belongs in: {message}");
+        assert!(message.contains("intent.md"), "{line:?} after {after:?}: the message does not name the file the line belongs in: {message}");
     }
 }
 
