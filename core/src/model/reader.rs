@@ -22,9 +22,9 @@ pub fn read(source: &dyn Source) -> (Model, Vec<ReadingError>) {
     collect_capabilities(source, "", &mut capabilities);
     for capability in &capabilities {
         let folder = if capability.is_empty() { MODEL_FOLDER.to_string() } else { format!("{MODEL_FOLDER}/{capability}") };
-        let specification = format!("{folder}/specification.md");
-        if let Some(text) = source.read_text(&specification) {
-            reader.specification(&text, &specification, capability, false);
+        let intent = format!("{folder}/intent.md");
+        if let Some(text) = source.read_text(&intent) {
+            reader.intent(&text, &intent, capability, false);
         }
     }
     let mut folders = Vec::new();
@@ -126,10 +126,10 @@ impl Reader {
         }
     }
 
-    /// Reads the Requirements of a `specification.md`, and for a pattern's the `Term:` lines above
+    /// Reads the Requirements of an `intent.md`, and for a pattern's the `Term:` lines above
     /// its first heading. Each Requirement goes to `model.requirements`, and a pattern takes its own
     /// back from there.
-    fn specification(&mut self, text: &str, file: &str, capability: &str, in_pattern: bool) -> Vec<Term> {
+    fn intent(&mut self, text: &str, file: &str, capability: &str, in_pattern: bool) -> Vec<Term> {
         let first = self.model.requirements.len();
         let mut terms = Vec::new();
         let mut current: Option<usize> = None;
@@ -203,11 +203,11 @@ impl Reader {
                 }
                 Some(("Reuse", _)) => {
                     let verification = sibling(file, "verification.md");
-                    self.misplaced(file, line, format!("`Reuse:` has a meaning only under a Check, so it does nothing in specification.md. Move the line under its Check in {verification}"));
+                    self.misplaced(file, line, format!("`Reuse:` has a meaning only under a Check, so it does nothing in intent.md. Move the line under its Check in {verification}"));
                 }
                 Some(("Suite", _)) => {
                     let verification = sibling(file, "verification.md");
-                    self.misplaced(file, line, format!("`Suite:` has a meaning only under a Check, so it does nothing in specification.md. Move the line under its Check in {verification}"));
+                    self.misplaced(file, line, format!("`Suite:` has a meaning only under a Check, so it does nothing in intent.md. Move the line under its Check in {verification}"));
                 }
                 Some(("Context", value)) => self.context(value, requirement, file, line),
                 Some(("Pattern", value)) => self.pattern_line(value, requirement, in_pattern, file, line),
@@ -216,7 +216,7 @@ impl Reader {
                     self.misplaced(
                         file,
                         line,
-                        format!("`Term:` has a meaning only above the first heading of a pattern's specification.md, so it does nothing here. Move the line above the first heading of {file}"),
+                        format!("`Term:` has a meaning only above the first heading of a pattern's intent.md, so it does nothing here. Move the line above the first heading of {file}"),
                     );
                 }
                 Some(_) => self.note_slip(raw, file, line, in_pattern),
@@ -259,12 +259,12 @@ impl Reader {
             self.misplaced(
                 file,
                 line,
-                format!("`Pattern:` has a meaning only under a Requirement of a capability's specification.md, so it does nothing under a Scenario. Move the line under the heading of the Requirement in {file}, above its first Scenario"),
+                format!("`Pattern:` has a meaning only under a Requirement of a capability's intent.md, so it does nothing under a Scenario. Move the line under the heading of the Requirement in {file}, above its first Scenario"),
             );
             return;
         }
         if in_pattern {
-            self.misplaced(file, line, format!("`Pattern:` has a meaning only under a Requirement of a capability's specification.md, and a pattern is not a use. Remove the line from {file}"));
+            self.misplaced(file, line, format!("`Pattern:` has a meaning only under a Requirement of a capability's intent.md, and a pattern is not a use. Remove the line from {file}"));
             return;
         }
         let name = value.trim_matches([' ', '\t']);
@@ -302,21 +302,21 @@ impl Reader {
         self.model.requirements[requirement].fills.push(Fill { term, value, line });
     }
 
-    /// A folder of `azimuth/patterns/`. Only a `specification.md` makes it a pattern; a
+    /// A folder of `azimuth/patterns/`. Only an `intent.md` makes it a pattern; a
     /// `verification.md` or `realization.md` in a folder without one would be read by nobody.
     fn pattern(&mut self, source: &dyn Source, folder: &str) {
-        let file = format!("{folder}/specification.md");
+        let file = format!("{folder}/intent.md");
         let Some(text) = source.read_text(&file) else {
             for name in ["verification.md", "realization.md"] {
                 let path = format!("{folder}/{name}");
                 if source.read(&path).is_some() {
-                    let message = format!("the folder holds {name} and no specification.md, so it is not a pattern and the file is read by nobody. Add the pattern's specification.md, or remove the file");
+                    let message = format!("the folder holds {name} and no intent.md, so it is not a pattern and the file is read by nobody. Add the pattern's intent.md, or remove the file");
                     self.error("structure", &path, 1, message);
                 }
             }
             return;
         };
-        let terms = self.specification(&text, &file, "", true);
+        let terms = self.intent(&text, &file, "", true);
         let first = self.model.requirements.iter().position(|requirement| requirement.file == file);
         let requirements: Vec<Requirement> = match first {
             Some(first) => self.model.requirements.split_off(first),
@@ -324,11 +324,11 @@ impl Reader {
         };
         let mut requirements = requirements.into_iter();
         let Some(requirement) = requirements.next() else {
-            self.error("structure", &file, 1, "the pattern's specification.md has no Requirement. A pattern is its terms and one Requirement with its Scenarios".to_string());
+            self.error("structure", &file, 1, "the pattern's intent.md has no Requirement. A pattern is its terms and one Requirement with its Scenarios".to_string());
             return;
         };
         if let Some(second) = requirements.next() {
-            let message = format!("the pattern's specification.md has a second Requirement, `{}`. A pattern is one Requirement; split the pattern in two folders", second.id);
+            let message = format!("the pattern's intent.md has a second Requirement, `{}`. A pattern is one Requirement; split the pattern in two folders", second.id);
             self.error("structure", &file, second.line, message);
         }
         let verification = format!("{folder}/verification.md");
@@ -380,18 +380,18 @@ impl Reader {
                     continue;
                 }
                 Some((word @ ("Pattern" | "Fill"), _)) => {
-                    let specification = sibling(file, "specification.md");
-                    self.misplaced(file, line, format!("`{word}:` has a meaning only under a Requirement in a capability's specification.md, so it does nothing here. Remove the line, or move it under the right Requirement in a capability's {specification}"));
+                    let intent = sibling(file, "intent.md");
+                    self.misplaced(file, line, format!("`{word}:` has a meaning only under a Requirement in a capability's intent.md, so it does nothing here. Remove the line, or move it under the right Requirement in a capability's {intent}"));
                     continue;
                 }
                 Some((word @ ("Verification" | "Realization"), _)) => {
-                    let specification = sibling(file, "specification.md");
-                    self.misplaced(file, line, format!("`{word}:` has a meaning only under a Requirement in specification.md, so it does nothing here. Move the line under the Requirement in {specification}"));
+                    let intent = sibling(file, "intent.md");
+                    self.misplaced(file, line, format!("`{word}:` has a meaning only under a Requirement in intent.md, so it does nothing here. Move the line under the Requirement in {intent}"));
                     continue;
                 }
                 Some(("Context", _)) => {
-                    let specification = sibling(file, "specification.md");
-                    self.misplaced(file, line, context_message(&specification));
+                    let intent = sibling(file, "intent.md");
+                    self.misplaced(file, line, context_message(&intent));
                     continue;
                 }
                 Some(("Reuse", _)) => {
@@ -510,29 +510,29 @@ impl Reader {
             }
             match leading {
                 Some((word @ ("Pattern" | "Fill"), _)) => {
-                    let specification = sibling(file, "specification.md");
+                    let intent = sibling(file, "intent.md");
                     let place = requirement.as_deref().map_or(String::new(), |id| format!(" `{id}`"));
                     let meaning = if word == "Pattern" { "under a Requirement" } else { "under a Requirement that has a `Pattern:` line" };
                     self.misplaced(
                         file,
                         line,
-                        format!("`{word}:` has a meaning only {meaning} in specification.md, so it does nothing here. Move the line under the Requirement{place} in {specification}"),
+                        format!("`{word}:` has a meaning only {meaning} in intent.md, so it does nothing here. Move the line under the Requirement{place} in {intent}"),
                     );
                     continue;
                 }
                 Some((word @ ("Verification" | "Realization"), _)) => {
-                    let specification = sibling(file, "specification.md");
+                    let intent = sibling(file, "intent.md");
                     let place = requirement.as_deref().map_or(String::new(), |id| format!(" `{id}`"));
                     self.misplaced(
                         file,
                         line,
-                        format!("`{word}:` has a meaning only under a Requirement in specification.md, so it does nothing here. Move the line under the Requirement{place} in {specification}"),
+                        format!("`{word}:` has a meaning only under a Requirement in intent.md, so it does nothing here. Move the line under the Requirement{place} in {intent}"),
                     );
                     continue;
                 }
                 Some(("Context", _)) => {
-                    let specification = sibling(file, "specification.md");
-                    self.misplaced(file, line, context_message(&specification));
+                    let intent = sibling(file, "intent.md");
+                    self.misplaced(file, line, context_message(&intent));
                     continue;
                 }
                 Some(("Reuse", _)) if open.is_none() => {
@@ -652,6 +652,6 @@ fn sibling(file: &str, name: &str) -> String {
     }
 }
 
-fn context_message(specification: &str) -> String {
-    format!("`Context:` has a meaning only under a Requirement or a Scenario in specification.md, so it does nothing here. Move the line under the heading of its Requirement or Scenario in {specification}")
+fn context_message(intent: &str) -> String {
+    format!("`Context:` has a meaning only under a Requirement or a Scenario in intent.md, so it does nothing here. Move the line under the heading of its Requirement or Scenario in {intent}")
 }

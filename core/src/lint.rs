@@ -186,7 +186,7 @@ fn model_findings(model: &Model, project: &Project, markers: &[Marker], reach: &
                     file: heading.file.clone(),
                     line: Some(heading.line),
                     message: format!(
-                        "the heading names the Requirement `{}`, which no specification.md declares. Correct the id, or declare the Requirement in specification.md",
+                        "the heading names the Requirement `{}`, which no intent.md declares. Correct the id, or declare the Requirement in intent.md",
                         heading.requirement
                     ),
                 });
@@ -455,7 +455,7 @@ fn pattern_findings(model: &Model, project: &Project, findings: &mut Vec<Finding
                 &requirement.file,
                 used.line,
                 format!(
-                    "the Requirement `{}` names the pattern `{}`, which is no folder with a specification.md under {PATTERNS_FOLDER}/. A pattern is named by its last folder name; correct the name, or add the pattern",
+                    "the Requirement `{}` names the pattern `{}`, which is no folder with an intent.md under {PATTERNS_FOLDER}/. A pattern is named by its last folder name; correct the name, or add the pattern",
                     requirement.id, used.name
                 ),
             ));

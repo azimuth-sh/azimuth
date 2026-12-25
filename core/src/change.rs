@@ -168,7 +168,7 @@ fn suites_moved(before: &Model, after: &Model) -> Vec<SuiteMoved> {
 fn file_class(path: &str, marked_files: &BTreeSet<&str>, before: &Side, after: &Side) -> char {
     let in_model = path.starts_with(&format!("{MODEL_FOLDER}/")) || path.starts_with(&format!("{PATTERNS_FOLDER}/"));
     let name = path.rsplit('/').next().unwrap_or(path);
-    if path == PROJECT_FILE || path == REPOSITORY_FILE || path == KEY_FILE || (in_model && name == "specification.md") || skills::is_installed_path(path) {
+    if path == PROJECT_FILE || path == REPOSITORY_FILE || path == KEY_FILE || (in_model && name == "intent.md") || skills::is_installed_path(path) {
         return 'D';
     }
     let in_a_suite = [before, after]

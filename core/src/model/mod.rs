@@ -1,4 +1,4 @@
-//! The model: Requirements and Scenarios from `specification.md`, Checks from `verification.md`,
+//! The model: Requirements and Scenarios from `intent.md`, Checks from `verification.md`,
 //! in capability folders at any depth under `azimuth/capabilities/`. `realization.md` and
 //! `README.md` are prose until a later increment gives them a reader.
 
@@ -32,7 +32,7 @@ pub struct Model {
     pub patterns: Vec<Pattern>,
     pub checks: Vec<Check>,
     /// Requirement and Scenario headings of `verification.md`, which must name ids of
-    /// `specification.md`. Lint compares them.
+    /// `intent.md`. Lint compares them.
     pub verification_headings: Vec<VerificationHeading>,
     /// Lines whose first word nearly spells a declaration word.
     pub slips: Vec<Slip>,
@@ -87,7 +87,7 @@ pub struct Fill {
     pub line: u64,
 }
 
-/// A folder of `azimuth/patterns/` with a `specification.md`.
+/// A folder of `azimuth/patterns/` with an `intent.md`.
 #[derive(Debug)]
 pub struct Pattern {
     pub name: String,
