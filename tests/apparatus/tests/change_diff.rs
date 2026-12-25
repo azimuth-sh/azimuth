@@ -945,7 +945,7 @@ fn removing_a_review_declaration_lowers_rigor() {
     }
 }
 
-// behavior-alpha-14-names: An entry of `rigor_lowered` holds the kind `reuse`, `checks`, `review` or `reviewers`, and the Check or the Requirement that lost the declaration
+// behavior-alpha-14-names: An entry of `rigor_lowered` holds the kind `reuse`, `checks`, `review`, `reviewers` or `focus`, and the Check or the Requirement that lost the declaration
 #[test]
 fn each_lowered_declaration_is_an_entry_with_its_kind_and_owner() {
     let repo = Repo::sample_with(|root| {
@@ -1748,28 +1748,57 @@ fn lowering_the_count_of_reviewers_lowers_rigor() {
     }
 }
 
-// behavior-alpha-14-names: An entry of `rigor_lowered` holds the kind `reuse`, `checks`, `review` or `reviewers`, and the Check or the Requirement that lost the declaration
+// behavior-alpha-14-names: An entry of `rigor_lowered` holds the kind `reuse`, `checks`, `review`, `reviewers` or `focus`, and the Check or the Requirement that lost the declaration
 #[test]
-fn each_of_the_four_kinds_names_what_lost_the_declaration() {
+fn each_of_the_five_kinds_names_what_lost_the_declaration() {
     let lending_heading = "### Requirement: loan-limit-holds\n";
     let reuse = "  Reuse: never, the desk reads today's date\n";
     let repo = declared(|repo| {
         repo.replace(LENDING_VERIFICATION, lending_heading, &format!("{lending_heading}Checks: required\nReview: required\n"));
-        declare_under_returns(repo, "Review: required, 2 reviewers\n");
+        declare_under_returns(repo, "Review: required, 2 reviewers\nFocus: can a fine be waived?\n");
         repo.append(RETURNS_VERIFICATION, reuse);
     });
     repo.replace(LENDING_VERIFICATION, "Checks: required\nReview: required\n", "");
     repo.replace(RETURNS_VERIFICATION, "required, 2 reviewers", "required");
+    repo.replace(RETURNS_VERIFICATION, "Focus: can a fine be waived?\n", "");
     repo.replace(RETURNS_VERIFICATION, reuse, "");
     let document = change_diff(&repo, &[]);
     let mut expected = vec![
         json!({ "kind": "checks", "requirement": LOAN_LIMIT }),
         json!({ "kind": "review", "requirement": LOAN_LIMIT }),
         json!({ "kind": "reviewers", "requirement": LATE_FINE }),
+        json!({ "kind": "focus", "requirement": LATE_FINE }),
         json!({ "kind": "reuse", "check": ON_TIME_RETURN }),
     ];
     expected.sort_by_key(|entry| entry.to_string());
     assert_eq!(lowered_entries(&document), expected, "{document:#}");
+}
+
+/// The review stands at the top of the capability, so the Requirement declares only its question.
+fn with_focus_declared() -> Repo {
+    declared(|repo| {
+        put_on_top(repo, RETURNS_VERIFICATION, "Review: required\n\n");
+        declare_under_returns(repo, "Focus: can a fine be waived?\n");
+    })
+}
+
+// behavior-alpha-14-names: A change that removes a `Focus:` line is class D
+// behavior-alpha-14-names: A change that removes a `Focus:` line lists a `rigor_lowered` entry of the kind `focus`
+#[test]
+fn removing_a_focus_lowers_rigor() {
+    let repo = with_focus_declared();
+    repo.replace(RETURNS_VERIFICATION, "Focus: can a fine be waived?\n", "");
+    expect_lowered(&repo, "focus");
+}
+
+// behavior-alpha-14-names: A change that removes a `Focus:` line lists a `rigor_lowered` entry of the kind `focus`
+#[test]
+fn rewording_a_focus_lists_no_entry() {
+    let repo = with_focus_declared();
+    repo.replace(RETURNS_VERIFICATION, "be waived?", "be waived by the desk?");
+    let document = change_diff(&repo, &[]);
+    assert_eq!(document["rigor_lowered"], json!([]), "{document:#}");
+    assert_eq!(listed(&document, "requirements", "changed"), vec![LATE_FINE], "{document:#}");
 }
 
 // behavior-alpha-14-names: A Requirement whose review declaration changed is on the changed list of `change-2`

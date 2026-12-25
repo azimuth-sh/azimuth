@@ -1373,7 +1373,7 @@ fn reading_commands_still_answer_with_a_condition_finding() {
             (vec!["status", "--json"], "status-2"),
             (vec!["requirement", "show", SENT_AT_ONCE, "--json"], "requirement-2"),
             (vec!["check", "show", REACHES_THE_CARD, "--json"], "check-1"),
-            (vec!["change", "diff", "--json"], "change-1"),
+            (vec!["change", "diff", "--json"], "change-2"),
         ] {
             let output = repo.azimuth(&args);
             output.expect_status(0);
