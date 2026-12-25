@@ -98,18 +98,33 @@ pub fn docs_dir() -> PathBuf {
 /// whatever `azimuth` an earlier build left behind. So before the first use in each test binary
 /// the harness asks cargo to build every binary the tests start, in the same target folder and
 /// profile. Cargo builds only what changed, so a fresh tree costs one check.
+///
+/// `cargo nextest` runs every test in a process of its own, so there a setup script builds once
+/// for the whole run and names the folder it built into. The build is skipped only when that is
+/// the folder of the running test, so binaries of another profile or target folder never stand in.
 pub fn binaries_dir() -> PathBuf {
     static BUILT: OnceLock<PathBuf> = OnceLock::new();
-    BUILT.get_or_init(build_binaries).clone()
+    BUILT
+        .get_or_init(|| {
+            let exe = std::env::current_exe().expect("the test binary knows its path");
+            let dir = exe
+                .parent()
+                .and_then(Path::parent)
+                .expect("the test binary sits in target/<profile>/deps")
+                .to_path_buf();
+            if std::env::var_os(PREPARED_BINARIES).is_none_or(|prepared| dir != Path::new(&prepared)) {
+                build_binaries(&dir);
+            }
+            dir
+        })
+        .clone()
 }
 
-fn build_binaries() -> PathBuf {
-    let exe = std::env::current_exe().expect("the test binary knows its path");
-    let dir = exe
-        .parent()
-        .and_then(Path::parent)
-        .expect("the test binary sits in target/<profile>/deps")
-        .to_path_buf();
+/// The variable in which the setup script of a nextest run names the folder it has built.
+pub const PREPARED_BINARIES: &str = "AZIMUTH_PREPARED_BINARIES";
+
+/// Builds every binary the tests start into `dir`, the folder of a profile in a target folder.
+pub fn build_binaries(dir: &Path) {
     let profile_folder = dir
         .file_name()
         .and_then(|name| name.to_str())
@@ -177,7 +192,6 @@ fn build_binaries() -> PathBuf {
             dir.display()
         );
     }
-    dir
 }
 
 #[derive(Debug)]

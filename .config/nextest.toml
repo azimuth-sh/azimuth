@@ -1,0 +1,38 @@
+# `cargo nextest run --workspace` runs all test files at once. `cargo test` does not read this file.
+
+experimental = ["setup-scripts"]
+
+[profile.default]
+# The most test threads one machine gives the tests. Most of the long tests only wait, but the
+# timing bounds of the others hold at this load.
+test-threads = 4
+# Marks a slow test and never ends it: the longest tests wait for real time limits of minutes.
+slow-timeout = { period = "60s" }
+
+# Tests that list the machine's processes, signal them or wait for a launch to be killed. Each
+# finds its own processes by a token of its temporary folder; two at once keeps their timing
+# bounds well inside what `cargo test` already asks of them, with four tests of one file at once.
+[test-groups]
+processes = { max-threads = 2 }
+
+# They are the longest tests and only two run at once, so they start first.
+[[profile.default.overrides]]
+filter = '''
+binary_id(azimuth-tests::launch_limits)
+| binary_id(azimuth-tests::runner_output)
+| (binary_id(azimuth-tests::cargo_adapter_launch) & (
+    test(=the_limit_counts_from_the_start_of_the_adapter_so_the_build_counts)
+    | test(=the_one_limit_covers_every_test_process_and_a_timed_out_launch_gives_no_result)
+    | test(=an_adapter_that_is_asked_to_stop_writes_no_report_and_exits)
+    | test(=a_test_process_that_is_running_when_the_stop_comes_is_gone_after_the_stop)
+))
+'''
+test-group = 'processes'
+priority = 50
+
+[scripts.setup.build-test-binaries]
+command = ['cargo', 'run', '--quiet', '--package', 'azimuth-tests', '--bin', 'prepare-test-run']
+
+[[profile.default.scripts]]
+filter = 'package(azimuth-tests)'
+setup = 'build-test-binaries'
