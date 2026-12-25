@@ -148,13 +148,13 @@ fn expect_near_miss(file: &str, after: &str, line: &str) {
 // behavior: It reports a line whose first word is one or two letters away from a declaration word
 #[test]
 fn lint_reports_a_near_miss_of_verification() {
-    expect_near_miss(LENDING_SPEC, "A borrower holds at most five loans at a time.\n", "Verificaton: reviewed");
+    expect_near_miss(LENDING_SPEC, "A borrower holds at most five loans at a time.\n", "Reviw: required");
 }
 
 // behavior: It reports a line whose first word is one or two letters away from a declaration word
 #[test]
 fn lint_reports_a_near_miss_of_realization_two_letters_away() {
-    expect_near_miss(LENDING_SPEC, "A borrower holds at most five loans at a time.\n", "Realisaton: reviewed");
+    expect_near_miss(LENDING_SPEC, "A borrower holds at most five loans at a time.\n", "Chek: required");
 }
 
 // behavior: It reports a line whose first word is one or two letters away from a declaration word
@@ -328,14 +328,14 @@ fn every_finding_carries_a_message_that_names_its_subject() {
     repo.replace(
         LENDING_SPEC,
         "A borrower holds at most five loans at a time.\n",
-        "A borrower holds at most five loans at a time.\nVerificaton: reviewed\n",
+        "A borrower holds at most five loans at a time.\nReviw: required\n",
     );
     let findings = repo.lint_findings(1);
     assert_eq!(findings.len(), 3, "{findings:#?}");
     for (subject, finding) in [
         ("renewal-counts-as-one-loan", findings_at(&findings, LOAN_LIMIT_TESTS, None)),
         (LATE_RETURN, findings_at(&findings, RETURNS_VERIFICATION, None)),
-        ("Verificaton", findings_at(&findings, LENDING_SPEC, None)),
+        ("Reviw", findings_at(&findings, LENDING_SPEC, None)),
     ] {
         assert_eq!(finding.len(), 1, "{findings:#?}");
         let message = finding[0]["message"].as_str().unwrap();
@@ -433,7 +433,7 @@ fn reading_commands_still_answer_with_either_key_finding() {
             (vec!["status", "--json"], "status-2"),
             (vec!["requirement", "show", LOAN_LIMIT, "--json"], "requirement-2"),
             (vec!["check", "show", SIXTH_LOAN, "--json"], "check-1"),
-            (vec!["change", "diff", "--json"], "change-1"),
+            (vec!["change", "diff", "--json"], "change-2"),
         ] {
             let output = repo.azimuth(&args);
             output.expect_status(0);
@@ -773,7 +773,7 @@ fn reading_commands_still_answer_with_a_component_finding() {
             (vec!["status", "--json"], "status-2"),
             (vec!["requirement", "show", SENT_AT_ONCE, "--json"], "requirement-2"),
             (vec!["check", "show", REACHES_THE_CARD, "--json"], "check-1"),
-            (vec!["change", "diff", "--json"], "change-1"),
+            (vec!["change", "diff", "--json"], "change-2"),
         ] {
             let output = repo.azimuth(&args);
             output.expect_status(0);
@@ -789,5 +789,63 @@ fn reading_commands_still_answer_with_a_component_finding() {
         }
         assert!(repo.adapter_starts().is_empty());
         assert!(repo.probe_starts().is_empty());
+    }
+}
+
+// behavior-alpha-14-names: A line whose first word is one or two letters away from `Checks`, `Review` or `Focus` is a lint finding
+#[test]
+fn lint_reports_a_near_miss_of_the_evidence_words() {
+    let heading = "### Requirement: late-return-owes-a-fine\n";
+    for line in [
+        "Cheks: required",
+        "Chcks: required",
+        "Chek: required",
+        "Reviw: required",
+        "Revie: required",
+        "Revw: required",
+        "Focs: can a fine be waived?",
+        "Fcs: can a fine be waived?",
+    ] {
+        expect_near_miss(RETURNS_VERIFICATION, heading, line);
+    }
+}
+
+// behavior-alpha-14-names: A line above the first Requirement heading of `verification.md` whose first word is one or two letters away from `Checks`, `Review` or `Focus` is a lint finding
+#[test]
+fn lint_reports_a_near_miss_of_the_evidence_words_above_the_first_requirement() {
+    for line in ["Cheks: required", "Reviw: required", "Focs: can a fine be waived?"] {
+        let repo = Repo::sample();
+        let text = repo.read(RETURNS_VERIFICATION);
+        repo.write(RETURNS_VERIFICATION, &format!("{line}\n\n{text}"));
+        let findings = repo.lint_findings(1);
+        assert_eq!(findings_at(&findings, RETURNS_VERIFICATION, Some(1)).len(), 1, "{line:?} gave no finding: {findings:#?}");
+    }
+}
+
+// behavior-alpha-14-names: Lint reports each Scenario that has no Check where `Checks: required` applies to its Requirement
+#[test]
+fn lint_reports_each_scenario_without_a_check_where_checks_are_required() {
+    let heading = "### Requirement: late-return-owes-a-fine\n";
+    let desk = "azimuth/capabilities/desk/verification.md";
+    for level in ["under the Requirement", "at the top", "above"] {
+        let repo = Repo::sample();
+        repo.append(
+            RETURNS_SPEC,
+            "\n#### Scenario: lost-book-is-charged\nA book reported lost is charged.\n\n#### Scenario: torn-page-is-charged\nA torn page is charged.\n",
+        );
+        match level {
+            "under the Requirement" => repo.replace(RETURNS_VERIFICATION, heading, &format!("{heading}Checks: required\n")),
+            "at the top" => {
+                let text = repo.read(RETURNS_VERIFICATION);
+                repo.write(RETURNS_VERIFICATION, &format!("Checks: required\n\n{text}"));
+            }
+            _ => repo.write(desk, "Checks: required\n"),
+        }
+        let findings = repo.lint_findings(1);
+        assert_eq!(findings.len(), 2, "{level}: {findings:#?}");
+        for scenario in ["lost-book-is-charged", "torn-page-is-charged"] {
+            let named = findings.iter().filter(|finding| finding["message"].as_str().is_some_and(|message| message.contains(scenario))).count();
+            assert_eq!(named, 1, "{level}: {scenario}: {findings:#?}");
+        }
     }
 }

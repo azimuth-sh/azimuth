@@ -125,7 +125,7 @@ fn marker(check: &str) -> String {
 /// The sample with the pattern `rate-limiting` and its two uses, committed. The suite `api-tests`
 /// carries an `about`. Payout creation takes all three Scenarios, two Checks with no prose and one
 /// with prose of its own. Balance reads has a Check with no prose under the first Scenario and a
-/// Check with prose of its own under the second. The pattern declares no `Realization:`, so no
+/// Check with prose of its own under the second. The pattern requires no review, so no
 /// `realization.md`.
 fn uses() -> Repo {
     let repo = Repo::sample();
@@ -154,9 +154,9 @@ fn proven() -> Repo {
 /// The pattern declares a Realization Review, with a `realization.md` for it.
 fn declare_pattern_realization(repo: &Repo) {
     repo.replace(
-        PATTERN_SPEC,
+        PATTERN_VERIFICATION,
         "### Requirement: requests-are-rate-limited\n",
-        "### Requirement: requests-are-rate-limited\nRealization: reviewed\n",
+        "### Requirement: requests-are-rate-limited\nReview: required\n",
     );
     repo.write(
         PATTERN_REALIZATION,
@@ -217,7 +217,7 @@ fn diff_json(repo: &Repo) -> Value {
     let output = repo.azimuth(&["change", "diff", "--json"]);
     output.expect_status(0);
     let document = output.json();
-    assert_eq!(document["format"], "change-1", "{document:#}");
+    assert_eq!(document["format"], "change-2", "{document:#}");
     document
 }
 
@@ -447,6 +447,21 @@ fn a_patterns_specification_holds_its_terms_then_one_requirement_with_its_scenar
 
 // behavior-alpha-14-names: A pattern's `verification.md` holds the headings again, the declarations of the pattern's Requirement and, under each Scenario heading, its claim as plain prose
 #[test]
+fn a_patterns_verification_holds_the_declarations_of_its_requirement_beside_the_claims() {
+    let repo = uses();
+    repo.replace(
+        PATTERN_VERIFICATION,
+        "### Requirement: requests-are-rate-limited\n",
+        "### Requirement: requests-are-rate-limited\nChecks: required\nReview: required, 2 reviewers\nFocus: can a caller take a second identity?\n",
+    );
+    assert_lint_clean(&repo);
+    let entry = pattern_in(&repo.status_json(), PATTERN);
+    assert_eq!(entry["realization"]["state"], "owed", "{entry:#}");
+    assert_eq!(repo.check_show(CREATE_AT)["claim"], CREATE_AT_CLAIM, "a declaration is no part of a claim");
+}
+
+// behavior-alpha-14-names: A pattern's `verification.md` holds the headings again, the declarations of the pattern's Requirement and, under each Scenario heading, its claim as plain prose
+#[test]
 fn a_patterns_verification_holds_the_headings_again_and_a_claim_under_each_scenario() {
     let repo = uses();
     repo.replace(PATTERN_VERIFICATION, "gets every one served.", "is served in full.");
@@ -594,7 +609,7 @@ fn other_text_above_the_first_requirement_of_a_file_stays_prose() {
     repo.replace(
         LENDING_SPEC,
         "# Lending\n",
-        "# Lending\n\nReuse: never\nPattern: no-such-pattern\nFill: caller. nobody\nRealization: kind slice\nContext: nothing\n",
+        "# Lending\n\nReuse: never\nPattern: no-such-pattern\nFill: caller. nobody\nReview: required\nContext: nothing\n",
     );
     repo.replace(
         PATTERN_SPEC,
@@ -802,7 +817,7 @@ fn a_requirement_with_a_pattern_line_is_a_use_of_that_pattern() {
 #[test]
 fn a_use_is_read_as_its_pattern_line_its_fillings_its_prose_declarations_and_scenarios() {
     let repo = uses();
-    repo.replace(CREATION_SPEC, "Creations are counted before the bank is asked.\n", "Creations are counted before the bank is asked.\n\nRealization: reviewed\n");
+    repo.replace(CREATION_VERIFICATION, "### Requirement: payout-creation-is-rate-limited\n", "### Requirement: payout-creation-is-rate-limited\nReview: required\n");
     let document = show_json(&repo, CREATION);
     assert_eq!(document["pattern"], PATTERN, "{document:#}");
     assert_eq!(document["fills"].as_array().map(Vec::len), Some(3), "{document:#}");
@@ -821,7 +836,7 @@ fn a_fill_line_is_read_wherever_it_stands_under_the_uses_heading() {
     let heading = "### Requirement: payout-creation-is-rate-limited\n";
     let arrangements = [
         format!("{heading}Pattern: rate-limiting\nFill: caller. a partner, known by its API key\nFill: limit. 100 payout creations\n\n{OWN_PROSE}\n\nFill: window. one minute\n{own_scenario}"),
-        format!("{heading}Pattern: rate-limiting\n{OWN_PROSE}\nRealization: reviewed\nFill: caller. a partner, known by its API key\nFill: limit. 100 payout creations\nFill: window. one minute\n{own_scenario}"),
+        format!("{heading}Pattern: rate-limiting\n{OWN_PROSE}\nFill: caller. a partner, known by its API key\nFill: limit. 100 payout creations\nFill: window. one minute\n{own_scenario}"),
         format!("{heading}Fill: window. one minute\nPattern: rate-limiting\nFill: caller. a partner, known by its API key\n{OWN_PROSE}\nFill: limit. 100 payout creations\n{own_scenario}"),
     ];
     for (number, arrangement) in arrangements.iter().enumerate() {
@@ -1531,7 +1546,7 @@ fn a_check_that_does_not_take_a_changed_claim_is_owed_with_the_files_that_differ
 
 // Status of a pattern and of its uses
 
-/// The pattern declares `Realization:`, the tree is committed and every Check has run.
+/// The pattern requires a review, the tree is committed and every Check has run.
 fn proven_with_realization() -> Repo {
     let repo = uses_with_realization();
     repo.azimuth(&["run"]);
@@ -2301,7 +2316,7 @@ fn the_four_documents_keep_their_format_names_with_patterns() {
     assert_eq!(repo.check_show(CREATE_AT)["format"], "check-1");
     on_branch(&repo);
     spec_scenario_edit(&repo);
-    assert_eq!(diff_json(&repo)["format"], "change-1");
+    assert_eq!(diff_json(&repo)["format"], "change-2");
     assert!(repo.status_json()["patterns"].is_array(), "a pattern field is missing from status-2");
 }
 

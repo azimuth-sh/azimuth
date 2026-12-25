@@ -102,9 +102,9 @@ fn any_heading_level_holds_a_structure_word() {
 fn a_declaration_is_read_in_the_middle_of_prose() {
     let repo = Repo::sample();
     repo.replace(
-        LENDING_SPEC,
-        "A borrower holds at most five loans at a time.\n",
-        "A borrower holds at most five loans at a time.\nVerification: reviewed\nThe limit counts books, not visits.\n",
+        LENDING_VERIFICATION,
+        "### Requirement: loan-limit-holds\n",
+        "### Requirement: loan-limit-holds\nWhat the desk is checked for.\nReview: required\nThe limit counts books, not visits.\n",
     );
     repo.replace(
         LENDING_VERIFICATION,
@@ -125,15 +125,15 @@ fn a_declaration_is_read_in_the_middle_of_prose() {
 fn a_blank_line_before_a_declaration_changes_nothing() {
     let tight = Repo::sample();
     tight.replace(
-        LENDING_SPEC,
+        LENDING_VERIFICATION,
         "### Requirement: loan-limit-holds\n",
-        "### Requirement: loan-limit-holds\nVerification: reviewed\n",
+        "### Requirement: loan-limit-holds\nReview: required\n",
     );
     let loose = Repo::sample();
     loose.replace(
-        LENDING_SPEC,
+        LENDING_VERIFICATION,
         "### Requirement: loan-limit-holds\n",
-        "### Requirement: loan-limit-holds\n\n\nVerification: reviewed\n",
+        "### Requirement: loan-limit-holds\n\n\nReview: required\n",
     );
     let tight_requirement = requirement_in(&status(&tight), LOAN_LIMIT).cloned().unwrap();
     let loose_requirement = requirement_in(&status(&loose), LOAN_LIMIT).cloned().unwrap();
@@ -282,16 +282,16 @@ fn expect_reuse_reading_error(line: &str) {
 #[test]
 fn reviews_are_declared_with_the_word_reviewed() {
     let repo = Repo::sample();
-    repo.replace(LENDING_SPEC, "A borrower holds at most five loans at a time.\n", "A borrower holds at most five loans at a time.\nVerification: reviewed\n");
-    repo.replace(RETURNS_SPEC, "A book returned after its due date owes a fine for each day it is late.\n", "A book returned after its due date owes a fine for each day it is late.\nRealization: reviewed\n");
+    repo.replace(LENDING_VERIFICATION, "### Requirement: loan-limit-holds\n", "### Requirement: loan-limit-holds\nReview: required\n");
+    repo.replace(RETURNS_VERIFICATION, "### Requirement: late-return-owes-a-fine\n", "### Requirement: late-return-owes-a-fine\nReview: required\n");
     lint_is_clean(&repo);
     let document = status(&repo);
     let lending = requirement_in(&document, LOAN_LIMIT).unwrap();
     let returns = requirement_in(&document, LATE_FINE).unwrap();
     assert_eq!(lending["verification"]["state"], "owed", "{lending:#}");
-    assert_eq!(lending["realization"]["state"], "not reviewed", "{lending:#}");
+    assert_eq!(lending["realization"]["state"], "owed", "{lending:#}");
     assert_eq!(returns["realization"]["state"], "owed", "{returns:#}");
-    assert_eq!(returns["verification"]["state"], "not reviewed", "{returns:#}");
+    assert_eq!(returns["verification"]["state"], "owed", "{returns:#}");
 }
 
 // behavior: `Reuse:` is written on one line as a value, a comma and a reason
@@ -537,14 +537,6 @@ fn a_reuse_line_outside_a_check_is_a_reading_error() {
     misplaced(RETURNS_VERIFICATION, "### Requirement: late-return-owes-a-fine\n", "Reuse: never, the fines are counted by the clock");
 }
 
-// behavior: A `Verification:` or `Realization:` line in `verification.md` is a reading error
-#[test]
-fn a_review_declaration_in_verification_md_is_a_reading_error() {
-    misplaced(RETURNS_VERIFICATION, "### Requirement: late-return-owes-a-fine\n", "Verification: reviewed");
-    misplaced(RETURNS_VERIFICATION, "  A return three days late records a fine of three days.\n", "  Realization: reviewed");
-    misplaced(RETURNS_VERIFICATION, "#### Scenario: on-time-return-is-free\n", "Verification: reviewed");
-}
-
 // behavior: A `Context:` line under a Requirement in `verification.md` is a reading error
 #[test]
 fn a_context_line_under_a_requirement_is_a_reading_error() {
@@ -560,8 +552,8 @@ fn a_misplaced_declaration_names_where_it_belongs() {
     for (file, after, line, belongs_in, place) in [
         (RETURNS_SPEC, "The desk records a fine of three days.\n", "Reuse: never, the desk reads today's date", "verification.md", "Check"),
         (RETURNS_VERIFICATION, "#### Scenario: on-time-return-is-free\n", "Reuse: never, the calendar of the desk is read", "verification.md", "Check"),
-        (RETURNS_VERIFICATION, "### Requirement: late-return-owes-a-fine\n", "Verification: reviewed", "intent.md", "Requirement"),
-        (RETURNS_VERIFICATION, "  A return three days late records a fine of three days.\n", "  Realization: reviewed", "intent.md", "Requirement"),
+        (RETURNS_SPEC, "### Requirement: late-return-owes-a-fine\n", "Review: required", "verification.md", "Requirement"),
+        (RETURNS_SPEC, "The desk records a fine of three days.\n", "Checks: required", "verification.md", "Requirement"),
     ] {
         let error = misplaced(file, after, line);
         let message = error["message"].as_str().unwrap_or_default();
@@ -575,9 +567,10 @@ fn a_misplaced_declaration_names_where_it_belongs() {
 fn declarations_above_the_first_requirement_stay_prose() {
     // Text above the first Requirement of a file is prose, whatever it looks like, so the same
     // lines that are errors below a heading are read as nothing here.
-    let lines = "Reuse: never, the desk reads today's date\nVerification: reviewed\nRealization: reviewed\nContext: the desk is open on weekdays\n\n";
+    let lines = "Reuse: never, the desk reads today's date\nContext: the desk is open on weekdays\n\n";
+    let in_intent = format!("Review: required\n{lines}");
     let repo = Repo::sample();
-    repo.replace(LENDING_SPEC, "### Requirement: loan-limit-holds\n", &format!("{lines}### Requirement: loan-limit-holds\n"));
+    repo.replace(LENDING_SPEC, "### Requirement: loan-limit-holds\n", &format!("{in_intent}### Requirement: loan-limit-holds\n"));
     repo.replace(RETURNS_VERIFICATION, "### Requirement: late-return-owes-a-fine\n", &format!("{lines}### Requirement: late-return-owes-a-fine\n"));
     lint_is_clean(&repo);
     let document = status(&repo);
@@ -1761,4 +1754,283 @@ fn component_reading_errors_end_with_status_two() {
             repo.azimuth(args).expect_status(2);
         }
     }
+}
+
+const DESK_VERIFICATION: &str = "azimuth/capabilities/desk/verification.md";
+const RETURNS_HEADING: &str = "### Requirement: late-return-owes-a-fine\n";
+const LENDING_HEADING: &str = "### Requirement: loan-limit-holds\n";
+const UNPROVEN_SCENARIO: &str = "\n#### Scenario: lost-book-is-charged\nA book reported lost is charged at its price.\n";
+const REPAIR: &str = "repaired-book-is-charged";
+
+fn put_on_top(repo: &Repo, file: &str, lines: &str) {
+    let text = repo.read(file);
+    repo.write(file, &format!("{lines}\n{text}"));
+}
+
+fn declare_under(repo: &Repo, file: &str, heading: &str, lines: &str) {
+    repo.replace(file, heading, &format!("{heading}{lines}\n"));
+}
+
+/// A second Requirement in `desk/returns`, with no Scenario.
+fn add_second_requirement(repo: &Repo) {
+    repo.append(RETURNS_SPEC, "\n### Requirement: fines-are-listed\nThe desk lists the fines it recorded.\n");
+}
+
+fn review_of(status: &serde_json::Value, requirement: &str) -> [String; 2] {
+    let entry = requirement_in(status, requirement).unwrap_or_else(|| panic!("status does not list {requirement}: {status:#}"));
+    ["verification", "realization"].map(|field| entry[field]["state"].as_str().unwrap_or_default().to_string())
+}
+
+#[track_caller]
+fn expect_review_owed(status: &serde_json::Value, requirement: &str) {
+    assert_eq!(review_of(status, requirement), ["owed", "owed"], "{requirement}: {status:#}");
+}
+
+#[track_caller]
+fn expect_review_not_required(status: &serde_json::Value, requirement: &str) {
+    assert_eq!(review_of(status, requirement), ["not reviewed", "not reviewed"], "{requirement}: {status:#}");
+}
+
+/// The findings of a model in which each of the named Scenarios has no Check and must have one.
+#[track_caller]
+fn expect_scenarios_without_check(repo: &Repo, scenarios: &[&str]) {
+    let findings = repo.lint_findings(if scenarios.is_empty() { 0 } else { 1 });
+    assert_eq!(findings.len(), scenarios.len(), "{findings:#?}");
+    for scenario in scenarios {
+        assert!(findings.iter().any(|finding| finding["message"].as_str().is_some_and(|message| message.contains(scenario))), "no finding names {scenario}: {findings:#?}");
+    }
+}
+
+// behavior-alpha-14-names: A line that starts with `Context`, `Checks`, `Review`, `Focus` or `Reuse` and a colon is read as a declaration, wherever it stands under its heading
+#[test]
+fn checks_review_and_focus_are_read_in_the_middle_of_prose() {
+    let repo = Repo::sample();
+    repo.append(RETURNS_SPEC, UNPROVEN_SCENARIO);
+    declare_under(&repo, RETURNS_VERIFICATION, RETURNS_HEADING, "What the desk is checked for.\nChecks: required\nThe fine table is read.\nFocus: can a fine be waived?\nA waiver is a fine of nothing.\nReview: required\nThe end.");
+    expect_review_owed(&status(&repo), LATE_FINE);
+    expect_scenarios_without_check(&repo, &["lost-book-is-charged"]);
+}
+
+// behavior-alpha-14-names: `Checks:` and `Review:` lines above the first Requirement heading of a `verification.md` are read as declarations and not as prose
+#[test]
+fn checks_and_review_above_the_first_requirement_of_verification_are_declarations() {
+    let repo = Repo::sample();
+    repo.append(RETURNS_SPEC, UNPROVEN_SCENARIO);
+    put_on_top(&repo, RETURNS_VERIFICATION, "How the desk is proven.\n\nChecks: required\nReview: required\n");
+    expect_review_owed(&status(&repo), LATE_FINE);
+    expect_scenarios_without_check(&repo, &["lost-book-is-charged"]);
+}
+
+// behavior-alpha-14-names: A declaration at the top of a capability's `verification.md` applies to every Requirement of that capability
+#[test]
+fn a_top_declaration_applies_to_every_requirement_of_its_capability() {
+    let repo = Repo::sample();
+    add_second_requirement(&repo);
+    repo.append(RETURNS_SPEC, &format!("\n#### Scenario: {REPAIR}\nA repaired book is charged.\n"));
+    repo.append(RETURNS_SPEC, "\n### Requirement: damage-is-charged\nDamage is charged.\n\n#### Scenario: torn-page-is-charged\nA torn page is charged.\n");
+    put_on_top(&repo, RETURNS_VERIFICATION, "Checks: required\nReview: required\n");
+    let document = status(&repo);
+    for requirement in [LATE_FINE, "fines-are-listed", "damage-is-charged"] {
+        expect_review_owed(&document, requirement);
+    }
+    expect_review_not_required(&document, LOAN_LIMIT);
+    expect_scenarios_without_check(&repo, &[REPAIR, "torn-page-is-charged"]);
+}
+
+// behavior-alpha-14-names: A declaration at the top of a capability's `verification.md` applies to every Requirement of the capabilities nested in it
+#[test]
+fn a_top_declaration_applies_to_the_nested_capabilities() {
+    let repo = Repo::sample();
+    repo.write(DESK_VERIFICATION, "Checks: required\nReview: required\n");
+    repo.write(
+        "azimuth/capabilities/desk/returns/damage/intent.md",
+        "### Requirement: damage-is-charged\nDamage is charged.\n\n#### Scenario: torn-page-is-charged\nA torn page is charged.\n",
+    );
+    let document = status(&repo);
+    expect_review_owed(&document, LATE_FINE);
+    expect_review_owed(&document, "damage-is-charged");
+    expect_review_not_required(&document, LOAN_LIMIT);
+    expect_scenarios_without_check(&repo, &["torn-page-is-charged"]);
+}
+
+// behavior-alpha-14-names: A nested capability cannot turn off a declaration of a capability above it
+#[test]
+fn a_nested_capability_cannot_turn_off_a_declaration_above_it() {
+    let repo = Repo::sample();
+    repo.write(DESK_VERIFICATION, "Checks: required\nReview: required\n");
+    repo.append(RETURNS_SPEC, UNPROVEN_SCENARIO);
+    // A declaration of its own, at its top or under its Requirement, takes nothing away.
+    put_on_top(&repo, RETURNS_VERIFICATION, "Checks: required\n");
+    expect_review_owed(&status(&repo), LATE_FINE);
+    expect_scenarios_without_check(&repo, &["lost-book-is-charged"]);
+
+    for line in ["Review: not required", "Checks: not required"] {
+        let off = Repo::sample();
+        off.write(DESK_VERIFICATION, "Checks: required\nReview: required\n");
+        put_on_top(&off, RETURNS_VERIFICATION, line);
+        off.expect_reading_error(Some(RETURNS_VERIFICATION), Some(1));
+    }
+}
+
+// behavior-alpha-14-names: A declaration under one Requirement applies to that Requirement
+#[test]
+fn a_declaration_under_one_requirement_applies_to_it_alone() {
+    let repo = Repo::sample();
+    add_second_requirement(&repo);
+    repo.append(RETURNS_SPEC, &format!("\n#### Scenario: {REPAIR}\nA repaired book is charged.\n"));
+    declare_under(&repo, RETURNS_VERIFICATION, RETURNS_HEADING, "Checks: required\nReview: required");
+    // The Scenario stands under the second Requirement, which declares nothing.
+    let document = status(&repo);
+    expect_review_owed(&document, LATE_FINE);
+    expect_review_not_required(&document, "fines-are-listed");
+    expect_review_not_required(&document, LOAN_LIMIT);
+    expect_scenarios_without_check(&repo, &[]);
+}
+
+// behavior-alpha-14-names: A `verification.md` that holds a declaration and no Check is read
+#[test]
+fn a_verification_with_a_declaration_and_no_check_is_read() {
+    let repo = Repo::sample();
+    repo.write("azimuth/capabilities/catalog/intent.md", "### Requirement: catalog-lists-books\nThe catalog lists every book.\n");
+    repo.write("azimuth/capabilities/catalog/verification.md", "Review: required\n");
+    lint_is_clean(&repo);
+    expect_review_owed(&status(&repo), "catalog-lists-books");
+}
+
+// behavior-alpha-14-names: `Focus:` under `Review: required` is read and may be left out
+#[test]
+fn focus_is_read_and_may_be_left_out() {
+    for lines in ["Review: required", "Review: required\nFocus: can a fine be waived?"] {
+        let repo = Repo::sample();
+        declare_under(&repo, RETURNS_VERIFICATION, RETURNS_HEADING, lines);
+        lint_is_clean(&repo);
+        expect_review_owed(&status(&repo), LATE_FINE);
+    }
+}
+
+// behavior-alpha-14-names: Two `Focus:` lines are two questions
+#[test]
+fn a_second_focus_line_is_read_beside_the_first() {
+    let repo = Repo::sample();
+    declare_under(&repo, RETURNS_VERIFICATION, RETURNS_HEADING, "Review: required\nFocus: can a fine be waived?\nFocus: can a return be backdated?");
+    lint_is_clean(&repo);
+    expect_review_owed(&status(&repo), LATE_FINE);
+}
+
+// behavior-alpha-14-names: A `Focus:` line may rest on a `Review: required` at any level
+#[test]
+fn focus_may_rest_on_a_review_required_at_any_level() {
+    let focus = "Focus: can a fine be waived?";
+    type Declare = fn(&Repo);
+    let levels: [Declare; 3] = [
+        |repo| declare_under(repo, RETURNS_VERIFICATION, RETURNS_HEADING, "Review: required"),
+        |repo| put_on_top(repo, RETURNS_VERIFICATION, "Review: required\n"),
+        |repo| repo.write(DESK_VERIFICATION, "Review: required\n"),
+    ];
+    for declare in levels {
+        let repo = Repo::sample();
+        declare_under(&repo, RETURNS_VERIFICATION, RETURNS_HEADING, focus);
+        declare(&repo);
+        lint_is_clean(&repo);
+        expect_review_owed(&status(&repo), LATE_FINE);
+    }
+}
+
+// behavior-alpha-14-names: `Review: required, <n> reviewers` with n of 2 or more is read as a review that asks for n reviewers
+#[test]
+fn a_review_may_ask_for_two_or_more_reviewers() {
+    for count in [2, 3, 12] {
+        let repo = Repo::sample();
+        declare_under(&repo, LENDING_VERIFICATION, LENDING_HEADING, &format!("Review: required, {count} reviewers"));
+        lint_is_clean(&repo);
+        expect_review_owed(&status(&repo), LOAN_LIMIT);
+
+        // The number that was read is what a change compares.
+        repo.commit_all("the review asks for several reviewers");
+        repo.git(&["checkout", "--quiet", "-b", "change"]);
+        repo.replace(LENDING_VERIFICATION, &format!("required, {count} reviewers"), &format!("required, {} reviewers", count + 1));
+        let raised = repo.azimuth(&["change", "diff", "--json"]).json();
+        assert_eq!(raised["rigor_lowered"], json!([]), "{raised:#}");
+        assert_eq!(raised["requirements"]["changed"], json!([LOAN_LIMIT]), "{raised:#}");
+    }
+}
+
+// behavior-alpha-14-names: `Checks:` with a value other than `required` is a reading error
+#[test]
+fn checks_with_another_value_is_a_reading_error() {
+    for line in ["Checks: optional", "Checks: not required", "Checks: reviewed", "Checks:", "Checks: required, 2 reviewers"] {
+        misplaced(RETURNS_VERIFICATION, RETURNS_HEADING, line);
+        let top = Repo::sample();
+        put_on_top(&top, RETURNS_VERIFICATION, line);
+        top.expect_reading_error(Some(RETURNS_VERIFICATION), Some(1));
+    }
+}
+
+// behavior-alpha-14-names: `Review:` with a value other than `required` or `required, <n> reviewers` is a reading error
+#[test]
+fn review_with_another_value_is_a_reading_error() {
+    for line in [
+        "Review: optional",
+        "Review: reviewed",
+        "Review:",
+        "Review: required, 0 reviewers",
+        "Review: required, two reviewers",
+        "Review: required 2 reviewers",
+        "Review: required, 2",
+        "Review: required, 2 approvers",
+    ] {
+        misplaced(RETURNS_VERIFICATION, RETURNS_HEADING, line);
+        let top = Repo::sample();
+        put_on_top(&top, RETURNS_VERIFICATION, line);
+        top.expect_reading_error(Some(RETURNS_VERIFICATION), Some(1));
+    }
+}
+
+// behavior-alpha-14-names: `Review: required, 1 reviewer` is a reading error
+#[test]
+fn a_review_that_asks_for_one_reviewer_by_number_is_a_reading_error() {
+    for line in ["Review: required, 1 reviewer", "Review: required, 1 reviewers"] {
+        misplaced(RETURNS_VERIFICATION, RETURNS_HEADING, line);
+    }
+}
+
+// behavior-alpha-14-names: A `Checks:` or `Review:` line in `intent.md` is a reading error
+#[test]
+fn checks_or_review_in_intent_is_a_reading_error() {
+    for line in ["Checks: required", "Review: required"] {
+        misplaced(RETURNS_SPEC, RETURNS_HEADING, line);
+        misplaced(RETURNS_SPEC, "The desk records no fine.\n", line);
+    }
+}
+
+// behavior-alpha-14-names: A `Checks:` or `Review:` line under a Scenario heading in `verification.md` is a reading error
+#[test]
+fn checks_or_review_under_a_scenario_of_verification_is_a_reading_error() {
+    for line in ["Checks: required", "Review: required"] {
+        misplaced(RETURNS_VERIFICATION, "#### Scenario: on-time-return-is-free\n", line);
+        misplaced(RETURNS_VERIFICATION, "  A return on the due date or earlier records no fine.\n", line);
+    }
+}
+
+// behavior-alpha-14-names: A `Focus:` line under a Requirement whose review is not required at any level is a reading error
+#[test]
+fn focus_without_a_required_review_is_a_reading_error() {
+    let focus = "Focus: can a fine be waived?";
+    misplaced(RETURNS_VERIFICATION, RETURNS_HEADING, focus);
+
+    // Required Checks are no review, and a review of another Requirement or capability is not this one's.
+    let repo = Repo::sample();
+    put_on_top(&repo, RETURNS_VERIFICATION, "Checks: required\n");
+    put_on_top(&repo, LENDING_VERIFICATION, "Review: required\n");
+    declare_under(&repo, RETURNS_VERIFICATION, RETURNS_HEADING, focus);
+    let line = repo.line_of(RETURNS_VERIFICATION, focus);
+    repo.expect_reading_error(Some(RETURNS_VERIFICATION), Some(line));
+}
+
+// behavior-alpha-14-names: A `Focus:` line above the first Requirement heading is a reading error
+#[test]
+fn focus_above_the_first_requirement_is_a_reading_error() {
+    let repo = Repo::sample();
+    put_on_top(&repo, RETURNS_VERIFICATION, "Review: required\nFocus: can a fine be waived?\n");
+    repo.expect_reading_error(Some(RETURNS_VERIFICATION), Some(2));
 }

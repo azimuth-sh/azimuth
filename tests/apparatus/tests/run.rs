@@ -631,8 +631,8 @@ fn run_writes_no_tracked_file() {
 fn the_local_lane_does_not_lint() {
     let repo = Repo::sample();
     repo.replace(LOAN_LIMIT_TESTS, "# Check: returned-book-frees-a-slot\n", "# Check: returned-book-frees-a-slot\n# Check: renewal-counts-as-one-loan\n");
-    repo.write("desk/notes.txt", "Verificaton: a near miss outside the model is nothing.\n");
-    repo.replace(LENDING_SPEC, "A borrower holds at most five loans at a time.\n", "A borrower holds at most five loans at a time.\nVerificaton: reviewed\n");
+    repo.write("desk/notes.txt", "Reviw: a near miss outside the model is nothing.\n");
+    repo.replace(LENDING_SPEC, "A borrower holds at most five loans at a time.\n", "A borrower holds at most five loans at a time.\nReviw: required\n");
     let document = repo.run_json(&[], 0);
     assert!(document.get("findings").is_none(), "{document:#}");
     for check in ALL_CHECKS {

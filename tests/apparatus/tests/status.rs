@@ -34,9 +34,9 @@ fn known_fail() -> Repo {
 
 fn declare_reviews(repo: &Repo) {
     repo.replace(
-        LENDING_SPEC,
-        "A borrower holds at most five loans at a time.\n",
-        "A borrower holds at most five loans at a time.\n\nVerification: reviewed\nRealization: reviewed\n",
+        LENDING_VERIFICATION,
+        "### Requirement: loan-limit-holds\n",
+        "### Requirement: loan-limit-holds\nReview: required\n",
     );
 }
 
@@ -426,7 +426,7 @@ fn every_document_names_its_format() {
             "requirement-2",
         ),
         (&["check", "show", LATE_RETURN, "--json"][..], "check-1"),
-        (&["change", "diff", "--json"][..], "change-1"),
+        (&["change", "diff", "--json"][..], "change-2"),
         (&["lint", "--json"][..], "lint-1"),
         (&["run", "--json"][..], "run-1"),
     ] {
@@ -487,7 +487,7 @@ fn every_command_of_the_increment_takes_json() {
         (&["status", "--json"][..], "status-2"),
         (&["requirement", "show", LATE_FINE, "--json"][..], "requirement-2"),
         (&["check", "show", LATE_RETURN, "--json"][..], "check-1"),
-        (&["change", "diff", "--json"][..], "change-1"),
+        (&["change", "diff", "--json"][..], "change-2"),
     ] {
         let output = repo.azimuth(args);
         assert!(
@@ -722,9 +722,9 @@ fn module_is_the_folder_path_under_the_model() {
 fn reviews_hold_a_state_and_a_reason_when_owed() {
     let repo = Repo::sample();
     repo.replace(
-        LENDING_SPEC,
-        "A borrower holds at most five loans at a time.\n",
-        "A borrower holds at most five loans at a time.\nVerification: reviewed\n",
+        LENDING_VERIFICATION,
+        "### Requirement: loan-limit-holds\n",
+        "### Requirement: loan-limit-holds\nReview: required\n",
     );
     let status = repo.status_json();
     let lending = requirement_in(&status, LOAN_LIMIT).unwrap();
@@ -732,7 +732,7 @@ fn reviews_hold_a_state_and_a_reason_when_owed() {
         lending["verification"],
         json!({ "state": "owed", "reason": "this version records no reviews" })
     );
-    assert_eq!(lending["realization"], json!({ "state": "not reviewed" }));
+    assert_eq!(lending["realization"], json!({ "state": "owed", "reason": "this version records no reviews" }));
     let returns = requirement_in(&status, LATE_FINE).unwrap();
     assert_eq!(returns["verification"], json!({ "state": "not reviewed" }));
 }
@@ -794,7 +794,7 @@ fn an_owed_review_has_its_own_reason() {
         "a review's reason is not a Check's"
     );
     let repo = Repo::sample();
-    repo.replace(LENDING_SPEC, "A borrower holds at most five loans at a time.\n", "A borrower holds at most five loans at a time.\nVerification: reviewed\nRealization: reviewed\n");
+    repo.replace(LENDING_VERIFICATION, "### Requirement: loan-limit-holds\n", "### Requirement: loan-limit-holds\nReview: required\n");
     let status = repo.status_json();
     let requirement = requirement_in(&status, LOAN_LIMIT).unwrap();
     for field in ["verification", "realization"] {
@@ -915,7 +915,7 @@ fn no_document_and_no_record_holds_null() {
             "status-2",
             "requirement-2",
             "check-1",
-            "change-1",
+            "change-2",
             "lint-1",
             "error-1"
         ]),
@@ -964,7 +964,7 @@ fn an_empty_list_is_printed() {
 
     repo.git(&["checkout", "--quiet", "-b", "change"]);
     let change = printed_json(&repo, &["change", "diff", "--json"]);
-    assert_eq!(change["format"], "change-1", "{change:#}");
+    assert_eq!(change["format"], "change-2", "{change:#}");
     for kind in ["requirements", "scenarios", "checks"] {
         for which in ["added", "changed", "removed"] {
             empty_list(&change, &[kind, which]);

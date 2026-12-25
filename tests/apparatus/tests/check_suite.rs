@@ -543,7 +543,7 @@ fn a_finding_of_a_suite_check_does_not_stop_the_reading_commands() {
     assert_eq!(requirement.json()["format"], "requirement-2");
     let diff = repo.azimuth(&["change", "diff", "--json"]);
     diff.expect_status(0);
-    assert_eq!(diff.json()["format"], "change-1");
+    assert_eq!(diff.json()["format"], "change-2");
     repo.azimuth(&["status"]).expect_status(0);
 }
 
@@ -728,7 +728,7 @@ fn change_diff(repo: &Repo) -> Value {
     let output = repo.azimuth(&["change", "diff", "--json"]);
     output.expect_status(0);
     let document = output.json();
-    assert_eq!(document["format"], "change-1", "{document:#}");
+    assert_eq!(document["format"], "change-2", "{document:#}");
     document
 }
 

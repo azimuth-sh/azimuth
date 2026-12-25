@@ -12,11 +12,11 @@ fn change_diff(repo: &Repo, args: &[&str]) -> serde_json::Value {
     let output = repo.azimuth(&all);
     output.expect_status(0);
     let document = output.json();
-    assert_eq!(document["format"], "change-1", "{document:#}");
+    assert_eq!(document["format"], "change-2", "{document:#}");
     document
 }
 
-/// One list of a `change-1` document. Lists hold ids, and a Scenario as `requirement/scenario`.
+/// One list of a `change-2` document. Lists hold ids, and a Scenario as `requirement/scenario`.
 fn listed(document: &serde_json::Value, kind: &str, which: &str) -> Vec<String> {
     let list = &document[kind][which];
     assert!(
@@ -912,15 +912,13 @@ fn loosening_reuse_lowers_rigor() {
     );
 }
 
-/// The sample with both reviews declared on the lending Requirement, on a branch.
-fn with_reviews_declared() -> Repo {
+/// The sample with a review declared for the lending Requirement, on a branch. The line stands
+/// after `above`, the Requirement heading or nothing.
+fn with_review_declared(above: &str) -> Repo {
     let repo = Repo::sample_with(|root| {
-        let path = root.join(LENDING_SPEC);
-        let text = std::fs::read_to_string(&path).unwrap().replace(
-            "A borrower holds at most five loans at a time.\n",
-            "A borrower holds at most five loans at a time.\nVerification: reviewed\nRealization: reviewed\n",
-        );
-        std::fs::write(&path, text).unwrap();
+        let path = root.join(LENDING_VERIFICATION);
+        let text = std::fs::read_to_string(&path).unwrap();
+        std::fs::write(&path, text.replacen(above, &format!("{above}Review: required\n"), 1)).unwrap();
     });
     on_branch(&repo);
     repo
@@ -929,20 +927,20 @@ fn with_reviews_declared() -> Repo {
 // behavior: A change that removes a review declaration from a Requirement prints "rigor lowered"
 #[test]
 fn removing_a_review_declaration_lowers_rigor() {
-    for line in ["Verification: reviewed\n", "Realization: reviewed\n"] {
-        let repo = with_reviews_declared();
-        repo.replace(LENDING_SPEC, line, "");
+    for above in ["### Requirement: loan-limit-holds\n", ""] {
+        let repo = with_review_declared(above);
+        repo.replace(LENDING_VERIFICATION, "Review: required\n", "");
         let document = change_diff(&repo, &[]);
-        assert_eq!(class(&document), "D", "{line:?}: {document:#}");
+        assert_eq!(class(&document), "D", "{above:?}: {document:#}");
         assert_eq!(
             count(&document["rigor_lowered"]),
             1,
-            "{line:?}: {document:#}"
+            "{above:?}: {document:#}"
         );
         let text = repo.azimuth(&["change", "diff"]).stdout;
         assert!(
             text.contains("rigor lowered") && text.contains(LOAN_LIMIT),
-            "{line:?}:\n{text}"
+            "{above:?}:\n{text}"
         );
     }
 }
@@ -951,12 +949,12 @@ fn removing_a_review_declaration_lowers_rigor() {
 #[test]
 fn each_lowered_declaration_is_an_entry_with_its_kind_and_owner() {
     let repo = Repo::sample_with(|root| {
-        let spec = root.join(LENDING_SPEC);
-        let text = std::fs::read_to_string(&spec).unwrap().replace(
-            "A borrower holds at most five loans at a time.\n",
-            "A borrower holds at most five loans at a time.\nVerification: reviewed\nRealization: reviewed\n",
+        let lending = root.join(LENDING_VERIFICATION);
+        let text = std::fs::read_to_string(&lending).unwrap().replace(
+            "### Requirement: loan-limit-holds\n",
+            "### Requirement: loan-limit-holds\nReview: required\n",
         );
-        std::fs::write(&spec, text).unwrap();
+        std::fs::write(&lending, text).unwrap();
         let verification = root.join(RETURNS_VERIFICATION);
         let text = std::fs::read_to_string(&verification).unwrap();
         std::fs::write(
@@ -966,11 +964,7 @@ fn each_lowered_declaration_is_an_entry_with_its_kind_and_owner() {
         .unwrap();
     });
     on_branch(&repo);
-    repo.replace(
-        LENDING_SPEC,
-        "Verification: reviewed\nRealization: reviewed\n",
-        "",
-    );
+    repo.replace(LENDING_VERIFICATION, "Review: required\n", "");
     repo.replace(
         RETURNS_VERIFICATION,
         "  Reuse: never, the desk reads today's date\n",
@@ -985,9 +979,8 @@ fn each_lowered_declaration_is_an_entry_with_its_kind_and_owner() {
     assert_eq!(
         entries,
         vec![
-            json!({ "kind": "realization", "requirement": LOAN_LIMIT }),
             json!({ "kind": "reuse", "check": ON_TIME_RETURN }),
-            json!({ "kind": "verification", "requirement": LOAN_LIMIT }),
+            json!({ "kind": "review", "requirement": LOAN_LIMIT }),
         ],
         "{document:#}"
     );
@@ -998,14 +991,11 @@ fn each_lowered_declaration_is_an_entry_with_its_kind_and_owner() {
 fn a_removed_requirement_or_check_is_not_listed_as_lowered() {
     // The returns module goes whole, with its reviews and the Reuse line of one of its Checks.
     let repo = Repo::sample_with(|root| {
-        let spec = root.join(RETURNS_SPEC);
-        let text = std::fs::read_to_string(&spec).unwrap().replace(
-            "A book returned after its due date owes a fine for each day it is late.\n",
-            "A book returned after its due date owes a fine for each day it is late.\nVerification: reviewed\n",
-        );
-        std::fs::write(&spec, text).unwrap();
         let verification = root.join(RETURNS_VERIFICATION);
-        let text = std::fs::read_to_string(&verification).unwrap();
+        let text = std::fs::read_to_string(&verification).unwrap().replace(
+            "### Requirement: late-return-owes-a-fine\n",
+            "### Requirement: late-return-owes-a-fine\nReview: required\n",
+        );
         std::fs::write(
             &verification,
             format!("{text}  Reuse: never, the desk reads today's date\n"),
@@ -1684,11 +1674,199 @@ fn a_scenario_with_one_blank_body_line_does_not_crash_the_diff() {
         output.expect_status(0);
         if json {
             let doc = output.json();
-            assert_eq!(doc["format"], "change-1");
+            assert_eq!(doc["format"], "change-2");
             assert_eq!(doc["class"], "A");
         } else {
             assert_eq!(output.stdout.lines().count(), 1);
             assert!(!output.stdout.trim().is_empty());
         }
     }
+}
+
+const RETURNS_HEADING: &str = "### Requirement: late-return-owes-a-fine\n";
+const DESK_VERIFICATION: &str = "azimuth/capabilities/desk/verification.md";
+
+/// The sample with the edit of `before` on the target branch, on a new branch.
+fn declared(before: impl FnOnce(&Repo)) -> Repo {
+    let repo = Repo::sample();
+    before(&repo);
+    repo.commit_all("declare evidence before the change");
+    on_branch(&repo);
+    repo
+}
+
+fn put_on_top(repo: &Repo, file: &str, lines: &str) {
+    let text = repo.read(file);
+    repo.write(file, &format!("{lines}{text}"));
+}
+
+fn declare_under_returns(repo: &Repo, lines: &str) {
+    repo.replace(RETURNS_VERIFICATION, RETURNS_HEADING, &format!("{RETURNS_HEADING}{lines}"));
+}
+
+fn lowered_entries(document: &serde_json::Value) -> Vec<serde_json::Value> {
+    let mut entries = document["rigor_lowered"].as_array().cloned().unwrap_or_else(|| panic!("not a list: {document:#}"));
+    entries.sort_by_key(|entry| entry.to_string());
+    entries
+}
+
+#[track_caller]
+fn expect_lowered(repo: &Repo, kind: &str) {
+    let document = change_diff(repo, &[]);
+    assert_eq!(class(&document), "D", "{document:#}");
+    assert_eq!(lowered_entries(&document), vec![json!({ "kind": kind, "requirement": LATE_FINE })], "{document:#}");
+    let text = repo.azimuth(&["change", "diff"]).stdout;
+    assert!(text.contains("rigor lowered") && text.contains(LATE_FINE), "{text}");
+}
+
+// behavior-alpha-14-names: A change that removes `Checks: required` is class D
+// behavior-alpha-14-names: A change that removes `Checks: required` prints "rigor lowered" and lists an entry of the kind `checks`
+#[test]
+fn removing_required_checks_lowers_rigor() {
+    let repo = declared(|repo| declare_under_returns(repo, "Checks: required\n"));
+    repo.replace(RETURNS_VERIFICATION, "Checks: required\n", "");
+    expect_lowered(&repo, "checks");
+}
+
+// behavior-alpha-14-names: A change that removes `Review: required` is class D
+#[test]
+fn removing_a_required_review_is_class_d() {
+    let repo = declared(|repo| declare_under_returns(repo, "Review: required\n"));
+    repo.replace(RETURNS_VERIFICATION, "Review: required\n", "");
+    expect_lowered(&repo, "review");
+}
+
+// behavior-alpha-14-names: A change that lowers the count of reviewers is class D
+// behavior-alpha-14-names: A change that lowers the count of reviewers prints "rigor lowered"
+// behavior-alpha-14-names: The entry for a lower count of reviewers, with the review still required, has the kind `reviewers`
+#[test]
+fn lowering_the_count_of_reviewers_lowers_rigor() {
+    for (before, after) in [("required, 2 reviewers", "required"), ("required, 3 reviewers", "required, 2 reviewers")] {
+        let repo = declared(|repo| declare_under_returns(repo, &format!("Review: {before}\n")));
+        repo.replace(RETURNS_VERIFICATION, &format!("Review: {before}\n"), &format!("Review: {after}\n"));
+        expect_lowered(&repo, "reviewers");
+    }
+}
+
+// behavior-alpha-14-names: An entry of `rigor_lowered` holds the kind `reuse`, `checks`, `review` or `reviewers`, and the Check or the Requirement that lost the declaration
+#[test]
+fn each_of_the_four_kinds_names_what_lost_the_declaration() {
+    let lending_heading = "### Requirement: loan-limit-holds\n";
+    let reuse = "  Reuse: never, the desk reads today's date\n";
+    let repo = declared(|repo| {
+        repo.replace(LENDING_VERIFICATION, lending_heading, &format!("{lending_heading}Checks: required\nReview: required\n"));
+        declare_under_returns(repo, "Review: required, 2 reviewers\n");
+        repo.append(RETURNS_VERIFICATION, reuse);
+    });
+    repo.replace(LENDING_VERIFICATION, "Checks: required\nReview: required\n", "");
+    repo.replace(RETURNS_VERIFICATION, "required, 2 reviewers", "required");
+    repo.replace(RETURNS_VERIFICATION, reuse, "");
+    let document = change_diff(&repo, &[]);
+    let mut expected = vec![
+        json!({ "kind": "checks", "requirement": LOAN_LIMIT }),
+        json!({ "kind": "review", "requirement": LOAN_LIMIT }),
+        json!({ "kind": "reviewers", "requirement": LATE_FINE }),
+        json!({ "kind": "reuse", "check": ON_TIME_RETURN }),
+    ];
+    expected.sort_by_key(|entry| entry.to_string());
+    assert_eq!(lowered_entries(&document), expected, "{document:#}");
+}
+
+// behavior-alpha-14-names: A Requirement whose review declaration changed is on the changed list of `change-2`
+#[test]
+fn a_requirement_with_a_changed_review_declaration_is_changed() {
+    for (before, after) in [
+        ("", "Review: required\n"),
+        ("Review: required\n", ""),
+        ("Review: required\n", "Review: required, 2 reviewers\n"),
+        ("Review: required, 2 reviewers\n", "Review: required\n"),
+    ] {
+        let repo = declared(|repo| declare_under_returns(repo, &format!("What the desk is checked for.\n{before}")));
+        repo.replace(
+            RETURNS_VERIFICATION,
+            &format!("What the desk is checked for.\n{before}"),
+            &format!("What the desk is checked for.\n{after}"),
+        );
+        let document = change_diff(&repo, &[]);
+        assert_eq!(listed(&document, "requirements", "changed"), vec![LATE_FINE], "{before:?} -> {after:?}: {document:#}");
+    }
+}
+
+// behavior-alpha-14-names: A changed `Checks:`, `Review:` or `Focus:` at any level puts the Requirement on the changed list of `change-2`
+#[test]
+fn a_changed_declaration_at_any_level_changes_the_requirement() {
+    type Edit = fn(&Repo);
+    let cases: [(&str, Edit, Edit); 6] = [
+        ("Checks under the Requirement", |_| {}, |repo| declare_under_returns(repo, "Checks: required\n")),
+        ("Checks at the top", |_| {}, |repo| put_on_top(repo, RETURNS_VERIFICATION, "Checks: required\n\n")),
+        ("Review in the capability above", |_| {}, |repo| repo.write(DESK_VERIFICATION, "Review: required\n")),
+        (
+            "Checks removed in the capability above",
+            |repo| repo.write(DESK_VERIFICATION, "Checks: required\n"),
+            |repo| repo.remove(DESK_VERIFICATION),
+        ),
+        (
+            "a Focus added",
+            |repo| declare_under_returns(repo, "Review: required\n"),
+            |repo| repo.replace(RETURNS_VERIFICATION, "Review: required\n", "Review: required\nFocus: can a fine be waived?\n"),
+        ),
+        (
+            "a Focus reworded",
+            |repo| {
+                put_on_top(repo, RETURNS_VERIFICATION, "Review: required\n\n");
+                declare_under_returns(repo, "Focus: can a fine be waived?\n");
+            },
+            |repo| repo.replace(RETURNS_VERIFICATION, "be waived?", "be waived by the desk?"),
+        ),
+    ];
+    for (name, before, edit) in cases {
+        let repo = declared(before);
+        edit(&repo);
+        let document = change_diff(&repo, &[]);
+        assert_eq!(listed(&document, "requirements", "changed"), vec![LATE_FINE], "{name}: {document:#}");
+    }
+}
+
+// behavior-alpha-14-names: A declaration removed from the top of a capability gives one `rigor_lowered` entry for each Requirement whose required evidence goes down
+// behavior-alpha-14-names: Moving a top line under each Requirement adds no entry to `rigor_lowered`
+#[test]
+fn a_top_declaration_is_compared_for_each_requirement() {
+    const THREE: [&str; 3] = [LATE_FINE, "fines-are-listed", "damage-is-charged"];
+    fn three(repo: &Repo) {
+        for id in &THREE[1..] {
+            repo.append(RETURNS_SPEC, &format!("\n### Requirement: {id}\nThe desk keeps {id}.\n"));
+            repo.append(RETURNS_VERIFICATION, &format!("\n### Requirement: {id}\n"));
+        }
+        put_on_top(repo, RETURNS_VERIFICATION, "Checks: required\n\n");
+    }
+    let checks_of = |ids: &[&str]| {
+        let mut entries: Vec<_> = ids.iter().map(|id| json!({ "kind": "checks", "requirement": id })).collect();
+        entries.sort_by_key(|entry| entry.to_string());
+        entries
+    };
+
+    let removed = declared(three);
+    removed.replace(RETURNS_VERIFICATION, "Checks: required\n\n", "");
+    let document = change_diff(&removed, &[]);
+    assert_eq!(class(&document), "D", "{document:#}");
+    assert_eq!(lowered_entries(&document), checks_of(&THREE), "{document:#}");
+
+    // A Requirement that still requires Checks itself loses nothing.
+    let kept = declared(|repo| {
+        three(repo);
+        declare_under_returns(repo, "Checks: required\n");
+    });
+    kept.replace(RETURNS_VERIFICATION, "Checks: required\n\n", "");
+    let document = change_diff(&kept, &[]);
+    assert_eq!(lowered_entries(&document), checks_of(&THREE[1..]), "{document:#}");
+
+    let moved = declared(three);
+    moved.replace(RETURNS_VERIFICATION, "Checks: required\n\n", "");
+    for id in THREE {
+        let heading = format!("### Requirement: {id}\n");
+        moved.replace(RETURNS_VERIFICATION, &heading, &format!("{heading}Checks: required\n"));
+    }
+    let document = change_diff(&moved, &[]);
+    assert_eq!(document["rigor_lowered"], json!([]), "{document:#}");
+    assert_ne!(class(&document), "D", "{document:#}");
 }
