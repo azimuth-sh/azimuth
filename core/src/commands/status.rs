@@ -40,15 +40,14 @@ pub fn run(json: bool) -> i32 {
     // A pattern is named for two reasons only, and under it each of its uses is listed with its state.
     let named: Vec<_> = model.patterns.iter().filter(|pattern| !views::pattern_reasons(&survey, pattern).is_empty()).collect();
     let under_a_pattern: Vec<&str> = named.iter().flat_map(|pattern| model.uses_of(pattern)).map(|used| used.id.as_str()).collect();
-    let proven = |requirement: &&crate::model::Requirement| views::requirement_state(&survey, requirement) == "proven";
+    let incomplete = |requirement: &&crate::model::Requirement| views::requirement_state(&survey, requirement) == views::INCOMPLETE;
     if requirements.is_empty() {
         println!("No Requirement is in the model yet, so nothing is proven.");
-    } else if requirements.iter().all(|requirement| proven(&requirement)) {
-        // The quiet line states its scope, so nobody takes it for "the product is proven".
-        let noun = if requirements.len() == 1 { "Requirement" } else { "Requirements" };
-        println!("{} {noun}, proven on this machine", requirements.len());
+    } else if !requirements.iter().any(|requirement| incomplete(&requirement)) {
+        let unassessed = requirements.iter().filter(|requirement| views::requirement_state(&survey, requirement) == views::NOT_ASSESSED).count();
+        println!("{}", quiet_line(requirements.len() - unassessed, unassessed));
     } else {
-        for requirement in requirements.iter().filter(|requirement| !proven(requirement) && !under_a_pattern.contains(&requirement.id.as_str())) {
+        for requirement in requirements.iter().filter(|requirement| incomplete(requirement) && !under_a_pattern.contains(&requirement.id.as_str())) {
             print!("{}", views::requirement_text(&survey, requirement));
         }
     }
@@ -56,7 +55,7 @@ pub fn run(json: bool) -> i32 {
         println!("Pattern {} ({}): {}", pattern.name, pattern.folder, views::pattern_reasons(&survey, pattern).join("; "));
         for used in model.uses_of(pattern) {
             let text = views::requirement_text(&survey, used);
-            let shown = if proven(&used) { text.lines().next().unwrap_or_default().to_string() + "\n" } else { text };
+            let shown = if incomplete(&used) { text } else { text.lines().next().unwrap_or_default().to_string() + "\n" };
             for line in shown.lines() {
                 println!("  {line}");
             }
@@ -69,4 +68,14 @@ pub fn run(json: bool) -> i32 {
         println!("the process here differs from the default: {path} was edited after it was installed.");
     }
     status::FINE
+}
+
+/// The line states its scope, so nobody takes it for "the product is proven".
+fn quiet_line(proven: usize, unassessed: usize) -> String {
+    let counted = |count: usize| format!("{count} {}", if count == 1 { "Requirement" } else { "Requirements" });
+    match (proven, unassessed) {
+        (_, 0) => format!("{}, proven on this machine", counted(proven)),
+        (0, _) => format!("{}, not assessed", counted(unassessed)),
+        _ => format!("{}, proven on this machine; {unassessed} not assessed", counted(proven)),
+    }
 }

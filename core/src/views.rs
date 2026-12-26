@@ -13,8 +13,19 @@ use crate::survey::Survey;
 /// The one reason a review has while this version records no reviews.
 pub const NO_REVIEWS_RECORDED: &str = "this version records no reviews";
 pub const APPROVAL_NOT_RECORDED: &str = "not recorded";
+pub const PROVEN: &str = "proven";
+pub const INCOMPLETE: &str = "incomplete";
+pub const NOT_ASSESSED: &str = "not assessed";
 
 pub fn requirement_state(survey: &Survey, requirement: &Requirement) -> &'static str {
+    // Nothing was asked of such a Requirement and nothing was offered for it, so a team that only
+    // writes Requirements sees no failure.
+    let unassessed = !requirement.evidence.checks
+        && requirement.evidence.reviewers.is_none()
+        && requirement.scenarios.iter().all(|scenario| survey.workspace.model.checks_of(&requirement.id, &scenario.id).next().is_none());
+    if unassessed {
+        return NOT_ASSESSED;
+    }
     let proven = requirement.evidence.reviewers.is_none()
         && !requirement.scenarios.is_empty()
         && requirement.scenarios.iter().all(|scenario| {
@@ -22,14 +33,13 @@ pub fn requirement_state(survey: &Survey, requirement: &Requirement) -> &'static
             checks.peek().is_some() && checks.all(|check| survey.evaluations[&check.id].state == State::Kept)
         });
     if proven {
-        "proven"
+        PROVEN
     } else {
-        "incomplete"
+        INCOMPLETE
     }
 }
 
-/// Until there are review records, a required review is owed for both `verification` and
-/// `realization`.
+/// Until there are review records, every required review is owed.
 fn review(declared: bool) -> Value {
     if declared {
         json!({ "state": "owed", "reason": NO_REVIEWS_RECORDED })
@@ -71,8 +81,7 @@ pub fn requirement_entry(survey: &Survey, requirement: &Requirement) -> Value {
         "id": requirement.id,
         "capability": requirement.capability,
         "state": requirement_state(survey, requirement),
-        "verification": review(requirement.evidence.reviewers.is_some()),
-        "realization": review(requirement.evidence.reviewers.is_some()),
+        "review": review(requirement.evidence.reviewers.is_some()),
         "approval": APPROVAL_NOT_RECORDED,
         "scenarios": scenarios,
     });
@@ -87,7 +96,7 @@ pub fn pattern_entry(survey: &Survey, pattern: &Pattern) -> Value {
         "name": pattern.name,
         "folder": pattern.folder,
         "requirement": pattern.requirement.id,
-        "realization": review(pattern.requirement.evidence.reviewers.is_some()),
+        "review": review(pattern.requirement.evidence.reviewers.is_some()),
         "uses": survey.workspace.model.uses_of(pattern).map(|requirement| requirement.id.clone()).collect::<Vec<_>>(),
     })
 }
@@ -96,7 +105,7 @@ pub fn pattern_entry(survey: &Survey, pattern: &Pattern) -> Value {
 pub fn pattern_reasons(survey: &Survey, pattern: &Pattern) -> Vec<String> {
     let mut reasons = Vec::new();
     if pattern.requirement.evidence.reviewers.is_some() {
-        reasons.push(format!("realization owed: {NO_REVIEWS_RECORDED}"));
+        reasons.push(format!("review owed: {NO_REVIEWS_RECORDED}"));
     }
     if survey.workspace.model.uses_of(pattern).next().is_none() {
         reasons.push("used by nothing".to_string());
@@ -108,7 +117,7 @@ pub fn pattern_reasons(survey: &Survey, pattern: &Pattern) -> Vec<String> {
 pub fn pattern_text(survey: &Survey, pattern: &Pattern) -> String {
     let requirement = &pattern.requirement;
     let mut text = format!("Pattern {} ({})\n  Requirement {}\n", pattern.name, pattern.folder, requirement.id);
-    text.push_str(&format!("  realization: {}\n", review_text(requirement.evidence.reviewers.is_some())));
+    text.push_str(&format!("  review: {}\n", review_text(requirement.evidence.reviewers.is_some())));
     push_lines(&mut text, "  ", &prose(&requirement.text));
     for scenario in &requirement.scenarios {
         text.push_str(&format!("  Scenario {}\n", scenario.id));
@@ -196,9 +205,7 @@ fn render(survey: &Survey, requirement: &Requirement, assembled: bool) -> String
             text.push('\n');
         }
     }
-    let required = requirement.evidence.reviewers.is_some();
-    text.push_str(&format!("  verification: {}\n", review_text(required)));
-    text.push_str(&format!("  realization: {}\n", review_text(required)));
+    text.push_str(&format!("  review: {}\n", review_text(requirement.evidence.reviewers.is_some())));
     text.push_str(&format!("  approval: {APPROVAL_NOT_RECORDED}\n"));
     text
 }
