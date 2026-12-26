@@ -114,12 +114,12 @@ pub fn compare(before: &Side, after: &Side) -> Change {
 /// Whether the components or the `starts` of the suites differ. A project that cannot be read
 /// counts as one with none.
 fn topology_changed(before: Option<&Project>, after: Option<&Project>) -> bool {
-    type Topology<'p> = (Vec<(&'p String, &'p Vec<String>, &'p String)>, BTreeMap<&'p String, &'p Vec<String>>);
+    type Topology<'p> = (Vec<(&'p String, &'p Vec<String>, &'p Option<String>, &'p Vec<String>)>, BTreeMap<&'p String, &'p Vec<String>>);
     fn topology(project: Option<&Project>) -> Topology<'_> {
         let Some(project) = project else {
             return Default::default();
         };
-        let components = project.components.iter().map(|component| (&component.name, &component.areas, &component.report)).collect();
+        let components = project.components.iter().map(|component| (&component.name, &component.areas, &component.report, &component.sides)).collect();
         let starts = project.suites.iter().map(|suite| (&suite.name, &suite.starts)).collect();
         (components, starts)
     }

@@ -86,9 +86,6 @@ impl Reader {
         self.refuse_unknown_keys(table, place, &["name", "mounts"]);
         let name = self.text(table, place, "name");
         let mounts: Vec<String> = self.texts(table, place, "mounts", true).iter().map(|mount| normalize_folder(mount)).collect();
-        if matches!(table.get("mounts"), Some(toml::Value::Array(items)) if items.is_empty()) {
-            self.error(place, Some("mounts"), format!("the area `{name}` mounts nothing. List the folders and single files it holds"));
-        }
         MountedArea { name, mounts, line: self.line_of(place, None) }
     }
 }

@@ -19,24 +19,24 @@ pub fn condition_text(condition: &Condition) -> String {
 }
 
 /// The cause of a condition that no launch could apply: a stated key that no component of the
-/// suite's `starts` is listed for.
+/// suite's `starts` that declares a `report` is listed for.
 pub fn unreadable_key(model: &Model, project: &Project, suite: &Suite, condition: &Condition) -> Option<String> {
     condition.texts.keys().find_map(|name| {
         let key = model.keys.iter().find(|key| key.name == *name)?;
-        let read = suite.starts.iter().any(|started| key.components.contains(started) && project.component(started).is_some());
+        let read = suite.starts.iter().any(|started| key.components.contains(started) && project.reporting_component(started).is_some());
         (!read).then(|| format!("no started component reading a stated key: {name}"))
     })
 }
 
 /// Compares the reads of the components with the condition. For each stated key every component
-/// that is both in `starts` and listed for it is expected, in both reads. The error is the detail
+/// that is in `starts`, listed for it and declares a `report` is expected, in both reads. The error is the detail
 /// of the first difference.
 pub fn compare(model: &Model, project: &Project, suite: &Suite, condition: &Condition, components: Option<&[ComponentEntry]>) -> Result<(), String> {
     let Some(entries) = components else {
         return Err("the adapter reports no components".to_string());
     };
     for started in &suite.starts {
-        let Some(component) = project.component(started) else {
+        let Some((component, report_path)) = project.reporting_component(started) else {
             continue;
         };
         let keys: Vec<&Key> = condition
@@ -46,15 +46,15 @@ pub fn compare(model: &Model, project: &Project, suite: &Suite, condition: &Cond
             .filter(|key| key.components.contains(started))
             .collect();
         if !keys.is_empty() {
-            check_component(component, &keys, condition, entries)?;
+            check_component(component, report_path, &keys, condition, entries)?;
         }
     }
     Ok(())
 }
 
-fn check_component(component: &Component, keys: &[&Key], condition: &Condition, entries: &[ComponentEntry]) -> Result<(), String> {
+fn check_component(component: &Component, report_path: &str, keys: &[&Key], condition: &Condition, entries: &[ComponentEntry]) -> Result<(), String> {
     let name = &component.name;
-    let unreadable = |why: String| format!("{name}, a report missing or unreadable at {}: {why}", component.report);
+    let unreadable = |why: String| format!("{name}, a report missing or unreadable at {report_path}: {why}");
     let Some(entry) = entries.iter().find(|entry| entry.name == *name) else {
         return Err(unreadable("the adapter lists no reads of it".to_string()));
     };

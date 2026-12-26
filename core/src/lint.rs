@@ -113,6 +113,19 @@ fn model_findings(model: &Model, project: &Project, markers: &[Marker], reach: &
                 ),
             });
         }
+        let none_reports = key.components.iter().all(|name| project.component(name).is_some_and(|component| component.report.is_none()));
+        if !key.components.is_empty() && none_reports {
+            findings.push(Finding {
+                repository: String::new(),
+                kind: "key no component can apply",
+                file: KEY_FILE.to_string(),
+                line: None,
+                message: format!(
+                    "the key `{}` is listed only for components that declare no `report`, so no launch can apply it. List a component that declares a `report`, give one of these a `report` in {PROJECT_FILE}, or remove the key",
+                    key.name
+                ),
+            });
+        }
         let prefix = format!("{}.", key.name);
         for other in model.keys.iter().filter(|other| other.name.starts_with(&prefix)) {
             findings.push(Finding {
@@ -255,8 +268,8 @@ fn model_findings(model: &Model, project: &Project, markers: &[Marker], reach: &
 
 }
 
-/// A Check whose condition states a key that none of the components its suite starts is listed
-/// for. A Check with no marked test has no suite, and lint already names it for that.
+/// A Check whose condition states a key that no component its suite starts is both listed for and
+/// able to report. A Check with no marked test has no suite, and lint already names it for that.
 fn unproved_condition_findings(model: &Model, project: &Project, findings: &mut Vec<Finding>) {
     for check in &model.checks {
         let Some(suite) = check.suite.as_ref().and_then(|declared| project.suite(&declared.name)) else {
@@ -266,14 +279,14 @@ fn unproved_condition_findings(model: &Model, project: &Project, findings: &mut 
             let Some(key) = model.keys.iter().find(|key| key.name == *key_name) else {
                 continue;
             };
-            if !suite.starts.iter().any(|started| key.components.contains(started)) {
+            if !suite.starts.iter().any(|started| key.components.contains(started) && project.reporting_component(started).is_some()) {
                 findings.push(Finding {
                     repository: String::new(),
                     kind: "condition no started component serves",
                     file: check.file.clone(),
                     line: Some(check.line),
                     message: format!(
-                        "the Check `{}` is promised under the key `{key_name}`, and the suite `{}` starts no component that {KEY_FILE} lists for it. Add such a component to `starts` of the suite in {PROJECT_FILE}, or move the Check to a suite that starts one",
+                        "the Check `{}` is promised under the key `{key_name}`, and the suite `{}` starts no component with a `report` that {KEY_FILE} lists for it. Add such a component to `starts` of the suite in {PROJECT_FILE}, or move the Check to a suite that starts one",
                         check.id, suite.name
                     ),
                 });

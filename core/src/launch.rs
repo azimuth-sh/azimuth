@@ -343,8 +343,8 @@ pub fn run_suite(root: &Path, project: &Project, suite: &Suite, condition: &Cond
     let components: Vec<Value> = suite
         .starts
         .iter()
-        .filter_map(|name| project.component(name))
-        .map(|component| json!({ "name": component.name, "report": component.report }))
+        .filter_map(|name| project.reporting_component(name))
+        .map(|(component, report)| json!({ "name": component.name, "report": report }))
         .collect();
     let condition_of_request = condition;
     let condition = condition_object(condition);

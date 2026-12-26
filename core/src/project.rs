@@ -69,13 +69,16 @@ impl Suite {
     }
 }
 
-/// Something that runs, made from one or more areas. Reading checks only that the areas exist;
-/// a launch will use `report` in a later increment.
+/// Something that runs, made from one or more areas.
 #[derive(Debug)]
 pub struct Component {
     pub name: String,
     pub areas: Vec<String>,
-    pub report: String,
+    /// `None` for a component that exposes no report, such as a bank nobody in the project builds.
+    /// No launch reads it or applies a condition to it.
+    pub report: Option<String>,
+    /// The names of the component sides.
+    pub sides: Vec<String>,
 }
 
 #[derive(Debug)]
@@ -100,6 +103,11 @@ impl Project {
 
     pub fn component(&self, name: &str) -> Option<&Component> {
         self.components.iter().find(|component| component.name == name)
+    }
+
+    /// The component of that name and its report path, when it declares both.
+    pub fn reporting_component(&self, name: &str) -> Option<(&Component, &str)> {
+        self.component(name).and_then(|component| Some((component, component.report.as_deref()?)))
     }
 
     pub fn suite(&self, name: &str) -> Option<&Suite> {
@@ -357,7 +365,7 @@ impl Reader {
 
     fn component(&mut self, table: &Table, index: usize, areas: &[String]) -> Component {
         let place = Place::Entry("component", index);
-        self.refuse_unknown_keys(table, place, &["name", "areas", "report"]);
+        self.refuse_unknown_keys(table, place, &["name", "areas", "report", "sides"]);
         let name = self.text(table, place, "name");
         let component_areas = self.texts(table, place, "areas", true);
         if matches!(table.get("areas"), Some(Value::Array(items)) if items.is_empty()) {
@@ -367,11 +375,12 @@ impl Reader {
             let message = format!("the component `{name}` names the area `{area}`, which no [[area]] declares");
             self.error(place, Some("areas"), message);
         }
-        let report = self.text(table, place, "report");
-        if !report.is_empty() && !report.starts_with('/') {
-            self.error(place, Some("report"), format!("the report path `{report}` of the component `{name}` must be absolute and start with `/`"));
+        let report = table.contains_key("report").then(|| self.text(table, place, "report"));
+        if let Some(path) = report.as_ref().filter(|path| !path.is_empty() && !path.starts_with('/')) {
+            self.error(place, Some("report"), format!("the report path `{path}` of the component `{name}` must be absolute and start with `/`"));
         }
-        Component { name, areas: component_areas, report }
+        let sides = self.texts(table, place, "sides", false);
+        Component { name, areas: component_areas, report, sides }
     }
 
     fn facility(&mut self, table: &Table, index: usize) -> Facility {
