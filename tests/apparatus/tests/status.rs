@@ -1188,8 +1188,11 @@ fn a_model_with_nothing_assessed_prints_one_line() {
 // behavior-alpha-14-names: The `state` of a Requirement in `status-2` is `proven`, `incomplete` or `not assessed`
 #[test]
 fn a_requirement_state_is_one_of_three_words() {
-    let repo = known_fail();
+    let repo = Repo::sample();
     add_requirement_without_evidence(&repo, UNASSESSED, UNASSESSED_SCENARIO);
+    repo.run_json(&[], 0);
+    repo.replace(LATE_FINE_TESTS, "outcome: passed", "outcome: failed");
+    repo.run_json(&[], 1);
     let status = repo.status_json();
     assert_eq!(state_in(&status, LOAN_LIMIT), "proven", "{status:#}");
     assert_eq!(state_in(&status, LATE_FINE), "incomplete", "{status:#}");
