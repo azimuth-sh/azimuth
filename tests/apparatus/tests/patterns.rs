@@ -344,7 +344,7 @@ fn a_patterns_folder_holds_the_three_files_of_a_module() {
     let status = repo.status_json();
     let entry = pattern_in(&status, PATTERN);
     assert_eq!(entry["requirement"], PATTERN_REQUIREMENT, "the specification is read: {status:#}");
-    assert_eq!(entry["realization"]["state"], "owed", "the declared review of the specification is read: {status:#}");
+    assert_eq!(entry["review"]["state"], "owed", "the declared review of the specification is read: {status:#}");
     assert_eq!(repo.check_show(CREATE_AT)["claim"], CREATE_AT_CLAIM, "the claim stands in the verification");
     assert_lint_clean(&repo);
 }
@@ -456,7 +456,7 @@ fn a_patterns_verification_holds_the_declarations_of_its_requirement_beside_the_
     );
     assert_lint_clean(&repo);
     let entry = pattern_in(&repo.status_json(), PATTERN);
-    assert_eq!(entry["realization"]["state"], "owed", "{entry:#}");
+    assert_eq!(entry["review"]["state"], "owed", "{entry:#}");
     assert_eq!(repo.check_show(CREATE_AT)["claim"], CREATE_AT_CLAIM, "a declaration is no part of a claim");
 }
 
@@ -480,7 +480,7 @@ fn a_patterns_realization_holds_the_heading_its_roots_and_its_decisions() {
     repo.append(PATTERN_REALIZATION, "- Root: the shared limiter\n");
     assert_lint_clean(&repo);
     let status = repo.status_json();
-    assert_eq!(pattern_in(&status, PATTERN)["realization"]["state"], "owed", "{status:#}");
+    assert_eq!(pattern_in(&status, PATTERN)["review"]["state"], "owed", "{status:#}");
 }
 
 // behavior-patterns: A pattern has no evidence of its own
@@ -545,7 +545,7 @@ fn a_pattern_declaring_no_realization_is_read_with_no_realization_file() {
     assert!(!repo.path(PATTERN_REALIZATION).exists());
     assert_lint_clean(&repo);
     let status = repo.status_json();
-    assert_eq!(pattern_in(&status, PATTERN)["realization"]["state"], "not reviewed", "{status:#}");
+    assert_eq!(pattern_in(&status, PATTERN)["review"]["state"], "not reviewed", "{status:#}");
 }
 
 // `Term:`, `Fill:` and the declaration words
@@ -821,7 +821,7 @@ fn a_use_is_read_as_its_pattern_line_its_fillings_its_prose_declarations_and_sce
     let document = show_json(&repo, CREATION);
     assert_eq!(document["pattern"], PATTERN, "{document:#}");
     assert_eq!(document["fills"].as_array().map(Vec::len), Some(3), "{document:#}");
-    assert_eq!(document["realization"]["state"], "owed", "the use's declaration is read: {document:#}");
+    assert_eq!(document["review"]["state"], "owed", "the use's declaration is read: {document:#}");
     let scenarios: Vec<String> = document["scenarios"].as_array().unwrap().iter().map(|s| s["id"].as_str().unwrap_or_default().to_string()).collect();
     assert_eq!(scenarios, vec![AT_LIMIT.to_string(), OVER_LIMIT.to_string(), REPLAY.to_string()], "{document:#}");
     let text = document["text"].as_str().unwrap_or_default();
@@ -1586,10 +1586,10 @@ fn a_use_takes_the_patterns_review_so_status_shows_the_uses_review_as_owed() {
         let owed = json!({ "state": "owed", "reason": "this version records no reviews" });
         for id in [CREATION, BALANCE] {
             let entry = req(&status, id);
-            assert_eq!((&entry["verification"], &entry["realization"]), (&owed, &owed), "at the top: {at_the_top}, {entry:#}");
+            assert_eq!(entry["review"], owed, "at the top: {at_the_top}, {entry:#}");
         }
         let other = req(&status, "loan-limit-holds");
-        assert_eq!(other["realization"]["state"], "not reviewed", "a Requirement that is no use takes nothing: {other:#}");
+        assert_eq!(other["review"]["state"], "not reviewed", "a Requirement that is no use takes nothing: {other:#}");
     }
 }
 
@@ -1747,7 +1747,7 @@ fn status_names_a_pattern_that_declares_a_realization_review_with_that_review_ow
     let text = status_text(&repo);
     assert!(text.contains(PATTERN), "{text}");
     let entry = pattern_in(&repo.status_json(), PATTERN);
-    assert_eq!(entry["realization"]["state"], "owed", "{entry:#}");
+    assert_eq!(entry["review"]["state"], "owed", "{entry:#}");
 }
 
 // behavior-alpha-14-names: The reason for that pattern says "this version records no reviews"
@@ -1755,7 +1755,7 @@ fn status_names_a_pattern_that_declares_a_realization_review_with_that_review_ow
 fn the_reason_for_that_pattern_says_this_version_records_no_reviews() {
     let repo = proven_with_realization();
     let entry = pattern_in(&repo.status_json(), PATTERN);
-    assert_eq!(entry["realization"], json!({ "state": "owed", "reason": "this version records no reviews" }), "{entry:#}");
+    assert_eq!(entry["review"], json!({ "state": "owed", "reason": "this version records no reviews" }), "{entry:#}");
     let text = status_text(&repo);
     assert!(text[first_at(&text, PATTERN)..].contains("this version records no reviews"), "{text}");
 }
@@ -2482,14 +2482,14 @@ fn each_entry_of_patterns_has_name_folder_requirement_realization_and_uses() {
     let repo = with_an_unused_pattern();
     let status = repo.status_json();
     for entry in &patterns_of(&status) {
-        for field in ["name", "folder", "requirement", "realization", "uses"] {
+        for field in ["name", "folder", "requirement", "review", "uses"] {
             assert!(has(entry, field), "no `{field}`: {entry:#}");
         }
     }
     let entry = pattern_in(&status, PATTERN);
     assert_eq!(entry["requirement"], PATTERN_REQUIREMENT, "{entry:#}");
     assert!(entry["folder"].as_str().is_some_and(|folder| folder.ends_with("limits/rate-limiting")), "{entry:#}");
-    assert_eq!(entry["realization"]["state"], "not reviewed", "{entry:#}");
+    assert_eq!(entry["review"]["state"], "not reviewed", "{entry:#}");
 }
 
 // behavior-patterns: `uses` of a pattern in `azimuth status --json` holds the Requirement ids of its uses
@@ -2557,7 +2557,7 @@ fn requirement_show_json_for_a_patterns_requirement_has_the_fields_of_its_entry_
     let repo = uses();
     let entry = pattern_in(&repo.status_json(), PATTERN);
     let document = show_json(&repo, PATTERN_REQUIREMENT);
-    for field in ["name", "folder", "requirement", "realization", "uses"] {
+    for field in ["name", "folder", "requirement", "review", "uses"] {
         assert_eq!(document[field], entry[field], "`{field}`: {document:#}");
     }
 }
@@ -2646,4 +2646,23 @@ fn change_diff_json_has_checks_with_own_claim_the_checks_with_prose_of_their_own
     assert_eq!(diff_json(&repo)["checks_with_own_claim"], json!([]));
     over_limit_claim_edit(&repo);
     assert_eq!(ids_of(&diff_json(&repo)["checks_with_own_claim"]), set_of(&[READ_OVER]));
+}
+
+// behavior-alpha-14-names: A `requirement-2` document holds one `review`
+#[test]
+fn a_patterns_requirement_and_a_use_each_have_one_review() {
+    let repo = uses();
+    for id in [PATTERN_REQUIREMENT, CREATION] {
+        let document = show_json(&repo, id);
+        assert_eq!(document["review"], json!({ "state": "not reviewed" }), "{document:#}");
+        assert!(document.get("verification").is_none() && document.get("realization").is_none(), "{document:#}");
+        let text = show_text(&repo, id);
+        assert_eq!(text.matches("not reviewed").count(), 1, "one review:\n{text}");
+        assert!(!text.contains("verification:") && !text.contains("realization:"), "{text}");
+    }
+    declare_pattern_realization(&repo);
+    let text = status_text(&repo);
+    let line = line_with(&text, PATTERN);
+    assert!(line.contains("this version records no reviews"), "{text}");
+    assert!(!line.contains("verification") && !line.contains("realization"), "{line}");
 }

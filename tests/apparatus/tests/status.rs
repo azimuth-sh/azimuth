@@ -218,11 +218,11 @@ fn no_declared_verification_review_reads_not_reviewed() {
     let repo = Repo::sample();
     let status = repo.status_json();
     assert_eq!(
-        requirement_in(&status, LOAN_LIMIT).unwrap()["verification"],
+        requirement_in(&status, LOAN_LIMIT).unwrap()["review"],
         json!({ "state": "not reviewed" })
     );
     let text = repo.azimuth(&["requirement", "show", LOAN_LIMIT]).stdout;
-    assert!(text.contains("verification: not reviewed"), "{text}");
+    assert!(text.contains("not reviewed"), "{text}");
 }
 
 // behavior-alpha-14-names: For a Requirement whose review is not required, `azimuth status` says "not reviewed"
@@ -231,11 +231,11 @@ fn no_declared_realization_review_reads_not_reviewed() {
     let repo = Repo::sample();
     let status = repo.status_json();
     assert_eq!(
-        requirement_in(&status, LATE_FINE).unwrap()["realization"],
+        requirement_in(&status, LATE_FINE).unwrap()["review"],
         json!({ "state": "not reviewed" })
     );
     let text = repo.azimuth(&["requirement", "show", LATE_FINE]).stdout;
-    assert!(text.contains("realization: not reviewed"), "{text}");
+    assert!(text.contains("not reviewed"), "{text}");
 }
 
 // behavior: For a Requirement that declares a review it shows that review as owed, with the reason "this version records no reviews"
@@ -245,13 +245,11 @@ fn a_declared_review_is_owed() {
     declare_reviews(&repo);
     let status = repo.status_json();
     let requirement = requirement_in(&status, LOAN_LIMIT).unwrap();
-    for field in ["verification", "realization"] {
-        assert_eq!(
-            requirement[field],
-            json!({ "state": "owed", "reason": "this version records no reviews" }),
-            "{field}: {requirement:#}"
-        );
-    }
+    assert_eq!(
+        requirement["review"],
+        json!({ "state": "owed", "reason": "this version records no reviews" }),
+        "{requirement:#}"
+    );
     let text = repo.azimuth(&["status"]).stdout;
     assert!(text.contains("this version records no reviews"), "{text}");
 }
@@ -527,8 +525,7 @@ fn status_document_has_its_fields() {
             "id",
             "capability",
             "state",
-            "verification",
-            "realization",
+            "review",
             "approval",
             "scenarios",
         ] {
@@ -729,12 +726,11 @@ fn reviews_hold_a_state_and_a_reason_when_owed() {
     let status = repo.status_json();
     let lending = requirement_in(&status, LOAN_LIMIT).unwrap();
     assert_eq!(
-        lending["verification"],
+        lending["review"],
         json!({ "state": "owed", "reason": "this version records no reviews" })
     );
-    assert_eq!(lending["realization"], json!({ "state": "owed", "reason": "this version records no reviews" }));
     let returns = requirement_in(&status, LATE_FINE).unwrap();
-    assert_eq!(returns["verification"], json!({ "state": "not reviewed" }));
+    assert_eq!(returns["review"], json!({ "state": "not reviewed" }));
 }
 
 // behavior: `approval` is `not recorded`, and `process` is `default` or `differs`
@@ -797,27 +793,20 @@ fn an_owed_review_has_its_own_reason() {
     repo.replace(LENDING_VERIFICATION, "### Requirement: loan-limit-holds\n", "### Requirement: loan-limit-holds\nReview: required\n");
     let status = repo.status_json();
     let requirement = requirement_in(&status, LOAN_LIMIT).unwrap();
-    for field in ["verification", "realization"] {
-        assert_eq!(
-            requirement[field]["state"], "owed",
-            "{field}: {requirement:#}"
-        );
-        assert_eq!(
-            requirement[field]["reason"], "this version records no reviews",
-            "{field}: {requirement:#}"
-        );
-    }
+    assert_eq!(requirement["review"]["state"], "owed", "{requirement:#}");
+    assert_eq!(
+        requirement["review"]["reason"], "this version records no reviews",
+        "{requirement:#}"
+    );
     let output = repo.azimuth(&["requirement", "show", LOAN_LIMIT, "--json"]);
     output.expect_status(0);
     let shown = output.json();
     assert_eq!(shown["format"], "requirement-2", "{shown:#}");
-    for field in ["verification", "realization"] {
-        assert_eq!(
-            shown[field],
-            json!({ "state": "owed", "reason": "this version records no reviews" }),
-            "{field}: {shown:#}"
-        );
-    }
+    assert_eq!(
+        shown["review"],
+        json!({ "state": "owed", "reason": "this version records no reviews" }),
+        "{shown:#}"
+    );
 }
 
 /// Prints one JSON document with the given command and adds it to the walk.
@@ -1087,4 +1076,152 @@ fn status_counts_changed_files_on_each_owed_check_line() {
             "desk/loans.txt",
         ],
     );
+}
+
+const UNASSESSED: &str = "renewals-are-limited";
+const UNASSESSED_SCENARIO: &str = "third-renewal-is-refused";
+
+/// A Requirement in `lending` that declares nothing and has no Check.
+fn add_requirement_without_evidence(repo: &Repo, id: &str, scenario: &str) {
+    repo.append(
+        LENDING_SPEC,
+        &format!("\n### Requirement: {id}\nA loan is renewed at most twice.\n\n#### Scenario: {scenario}\nA third renewal is refused.\n"),
+    );
+}
+
+fn state_in(status: &serde_json::Value, id: &str) -> String {
+    let requirement = requirement_in(status, id).unwrap_or_else(|| panic!("status does not list {id}: {status:#}"));
+    requirement["state"].as_str().unwrap_or_default().to_string()
+}
+
+fn names_the_number(line: &str, number: usize) -> bool {
+    line.split(|c: char| !c.is_ascii_digit()).any(|word| word == number.to_string())
+}
+
+// behavior-alpha-14-names: A Requirement with no Check required, no review required and no Check under any Scenario is not assessed
+#[test]
+fn a_requirement_with_no_required_evidence_and_no_check_is_not_assessed() {
+    let repo = Repo::sample();
+    add_requirement_without_evidence(&repo, UNASSESSED, UNASSESSED_SCENARIO);
+    repo.append(LENDING_SPEC, "\n### Requirement: loans-are-counted\nThe desk counts loans.\n");
+    let status = repo.status_json();
+    for id in [UNASSESSED, "loans-are-counted"] {
+        assert_eq!(state_in(&status, id), "not assessed", "{id}: {status:#}");
+    }
+}
+
+// behavior-alpha-14-names: A Requirement with no Check required, no review required and no Check under any Scenario is not assessed
+// behavior-alpha-14-names: `azimuth status` names a Scenario with no Check when its Requirement has at least one Check, or a `Checks:` or `Review:` declaration
+#[test]
+fn a_declaration_alone_makes_a_requirement_assessed_and_its_scenario_a_gap() {
+    for declaration in ["Checks: required", "Review: required"] {
+        let repo = Repo::sample();
+        add_requirement_without_evidence(&repo, UNASSESSED, UNASSESSED_SCENARIO);
+        repo.append(LENDING_VERIFICATION, &format!("\n### Requirement: {UNASSESSED}\n{declaration}\n"));
+        let status = repo.status_json();
+        assert_eq!(state_in(&status, UNASSESSED), "incomplete", "{declaration}: {status:#}");
+        let text = repo.azimuth(&["status"]).stdout;
+        assert!(text.contains(UNASSESSED_SCENARIO), "{declaration}:\n{text}");
+    }
+}
+
+// behavior-alpha-14-names: `azimuth status` shows a Requirement that is not assessed as neither proven nor incomplete
+#[test]
+fn a_requirement_not_assessed_is_neither_proven_nor_incomplete() {
+    let repo = Repo::sample();
+    add_requirement_without_evidence(&repo, UNASSESSED, UNASSESSED_SCENARIO);
+    let status = repo.status_json();
+    assert_eq!(state_in(&status, UNASSESSED), "not assessed", "{status:#}");
+    let text = repo.azimuth(&["status"]).stdout;
+    assert!(text.contains(LOAN_LIMIT), "the incomplete Requirements are still listed:\n{text}");
+    assert!(
+        !text.contains(UNASSESSED) && !text.contains(UNASSESSED_SCENARIO),
+        "a Requirement that is not assessed is listed as incomplete:\n{text}"
+    );
+    let shown = repo.azimuth(&["requirement", "show", UNASSESSED]).stdout;
+    assert!(shown.contains("not assessed"), "{shown}");
+    assert!(!shown.contains("incomplete") && !shown.contains("proven"), "{shown}");
+}
+
+// behavior-alpha-14-names: The quiet line of `azimuth status` counts the Requirements that are not assessed apart
+#[test]
+fn the_quiet_line_counts_the_requirements_not_assessed_apart() {
+    let repo = Repo::sample();
+    let added = ["renewals-are-limited", "holds-are-queued", "fees-are-shown"];
+    for id in added {
+        add_requirement_without_evidence(&repo, id, &format!("{id}-once"));
+    }
+    repo.run_json(&[], 0);
+    let output = repo.azimuth(&["status"]);
+    output.expect_status(0);
+    let lines = non_empty_lines(&output.stdout);
+    assert_eq!(lines.len(), 1, "{}", output.stdout);
+    assert!(
+        lines[0].contains("proven on this machine") && lines[0].contains("not assessed"),
+        "{}",
+        lines[0]
+    );
+    assert!(
+        names_the_number(&lines[0], 2) && names_the_number(&lines[0], added.len()),
+        "the line does not count 2 proven and 3 not assessed: {}",
+        lines[0]
+    );
+}
+
+// behavior-alpha-14-names: The quiet line of `azimuth status` counts the Requirements that are not assessed apart
+// behavior-alpha-14-names: `azimuth status` shows a Requirement that is not assessed as neither proven nor incomplete
+#[test]
+fn a_model_with_nothing_assessed_prints_one_line() {
+    let repo = Repo::sample();
+    repo.remove("azimuth/capabilities");
+    repo.write(
+        LENDING_SPEC,
+        &format!("### Requirement: {UNASSESSED}\nA loan is renewed at most twice.\n\n#### Scenario: {UNASSESSED_SCENARIO}\nA third renewal is refused.\n"),
+    );
+    let output = repo.azimuth(&["status"]);
+    output.expect_status(0);
+    let lines = non_empty_lines(&output.stdout);
+    assert_eq!(lines.len(), 1, "{}", output.stdout);
+    assert!(lines[0].contains("not assessed") && names_the_number(&lines[0], 1), "{}", lines[0]);
+}
+
+// behavior-alpha-14-names: The `state` of a Requirement in `status-2` is `proven`, `incomplete` or `not assessed`
+#[test]
+fn a_requirement_state_is_one_of_three_words() {
+    let repo = known_fail();
+    add_requirement_without_evidence(&repo, UNASSESSED, UNASSESSED_SCENARIO);
+    let status = repo.status_json();
+    assert_eq!(state_in(&status, LOAN_LIMIT), "proven", "{status:#}");
+    assert_eq!(state_in(&status, LATE_FINE), "incomplete", "{status:#}");
+    assert_eq!(state_in(&status, UNASSESSED), "not assessed", "{status:#}");
+}
+
+// behavior-alpha-14-names: `status-2` prints no `independence`, because no review has a record in this version
+#[test]
+fn status_prints_no_independence() {
+    for declared in [false, true] {
+        let repo = Repo::sample();
+        if declared {
+            declare_reviews(&repo);
+        }
+        let status = repo.status_json();
+        for requirement in status["requirements"].as_array().unwrap() {
+            assert!(has(requirement, "review"), "no `review`: {requirement:#}");
+        }
+        let keys = all_keys(&status);
+        for key in ["independence", "verification", "realization"] {
+            assert!(!keys.iter().any(|found| found == key), "`{key}` is printed: {status:#}");
+        }
+    }
+}
+
+// behavior-alpha-14-names: For a Requirement whose review is not required, `azimuth status` says "not reviewed"
+#[test]
+fn status_text_says_not_reviewed_once_for_each_requirement() {
+    let repo = Repo::sample();
+    let output = repo.azimuth(&["status"]);
+    output.expect_status(0);
+    let text = output.stdout;
+    assert_eq!(text.matches("not reviewed").count(), 2, "one review for each of two Requirements:\n{text}");
+    assert!(!text.contains("verification:") && !text.contains("realization:"), "{text}");
 }

@@ -114,7 +114,7 @@ fn a_declaration_is_read_in_the_middle_of_prose() {
     let document = status(&repo);
     let requirement = requirement_in(&document, LOAN_LIMIT).unwrap();
     assert_eq!(
-        requirement["verification"]["state"], "owed",
+        requirement["review"]["state"], "owed",
         "the declaration in the middle of the prose was not read: {requirement:#}"
     );
     assert_eq!(repo.check_show(SIXTH_LOAN)["reuse"]["value"], "never");
@@ -137,8 +137,8 @@ fn a_blank_line_before_a_declaration_changes_nothing() {
     );
     let tight_requirement = requirement_in(&status(&tight), LOAN_LIMIT).cloned().unwrap();
     let loose_requirement = requirement_in(&status(&loose), LOAN_LIMIT).cloned().unwrap();
-    assert_eq!(tight_requirement["verification"]["state"], "owed", "{tight_requirement:#}");
-    assert_eq!(tight_requirement["verification"], loose_requirement["verification"]);
+    assert_eq!(tight_requirement["review"]["state"], "owed", "{tight_requirement:#}");
+    assert_eq!(tight_requirement["review"], loose_requirement["review"]);
 }
 
 // behavior: A line that starts with any other word and a colon is prose
@@ -152,7 +152,7 @@ fn another_word_with_a_colon_is_prose() {
     );
     lint_is_clean(&repo);
     let requirement = requirement_in(&status(&repo), LOAN_LIMIT).cloned().unwrap();
-    assert_eq!(requirement["verification"], json!({ "state": "not reviewed" }), "{requirement:#}");
+    assert_eq!(requirement["review"], json!({ "state": "not reviewed" }), "{requirement:#}");
 }
 
 // behavior: A key or a table in the project file that the CLI does not know is a reading error
@@ -288,10 +288,8 @@ fn reviews_are_declared_with_the_word_reviewed() {
     let document = status(&repo);
     let lending = requirement_in(&document, LOAN_LIMIT).unwrap();
     let returns = requirement_in(&document, LATE_FINE).unwrap();
-    assert_eq!(lending["verification"]["state"], "owed", "{lending:#}");
-    assert_eq!(lending["realization"]["state"], "owed", "{lending:#}");
-    assert_eq!(returns["realization"]["state"], "owed", "{returns:#}");
-    assert_eq!(returns["verification"]["state"], "owed", "{returns:#}");
+    assert_eq!(lending["review"]["state"], "owed", "{lending:#}");
+    assert_eq!(returns["review"]["state"], "owed", "{returns:#}");
 }
 
 // behavior: `Reuse:` is written on one line as a value, a comma and a reason
@@ -576,8 +574,7 @@ fn declarations_above_the_first_requirement_stay_prose() {
     let document = status(&repo);
     for requirement in [LOAN_LIMIT, LATE_FINE] {
         let entry = requirement_in(&document, requirement).unwrap();
-        assert_eq!(entry["verification"], json!({ "state": "not reviewed" }), "{entry:#}");
-        assert_eq!(entry["realization"], json!({ "state": "not reviewed" }), "{entry:#}");
+        assert_eq!(entry["review"], json!({ "state": "not reviewed" }), "{entry:#}");
     }
     for check in [LATE_RETURN, ON_TIME_RETURN] {
         assert!(repo.check_show(check).get("reuse").is_none(), "{check} took a Reuse line from above the Requirement");
@@ -1776,19 +1773,19 @@ fn add_second_requirement(repo: &Repo) {
     repo.append(RETURNS_SPEC, "\n### Requirement: fines-are-listed\nThe desk lists the fines it recorded.\n");
 }
 
-fn review_of(status: &serde_json::Value, requirement: &str) -> [String; 2] {
+fn review_of(status: &serde_json::Value, requirement: &str) -> String {
     let entry = requirement_in(status, requirement).unwrap_or_else(|| panic!("status does not list {requirement}: {status:#}"));
-    ["verification", "realization"].map(|field| entry[field]["state"].as_str().unwrap_or_default().to_string())
+    entry["review"]["state"].as_str().unwrap_or_default().to_string()
 }
 
 #[track_caller]
 fn expect_review_owed(status: &serde_json::Value, requirement: &str) {
-    assert_eq!(review_of(status, requirement), ["owed", "owed"], "{requirement}: {status:#}");
+    assert_eq!(review_of(status, requirement), "owed", "{requirement}: {status:#}");
 }
 
 #[track_caller]
 fn expect_review_not_required(status: &serde_json::Value, requirement: &str) {
-    assert_eq!(review_of(status, requirement), ["not reviewed", "not reviewed"], "{requirement}: {status:#}");
+    assert_eq!(review_of(status, requirement), "not reviewed", "{requirement}: {status:#}");
 }
 
 /// The findings of a model in which each of the named Scenarios has no Check and must have one.

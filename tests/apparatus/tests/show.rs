@@ -22,8 +22,7 @@ fn requirement_show_prints_the_whole_requirement() {
         "on-time-return-is-free",
         "kept",
         "owed",
-        "verification: not reviewed",
-        "realization: not reviewed",
+        "not reviewed",
         "approval: not recorded",
     ] {
         assert!(
@@ -1147,4 +1146,36 @@ fn check_show_without_a_marker_has_an_empty_marker_list() {
         json!([]),
         "a Check with no source marker needs an empty markers list: {document:#}"
     );
+}
+
+// behavior-alpha-14-names: A `requirement-2` document holds one `review`
+// behavior-alpha-14-names: `azimuth requirement show <id>` prints the Scenarios, the Checks under each with their state, the review and the approval
+#[test]
+fn a_requirement_has_one_review() {
+    for (declaration, review, said) in [
+        ("", json!({ "state": "not reviewed" }), "not reviewed"),
+        (
+            "Review: required\n",
+            json!({ "state": "owed", "reason": "this version records no reviews" }),
+            "this version records no reviews",
+        ),
+    ] {
+        let repo = Repo::sample();
+        repo.replace(
+            LENDING_VERIFICATION,
+            "### Requirement: loan-limit-holds\n",
+            &format!("### Requirement: loan-limit-holds\n{declaration}"),
+        );
+        let output = repo.azimuth(&["requirement", "show", LOAN_LIMIT, "--json"]);
+        output.expect_status(0);
+        let document = output.json();
+        assert_eq!(document["review"], review, "{document:#}");
+        assert!(
+            document.get("verification").is_none() && document.get("realization").is_none(),
+            "{document:#}"
+        );
+        let text = repo.azimuth(&["requirement", "show", LOAN_LIMIT]).stdout;
+        assert_eq!(text.matches(said).count(), 1, "one review:\n{text}");
+        assert!(!text.contains("verification:") && !text.contains("realization:"), "{text}");
+    }
 }
