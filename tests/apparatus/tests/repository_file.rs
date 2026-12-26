@@ -167,13 +167,14 @@ fn an_area_the_project_file_declares_with_no_entry_is_a_reading_error() {
     assert!(messages.contains("tools") && messages.contains(CODE_REPOSITORY), "{messages}");
 }
 
-// behavior-several-repositories: An `[[area]]` with an empty `mounts` is a reading error
+// behavior-alpha-14-names: Any area may have `mounts = []`, and no key marks a component as external
 #[test]
-fn an_area_with_empty_mounts_is_a_reading_error() {
+fn an_area_with_empty_mounts_is_read_and_its_files_are_in_no_area() {
     let workspace = Workspace::new();
     workspace.cli.write(REPOSITORY_FILE, &repository_file(MODEL_REPOSITORY, CODE_REPOSITORY, &[("cli", &[])]));
     workspace.cli.commit_all("an area that mounts nothing");
-    workspace.cli.expect_reading_error_naming(REPOSITORY_FILE, &[]);
+    let findings = workspace.cli.lint_findings(1);
+    assert!(!findings_at(&findings, "suites", None).is_empty(), "{findings:#?}");
 }
 
 // behavior-several-repositories: Lint finds the two mismatches of an area in the repository whose `repository.toml` is concerned

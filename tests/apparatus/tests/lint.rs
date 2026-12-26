@@ -849,3 +849,62 @@ fn lint_reports_each_scenario_without_a_check_where_checks_are_required() {
         }
     }
 }
+
+/// The started payouts sample with the key `bank.sandbox` listed for `bank`, which declares no
+/// report, and for whatever else is given.
+fn bank_without_report(listed: &[&str]) -> Repo {
+    let repo = started_payouts();
+    repo.append(PROJECT_FILE, &component_without_report(BANK, &["all"]));
+    declare_bank_key(&repo, listed);
+    repo
+}
+
+/// The findings on the declarations of `bank.sandbox` itself, not on a Check under it.
+fn bank_key_findings(findings: &[serde_json::Value]) -> usize {
+    [KEY_FILE, PROJECT_FILE]
+        .iter()
+        .flat_map(|file| findings_at(findings, file, None))
+        .filter(|finding| finding["message"].as_str().is_some_and(|message| message.contains(BANK_KEY)))
+        .count()
+}
+
+// behavior-alpha-14-names: Lint reports a `Context:` key that is listed only for components that declare no `report`
+#[test]
+fn lint_reports_a_key_listed_only_for_components_with_no_report() {
+    let repo = bank_without_report(&[BANK]);
+    on_reaches(&repo, &[BANK_LINE]);
+    let findings = repo.lint_findings(1);
+    assert!(bank_key_findings(&findings) > 0, "{findings:#?}");
+
+    let both = bank_without_report(&[BANK, "card-network"]);
+    both.append(PROJECT_FILE, &component_without_report("card-network", &["all"]));
+    let findings = both.lint_findings(1);
+    assert!(bank_key_findings(&findings) > 0, "{findings:#?}");
+
+    // One listed component with a report can apply the key.
+    lint_is_clean(&bank_without_report(&[BANK, API]));
+    let reporting = started_payouts();
+    reporting.append(PROJECT_FILE, &component_table(BANK, &["all"], "/internal/azimuth"));
+    declare_bank_key(&reporting, &[BANK]);
+    lint_is_clean(&reporting);
+}
+
+// behavior-alpha-14-names: Lint reports such a key also when no `Context:` line names it
+#[test]
+fn lint_reports_a_key_no_component_can_apply_when_no_context_line_names_it() {
+    let repo = bank_without_report(&[BANK]);
+    let findings = repo.lint_findings(1);
+    assert!(bank_key_findings(&findings) > 0, "{findings:#?}");
+}
+
+// behavior-alpha-14-names: Lint does not count a started component with no `report` for the finding on a Check's condition
+#[test]
+fn a_started_component_with_no_report_does_not_count_for_a_checks_condition() {
+    // `api` has a report and is listed too, so the key itself is sound.
+    let repo = bank_without_report(&[BANK, API]);
+    on_reaches(&repo, &[BANK_LINE]);
+    start_components(&repo, &[BANK, WEBSITE]);
+    lint_names_only(&repo, &[REACHES_THE_CARD], &[WAITS_FOR_REVIEW]);
+    start_components(&repo, &[BANK, API]);
+    lint_is_clean(&repo);
+}

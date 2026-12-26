@@ -1592,10 +1592,12 @@ fn a_component_with_no_areas_is_a_reading_error() {
     project_reading_error(&format!("{AREAS}\n"), "");
 }
 
-// behavior-contexts-components: A component with no `report` is a reading error
+// behavior-alpha-14-names: A component with no `report` is read and is no reading error
 #[test]
-fn a_component_with_no_report_is_a_reading_error() {
-    project_reading_error(&format!("{REPORT}\n"), "");
+fn a_component_with_no_report_is_read_and_is_no_reading_error() {
+    let repo = broken_project(&format!("{REPORT}\n"), "");
+    status(&repo);
+    lint_is_clean(&repo);
 }
 
 // behavior-alpha-14-names: A component whose `areas` names an undeclared area is a reading error
@@ -1661,6 +1663,52 @@ fn starts_that_is_not_a_list_of_names_is_a_reading_error() {
     ] {
         project_reading_error(STARTS, starts);
     }
+}
+
+// behavior-alpha-14-names: A component field of the wrong TOML type is a reading error
+#[test]
+fn sides_that_is_not_a_list_of_names_is_a_reading_error() {
+    let repo = broken_project(REPORT, &format!("{REPORT}\nsides = [\"browser\"]"));
+    lint_is_clean(&repo);
+    for sides in ["sides = \"browser\"", "sides = [1]", "sides = [\"browser\", false]", "sides = { browser = true }"] {
+        project_reading_error(REPORT, &format!("{REPORT}\n{sides}"));
+    }
+}
+
+// behavior-alpha-14-names: A component may declare `sides`, the names of its component sides
+#[test]
+fn a_component_may_declare_the_names_of_its_sides() {
+    let repo = payouts_with_keys();
+    declare_payout_components(&repo);
+    repo.replace(
+        PROJECT_FILE,
+        &component_table(WEBSITE, &["all"], "/internal/azimuth"),
+        &format!("{}sides = [\"browser\", \"server\"]\n", component_table(WEBSITE, &["all"], "/internal/azimuth")),
+    );
+    status(&repo);
+    lint_is_clean(&repo);
+}
+
+// behavior-alpha-14-names: A component with no structure profile may have any side names
+#[test]
+fn a_component_with_no_structure_profile_may_have_any_side_names() {
+    let repo = payouts_with_keys();
+    declare_payout_components(&repo);
+    repo.append(PROJECT_FILE, &format!("{}sides = [\"till\", \"back-office\", \"Night shift\"]\n", component_without_report("kiosk", &["all"])));
+    status(&repo);
+    lint_is_clean(&repo);
+}
+
+// behavior-alpha-14-names: An area of an external component may mount nothing
+#[test]
+fn an_area_of_an_external_component_may_mount_nothing() {
+    let repo = payouts_with_keys();
+    declare_payout_components(&repo);
+    repo.append(PROJECT_FILE, &format!("\n[[area]]\nname = \"{BANK}\"\nrepository = \"library-desk\"\n"));
+    repo.append(REPOSITORY_FILE, &format!("\n[[area]]\nname = \"{BANK}\"\nmounts = []\n"));
+    repo.append(PROJECT_FILE, &component_without_report(BANK, &[BANK]));
+    status(&repo);
+    lint_is_clean(&repo);
 }
 
 // behavior-contexts-components: Two components with the same name are a reading error

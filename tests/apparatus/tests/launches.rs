@@ -1114,3 +1114,63 @@ fn launches_are_proven_with_a_small_script_as_the_adapter() {
     let adapters: BTreeSet<String> = repo.adapter_starts().iter().map(|start| start["argv0"].as_str().unwrap().rsplit('/').next().unwrap().to_string()).collect();
     assert_eq!(adapters, ids(&["text-suite-adapter"]));
 }
+
+/// Both reporting components and `bank`, which declares no report, all started, with the key
+/// `bank.sandbox` listed as given and stated for the Check `payout-is-sent-at-once`.
+fn launches_with_bank(bank_table: &str, listed: &[&str]) -> Repo {
+    let repo = launches_with(&[BANK_LINE], &[], &[]);
+    repo.append(PROJECT_FILE, bank_table);
+    declare_bank_key(&repo, listed);
+    start_components(&repo, &[API, WEBSITE, BANK]);
+    repo.commit_all("a bank and its sandbox");
+    applied(&repo);
+    repo
+}
+
+fn names_of(components: &serde_json::Value) -> Vec<String> {
+    let mut names: Vec<String> = components
+        .as_array()
+        .unwrap_or_else(|| panic!("no list of components: {components:#}"))
+        .iter()
+        .map(|entry| entry["name"].as_str().unwrap_or_default().to_string())
+        .collect();
+    names.sort();
+    names
+}
+
+// behavior-alpha-14-names: The run request carries `components`, one entry with `name` and `report` path for each component in the suite's `starts` that declares a `report`
+// behavior-alpha-14-names: A component in `starts` with no `report` gets no entry in the request and gives no reads
+#[test]
+fn a_started_component_with_no_report_gets_no_entry_and_gives_no_reads() {
+    let repo = launches_with_bank(&component_without_report(BANK, &["all"]), &[BANK, API]);
+    repo.run_json(&[], 0);
+    let all = launches(&repo);
+    assert!(!all.is_empty());
+    for launch in &all {
+        assert_eq!(names_of(&launch.request["components"]), [API, WEBSITE], "{launch:#?}");
+        let places: Vec<&str> = launch.request["components"].as_array().unwrap().iter().filter_map(|entry| entry["report"].as_str()).collect();
+        assert_eq!(places.len(), 2, "{launch:#?}");
+        assert!(places.contains(&API_PLACE) && places.contains(&WEBSITE_PLACE), "{launch:#?}");
+    }
+    let record = repo.result_of(INSTANT_CHECK);
+    assert_eq!(names_of(&record["body"]["components"]), [API, WEBSITE], "{record:#}");
+}
+
+// behavior-alpha-14-names: A launch never expects a component with no `report`
+#[test]
+fn a_launch_never_expects_a_component_with_no_report() {
+    // `bank` is started and listed for the stated key, and only `api` can report it.
+    let repo = launches_with_bank(&component_without_report(BANK, &["all"]), &[BANK, API]);
+    proven(&repo, &repo.run_json(&[], 0), INSTANT_CHECK);
+}
+
+// behavior-alpha-14-names: A condition on a key that only a component with no `report` would apply never matches
+#[test]
+fn a_condition_only_a_component_with_no_report_would_apply_never_matches() {
+    let repo = launches_with_bank(&component_without_report(BANK, &["all"]), &[BANK]);
+    let document = repo.run_json(&[], 1);
+    owed_not_applied(&repo, &document, INSTANT_CHECK);
+    // With a report path the same component applies the same condition.
+    let reporting = launches_with_bank(&component_table(BANK, &["all"], "/internal/azimuth"), &[BANK]);
+    proven(&reporting, &reporting.run_json(&[], 0), INSTANT_CHECK);
+}

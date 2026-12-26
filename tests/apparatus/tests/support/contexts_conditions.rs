@@ -72,6 +72,22 @@ pub fn component_table(name: &str, areas: &[&str], report: &str) -> String {
     format!("\n[[component]]\nname = \"{name}\"\nareas = [{}]\nreport = \"{report}\"\n", areas.join(", "))
 }
 
+/// A component that exposes no report, such as a bank that nobody in the project builds.
+pub fn component_without_report(name: &str, areas: &[&str]) -> String {
+    let areas: Vec<String> = areas.iter().map(|area| format!("\"{area}\"")).collect();
+    format!("\n[[component]]\nname = \"{name}\"\nareas = [{}]\n", areas.join(", "))
+}
+
+pub const BANK: &str = "bank";
+pub const BANK_KEY: &str = "bank.sandbox";
+pub const BANK_LINE: &str = "Context: bank.sandbox=true";
+
+/// Adds the key `bank.sandbox`, listed for the components given.
+pub fn declare_bank_key(repo: &Repo, components: &[&str]) {
+    let components: Vec<String> = components.iter().map(|name| format!("\"{name}\"")).collect();
+    repo.append(PAYOUT_KEY_FILE, &format!("\n[{BANK_KEY}]\ntype = \"boolean\"\ncomponents = [{}]\n", components.join(", ")));
+}
+
 /// Declares the two components the payouts keys list, both built from the sample's one area.
 pub fn declare_payout_components(repo: &Repo) {
     repo.append(PROJECT_FILE, &component_table(API, &["all"], "/internal/azimuth"));
