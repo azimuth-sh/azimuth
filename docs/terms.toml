@@ -1,0 +1,232 @@
+# The vocabulary tables of design.md are generated from this file. After an edit, write them with
+# AZIMUTH_WRITE_TERMS=1 cargo test -p azimuth-tests --test terms
+
+[[vocabulary]]
+name = "Requirements"
+words = "Capability, Requirement, Scenario, Check"
+defined_by = "Azimuth, fixed"
+
+[[vocabulary]]
+name = "Planning"
+words = "Suite, launch, lane, claim, tests, apparatus, environment, provider, enforcer"
+defined_by = "Azimuth, fixed"
+
+[[vocabulary]]
+name = "Structure"
+words = "For example slice, endpoint, shared helper, harness"
+defined_by = "A structure profile"
+
+[[table]]
+heading = "The words of intent"
+columns = ["Word", "Meaning"]
+keys = ["word", "meaning"]
+
+[[term]]
+table = "The words of intent"
+word = "Capability"
+meaning = "A group of Requirements about one part of the product"
+vocabulary = "Requirements"
+
+[[term]]
+table = "The words of intent"
+word = "Mechanism"
+meaning = "A group of Requirements that components of the system rely on"
+
+[[term]]
+table = "The words of intent"
+word = "Requirement"
+meaning = "A statement of what must hold"
+vocabulary = "Requirements"
+
+[[term]]
+table = "The words of intent"
+word = "Scenario"
+meaning = "One concrete case of a Requirement"
+vocabulary = "Requirements"
+
+[[term]]
+table = "The words of intent"
+word = "Check"
+meaning = "A claim about a Scenario, verified by enrolled tests"
+vocabulary = "Requirements"
+
+[[table]]
+heading = "Three vocabularies"
+columns = ["Role", "Meaning for planning", "Example"]
+keys = ["word", "meaning", "example"]
+
+[[term]]
+table = "Three vocabularies"
+word = "operation"
+meaning = "the code of one operation that a caller starts through a door, such as a route handler, a message consumer or a job handler; an input of the Checks whose tests reach it, through its link or by referencing it when they test it in isolation"
+example = "`ApprovePayout`, the handler of `POST /api/payouts/{id}/approve`"
+
+[[term]]
+table = "Three vocabularies"
+word = "shared"
+meaning = "code that serves units of several capabilities; an input of the Checks whose code part reaches it by reference"
+example = "the money type that payouts, approvals and limits all use"
+
+[[term]]
+table = "Three vocabularies"
+word = "private"
+meaning = "code that serves the units of one capability; an input of the Checks whose code part reaches it by reference, as for shared"
+example = "the approval policy that every payouts slice uses"
+
+[[term]]
+table = "Three vocabularies"
+word = "global"
+meaning = "code every start or request passes through; an input of every Check whose suite starts its component"
+example = "the middleware that reads who sent each request"
+
+[[term]]
+table = "Three vocabularies"
+word = "setup"
+meaning = "code that registers units when the component starts, and may list start tasks; an input of the Checks whose code part holds a unit that it or its start tasks use directly, other than global units"
+example = "`PayoutsSetup`, which registers the services of the payout slices when `api` starts"
+
+[[term]]
+table = "Three vocabularies"
+word = "test"
+meaning = "an edit owes the Checks whose markers the test carries"
+example = "`ApprovePayoutTests`"
+
+[[term]]
+table = "Three vocabularies"
+word = "apparatus"
+meaning = "code the tests need in order to run; an input of the Checks whose tests reach it; with `measuring = true`, also watched by the review, for its Checks part"
+example = "a builder of test payouts"
+vocabulary = "Planning"
+
+[[term]]
+table = "Three vocabularies"
+word = "other"
+meaning = "everything that is not code; an edit owes every Check of the suites that use its area"
+example = "the text of the email that asks for an approval"
+
+[[table]]
+heading = "Project topology"
+columns = ["Word", "Meaning"]
+keys = ["word", "meaning"]
+
+[[term]]
+table = "Project topology"
+word = "Project"
+meaning = "Everything Azimuth treats as one product. Results are keyed by project"
+
+[[term]]
+table = "Project topology"
+word = "Repository"
+meaning = "One git repository of the project"
+
+[[term]]
+table = "Project topology"
+word = "Area"
+meaning = "An ownership namespace, owned by exactly one repository. It holds paths of that repository, or is a namespace inside an external component, or both"
+
+[[term]]
+table = "Project topology"
+word = "Model source"
+meaning = "The place where the Requirements live"
+
+[[term]]
+table = "Project topology"
+word = "Component"
+meaning = "Something that runs, made from one or more areas"
+
+[[table]]
+heading = "Steps and roles"
+columns = ["Role", "What it shows"]
+keys = ["word", "meaning"]
+
+[[term]]
+table = "Steps and roles"
+word = "Measurement"
+meaning = "Whether the claim holds"
+
+[[term]]
+table = "Steps and roles"
+word = "Control"
+meaning = "That the measurement works at all"
+
+[[table]]
+heading = "Validity"
+columns = ["Word", "Meaning"]
+keys = ["word", "meaning"]
+
+[[term]]
+table = "Validity"
+word = "Required"
+meaning = "Every Check"
+
+[[term]]
+table = "Validity"
+word = "Kept"
+meaning = "Required, with a valid result"
+
+[[term]]
+table = "Validity"
+word = "Owed"
+meaning = "Required, with no valid result"
+
+[[table]]
+heading = "Two roles for methods"
+columns = ["Role", "Decides", "Examples"]
+keys = ["word", "meaning", "example"]
+
+[[term]]
+table = "Two roles for methods"
+word = "Input provider"
+meaning = "Which results are kept"
+example = "Build closure, reference graph with a structure profile, coverage"
+
+[[term]]
+table = "Two roles for methods"
+word = "Ranker"
+meaning = "Only the order of owed Checks"
+example = "The default order below. A model or an agent, later"
+
+[[table]]
+heading = "Suite, launch, adapter"
+columns = ["Word", "Meaning"]
+keys = ["word", "meaning"]
+
+[[term]]
+table = "Suite, launch, adapter"
+word = "Suite"
+meaning = "Declared. One test project by default"
+vocabulary = "Planning"
+
+[[term]]
+table = "Suite, launch, adapter"
+word = "Launch"
+meaning = "Computed. One start of a suite's runner for any subset of its tests. The adapter for `cargo test` starts one process per test inside one launch"
+vocabulary = "Planning"
+
+[[term]]
+table = "Suite, launch, adapter"
+word = "Adapter"
+meaning = "The link to one test runner"
+
+[[table]]
+heading = "Runners"
+columns = ["Word", "What it is", "Answers"]
+keys = ["word", "meaning", "answers"]
+
+[[term]]
+table = "Runners"
+word = "Agent"
+meaning = "a model session with a configuration: model, effort, guidance, harness"
+answers = "who did the work"
+
+[[term]]
+table = "Runners"
+word = "Role"
+meaning = "what that session does in one task: author or reviewer"
+answers = "what it did"
+
+[[term]]
+table = "Runners"
+word = "Runner"
+meaning = "the machine role and credential the work ran under"
+answers = "where it ran, and whether the author could reach it"

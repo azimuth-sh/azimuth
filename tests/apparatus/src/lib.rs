@@ -18,6 +18,7 @@ use serde_json::Value;
 use tempfile::TempDir;
 
 pub mod process;
+pub mod terms;
 pub mod workspace;
 
 pub use serde_json;
