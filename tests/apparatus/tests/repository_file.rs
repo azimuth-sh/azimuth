@@ -171,10 +171,12 @@ fn an_area_the_project_file_declares_with_no_entry_is_a_reading_error() {
 #[test]
 fn an_area_with_empty_mounts_is_read_and_its_files_are_in_no_area() {
     let workspace = Workspace::new();
-    workspace.cli.write(REPOSITORY_FILE, &repository_file(MODEL_REPOSITORY, CODE_REPOSITORY, &[("cli", &[])]));
+    workspace.declare_cli_area("bank");
+    workspace.model.commit_all("an area for the bank");
+    workspace.mount_in_cli(&[("cli", &["suites", "azimuth"]), ("bank", &[])]);
     workspace.cli.commit_all("an area that mounts nothing");
     let findings = workspace.cli.lint_findings(1);
-    assert!(!findings_at(&findings, "suites", None).is_empty(), "{findings:#?}");
+    assert!(!findings_at(&findings, "cli", None).is_empty(), "{findings:#?}");
 }
 
 // behavior-several-repositories: Lint finds the two mismatches of an area in the repository whose `repository.toml` is concerned
