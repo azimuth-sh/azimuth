@@ -297,6 +297,6 @@ Status of this list: read and accepted by a person on 2026-12-24.
 | --- | --- |
 | `docs/terms.toml` holds one entry for each row of a "Word" or "Role" table of the design | Each row of a "Word" or "Role" table is one entry of `docs/terms.toml`. |
 | An entry of `docs/terms.toml` holds the word, its meaning, its table, its vocabulary where it has one, and its example where the table has an example column | An entry holds the word, its meaning, the table it stands in, its vocabulary where it has one, and its example where the table has an example column. |
-| The table under "Three vocabularies" is built from the vocabularies of the entries | The table under "Three vocabularies" is built from the vocabularies of the entries. |
+| The table under "Three vocabularies" is built from the vocabularies of the registry | The table under "Three vocabularies" is built from the vocabularies of the registry. |
 | A test fails when a vocabulary table of the design differs from the registry | It fails when a vocabulary table differs from the registry. |
 | Run with `AZIMUTH_WRITE_TERMS=1`, that test writes the tables from the registry | Run with `AZIMUTH_WRITE_TERMS=1`, it writes the tables from the registry instead. |
