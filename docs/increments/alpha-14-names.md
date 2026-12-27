@@ -135,7 +135,7 @@ Status of this list: read and accepted by a person on 2026-12-24.
 | A review is declared as `Review: required`, in `verification.md` | A review is declared as `Review: required`, in `verification.md`. |
 | A line whose first word is one or two letters away from `Checks`, `Review` or `Focus` is a lint finding | a line whose first word is one or two letters away from a declaration word is a lint finding |
 | A line above the first Requirement heading of `verification.md` whose first word is one or two letters away from `Checks`, `Review` or `Focus` is a lint finding | a misspelled declaration there would leave every Requirement below it without the evidence it was meant to require |
-| `Checks:` and `Review:` lines above the first Requirement heading of a `verification.md` are read as declarations and not as prose | the lines `Checks:`, `Review:` and `Focus:` in `verification.md`. |
+| `Checks:` and `Review:` lines above the first Requirement heading of a `verification.md` are read as declarations and not as prose | the lines `Checks:`, `Review:` and `Focus:` in `verification.md` |
 | A declaration at the top of a capability's `verification.md` applies to every Requirement of that capability | One at the top applies to every Requirement of the capability and of the capabilities nested in it |
 | A declaration at the top of a capability's `verification.md` applies to every Requirement of the capabilities nested in it | One at the top applies to every Requirement of the capability and of the capabilities nested in it |
 | A nested capability cannot turn off a declaration of a capability above it | and a nested capability cannot turn it off. |
