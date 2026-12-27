@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::git::Entry;
 use crate::markers::Marker;
-use crate::model::{Model, Pattern, KEY_FILE, MODEL_FOLDER, PATTERNS_FOLDER};
+use crate::model::{Model, Pattern, CAPABILITIES_FOLDER, KEY_FILE, MECHANISMS_FOLDER, PATTERNS_FOLDER};
 use crate::project::{Project, PROJECT_FILE};
 use crate::repository::REPOSITORY_FILE;
 use crate::skills;
@@ -189,7 +189,7 @@ fn suites_moved(before: &Model, after: &Model) -> Vec<SuiteMoved> {
 
 /// The class of one changed file comes from where it is, and a doubt counts as the judge.
 fn file_class(path: &str, marked_files: &BTreeSet<&str>, before: &Side, after: &Side) -> char {
-    let in_model = path.starts_with(&format!("{MODEL_FOLDER}/")) || path.starts_with(&format!("{PATTERNS_FOLDER}/"));
+    let in_model = [CAPABILITIES_FOLDER, MECHANISMS_FOLDER, PATTERNS_FOLDER].into_iter().any(|root| path.strip_prefix(root).is_some_and(|rest| rest.starts_with('/')));
     let name = path.rsplit('/').next().unwrap_or(path);
     if path == PROJECT_FILE || path == REPOSITORY_FILE || path == KEY_FILE || (in_model && name == "intent.md") || skills::is_installed_path(path) {
         return 'D';
@@ -221,7 +221,7 @@ fn requirement_lists(before: &Model, after: &Model) -> Lists {
             None => lists.added.push(requirement.id.clone()),
             Some(old) => {
                 let same = content(&old.text) == content(&requirement.text)
-                    && old.capability == requirement.capability
+                    && old.folder == requirement.folder
                     && old.evidence == requirement.evidence;
                 if !same {
                     lists.changed.push(requirement.id.clone());

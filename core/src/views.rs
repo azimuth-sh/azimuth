@@ -4,7 +4,7 @@
 use serde_json::{json, Value};
 
 use crate::clock;
-use crate::model::{prose, Pattern, Requirement};
+use crate::model::{prose, FolderKind, ModelFolder, Pattern, Requirement};
 use crate::output;
 use crate::result::EnrolledTest;
 use crate::state::{reason, Evaluation, State};
@@ -79,7 +79,7 @@ pub fn requirement_entry(survey: &Survey, requirement: &Requirement) -> Value {
         .collect();
     let mut entry = json!({
         "id": requirement.id,
-        "capability": requirement.capability,
+        (requirement.folder.kind.field()): requirement.folder.path,
         "state": requirement_state(survey, requirement),
         "review": review(requirement.evidence.reviewers.is_some()),
         "approval": APPROVAL_NOT_RECORDED,
@@ -153,6 +153,16 @@ pub fn requirement_text(survey: &Survey, requirement: &Requirement) -> String {
     render(survey, requirement, false)
 }
 
+/// A capability is named by its path alone, and a mechanism says what it is, so two folders with
+/// one name read apart.
+fn folder_text(folder: &ModelFolder) -> String {
+    let path = if folder.path.is_empty() { "." } else { &folder.path };
+    match folder.kind {
+        FolderKind::Capability => path.to_string(),
+        FolderKind::Mechanism => format!("mechanism {path}"),
+    }
+}
+
 /// With `assembled`, the statement of the pattern and the text of each Scenario stand in the
 /// output, each term followed by its filling, and the use's own prose stands after the pattern's
 /// Scenarios and before its own.
@@ -160,7 +170,7 @@ fn render(survey: &Survey, requirement: &Requirement, assembled: bool) -> String
     let mut text = format!(
         "Requirement {} ({}): {}\n",
         requirement.id,
-        if requirement.capability.is_empty() { "." } else { &requirement.capability },
+        folder_text(&requirement.folder),
         requirement_state(survey, requirement)
     );
     if assembled {

@@ -1,6 +1,7 @@
 //! The model: Requirements and Scenarios from `intent.md`, Checks from `verification.md`,
-//! in capability folders at any depth under `azimuth/capabilities/`. `realization.md` and
-//! `README.md` are prose until a later increment gives them a reader.
+//! in capability folders at any depth under `azimuth/capabilities/` and in mechanism folders at
+//! any depth under `azimuth/mechanisms/`. `realization.md` and `README.md` are prose until a
+//! later increment gives them a reader.
 
 mod condition;
 mod keys;
@@ -13,7 +14,8 @@ pub use markdown::is_valid_id;
 pub use patterns::{marks, prose};
 pub use reader::read;
 
-pub const MODEL_FOLDER: &str = "azimuth/capabilities";
+pub const CAPABILITIES_FOLDER: &str = "azimuth/capabilities";
+pub const MECHANISMS_FOLDER: &str = "azimuth/mechanisms";
 pub const PATTERNS_FOLDER: &str = "azimuth/patterns";
 pub const KEY_FILE: &str = "azimuth/execution-context.toml";
 
@@ -36,7 +38,7 @@ pub struct Model {
     pub keys: Vec<Key>,
     pub requirements: Vec<Requirement>,
     /// In the order of their folders' paths. A pattern's Requirement is not among `requirements`:
-    /// totals and the reading commands count Requirements of capabilities.
+    /// totals and the reading commands count Requirements of capabilities and mechanisms.
     pub patterns: Vec<Pattern>,
     pub checks: Vec<Check>,
     /// Requirement and Scenario headings of `verification.md`, which must name ids of
@@ -63,8 +65,9 @@ pub enum KeyType {
 #[derive(Debug)]
 pub struct Requirement {
     pub id: String,
-    /// The folder path under `azimuth/capabilities`.
-    pub capability: String,
+    /// Where the Requirement is declared. A pattern's Requirement has its own folder in
+    /// `Pattern`, and nothing reads this one for it.
+    pub folder: ModelFolder,
     pub file: String,
     pub line: u64,
     /// For a use, with its pattern's part in it.
@@ -83,6 +86,59 @@ pub struct Requirement {
     pub fills: Vec<Fill>,
     /// For a use whose pattern is read: the pattern's statement, each term followed by its filling.
     pub statement: Vec<String>,
+}
+
+/// The two kinds of folder that declare Requirements and Checks with the same files.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum FolderKind {
+    Capability,
+    Mechanism,
+}
+
+impl FolderKind {
+    pub fn root(self) -> &'static str {
+        match self {
+            FolderKind::Capability => CAPABILITIES_FOLDER,
+            FolderKind::Mechanism => MECHANISMS_FOLDER,
+        }
+    }
+
+    /// The field that holds the folder path in a document.
+    pub fn field(self) -> &'static str {
+        match self {
+            FolderKind::Capability => "capability",
+            FolderKind::Mechanism => "mechanism",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ModelFolder {
+    pub kind: FolderKind,
+    /// Below the root of its kind, empty for the root itself.
+    pub path: String,
+}
+
+impl ModelFolder {
+    pub fn location(&self) -> String {
+        if self.path.is_empty() {
+            self.kind.root().to_string()
+        } else {
+            format!("{}/{}", self.kind.root(), self.path)
+        }
+    }
+
+    pub fn child(&self, name: &str) -> ModelFolder {
+        let path = if self.path.is_empty() { name.to_string() } else { format!("{}/{name}", self.path) };
+        ModelFolder { kind: self.kind, path }
+    }
+
+    /// Whether `other` is this folder or is nested in it, which is how far a declaration at the
+    /// top of this folder reaches.
+    pub fn holds(&self, other: &ModelFolder) -> bool {
+        self.kind == other.kind
+            && (self.path.is_empty() || other.path.strip_prefix(&self.path).is_some_and(|rest| rest.is_empty() || rest.starts_with('/')))
+    }
 }
 
 /// What the declarations of `verification.md` require of one Requirement, from every level.

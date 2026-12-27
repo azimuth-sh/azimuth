@@ -5,9 +5,10 @@
 use super::condition;
 use super::markdown::{self, StructureWord};
 use super::{
-    Check, Claim, ContextLine, DeclaredSuite, Evidence, Fill, Model, Pattern, PatternLine,
-    Requirement, Reuse, ReuseValue, ReviewLine, Scenario, Slip, Term, VerificationHeading, DECLARATION_WORDS,
-    EVIDENCE_WORDS, MODEL_FOLDER, PATTERNS_FOLDER, PATTERN_DECLARATION_WORDS,
+    Check, Claim, ContextLine, DeclaredSuite, Evidence, Fill, FolderKind, Model, ModelFolder,
+    Pattern, PatternLine, Requirement, Reuse, ReuseValue, ReviewLine, Scenario, Slip, Term,
+    VerificationHeading, DECLARATION_WORDS, EVIDENCE_WORDS, PATTERNS_FOLDER,
+    PATTERN_DECLARATION_WORDS,
 };
 use crate::reading::ReadingError;
 use crate::source::Source;
@@ -19,13 +20,14 @@ pub fn read(source: &dyn Source) -> (Model, Vec<ReadingError>) {
     let (keys, errors) = super::keys::read(source);
     reader.model.keys = keys;
     reader.errors.extend(errors);
-    let mut capabilities = Vec::new();
-    collect_capabilities(source, "", &mut capabilities);
-    for capability in &capabilities {
-        let folder = if capability.is_empty() { MODEL_FOLDER.to_string() } else { format!("{MODEL_FOLDER}/{capability}") };
-        let intent = format!("{folder}/intent.md");
+    let mut model_folders = Vec::new();
+    for kind in [FolderKind::Capability, FolderKind::Mechanism] {
+        collect_model_folders(source, ModelFolder { kind, path: String::new() }, &mut model_folders);
+    }
+    for folder in &model_folders {
+        let intent = format!("{}/intent.md", folder.location());
         if let Some(text) = source.read_text(&intent) {
-            reader.intent(&text, &intent, capability, false);
+            reader.intent(&text, &intent, folder, false);
         }
     }
     let mut folders = Vec::new();
@@ -33,11 +35,10 @@ pub fn read(source: &dyn Source) -> (Model, Vec<ReadingError>) {
     for folder in &folders {
         reader.pattern(source, folder);
     }
-    for capability in &capabilities {
-        let folder = if capability.is_empty() { MODEL_FOLDER.to_string() } else { format!("{MODEL_FOLDER}/{capability}") };
-        let verification = format!("{folder}/verification.md");
+    for folder in &model_folders {
+        let verification = format!("{}/verification.md", folder.location());
         if let Some(text) = source.read_text(&verification) {
-            reader.verification(&text, &verification, capability);
+            reader.verification(&text, &verification, folder);
         }
     }
     reader.require_evidence();
@@ -46,18 +47,16 @@ pub fn read(source: &dyn Source) -> (Model, Vec<ReadingError>) {
     (reader.model, reader.errors)
 }
 
-/// Capability folders below the model folder, the model folder itself first, sorted by path so that
-/// every machine reads them in one order.
-fn collect_capabilities(source: &dyn Source, capability: &str, capabilities: &mut Vec<String>) {
-    let folder = if capability.is_empty() { MODEL_FOLDER.to_string() } else { format!("{MODEL_FOLDER}/{capability}") };
-    let Some(mut children) = source.folders(&folder) else {
+/// The folder and every folder below it, sorted by path so that every machine reads them in one
+/// order.
+fn collect_model_folders(source: &dyn Source, folder: ModelFolder, found: &mut Vec<ModelFolder>) {
+    let Some(mut children) = source.folders(&folder.location()) else {
         return;
     };
-    capabilities.push(capability.to_string());
+    found.push(folder.clone());
     children.sort();
-    for child in children {
-        let path = if capability.is_empty() { child.clone() } else { format!("{capability}/{child}") };
-        collect_capabilities(source, &path, capabilities);
+    for name in children {
+        collect_model_folders(source, folder.child(&name), found);
     }
 }
 
@@ -92,8 +91,8 @@ struct Declared {
 }
 
 enum Place {
-    /// The top of a capability's `verification.md`, by the capability's path.
-    Capability(String),
+    /// The top of the `verification.md` of a capability or a mechanism.
+    Folder(ModelFolder),
     /// Under a Requirement heading, by the Requirement's id.
     Requirement(String),
     /// Anywhere in a pattern's `verification.md`, by the pattern's folder: a pattern has one
@@ -246,13 +245,7 @@ impl Reader {
             let own: Vec<&Declared> = declarations
                 .iter()
                 .filter(|declared| match &declared.place {
-                    Place::Capability(capability) => {
-                        capability.is_empty()
-                            || requirement
-                                .capability
-                                .strip_prefix(capability.as_str())
-                                .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
-                    }
+                    Place::Folder(folder) => folder.holds(&requirement.folder),
                     Place::Requirement(id) => *id == requirement.id,
                     Place::Pattern(_) => false,
                 })
@@ -290,7 +283,7 @@ impl Reader {
     /// Reads the Requirements of an `intent.md`, and for a pattern's the `Term:` lines above
     /// its first heading. Each Requirement goes to `model.requirements`, and a pattern takes its own
     /// back from there.
-    fn intent(&mut self, text: &str, file: &str, capability: &str, in_pattern: bool) -> Vec<Term> {
+    fn intent(&mut self, text: &str, file: &str, folder: &ModelFolder, in_pattern: bool) -> Vec<Term> {
         let first = self.model.requirements.len();
         let mut terms = Vec::new();
         let mut current: Option<usize> = None;
@@ -309,7 +302,7 @@ impl Reader {
                         self.id("Requirement", id, file, line);
                         self.model.requirements.push(Requirement {
                             id: id.to_string(),
-                            capability: capability.to_string(),
+                            folder: folder.clone(),
                             file: file.to_string(),
                             line,
                             evidence: Evidence::default(),
@@ -478,7 +471,9 @@ impl Reader {
             }
             return;
         };
-        let terms = self.intent(&text, &file, "", true);
+        // Every Requirement read goes through one list, and a pattern's leaves it just below.
+        let unused = ModelFolder { kind: FolderKind::Capability, path: String::new() };
+        let terms = self.intent(&text, &file, &unused, true);
         let first = self.model.requirements.iter().position(|requirement| requirement.file == file);
         let requirements: Vec<Requirement> = match first {
             Some(first) => self.model.requirements.split_off(first),
@@ -600,7 +595,7 @@ impl Reader {
         lines.push(ContextLine { line, key, value });
     }
 
-    fn verification(&mut self, text: &str, file: &str, capability: &str) {
+    fn verification(&mut self, text: &str, file: &str, folder: &ModelFolder) {
         let mut requirement: Option<String> = None;
         let mut scenario: Option<String> = None;
         let mut open: Option<OpenCheck> = None;
@@ -666,7 +661,7 @@ impl Reader {
             if requirement.is_none() {
                 self.above_the_first_requirement(
                     raw,
-                    Place::Capability(capability.to_string()),
+                    Place::Folder(folder.clone()),
                     file,
                     line,
                 );
@@ -787,7 +782,7 @@ impl Reader {
         for (index, requirement) in declared.iter().enumerate() {
             if let Some(first) = declared[..index].iter().find(|first| first.id == requirement.id) {
                 let message = format!(
-                    "the Requirement id `{}` is declared twice, in {} line {} and in {} line {}. A Requirement id is unique in the whole project, in capabilities and in patterns; rename one",
+                    "the Requirement id `{}` is declared twice, in {} line {} and in {} line {}. A Requirement id is unique in the whole project, in capabilities, mechanisms and patterns; rename one",
                     requirement.id, first.file, first.line, requirement.file, requirement.line
                 );
                 errors.push(ReadingError::new("duplicate id", &requirement.file, requirement.line, message));
@@ -841,7 +836,7 @@ fn under_a_scenario(word: &str, file: &str) -> String {
     format!("`{word}:` has no meaning under a Scenario, because a declaration stands for a whole Requirement. Move the line under the heading of its Requirement in {file}, above its first Scenario")
 }
 
-/// Another model file of the same capability.
+/// Another model file of the same folder.
 fn sibling(file: &str, name: &str) -> String {
     match file.rsplit_once('/') {
         Some((folder, _)) => format!("{folder}/{name}"),
