@@ -37,6 +37,15 @@ fn lint_is_clean(repo: &Repo) {
     assert_eq!(count(&document["findings"]), 0, "{document:#}");
 }
 
+const LENDING_REALIZATION: &str = "azimuth/capabilities/lending/realization.md";
+const RETURNS_REALIZATION: &str = "azimuth/capabilities/desk/returns/realization.md";
+
+/// A `realization.md` with a file root for each of the Requirements.
+fn write_roots(repo: &Repo, realization: &str, requirements: &[&str]) {
+    let entries: String = requirements.iter().map(|id| format!("### Requirement: {id}\nUnit: file desk/lending.txt, in all\n")).collect();
+    repo.write(realization, &entries);
+}
+
 // behavior-alpha-14-names: The model is read from capability folders at any depth under `azimuth/capabilities/`
 #[test]
 fn modules_are_read_at_any_depth() {
@@ -284,6 +293,8 @@ fn reviews_are_declared_with_the_word_reviewed() {
     let repo = Repo::sample();
     repo.replace(LENDING_VERIFICATION, "### Requirement: loan-limit-holds\n", "### Requirement: loan-limit-holds\nReview: required\n");
     repo.replace(RETURNS_VERIFICATION, "### Requirement: late-return-owes-a-fine\n", "### Requirement: late-return-owes-a-fine\nReview: required\n");
+    write_roots(&repo, LENDING_REALIZATION, &[LOAN_LIMIT]);
+    write_roots(&repo, RETURNS_REALIZATION, &[LATE_FINE]);
     lint_is_clean(&repo);
     let document = status(&repo);
     let lending = requirement_in(&document, LOAN_LIMIT).unwrap();
@@ -1852,6 +1863,7 @@ fn checks_review_and_focus_are_read_in_the_middle_of_prose() {
     let repo = Repo::sample();
     repo.append(RETURNS_SPEC, UNPROVEN_SCENARIO);
     declare_under(&repo, RETURNS_VERIFICATION, RETURNS_HEADING, "What the desk is checked for.\nChecks: required\nThe fine table is read.\nFocus: can a fine be waived?\nA waiver is a fine of nothing.\nReview: required\nThe end.");
+    write_roots(&repo, RETURNS_REALIZATION, &[LATE_FINE]);
     expect_review_owed(&status(&repo), LATE_FINE);
     expect_scenarios_without_check(&repo, &["lost-book-is-charged"]);
 }
@@ -1862,6 +1874,7 @@ fn checks_and_review_above_the_first_requirement_of_verification_are_declaration
     let repo = Repo::sample();
     repo.append(RETURNS_SPEC, UNPROVEN_SCENARIO);
     put_on_top(&repo, RETURNS_VERIFICATION, "How the desk is proven.\n\nChecks: required\nReview: required\n");
+    write_roots(&repo, RETURNS_REALIZATION, &[LATE_FINE]);
     expect_review_owed(&status(&repo), LATE_FINE);
     expect_scenarios_without_check(&repo, &["lost-book-is-charged"]);
 }
@@ -1874,6 +1887,7 @@ fn a_top_declaration_applies_to_every_requirement_of_its_capability() {
     repo.append(RETURNS_SPEC, &format!("\n#### Scenario: {REPAIR}\nA repaired book is charged.\n"));
     repo.append(RETURNS_SPEC, "\n### Requirement: damage-is-charged\nDamage is charged.\n\n#### Scenario: torn-page-is-charged\nA torn page is charged.\n");
     put_on_top(&repo, RETURNS_VERIFICATION, "Checks: required\nReview: required\n");
+    write_roots(&repo, RETURNS_REALIZATION, &[LATE_FINE, "fines-are-listed", "damage-is-charged"]);
     let document = status(&repo);
     for requirement in [LATE_FINE, "fines-are-listed", "damage-is-charged"] {
         expect_review_owed(&document, requirement);
@@ -1891,6 +1905,8 @@ fn a_top_declaration_applies_to_the_nested_capabilities() {
         "azimuth/capabilities/desk/returns/damage/intent.md",
         "### Requirement: damage-is-charged\nDamage is charged.\n\n#### Scenario: torn-page-is-charged\nA torn page is charged.\n",
     );
+    write_roots(&repo, RETURNS_REALIZATION, &[LATE_FINE]);
+    write_roots(&repo, "azimuth/capabilities/desk/returns/damage/realization.md", &["damage-is-charged"]);
     let document = status(&repo);
     expect_review_owed(&document, LATE_FINE);
     expect_review_owed(&document, "damage-is-charged");
@@ -1906,6 +1922,7 @@ fn a_nested_capability_cannot_turn_off_a_declaration_above_it() {
     repo.append(RETURNS_SPEC, UNPROVEN_SCENARIO);
     // A declaration of its own, at its top or under its Requirement, takes nothing away.
     put_on_top(&repo, RETURNS_VERIFICATION, "Checks: required\n");
+    write_roots(&repo, RETURNS_REALIZATION, &[LATE_FINE]);
     expect_review_owed(&status(&repo), LATE_FINE);
     expect_scenarios_without_check(&repo, &["lost-book-is-charged"]);
 
@@ -1924,6 +1941,7 @@ fn a_declaration_under_one_requirement_applies_to_it_alone() {
     add_second_requirement(&repo);
     repo.append(RETURNS_SPEC, &format!("\n#### Scenario: {REPAIR}\nA repaired book is charged.\n"));
     declare_under(&repo, RETURNS_VERIFICATION, RETURNS_HEADING, "Checks: required\nReview: required");
+    write_roots(&repo, RETURNS_REALIZATION, &[LATE_FINE]);
     // The Scenario stands under the second Requirement, which declares nothing.
     let document = status(&repo);
     expect_review_owed(&document, LATE_FINE);
@@ -1938,6 +1956,7 @@ fn a_verification_with_a_declaration_and_no_check_is_read() {
     let repo = Repo::sample();
     repo.write("azimuth/capabilities/catalog/intent.md", "### Requirement: catalog-lists-books\nThe catalog lists every book.\n");
     repo.write("azimuth/capabilities/catalog/verification.md", "Review: required\n");
+    write_roots(&repo, "azimuth/capabilities/catalog/realization.md", &["catalog-lists-books"]);
     lint_is_clean(&repo);
     expect_review_owed(&status(&repo), "catalog-lists-books");
 }
@@ -1948,6 +1967,7 @@ fn focus_is_read_and_may_be_left_out() {
     for lines in ["Review: required", "Review: required\nFocus: can a fine be waived?"] {
         let repo = Repo::sample();
         declare_under(&repo, RETURNS_VERIFICATION, RETURNS_HEADING, lines);
+        write_roots(&repo, RETURNS_REALIZATION, &[LATE_FINE]);
         lint_is_clean(&repo);
         expect_review_owed(&status(&repo), LATE_FINE);
     }
@@ -1958,6 +1978,7 @@ fn focus_is_read_and_may_be_left_out() {
 fn a_second_focus_line_is_read_beside_the_first() {
     let repo = Repo::sample();
     declare_under(&repo, RETURNS_VERIFICATION, RETURNS_HEADING, "Review: required\nFocus: can a fine be waived?\nFocus: can a return be backdated?");
+    write_roots(&repo, RETURNS_REALIZATION, &[LATE_FINE]);
     lint_is_clean(&repo);
     expect_review_owed(&status(&repo), LATE_FINE);
 }
@@ -1976,6 +1997,7 @@ fn focus_may_rest_on_a_review_required_at_any_level() {
         let repo = Repo::sample();
         declare_under(&repo, RETURNS_VERIFICATION, RETURNS_HEADING, focus);
         declare(&repo);
+        write_roots(&repo, RETURNS_REALIZATION, &[LATE_FINE]);
         lint_is_clean(&repo);
         expect_review_owed(&status(&repo), LATE_FINE);
     }
@@ -1992,6 +2014,8 @@ fn focus_in_a_use_may_rest_on_the_review_required_of_its_pattern() {
     repo.write("azimuth/patterns/fines/fine-is-recorded/verification.md", "### Requirement: fines-are-recorded\nReview: required\n");
     declare_under(&repo, RETURNS_SPEC, RETURNS_HEADING, "Pattern: fine-is-recorded");
     declare_under(&repo, RETURNS_VERIFICATION, RETURNS_HEADING, "Focus: can a fine be waived?");
+    write_roots(&repo, RETURNS_REALIZATION, &[LATE_FINE]);
+    write_roots(&repo, "azimuth/patterns/fines/fine-is-recorded/realization.md", &["fines-are-recorded"]);
     lint_is_clean(&repo);
     expect_review_owed(&status(&repo), LATE_FINE);
 }
@@ -2002,6 +2026,7 @@ fn a_review_may_ask_for_two_or_more_reviewers() {
     for count in [2, 3, 12] {
         let repo = Repo::sample();
         declare_under(&repo, LENDING_VERIFICATION, LENDING_HEADING, &format!("Review: required, {count} reviewers"));
+        write_roots(&repo, LENDING_REALIZATION, &[LOAN_LIMIT]);
         lint_is_clean(&repo);
         expect_review_owed(&status(&repo), LOAN_LIMIT);
 

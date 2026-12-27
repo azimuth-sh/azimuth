@@ -34,6 +34,8 @@ const PATTERN_REALIZATION: &str = "azimuth/patterns/limits/rate-limiting/realiza
 const PATTERN_README: &str = "azimuth/patterns/limits/rate-limiting/README.md";
 const CREATION_SPEC: &str = "azimuth/capabilities/payouts/creation/intent.md";
 const CREATION_VERIFICATION: &str = "azimuth/capabilities/payouts/creation/verification.md";
+const CREATION_REALIZATION: &str = "azimuth/capabilities/payouts/creation/realization.md";
+const BALANCE_REALIZATION: &str = "azimuth/capabilities/payouts/balance/realization.md";
 const BALANCE_SPEC: &str = "azimuth/capabilities/payouts/balance/intent.md";
 const BALANCE_VERIFICATION: &str = "azimuth/capabilities/payouts/balance/verification.md";
 const CREATION_TESTS: &str = "suites/api-tests/creation.test";
@@ -169,6 +171,27 @@ fn uses_with_realization() -> Repo {
     declare_pattern_realization(&repo);
     repo.commit_all("the pattern declares a Realization Review");
     repo
+}
+
+/// A `realization.md` with a file root for the Requirement.
+fn write_root(repo: &Repo, realization: &str, requirement: &str) {
+    repo.write(realization, &format!("### Requirement: {requirement}\nUnit: file desk/lending.txt, in all\n"));
+}
+
+/// A root for each of the two uses, which a pattern's roots do not reach.
+fn root_the_uses(repo: &Repo) {
+    write_root(repo, CREATION_REALIZATION, CREATION);
+    write_root(repo, BALANCE_REALIZATION, BALANCE);
+}
+
+/// A root in the `realization.md` the pattern already has, and one for each use.
+fn root_the_realized_pattern_and_its_uses(repo: &Repo) {
+    repo.replace(
+        PATTERN_REALIZATION,
+        "### Requirement: requests-are-rate-limited\n",
+        "### Requirement: requests-are-rate-limited\nUnit: file desk/lending.txt, in all\n",
+    );
+    root_the_uses(repo);
 }
 
 /// A second pattern that no module uses.
@@ -341,6 +364,7 @@ fn a_folder_under_the_patterns_folder_is_a_pattern() {
 #[test]
 fn a_patterns_folder_holds_the_three_files_of_a_module() {
     let repo = uses_with_realization();
+    root_the_realized_pattern_and_its_uses(&repo);
     let status = repo.status_json();
     let entry = pattern_in(&status, PATTERN);
     assert_eq!(entry["requirement"], PATTERN_REQUIREMENT, "the specification is read: {status:#}");
@@ -454,6 +478,8 @@ fn a_patterns_verification_holds_the_declarations_of_its_requirement_beside_the_
         "### Requirement: requests-are-rate-limited\n",
         "### Requirement: requests-are-rate-limited\nChecks: required\nReview: required, 2 reviewers\nFocus: can a caller take a second identity?\n",
     );
+    write_root(&repo, PATTERN_REALIZATION, PATTERN_REQUIREMENT);
+    root_the_uses(&repo);
     assert_lint_clean(&repo);
     let entry = pattern_in(&repo.status_json(), PATTERN);
     assert_eq!(entry["review"]["state"], "owed", "{entry:#}");
@@ -477,6 +503,7 @@ fn a_patterns_realization_holds_the_heading_its_roots_and_its_decisions() {
     let repo = uses();
     declare_pattern_realization(&repo);
     repo.append(PATTERN_REALIZATION, "- Root: the shared limiter\n");
+    root_the_realized_pattern_and_its_uses(&repo);
     assert_lint_clean(&repo);
     let status = repo.status_json();
     assert_eq!(pattern_in(&status, PATTERN)["review"]["state"], "owed", "{status:#}");
@@ -1627,11 +1654,14 @@ fn a_use_that_asks_for_more_reviewers_than_its_pattern_is_not_a_lint_finding() {
     let repo = uses();
     declare_in_pattern(&repo, false, "Review: required, 2 reviewers");
     declare_under_heading(&repo, CREATION_VERIFICATION, CREATION_HEADING, "Review: required, 3 reviewers");
+    write_root(&repo, PATTERN_REALIZATION, PATTERN_REQUIREMENT);
+    root_the_uses(&repo);
     assert_lint_clean(&repo);
 
     // A use may also require what its pattern does not.
     let raised = uses();
     declare_under_heading(&raised, CREATION_VERIFICATION, CREATION_HEADING, "Checks: required\nReview: required");
+    write_root(&raised, CREATION_REALIZATION, CREATION);
     assert_lint_clean(&raised);
 }
 
@@ -1645,6 +1675,8 @@ fn a_use_that_declares_one_reviewer_under_a_pattern_that_asks_for_two_is_a_lint_
         let repo = uses();
         declare_in_pattern(&repo, false, asked);
         declare_under_heading(&repo, CREATION_VERIFICATION, CREATION_HEADING, declared);
+        write_root(&repo, PATTERN_REALIZATION, PATTERN_REQUIREMENT);
+        root_the_uses(&repo);
         expect_lower_declaration_in_creation(&repo, declared);
     }
 }
@@ -1656,6 +1688,8 @@ fn that_finding_compares_the_uses_verification_with_the_patterns() {
         let repo = uses();
         declare_in_pattern(&repo, at_the_top, "Review: required");
         declare_under_heading(&repo, CREATION_VERIFICATION, CREATION_HEADING, "Review: required");
+        write_root(&repo, PATTERN_REALIZATION, PATTERN_REQUIREMENT);
+        root_the_uses(&repo);
         assert_lint_clean(&repo);
         // The use's file stays as it is: only what the pattern's asks for changes. Balance reads
         // declares nothing, so it takes the count and is not reported.

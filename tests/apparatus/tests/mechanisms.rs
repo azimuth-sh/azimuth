@@ -24,6 +24,8 @@ const VERIFICATION: &str = "azimuth/mechanisms/loan-count-cache/verification.md"
 const README: &str = "azimuth/mechanisms/loan-count-cache/README.md";
 const NESTED_INTENT: &str = "azimuth/mechanisms/loan-count-cache/cache-fallback/intent.md";
 const NESTED_VERIFICATION: &str = "azimuth/mechanisms/loan-count-cache/cache-fallback/verification.md";
+const REALIZATION: &str = "azimuth/mechanisms/loan-count-cache/realization.md";
+const NESTED_REALIZATION: &str = "azimuth/mechanisms/loan-count-cache/cache-fallback/realization.md";
 const TESTS: &str = "suites/desk-checks/loan-count.test";
 const NESTED_TESTS: &str = "suites/desk-checks/cache-fallback.test";
 
@@ -73,6 +75,12 @@ const SECOND_REQUIREMENT: &str = "
 ### Requirement: cached-count-expires
 A cached count is dropped after a minute.
 ";
+
+/// A `realization.md` with a file root for each of the Requirements.
+fn write_roots(repo: &Repo, realization: &str, requirements: &[&str]) {
+    let entries: String = requirements.iter().map(|id| format!("### Requirement: {id}\nUnit: file desk/lending.txt, in all\n")).collect();
+    repo.write(realization, &entries);
+}
 
 fn marker(check: &str) -> String {
     format!("test: {check}\n# Check: {check}\noutcome: passed\n")
@@ -311,6 +319,7 @@ fn a_declaration_at_the_top_applies_to_every_requirement_of_the_mechanism() {
     let repo = cache();
     repo.append(INTENT, &format!("{SECOND_REQUIREMENT}\n#### Scenario: idle-count-is-dropped\nA count nobody asks for is dropped.\n"));
     put_on_top(&repo, VERIFICATION, "Checks: required\nReview: required\n");
+    write_roots(&repo, REALIZATION, &[COUNTED, EXPIRES]);
     let status = repo.status_json();
     expect_review(&status, COUNTED, "owed");
     expect_review(&status, EXPIRES, "owed");
@@ -326,6 +335,8 @@ fn a_declaration_at_the_top_applies_to_the_nested_mechanisms() {
     let repo = cache_with_fallback();
     repo.append(NESTED_INTENT, "\n#### Scenario: cache-returns-later\nThe cache answers again and the desk uses it.\n");
     put_on_top(&repo, VERIFICATION, "Checks: required\nReview: required\n");
+    write_roots(&repo, REALIZATION, &[COUNTED]);
+    write_roots(&repo, NESTED_REALIZATION, &[FALLBACK]);
     let status = repo.status_json();
     expect_review(&status, FALLBACK, "owed");
     expect_review(&status, LATE_FINE, "not reviewed");
