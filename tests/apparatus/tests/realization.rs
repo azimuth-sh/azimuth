@@ -1,6 +1,7 @@
 //! The behaviors of step 9 of docs/increments/alpha-14-mechanisms.md: `realization.md` is read,
 //! with its shared part, its entries, its choices and its roots, in areas with no structure
-//! profile. It stands apart from `lint.rs` and `mechanisms.rs` because one file of the model is
+//! profile. The `Mechanism:` lines of step 10 are at the end, because they are lines of that file
+//! and need its helpers. It stands apart from `lint.rs` and `mechanisms.rs` because one file of the model is
 //! the subject, in capabilities, mechanisms and patterns alike. The sample's one area is `all`,
 //! which mounts the whole repository and has no structure profile.
 
@@ -499,5 +500,240 @@ fn a_change_to_realization_alone_changes_no_requirement() {
     assert_eq!(document["class"], "B", "{document:#}");
     for list in ["added", "changed", "removed"] {
         assert_eq!(document["requirements"][list], json!([]), "`requirements.{list}`: {document:#}");
+    }
+}
+
+// `Mechanism:` lines
+
+const QUEUE: &str = "azimuth/mechanisms/return-queue/realization.md";
+const INDEX: &str = "azimuth/mechanisms/shelf-index/realization.md";
+
+const QUEUED: &str = "return-is-queued";
+
+/// A root of the mechanism's own, so that no entry that names the mechanism names its unit too.
+const CACHE_UNIT: &str = "Unit: file desk/returns.txt, in all\n";
+
+/// A mechanism with a purpose and no Requirement, whose shared part holds the lines.
+fn write_mechanism(repo: &Repo, name: &str, lines: &str) {
+    repo.write(&format!("azimuth/mechanisms/{name}/intent.md"), &format!("# Mechanism: {name}\n\nThe desk relies on it.\n"));
+    repo.write(&format!("azimuth/mechanisms/{name}/realization.md"), &format!("# Mechanism: {name}\n\n{lines}"));
+}
+
+/// `loan-count-cache` with a root in its shared part, and a review required of one of its two
+/// Requirements when `reviews` is set.
+fn write_rooted_cache(repo: &Repo, reviews: bool) {
+    write_cache(repo);
+    repo.write(CACHE, &format!("# Mechanism: loan-count-cache\n\n{CACHE_UNIT}"));
+    if reviews {
+        repo.write(CACHE_VERIFICATION, &format!("### Requirement: {EXPIRES}\nReview: required\n"));
+    }
+}
+
+/// Every finding is one about a cycle and stands at one of the lines, and together they name the
+/// mechanisms of the cycle. The design does not say how many findings one cycle gets.
+#[track_caller]
+fn expect_cycle(repo: &Repo, lines: &[(&str, &str)], names: &[&str]) {
+    let places: Vec<(&str, u64)> = lines.iter().map(|(file, words)| (*file, repo.line_of(file, words))).collect();
+    let findings = repo.lint_findings(1);
+    assert!(!findings.is_empty(), "no finding for the cycle of {names:?}");
+    for finding in &findings {
+        assert!(
+            places.iter().any(|(file, line)| finding["file"] == *file && finding["line"].as_u64() == Some(*line)),
+            "a finding stands at no line of the cycle {places:?}: {findings:#?}"
+        );
+        assert!(message(finding).contains("cycle"), "{findings:#?}");
+    }
+    for name in names {
+        assert!(findings.iter().any(|finding| message(finding).contains(name)), "no finding names {name}: {findings:#?}");
+    }
+}
+
+// behavior-alpha-14-mechanisms: `azimuth lint` reports a `Mechanism:` line that names no mechanism
+#[test]
+fn a_mechanism_line_that_names_no_mechanism_is_a_finding() {
+    // A capability is no mechanism.
+    for name in ["shelf-cache", "lending"] {
+        let repo = Repo::sample();
+        write_cache(&repo);
+        repo.write(LENDING, &entry("Mechanism: loan-count-cache\n"));
+        expect_clean(&repo);
+        repo.write(LENDING, &entry(&format!("Mechanism: {name}\n")));
+        let message = expect_one_at(&repo, LENDING, "Mechanism:");
+        assert!(message.contains(name), "{message}");
+    }
+}
+
+// behavior-alpha-14-mechanisms: A `Mechanism:` line in a mechanism's shared part that names no mechanism is reported too
+#[test]
+fn a_mechanism_line_in_a_shared_part_that_names_no_mechanism_is_a_finding() {
+    let repo = Repo::sample();
+    write_cache(&repo);
+    repo.write(CACHE, "# Mechanism: loan-count-cache\n\nMechanism: shelf-cache\n");
+    let message = expect_one_at(&repo, CACHE, "Mechanism: shelf-cache");
+    assert!(message.contains("shelf-cache"), "{message}");
+}
+
+// behavior-alpha-14-mechanisms: `Mechanism:` lines of mechanisms that chain without a cycle give no finding
+#[test]
+fn mechanism_lines_that_chain_without_a_cycle_give_no_finding() {
+    let repo = Repo::sample();
+    write_cache(&repo);
+    // Two ways lead to `shelf-index`, which is no cycle.
+    repo.write(
+        CACHE,
+        &format!("# Mechanism: loan-count-cache\n\nMechanism: return-queue\n\n### Requirement: {COUNTED}\nMechanism: shelf-index\n"),
+    );
+    write_mechanism(&repo, "return-queue", "Mechanism: shelf-index\n");
+    write_mechanism(&repo, "shelf-index", "");
+    repo.write(LENDING, &entry("Mechanism: loan-count-cache\nMechanism: shelf-index\n"));
+    expect_clean(&repo);
+}
+
+// behavior-alpha-14-mechanisms: `azimuth lint` reports `Mechanism:` lines that form a cycle
+#[test]
+fn two_mechanisms_that_name_each_other_are_a_cycle() {
+    let repo = Repo::sample();
+    write_mechanism(&repo, "return-queue", "Mechanism: shelf-index\n");
+    write_mechanism(&repo, "shelf-index", "");
+    // A line that leads into the cycle is no part of it.
+    repo.write(LENDING, &entry("Mechanism: return-queue\n"));
+    expect_clean(&repo);
+    repo.append(INDEX, "Mechanism: return-queue\n");
+    expect_cycle(&repo, &[(QUEUE, "Mechanism: shelf-index"), (INDEX, "Mechanism: return-queue")], &["return-queue", "shelf-index"]);
+}
+
+// behavior-alpha-14-mechanisms: `azimuth lint` reports `Mechanism:` lines that form a cycle
+#[test]
+fn a_mechanism_that_names_itself_is_a_cycle() {
+    let repo = Repo::sample();
+    write_mechanism(&repo, "return-queue", "Mechanism: return-queue\n");
+    expect_cycle(&repo, &[(QUEUE, "Mechanism: return-queue")], &["return-queue"]);
+}
+
+// behavior-alpha-14-mechanisms: `azimuth lint` reports `Mechanism:` lines that form a cycle
+#[test]
+fn three_mechanisms_in_a_ring_are_a_cycle() {
+    let repo = Repo::sample();
+    write_cache(&repo);
+    repo.write(CACHE, "# Mechanism: loan-count-cache\n\nMechanism: return-queue\n");
+    write_mechanism(&repo, "return-queue", "Mechanism: shelf-index\n");
+    write_mechanism(&repo, "shelf-index", "Mechanism: loan-count-cache\n");
+    expect_cycle(
+        &repo,
+        &[(CACHE, "Mechanism: return-queue"), (QUEUE, "Mechanism: shelf-index"), (INDEX, "Mechanism: loan-count-cache")],
+        &["loan-count-cache", "return-queue", "shelf-index"],
+    );
+}
+
+// behavior-alpha-14-mechanisms: `azimuth lint` reports `Mechanism:` lines that form a cycle
+#[test]
+fn a_cycle_through_the_entry_of_a_mechanisms_requirement_is_found() {
+    let repo = Repo::sample();
+    write_cache(&repo);
+    repo.write(CACHE, &format!("# Mechanism: loan-count-cache\n\n### Requirement: {COUNTED}\nMechanism: return-queue\n"));
+    write_mechanism(&repo, "return-queue", "Mechanism: loan-count-cache\n");
+    expect_cycle(
+        &repo,
+        &[(CACHE, "Mechanism: return-queue"), (QUEUE, "Mechanism: loan-count-cache")],
+        &["loan-count-cache", "return-queue"],
+    );
+}
+
+// behavior-alpha-14-mechanisms: Where no structure profile reads the mechanism's units, a `Mechanism:` line that no code of the entry reaches gives no finding
+#[test]
+fn a_mechanism_line_that_no_code_reaches_is_left_to_the_reviewer() {
+    let repo = reviewed();
+    write_rooted_cache(&repo, true);
+    // Nothing in the unit of the entry names or calls the unit of the mechanism.
+    assert!(!repo.read(PRODUCT_FILE).contains("returns"));
+    repo.write(LENDING, &entry(&format!("{PRODUCT_UNIT}Mechanism: loan-count-cache\n")));
+    expect_clean(&repo);
+}
+
+// behavior-alpha-14-mechanisms: `azimuth lint` reports an entry whose review is required and that holds only `Mechanism:` lines
+// behavior-alpha-14-mechanisms: That entry does not also get the finding for a Requirement with no root
+#[test]
+fn a_reviewed_entry_with_only_mechanism_lines_gets_one_finding_of_its_own() {
+    // With no review required of it, the same entry is in order.
+    let repo = Repo::sample();
+    write_rooted_cache(&repo, true);
+    repo.write(LENDING, &entry("Mechanism: loan-count-cache\n"));
+    expect_clean(&repo);
+
+    let repo = reviewed();
+    write_rooted_cache(&repo, true);
+    repo.write(LENDING, &entry("Mechanism: loan-count-cache\n"));
+    let findings = repo.lint_findings(1);
+    assert_eq!(findings.len(), 1, "{findings:#?}");
+    let found = message(&findings[0]);
+    assert!(found.contains(LOAN_LIMIT), "{found}");
+    // The finding for a Requirement with no root says nothing of `Mechanism:` lines.
+    assert!(found.contains("`Mechanism:`"), "{found}");
+
+    repo.append(LENDING, PRODUCT_UNIT);
+    expect_clean(&repo);
+}
+
+// behavior-alpha-14-mechanisms: `azimuth lint` reports a `Unit:` line that names a unit which a mechanism named by the same entry already names
+#[test]
+fn a_unit_that_a_named_mechanism_already_names_is_a_finding() {
+    let in_shared_part = format!("# Mechanism: loan-count-cache\n\n{CACHE_UNIT}Unit: folder desk, in all\n");
+    let in_an_entry = format!("# Mechanism: loan-count-cache\n\n### Requirement: {COUNTED}\n{CACHE_UNIT}Unit: folder desk, in all\n");
+    for cache in [in_shared_part, in_an_entry] {
+        for unit in ["file desk/returns.txt", "folder desk"] {
+            let repo = Repo::sample();
+            write_cache(&repo);
+            repo.write(CACHE, &cache);
+            // Without the `Mechanism:` line the entry may name the unit too.
+            repo.write(LENDING, &entry(&format!("Unit: {unit}, in all\n")));
+            expect_clean(&repo);
+            repo.append(LENDING, "Mechanism: loan-count-cache\n");
+            let message = expect_one_at(&repo, LENDING, "Unit:");
+            assert!(message.contains(unit.split(' ').next_back().unwrap_or_default()), "{message}");
+            assert!(message.contains("loan-count-cache"), "{message}");
+
+            // A unit that the mechanism does not name is in order.
+            repo.write(LENDING, &entry(&format!("{PRODUCT_UNIT}Mechanism: loan-count-cache\n")));
+            expect_clean(&repo);
+        }
+    }
+}
+
+// behavior-alpha-14-mechanisms: `azimuth lint` reports a Requirement whose review is required and that names a mechanism with no review of its own
+#[test]
+fn a_reviewed_requirement_that_names_an_unreviewed_mechanism_is_a_finding() {
+    let repo = reviewed();
+    write_rooted_cache(&repo, false);
+    repo.write(LENDING, &entry(&format!("{PRODUCT_UNIT}Mechanism: loan-count-cache\n")));
+    let findings = repo.lint_findings(1);
+    assert_eq!(findings.len(), 1, "{findings:#?}");
+    for words in [LOAN_LIMIT, "loan-count-cache"] {
+        assert!(message(&findings[0]).contains(words), "the finding does not name {words}: {findings:#?}");
+    }
+
+    // One Requirement of the mechanism that requires a review gives the mechanism its review.
+    repo.write(CACHE_VERIFICATION, &format!("### Requirement: {EXPIRES}\nReview: required\n"));
+    expect_clean(&repo);
+    // So does a declaration for the whole mechanism.
+    repo.write(CACHE_VERIFICATION, "Review: required\n");
+    expect_clean(&repo);
+}
+
+// behavior-alpha-14-mechanisms: `azimuth lint` reports a Requirement whose review is required and that names a mechanism with no review of its own
+#[test]
+fn a_reviewed_requirement_of_a_mechanism_that_names_an_unreviewed_one_is_a_finding() {
+    let repo = Repo::sample();
+    write_rooted_cache(&repo, false);
+    repo.write(CACHE_VERIFICATION, &format!("### Requirement: {COUNTED}\nReview: required\n"));
+    write_mechanism(&repo, "return-queue", "");
+    repo.append(
+        "azimuth/mechanisms/return-queue/intent.md",
+        &format!("\n### Requirement: {QUEUED}\nA return waits in the queue.\n"),
+    );
+    repo.append(CACHE, &format!("\n### Requirement: {COUNTED}\nMechanism: return-queue\n"));
+    let findings = repo.lint_findings(1);
+    assert_eq!(findings.len(), 1, "{findings:#?}");
+    for words in [COUNTED, "return-queue"] {
+        assert!(message(&findings[0]).contains(words), "the finding does not name {words}: {findings:#?}");
     }
 }

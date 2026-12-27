@@ -446,6 +446,26 @@ fn status_shows_states_of_requirements_and_none_of_a_mechanism() {
     repo.azimuth(&["requirement", "show", MECHANISM]).expect_status(2);
 }
 
+// behavior-alpha-14-mechanisms: A `Mechanism:` line changes nothing in the status of the Requirement that holds it
+#[test]
+fn a_mechanism_line_leaves_the_status_of_its_requirement_as_it_is() {
+    // The mechanism's one Check fails, so a state taken from the mechanism would show.
+    let [without, with] = ["Unit: file desk/lending.txt, in all\n", "Unit: file desk/lending.txt, in all\nMechanism: loan-count-cache\n"].map(|lines| {
+        let repo = Repo::sample();
+        write_mechanism(&repo);
+        repo.replace(TESTS, "outcome: passed", "outcome: failed");
+        repo.write("azimuth/capabilities/lending/realization.md", &format!("### Requirement: {LOAN_LIMIT}\n{lines}"));
+        repo.commit_all("the loan count cache");
+        repo.run_json(&[], 1);
+        let status = repo.status_json();
+        assert_ne!(entry(&status, COUNTED)["state"], "proven", "{status:#}");
+        let held = entry(&status, LOAN_LIMIT);
+        [held["state"].clone(), held["review"].clone()]
+    });
+    assert_eq!(without[0], "proven");
+    assert_eq!(with, without);
+}
+
 // The change
 
 // behavior-alpha-14-mechanisms: A Requirement added in a mechanism is on the added list of `change-2`
