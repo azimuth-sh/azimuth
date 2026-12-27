@@ -472,7 +472,6 @@ fn a_patterns_verification_holds_the_headings_again_and_a_claim_under_each_scena
     assert!(other.contains("is refused and the others are served"), "{other}");
 }
 
-// behavior-patterns: A pattern's `realization.md` holds the Requirement heading, its roots and its decisions
 #[test]
 fn a_patterns_realization_holds_the_heading_its_roots_and_its_decisions() {
     let repo = uses();

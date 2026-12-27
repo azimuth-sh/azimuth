@@ -17,7 +17,6 @@ Status of this list: read and accepted by a person on 2026-12-05.
 | Moving a pattern's folder to another place under `azimuth/patterns/` renames nothing | so moving a folder renames nothing, as with a Requirement id. |
 | Two patterns with one name are a lint finding | Two patterns with one name |
 | That finding compares the folders of `azimuth/patterns/` alone | The folders of `azimuth/patterns/` alone |
-| A pattern's `realization.md` holds the Requirement heading, its roots and its decisions | the Requirement heading, its roots and its decisions |
 | A pattern has no evidence of its own | A pattern has no evidence of its own: each capability that uses it proves it through its own Checks. |
 | A pattern with no `verification.md` gives each of its Scenarios no claim, so a use's Check there has prose of its own | A pattern with no `verification.md`, or with no claim under one of its Scenarios, gives that Scenario no claim, so each use writes a Check with prose of its own there. |
 | A pattern with no claim under one of its Scenarios gives that Scenario no claim, so a use's Check there has prose of its own | A pattern with no `verification.md`, or with no claim under one of its Scenarios, gives that Scenario no claim, so each use writes a Check with prose of its own there. |

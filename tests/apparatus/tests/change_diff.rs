@@ -747,7 +747,6 @@ fn a_change_to_an_unmarked_file_in_a_suite_folder_is_class_c() {
     assert_eq!(class, "C", "{document:#}");
 }
 
-// behavior: A change to `realization.md` makes the class at least B
 // behavior-alpha-14-mechanisms: A change to the `realization.md` of a capability makes the class at least B
 #[test]
 fn a_realization_change_is_class_b() {

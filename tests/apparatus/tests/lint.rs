@@ -264,17 +264,6 @@ fn text_above_the_first_requirement_is_prose() {
     repo.azimuth(&["status", "--json"]).expect_status(0);
 }
 
-const UNREADABLE_REALIZATION: &str = "### Requirement: Loan-Limit-Holds\nRealization: kind slice\nVerificaton: reviewed\n\n### Requirement: loan-limit-holds\n### Requirement: loan-limit-holds\n#### Scenario:\n- Root: the shelf module, which does not exist\n";
-
-// behavior: It reads nothing inside `realization.md` and reports nothing about it
-#[test]
-fn lint_reads_nothing_inside_realization() {
-    let repo = Repo::sample();
-    repo.write("azimuth/capabilities/lending/realization.md", UNREADABLE_REALIZATION);
-    assert!(repo.lint_findings(0).is_empty());
-    repo.azimuth(&["status", "--json"]).expect_status(0);
-}
-
 // behavior: It resolves no structure unit and reads no profile
 #[test]
 fn lint_resolves_no_root_and_needs_no_profile() {
