@@ -4606,6 +4606,8 @@ The cost. A document that ten changes rely on stands ten times in the tree. Git 
 
 Example: suppose the 60 decision notes of the initiative `instant-payouts` are 100 KB together, and its largest document is 90 KB. A change that relies on five notes and one document copies six files, and its proposal names `sources/decisions/2026-11-19-an-approver-is-a-user-or-a-team.md`.
 
+**Lint reads the proposals of the open changes, the folders at the top of `azimuth/changes/`.** A finished change is not read again. The Sources part is the text under the heading `Sources`, and a path there is a text in backticks that holds a `/`. The origin of a copy is the file under the same path in `sources/` of the initiative whose map lists the change, in `initiatives/` or in `initiatives/finished/`. Example: the proposal of `instant-sending` names `sources/journey-requirements.md` and the row `api-keys`. Lint checks the first and not the second.
+
 **Azimuth ships no downloader, and the core never parses the folder.** A person, or an agent with a connector, takes the snapshot. The default process tells the author and the reviewing agent to read it.
 
 **A decision that holds for several changes is a source.** It says what was asked, so it follows the rules of a source. The map is edited freely, a proposal belongs to one change, and the model describes behavior, so none of them can hold it.
