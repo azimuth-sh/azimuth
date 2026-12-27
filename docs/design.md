@@ -723,7 +723,7 @@ Example: in the payouts project the area `deployment` is owned by `payouts-deplo
 
 **An area names its structure profile with `profile` in the `repository.toml` that holds its mounts.** The value is the path of the profile file from the root of that repository, and the file lives there. The profile reads the files under the area's mounts, and the component whose `areas` holds the area. An area with no `profile` has no structure profile. Example: the area `api` of `payouts` has `profile = "azimuth/structure/api.toml"`, and the profile reads the component `api`.
 
-**An area with a `profile` belongs to one component.** Two components that list such an area are a reading error, because the profile could not say which component offers the routes it finds.
+**An area with a `profile` belongs to one component.** Two components that list such an area are a reading error, because the profile could not say which component offers the routes it finds. An area with a `profile` that no component lists is a reading error for the same reason.
 
 **Every file belongs to exactly one area, and areas do not overlap.**
 
@@ -2074,7 +2074,7 @@ Measured on 2026-11-15 with Codex CLI 0.167.0: under its workspace sandbox a com
 | `azimuth/patterns/<name>/`, with the files of a capability | yes | patterns: terms, Requirements, Scenarios, claims |
 | `azimuth/changes/<name>/` | yes | `proposal.md`, `sources/`, and `plan.md` when the change needs a plan. Finished ones move to `changes/finished/<date>-<name>/` |
 | `azimuth/initiatives/<name>/` | yes | `map.md` and `sources/`, with the decision notes |
-| `azimuth/repository.toml`, in every repository, the model repository too | yes | `model_repository`, the name of the repository that holds the model, `name`, its own name, and the `[[area]]` entries of this repository with their mounts. Nothing else |
+| `azimuth/repository.toml`, in every repository, the model repository too | yes | `model_repository`, the name of the repository that holds the model, `name`, its own name, and the `[[area]]` entries of this repository with their mounts and their structure profiles. Nothing else |
 | `.azimuth/` in the worktree | no, ignored by git | the outbox, and `checkouts.toml`, the local paths to the other checkouts |
 | `azimuth/` inside the clone's shared git directory | no | the store that `azimuth sync` fills |
 | the home directory | no | the credential for the server |
@@ -2121,7 +2121,7 @@ proof = "docker info"
 
 The adapter's command in the example is a placeholder.
 
-**Projects of several repositories change the form of the project file and add `azimuth/repository.toml`.** Every repository holds `azimuth/repository.toml` with two keys: `model_repository`, the name of the repository that holds the model, and `name`, its own name. Besides these two keys it holds only `[[area]]` entries, each with `name` and `mounts`, paths from that repository's root. The areas of this repository are declared by name in the project file and mounted here. The model repository is the one whose `name` equals its `model_repository`. It alone holds the project file. The name of the model repository stands for the project until a server gives a project an id of its own.
+**Projects of several repositories change the form of the project file and add `azimuth/repository.toml`.** Every repository holds `azimuth/repository.toml` with two keys: `model_repository`, the name of the repository that holds the model, and `name`, its own name. Besides these two keys it holds only `[[area]]` entries, each with `name` and `mounts`, paths from that repository's root. An entry may also hold `profile`, see Project topology. The areas of this repository are declared by name in the project file and mounted here. The model repository is the one whose `name` equals its `model_repository`. It alone holds the project file. The name of the model repository stands for the project until a server gives a project an id of its own.
 
 ```toml
 model_repository = "payouts"
@@ -2962,7 +2962,7 @@ Example: the kinds of the vertical-slice structure profile for the payouts `api`
 | entity | a file under `Domain/` | shared |
 | ef-configuration | a file under `Database/Configurations/` | shared |
 | slice | `{Domain}/{Name}.cs` | operation |
-| slice-test | a test class in the area `api-tests` | test |
+| slice-test | a test class under `tests/Api.Tests` | test |
 | harness | a file under `Harnesses/` | apparatus |
 
 **A unit may be one file, a part of a file, several files or no single file.** Examples: one class in a file that holds several is a part of a file, a partial class in two files is several files, and a rendered Kubernetes object comes from no single file. A unit from no single file has a digest of its own. Other digests stay at file grain.
@@ -5092,12 +5092,12 @@ The cost. One reading error anywhere blinds every command for the whole project,
 
 | File | Reading error |
 | --- | --- |
-| A structure profile | a rule without `level = "review"` that has two of `forbidden`, `required` and `allowed`, or none. A rule with `level = "review"` that has one of them, or `planted`. Text that is not TOML. An unknown key, selection form or value form. A missing required key. A field of the wrong TOML type. A `level` other than `warn` or `review`. A role that is not one of the eight. `measuring = true` outside the role apparatus. `discovered_through` outside the roles operation and setup. Two rules with one id. A `[[fact]]` named `file_units`, `package`, `link` or `resource`. A `link_kinds` entry that is `route` or `message`. A path of `planted` or `reads` that leaves the repository |
+| A structure profile | a rule without `level = "review"` that has two of `forbidden`, `required` and `allowed`, or none. A rule with `level = "review"` that has one of them, or `planted`. Text that is not TOML. An unknown key, selection form or value form. A missing required key. A field of the wrong TOML type. A `level` other than `warn` or `review`. A role that is not one of the eight. `measuring = true` outside the role apparatus. `discovered_through` outside the roles operation and setup. Two rules with one id. A `[[fact]]` named `file_units`, `package`, `link` or `resource`. A `link_kinds` entry that is `route` or `message`. A path of `planted` or `reads` that leaves the repository. The same rule id in two structure profiles of one repository |
 | `intent.md` | a Scenario heading with no Requirement heading above it. A Scenario id used twice in one Requirement. A Requirement id used twice in the project |
 | `verification.md` | `Checks:` with a value other than `required`. `Review:` with a value other than `required` or `required, <n> reviewers` with n of 2 or more; `Review: required, 1 reviewer` is one too. A Check that stands under no Scenario heading. A second `Reuse:` line on one Check. A Check id used twice in the project. A Check with no `Suite:` line, or with two. A `Suite:` that names no suite of the project file |
 | A pattern and its uses | an `intent.md` in a pattern with no Requirement, or with two. A `- Check:` or `Suite:` line in a pattern's `verification.md`. A Requirement id of a pattern that is also the id of another Requirement in the project, in a capability, a mechanism or a pattern. Two `Pattern:` lines under one Requirement. A Check with no prose under a Scenario whose pattern gives it no claim. A Scenario of a use with the id of one of its pattern's Scenarios. A `verification.md` or `realization.md` in a folder under `azimuth/patterns/` with no `intent.md`. Two `Fill:` lines for one term under one Requirement |
 | The project file | a missing required key. A suite that names an area no entry declares. An area that names no declared repository. A repository declared twice. The single table `[repository]`. A marker form that does not hold `<id>` exactly once. Two entries of one table with the same name. A suite path outside the repository. `mounts` in the project file. A field of a `[[suite]]` of the wrong TOML type, including `about` other than a string |
-| `azimuth/repository.toml` and the project file together | a project file in a repository that is not the model repository. A model repository with no project file. A `model_repository` that names no declared repository. `repository.toml` with a missing key, a key besides the two or a table besides `[[area]]`, or text that is not TOML. An area in a repository's `repository.toml` that the project file does not declare for that repository. An area that the project file declares for a repository, with no entry in its `repository.toml`. Two mounts of one repository that are the same or one inside the other. A suite whose `path` lies outside the mounts of its area |
+| `azimuth/repository.toml` and the project file together | a project file in a repository that is not the model repository. A model repository with no project file. A `model_repository` that names no declared repository. `repository.toml` with a missing key, a key besides the two or a table besides `[[area]]`, or text that is not TOML. An area in a repository's `repository.toml` that the project file does not declare for that repository. An area that the project file declares for a repository, with no entry in its `repository.toml`. Two mounts of one repository that are the same or one inside the other. A suite whose `path` lies outside the mounts of its area. A `profile` that is not a text, or that names no file |
 | The model read from a checkout | a checkout whose `repository.toml` names another `model_repository`, or whose project file does not list this repository. An entry of `.azimuth/checkouts.toml` whose folder's `repository.toml` names another repository, or another model repository. The message names both. The status is 2 |
 | The project file's components and `starts` | a missing component `name` or `areas`; an undeclared area; a report path that does not start with `/`; a field of the wrong TOML type, including `starts` other than a list of names |
 | `execution-context.toml` | malformed TOML, an unknown field, an invalid dotted key, a missing `type` or `components`, an unknown type, `values` missing for `one of` or present for another type, an empty one-of list or repeated value after NFC normalization, or a field of the wrong TOML type. Intermediate tables hold only nested key tables |
@@ -5498,6 +5498,7 @@ Example: a grant covers `Partners/` in `payouts` with ceiling A. A fix to `ApiKe
 | `azimuth/execution-context.toml` | D | the path |
 | `verification.md`, a file with a marker, any file inside a suite's folder | C | the path, the marker, the suite's declared folder |
 | `realization.md` | B | the path |
+| A structure profile, and the files of its planted cases | C | the `profile` of an area, and the `planted` of its rules |
 | Everything else | A | it is what remains |
 
 Every file inside a suite's folder is part of the judge, with or without a marker. The reference graph only adds to this: it finds apparatus that lives outside the suite's folder and raises those files to class C. It never lowers a file.
