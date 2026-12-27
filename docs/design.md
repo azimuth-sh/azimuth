@@ -2612,7 +2612,7 @@ A second run on the same content prints both Checks without running them: the fi
 | 1 | the command did its job, and the tree is not fine | a failed Check, an owed Check in the commit lane, a lint finding |
 | 2 | the command could not do its job | a reading error, a wrong argument, `azimuth run` under a CLI version other than the pinned one, a missing common ancestor, a missing entry for the model repository in `.azimuth/checkouts.toml` |
 
-Only `azimuth lint` and `azimuth run` judge the tree. The reading commands end with 0 whenever they could answer, also when the answer is "failed". The two failures ask for different actions: after 1 an agent fixes the code or the tests, and after 2 it fixes the model, the command line or the installation. CI needs no knowledge of this, because any value other than 0 fails the job.
+Only `azimuth lint`, `azimuth structure lint` and `azimuth run` judge the tree. The reading commands end with 0 whenever they could answer, also when the answer is "failed". The two failures ask for different actions: after 1 an agent fixes the code or the tests, and after 2 it fixes the model, the command line or the installation. CI needs no knowledge of this, because any value other than 0 fails the job.
 
 A wrong argument is anything the CLI does not know: a command, a flag, a lane, or the id of a Check or a Requirement. `azimuth run --lane commit --all` is a wrong argument too, because the commit lane judges one repository.
 
@@ -3161,6 +3161,8 @@ Open: the route collision validation has to be written.
 
 **A rule names where it applies with `applies_to`:** kinds, roles or managed folders. Example: `applies_to = { kind = "slice" }`. A rule with no `applies_to` applies to the whole area of its structure profile.
 
+**`applies_to` places the guides of a rule, and it does not narrow the verdict.** The form of the verdict names what is judged, and inside a managed folder every rule applies. Example: the rule `tests-use-no-lower-level-http` has `applies_to = { role = "test" }`, and its verdict still judges the rows of apparatus, because `in_roles` names both roles.
+
 **`azimuth structure guide <area>...` prints the kinds and the rules of the structure profile of each area.** It lists each kind with its role and its path patterns, or says that the kind is matched by code. Then it prints every rule, also a rule with no `author_guide`. A rule prints its id, its `says` and its `author_guide`. Example: the kind `slice` of `api` prints as the role operation and the path pattern `{Domain}/{Name}.cs`.
 
 **The rules stand in groups: each kind, each role, each folder, and the whole area.** A rule stands in the group of each kind, role or folder that its `applies_to` names. A rule with no `applies_to` stands in the group of the whole area. Within a group the rules keep their order in the profile. Example: `one-unit-per-file` stands in the group of the kind `slice`.
@@ -3269,6 +3271,10 @@ The keys of `match`:
 Whether a rule is static or dynamic follows from its enforcer, and no key says it.
 
 **A planted case is a file that breaks a rule on purpose.** Each file in the folder that `planted` names starts with a comment line that names the path where structure lint writes it: `azimuth-planted path=<path>`. Structure lint writes each planted case into the tree, runs the graph builder, and fails when the rule does not report it. A rule without `level` and without planted cases is a finding of structure lint. Example: a planted case starts with `// azimuth-planted path=tests/Api.Tests/OpensSocket.cs` and opens a `Socket` in a test.
+
+**Structure lint writes all planted cases at once and runs the graph builder one more time.** It removes them afterwards, also when it is stopped, so the tree ends as it started. A finding at the path of a planted case counts only as the proof of its rule. A planted case whose path already holds a file is a finding, and it is not written. So is a file of the folder whose first line names no path, or a path that leaves the repository. Example: `tests/Api.Tests/OpensSocket.cs` already exists in `payouts`, so structure lint reports the planted case of `tests-use-no-lower-level-http` and writes nothing there.
+
+**A finding about the structure profile itself stops the merge, wherever the profile stands.** These are a rule without planted cases, a planted case that its rule does not report or that is not written, and a `[[reads]]` entry whose pattern matches no file or whose reader is no unit. The `file` of such a finding is the profile, and its `line` is the line where the entry starts. Example: the rule `tests-use-no-lower-level-http` loses its `planted` key. Structure lint fails with a finding at `azimuth/structure/api.toml`, on the line of its `[[rule]]`.
 
 The forms of a verdict:
 
