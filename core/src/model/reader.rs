@@ -4,7 +4,7 @@
 
 use super::condition;
 use super::markdown::{self, StructureWord};
-use super::realization::{self, Home};
+use super::realization::{self, Home, MisplacedLine};
 use super::{
     Check, Claim, ContextLine, DeclaredSuite, Evidence, Fill, FolderKind, Model, ModelFolder,
     Pattern, PatternLine, Requirement, Reuse, ReuseValue, ReviewLine, Scenario, Slip, Term,
@@ -505,21 +505,14 @@ impl Reader {
         let Some(text) = source.read_text(&file) else {
             return;
         };
-        let (realization, evidence) = realization::parse(&text, home, &file);
+        let (realization, misplaced) = realization::parse(&text, home, &file);
         for entry in &realization.entries {
             self.id("Requirement", &entry.requirement, &file, entry.line);
         }
-        let verification = sibling(&file, "verification.md");
-        for misplaced in evidence {
-            let place = match misplaced.requirement {
-                Some(id) => format!("under the Requirement `{id}`"),
-                None => "above the first Requirement heading or under a Requirement".to_string(),
-            };
-            let message = format!(
-                "`{}:` has a meaning only in verification.md, above the first Requirement heading or under a Requirement, so it does nothing in realization.md. Move the line {place} in {verification}",
-                misplaced.word
-            );
-            self.misplaced(&file, misplaced.line, message);
+        let in_pattern = matches!(realization.home, Home::Pattern(_));
+        for line in misplaced {
+            let message = misplaced_in_realization(&line, &file, in_pattern);
+            self.misplaced(&file, line.line, message);
         }
         self.model.realizations.push(realization);
     }
@@ -860,6 +853,53 @@ fn reviewers(value: &str) -> Option<u64> {
 
 fn under_a_scenario(word: &str, file: &str) -> String {
     format!("`{word}:` has no meaning under a Scenario, because a declaration stands for a whole Requirement. Move the line under the heading of its Requirement in {file}, above its first Scenario")
+}
+
+/// A pattern declares no Check and is not a use, so the lines that need either have no other place
+/// in its folder.
+fn misplaced_in_realization(misplaced: &MisplacedLine, file: &str, in_pattern: bool) -> String {
+    let word = misplaced.word;
+    let under = |otherwise: &str| match &misplaced.requirement {
+        Some(id) => format!("under the Requirement `{id}`"),
+        None => otherwise.to_string(),
+    };
+    let verification = sibling(file, "verification.md");
+    let intent = sibling(file, "intent.md");
+    let (meaning, remedy) = match word {
+        "Reuse" | "Suite" => (
+            "under a Check in verification.md",
+            if in_pattern {
+                "Remove the line; each use writes its own under its Check".to_string()
+            } else {
+                format!("Move the line under its Check in {verification}")
+            },
+        ),
+        "Focus" => (
+            "in verification.md, under a Requirement whose review is required",
+            format!("Move the line {} in {verification}", under("under its Requirement")),
+        ),
+        "Context" => (
+            "under a Requirement or a Scenario in intent.md",
+            format!("Move the line {} in {intent}", under("under its Requirement or Scenario")),
+        ),
+        "Pattern" | "Fill" => (
+            if word == "Pattern" {
+                "under a Requirement in the intent.md of a capability or mechanism"
+            } else {
+                "under a Requirement in intent.md that has a `Pattern:` line"
+            },
+            if in_pattern {
+                "Remove the line, because a pattern is not a use".to_string()
+            } else {
+                format!("Move the line {} in {intent}", under("under its Requirement"))
+            },
+        ),
+        _ => (
+            "in verification.md, above the first Requirement heading or under a Requirement",
+            format!("Move the line {} in {verification}", under("above the first Requirement heading or under a Requirement")),
+        ),
+    };
+    format!("`{word}:` has a meaning only {meaning}, so it does nothing in realization.md. {remedy}")
 }
 
 /// Another model file of the same folder.

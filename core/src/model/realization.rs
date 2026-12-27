@@ -75,17 +75,17 @@ impl LineWord {
     }
 }
 
-/// A `Checks:` or `Review:` line, which has no meaning in this file.
-pub(super) struct EvidenceLine<'t> {
+/// A declaration of another model file, which has no meaning in this one.
+pub(super) struct MisplacedLine<'t> {
     pub word: &'t str,
     /// The heading it stands under, `None` in the shared part.
     pub requirement: Option<String>,
     pub line: u64,
 }
 
-pub(super) fn parse<'t>(text: &'t str, home: Home, file: &str) -> (Realization, Vec<EvidenceLine<'t>>) {
+pub(super) fn parse<'t>(text: &'t str, home: Home, file: &str) -> (Realization, Vec<MisplacedLine<'t>>) {
     let mut realization = Realization { home, file: file.to_string(), shared: Vec::new(), entries: Vec::new() };
-    let mut evidence = Vec::new();
+    let mut misplaced = Vec::new();
     // The indentation of the open choice: the lines indented further hold its reason, whatever
     // word starts them.
     let mut choice: Option<usize> = None;
@@ -103,9 +103,9 @@ pub(super) fn parse<'t>(text: &'t str, home: Home, file: &str) -> (Realization, 
         let Some((word, value)) = markdown::leading_word(raw) else {
             continue;
         };
-        if matches!(word, "Checks" | "Review") {
+        if matches!(word, "Checks" | "Review" | "Reuse" | "Suite" | "Focus" | "Context" | "Pattern" | "Fill") {
             let requirement = realization.entries.last().map(|entry| entry.requirement.clone());
-            evidence.push(EvidenceLine { word, requirement, line });
+            misplaced.push(MisplacedLine { word, requirement, line });
         } else if let Some(word) = LineWord::read(word) {
             let read = RealizationLine { word, value: value.trim_matches([' ', '\t']).to_string(), line };
             match realization.entries.last_mut() {
@@ -114,7 +114,7 @@ pub(super) fn parse<'t>(text: &'t str, home: Home, file: &str) -> (Realization, 
             }
         }
     }
-    (realization, evidence)
+    (realization, misplaced)
 }
 
 impl Model {
