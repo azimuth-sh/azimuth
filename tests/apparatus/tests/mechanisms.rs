@@ -514,3 +514,33 @@ fn a_declaration_removed_from_the_top_of_a_mechanism_lowers_rigor_for_each_requi
         "{document:#}"
     );
 }
+
+// Patterns
+
+// behavior-alpha-14-mechanisms: A Requirement in a mechanism with a `Pattern: <name>` line is a use of that pattern
+#[test]
+fn a_mechanisms_requirement_that_names_a_pattern_is_a_use_of_it() {
+    let repo = cache();
+    repo.write(
+        "azimuth/patterns/caching/expiring-value/intent.md",
+        "Term: value. what is kept\n\n### Requirement: kept-value-expires\nA kept *value* is dropped in time.\n\n#### Scenario: old-value-is-dropped\nNobody asks for a *value* for a while. It is dropped.\n",
+    );
+    repo.write(
+        "azimuth/patterns/caching/expiring-value/verification.md",
+        "### Requirement: kept-value-expires\n#### Scenario: old-value-is-dropped\nAn old *value* is no longer there.\n",
+    );
+    repo.append(INTENT, &format!("\n### Requirement: {EXPIRES}\nPattern: expiring-value\nFill: value. the count of a borrower's loans\n"));
+    repo.append(VERIFICATION, &format!("\n### Requirement: {EXPIRES}\n#### Scenario: old-value-is-dropped\n- Check: cached-count-is-dropped\n  Suite: desk-checks\n"));
+    repo.write("suites/desk-checks/expiry.test", &marker("cached-count-is-dropped"));
+    // The Check takes the pattern's claim, so its suite says the door.
+    repo.replace(PROJECT_FILE, "name = \"desk-checks\"\n", "name = \"desk-checks\"\nabout = \"The desk from its build.\"\n");
+
+    let findings = repo.lint_findings(0);
+    assert!(findings.is_empty(), "{findings:#?}");
+    let status = repo.status_json();
+    assert_eq!(entry(&status, EXPIRES)["pattern"], "expiring-value", "{status:#}");
+    assert_eq!(status["patterns"][0]["uses"], serde_json::json!([EXPIRES]), "{status:#}");
+    let check = repo.check_show("cached-count-is-dropped");
+    assert_eq!(check["requirement"], EXPIRES, "{check:#}");
+    assert_eq!(check["claim"], "An old value (the count of a borrower's loans) is no longer there.", "{check:#}");
+}
