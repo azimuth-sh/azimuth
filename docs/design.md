@@ -5117,7 +5117,7 @@ When a Check with no `Suite:` has markers in exactly one suite, the message name
 | `Fill:` | under a Requirement in `intent.md` that has `Pattern:` |
 | `Term:` | above the first heading of a pattern's `intent.md` |
 
-Text above the first Requirement of a file stays prose, whatever it looks like. There are two exceptions: a `Term:` line in a pattern's `intent.md`, and the lines `Checks:`, `Review:` and `Focus:` in `verification.md`. Above the first Requirement heading of `verification.md`, a line whose first word is one or two letters away from `Checks`, `Review` or `Focus` is a lint finding as well, because a misspelled declaration there would leave every Requirement below it without the evidence it was meant to require. For example, `Reviw: required` at the top of `payouts/verification.md` is a lint finding, and not prose.
+Text above the first Requirement of a file stays prose, whatever it looks like. There are three exceptions: a `Term:` line in a pattern's `intent.md`, the lines `Checks:`, `Review:` and `Focus:` in `verification.md`, and the shared part of `realization.md`. Above the first Requirement heading of `verification.md`, a line whose first word is one or two letters away from `Checks`, `Review` or `Focus` is a lint finding as well, because a misspelled declaration there would leave every Requirement below it without the evidence it was meant to require. For example, `Reviw: required` at the top of `payouts/verification.md` is a lint finding, and not prose.
 
 The cost. One misplaced line stops every command until it is fixed.
 

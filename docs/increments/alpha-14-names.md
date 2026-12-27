@@ -76,7 +76,7 @@ Status of this list: read and accepted by a person on 2026-12-24.
 | A folder under `azimuth/patterns/` with no `intent.md` is not a pattern and only organizes | **Only `intent.md` makes a folder a pattern.** A folder without one only organizes. |
 | `Term` is a declaration word in a pattern | In a pattern, `Term` is one as well, and its lines stand at the top of `intent.md`, above the first heading. |
 | The `Term:` lines of a pattern stand at the top of its `intent.md`, above the first heading | its lines stand at the top of `intent.md`, above the first heading. |
-| A `Term:` line above the first Requirement of a pattern's `intent.md` is read as a term and not as prose | There are two exceptions: a `Term:` line in a pattern's `intent.md` |
+| A `Term:` line above the first Requirement of a pattern's `intent.md` is read as a term and not as prose | a `Term:` line in a pattern's `intent.md` |
 | A `Term:` line stands where it has a meaning above the first heading of a pattern's `intent.md` | above the first heading of a pattern's `intent.md` |
 | A `Term:` line under a Requirement of a pattern's `intent.md` is a reading error | A declaration that stands where it has no meaning is a reading error. |
 | A `Pattern:` line stands where it has a meaning under a Requirement in a capability's `intent.md` | under a Requirement in a capability's `intent.md` |
