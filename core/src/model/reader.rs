@@ -4,6 +4,7 @@
 
 use super::condition;
 use super::markdown::{self, StructureWord};
+use super::realization::{self, Home};
 use super::{
     Check, Claim, ContextLine, DeclaredSuite, Evidence, Fill, FolderKind, Model, ModelFolder,
     Pattern, PatternLine, Requirement, Reuse, ReuseValue, ReviewLine, Scenario, Slip, Term,
@@ -29,6 +30,7 @@ pub fn read(source: &dyn Source) -> (Model, Vec<ReadingError>) {
         if let Some(text) = source.read_text(&intent) {
             reader.intent(&text, &intent, folder, false);
         }
+        reader.realization(source, &folder.location(), Home::Folder(folder.clone()));
     }
     let mut folders = Vec::new();
     collect_folders(source, PATTERNS_FOLDER, &mut folders);
@@ -414,12 +416,12 @@ impl Reader {
             self.misplaced(
                 file,
                 line,
-                format!("`Pattern:` has a meaning only under a Requirement of a capability's intent.md, so it does nothing under a Scenario. Move the line under the heading of the Requirement in {file}, above its first Scenario"),
+                format!("`Pattern:` has a meaning only under a Requirement in the intent.md of a capability or mechanism, so it does nothing under a Scenario. Move the line under the heading of the Requirement in {file}, above its first Scenario"),
             );
             return;
         }
         if in_pattern {
-            self.misplaced(file, line, format!("`Pattern:` has a meaning only under a Requirement of a capability's intent.md, and a pattern is not a use. Remove the line from {file}"));
+            self.misplaced(file, line, format!("`Pattern:` has a meaning only under a Requirement in the intent.md of a capability or mechanism, and a pattern is not a use. Remove the line from {file}"));
             return;
         }
         let name = value.trim_matches([' ', '\t']);
@@ -493,8 +495,33 @@ impl Reader {
             Some(text) => self.pattern_verification(&text, &verification, folder),
             None => Vec::new(),
         };
+        self.realization(source, folder, Home::Pattern(folder.to_string()));
         let name = folder.rsplit('/').next().unwrap_or(folder).to_string();
         self.model.patterns.push(Pattern { name, folder: folder.to_string(), file, terms, requirement, claims });
+    }
+
+    fn realization(&mut self, source: &dyn Source, folder: &str, home: Home) {
+        let file = format!("{folder}/realization.md");
+        let Some(text) = source.read_text(&file) else {
+            return;
+        };
+        let (realization, evidence) = realization::parse(&text, home, &file);
+        for entry in &realization.entries {
+            self.id("Requirement", &entry.requirement, &file, entry.line);
+        }
+        let verification = sibling(&file, "verification.md");
+        for misplaced in evidence {
+            let place = match misplaced.requirement {
+                Some(id) => format!("under the Requirement `{id}`"),
+                None => "above the first Requirement heading or under a Requirement".to_string(),
+            };
+            let message = format!(
+                "`{}:` has a meaning only in verification.md, above the first Requirement heading or under a Requirement, so it does nothing in realization.md. Move the line {place} in {verification}",
+                misplaced.word
+            );
+            self.misplaced(&file, misplaced.line, message);
+        }
+        self.model.realizations.push(realization);
     }
 
     /// A pattern's `verification.md`: the headings again, the declarations of its Requirement, and
@@ -544,8 +571,7 @@ impl Reader {
                     continue;
                 }
                 Some((word @ ("Pattern" | "Fill"), _)) => {
-                    let intent = sibling(file, "intent.md");
-                    self.misplaced(file, line, format!("`{word}:` has a meaning only under a Requirement in a capability's intent.md, so it does nothing here. Remove the line, or move it under the right Requirement in a capability's {intent}"));
+                    self.misplaced(file, line, format!("`{word}:` has a meaning only under a Requirement in the intent.md of a capability or mechanism, so it does nothing in a pattern. Remove the line, or move it there, under the right Requirement"));
                     continue;
                 }
                 Some((word @ ("Checks" | "Review" | "Focus"), value)) => {

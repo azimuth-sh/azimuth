@@ -9,9 +9,9 @@ use std::collections::BTreeSet;
 
 use crate::git::Entry;
 use crate::markers::Marker;
-use crate::project::{Project, PROJECT_FILE};
+use crate::project::{normalize_folder, Project, PROJECT_FILE};
 use crate::repository::{covers, RepositoryFile};
-use crate::model::{marks, Check, ContextLine, Key, KeyType, Literal, Model, Requirement, Scenario, KEY_FILE};
+use crate::model::{marks, Check, ContextLine, FolderKind, Home, Key, KeyType, LineWord, Literal, Model, RealizationLine, Requirement, Scenario, KEY_FILE};
 use unicode_normalization::UnicodeNormalization;
 use crate::output;
 use crate::store::WORKTREE_FOLDER;
@@ -60,6 +60,14 @@ pub struct Reach<'a> {
     /// Whether every repository that declares a suite is read, so a Check that no marker names
     /// is known to have none.
     pub every_suite_read: bool,
+    /// A `Unit:` line can be matched only against the files of a repository that is read.
+    pub repositories: &'a [ReadRepository<'a>],
+}
+
+pub struct ReadRepository<'a> {
+    pub name: &'a str,
+    pub mounts: &'a RepositoryFile,
+    pub files: &'a BTreeMap<String, Entry>,
 }
 
 /// The findings about the model and about the markers in source.
@@ -252,6 +260,8 @@ fn model_findings(model: &Model, project: &Project, markers: &[Marker], reach: &
     condition_findings(model, findings);
     unproved_condition_findings(model, project, findings);
     pattern_findings(model, project, findings);
+    root_findings(model, findings);
+    realization_findings(model, project, reach, findings);
 
     for slip in &model.slips {
         findings.push(Finding {
@@ -479,7 +489,114 @@ pub fn placement_findings(repository: &str, files: &BTreeMap<String, Entry>, mou
     findings
 }
 
-fn pattern_finding(kind: &'static str, file: &str, line: u64, message: String) -> Finding {
+/// A Requirement whose review is required and that has no root. A pattern's roots do not reach
+/// its uses, and its own Requirement needs one in the pattern's folder.
+fn root_findings(model: &Model, findings: &mut Vec<Finding>) {
+    let requirements = model.requirements.iter().map(|requirement| (requirement, Home::Folder(requirement.folder.clone())));
+    let patterns = model.patterns.iter().map(|pattern| (&pattern.requirement, Home::Pattern(pattern.folder.clone())));
+    for (requirement, home) in requirements.chain(patterns) {
+        if requirement.evidence.reviewers.is_none() || model.has_root(&home, &requirement.id) {
+            continue;
+        }
+        let (folder, shared) = match &home {
+            Home::Folder(folder) if folder.kind == FolderKind::Mechanism => (folder.location(), ", or in its shared part"),
+            Home::Folder(folder) => (folder.location(), ""),
+            Home::Pattern(folder) => (folder.clone(), ""),
+        };
+        findings.push(Finding {
+            repository: String::new(),
+            kind: "no root",
+            file: requirement.file.clone(),
+            line: Some(requirement.line),
+            message: format!(
+                "the Requirement `{}` has no root, and `Review: required` applies to it, so its reviewer has no place to start. Add a `Unit:` line under its heading in {folder}/realization.md{shared}",
+                requirement.id
+            ),
+        });
+    }
+}
+
+fn realization_findings(model: &Model, project: &Project, reach: &Reach, findings: &mut Vec<Finding>) {
+    for realization in &model.realizations {
+        let file = realization.file.as_str();
+        let only_choices = matches!(&realization.home, Home::Folder(folder) if folder.kind == FolderKind::Capability);
+        for line in &realization.shared {
+            if only_choices {
+                findings.push(line_finding(
+                    "line in a shared part",
+                    file,
+                    line.line,
+                    format!(
+                        "the `{}:` line stands in the shared part of a capability's realization.md, which holds only choices. Move it under the heading of each Requirement it belongs to, or make a mechanism of the code they share",
+                        line.word.as_str()
+                    ),
+                ));
+            } else {
+                findings.extend(code_line_finding(project, reach, file, line));
+            }
+        }
+        for entry in &realization.entries {
+            if model.requirement(&entry.requirement).is_none() && model.pattern_of_requirement(&entry.requirement).is_none() {
+                findings.push(line_finding(
+                    "unknown requirement",
+                    file,
+                    entry.line,
+                    format!(
+                        "the heading names the Requirement `{}`, which no intent.md declares. Correct the id, or declare the Requirement in intent.md",
+                        entry.requirement
+                    ),
+                ));
+            }
+            findings.extend(entry.lines.iter().filter_map(|line| code_line_finding(project, reach, file, line)));
+        }
+    }
+}
+
+/// What is wrong with a `Unit:` or `Kind:` line. No area has a structure profile, so a line can
+/// name files and folders only.
+fn code_line_finding(project: &Project, reach: &Reach, file: &str, line: &RealizationLine) -> Option<Finding> {
+    let kind_without_profile = || {
+        let message = "this line names a kind, and the area has no structure profile. Use a `file` or `folder` unit.";
+        line_finding("kind without a structure profile", file, line.line, message.to_string())
+    };
+    match line.word {
+        LineWord::Unit => {}
+        LineWord::Kind => return Some(kind_without_profile()),
+        _ => return None,
+    }
+    let unmatched = |message: String| Some(line_finding("unit matches nothing", file, line.line, message));
+    let written = line.value.rsplit_once(", in ").and_then(|(unit, area)| {
+        let (kind, name) = unit.trim().split_once([' ', '\t'])?;
+        Some((kind, name.trim(), area.trim()))
+    });
+    let Some((kind, name, area)) = written else {
+        return unmatched(format!("`Unit: {}` names no unit of an area. Write `Unit: <kind> <name>, in <area>`", line.value));
+    };
+    if kind != "file" && kind != "folder" {
+        return Some(kind_without_profile());
+    }
+    let Some(declared) = project.area(area) else {
+        return unmatched(format!("`Unit: {kind} {name}` names the area `{area}`, which no [[area]] of {PROJECT_FILE} declares. Correct the area, or declare it"));
+    };
+    let repository = reach.repositories.iter().find(|repository| repository.name == declared.repository)?;
+    let path = normalize_folder(name);
+    let mounts = repository.mounts.area(area).map_or(&[][..], |mounted| mounted.mounts.as_slice());
+    let in_area = mounts.iter().any(|mount| covers(mount, &path));
+    let exists = if kind == "file" {
+        repository.files.contains_key(&path)
+    } else {
+        repository.files.keys().any(|held| *held != path && covers(&path, held))
+    };
+    if in_area && exists {
+        return None;
+    }
+    unmatched(format!(
+        "`Unit: {kind} {name}` matches no {kind} of the area `{area}`. Write the path from the root of the repository {}, inside a mount of the area",
+        repository.name
+    ))
+}
+
+fn line_finding(kind: &'static str, file: &str, line: u64, message: String) -> Finding {
     Finding { repository: String::new(), kind, file: file.to_string(), line: Some(line), message }
 }
 
@@ -490,7 +607,7 @@ fn pattern_findings(model: &Model, project: &Project, findings: &mut Vec<Finding
             continue;
         };
         let Some(pattern) = model.pattern_used_by(requirement) else {
-            findings.push(pattern_finding(
+            findings.push(line_finding(
                 "unknown pattern",
                 &requirement.file,
                 used.line,
@@ -504,7 +621,7 @@ fn pattern_findings(model: &Model, project: &Project, findings: &mut Vec<Finding
         if let (Some(own), Some(asked)) = (&requirement.own_review, pattern.requirement.evidence.reviewers) {
             if own.reviewers < asked {
                 let noun = if own.reviewers == 1 { "reviewer" } else { "reviewers" };
-                findings.push(pattern_finding(
+                findings.push(line_finding(
                     "declaration below its pattern",
                     &own.file,
                     own.line,
@@ -516,7 +633,7 @@ fn pattern_findings(model: &Model, project: &Project, findings: &mut Vec<Finding
             }
         }
         for term in pattern.terms.iter().filter(|term| !requirement.fills.iter().any(|fill| fill.term == term.name)) {
-            findings.push(pattern_finding(
+            findings.push(line_finding(
                 "term unfilled",
                 &requirement.file,
                 used.line,
@@ -527,7 +644,7 @@ fn pattern_findings(model: &Model, project: &Project, findings: &mut Vec<Finding
             ));
         }
         for fill in requirement.fills.iter().filter(|fill| !pattern.terms.iter().any(|term| term.name == fill.term)) {
-            findings.push(pattern_finding(
+            findings.push(line_finding(
                 "filling for no term",
                 &requirement.file,
                 fill.line,
@@ -544,7 +661,7 @@ fn pattern_findings(model: &Model, project: &Project, findings: &mut Vec<Finding
             continue;
         };
         if suite.about.as_deref().is_none_or(|about| about.trim().is_empty()) {
-            findings.push(pattern_finding(
+            findings.push(line_finding(
                 "no door said",
                 &check.file,
                 check.line,
@@ -558,7 +675,7 @@ fn pattern_findings(model: &Model, project: &Project, findings: &mut Vec<Finding
 
     for (index, pattern) in model.patterns.iter().enumerate() {
         if let Some(first) = model.patterns[..index].iter().find(|first| first.name == pattern.name) {
-            findings.push(pattern_finding(
+            findings.push(line_finding(
                 "two patterns with one name",
                 &pattern.file,
                 1,
@@ -579,7 +696,7 @@ fn pattern_findings(model: &Model, project: &Project, findings: &mut Vec<Finding
                         marked_in_text.insert(mark.word.clone());
                     }
                     if !pattern.terms.iter().any(|term| term.name == mark.word) {
-                        findings.push(pattern_finding(
+                        findings.push(line_finding(
                             "mark names no term",
                             file,
                             heading + 1 + offset as u64,
@@ -595,7 +712,7 @@ fn pattern_findings(model: &Model, project: &Project, findings: &mut Vec<Finding
         for term in pattern.terms.iter().filter(|term| !marked_in_text.contains(&term.name)) {
             let only_claims = marked_anywhere.contains(&term.name);
             let reason = if only_claims { "only its claims mark it, and a claim is not the promise" } else { "nothing marks it" };
-            findings.push(pattern_finding(
+            findings.push(line_finding(
                 "term never marked",
                 &pattern.file,
                 term.line,

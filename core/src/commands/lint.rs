@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use serde_json::json;
 
-use crate::lint::{self, Finding, Reach};
+use crate::lint::{self, Finding, Reach, ReadRepository};
 use crate::markers::{self, Marker};
 use crate::output::{self, status};
 use crate::reading::ReadingError;
@@ -42,11 +42,13 @@ pub fn collect(workspace: &Workspace, all: bool) -> Result<Vec<Finding>, Failure
     }
     let mut markers: Vec<Marker> = Vec::new();
     let mut findings_of_files = Vec::new();
+    let mut trees = Vec::new();
     for (name, git, file) in &repositories {
         let tree = Tree::current(git)?;
         markers.extend(markers::scan(&Disk { root: git.root() }, &workspace.project, name, &tree.files));
         findings_of_files.extend(lint::placement_findings(name, &tree.files, file));
         findings_of_files.extend(lint::tracked_findings(name, &git.tracked_under(WORKTREE_FOLDER)?));
+        trees.push(tree);
     }
     let read: BTreeSet<&str> = repositories.iter().map(|(name, _, _)| *name).collect();
     let every_suite_read = workspace
@@ -55,7 +57,8 @@ pub fn collect(workspace: &Workspace, all: bool) -> Result<Vec<Finding>, Failure
         .iter()
         .filter(|repository| workspace.project.suites_of(&repository.name).next().is_some())
         .all(|repository| read.contains(repository.name.as_str()));
-    let reach = Reach { model_repository: &workspace.repository.model_repository, model_linted: all || workspace.repository.is_model(), every_suite_read };
+    let read_repositories: Vec<ReadRepository> = repositories.iter().zip(&trees).map(|((name, _, file), tree)| ReadRepository { name, mounts: file, files: &tree.files }).collect();
+    let reach = Reach { model_repository: &workspace.repository.model_repository, model_linted: all || workspace.repository.is_model(), every_suite_read, repositories: &read_repositories };
     let mut findings = lint::findings(&workspace.model, &workspace.project, &markers, &reach);
     findings.extend(findings_of_files);
     Ok(findings)

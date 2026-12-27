@@ -1,18 +1,20 @@
 //! The model: Requirements and Scenarios from `intent.md`, Checks from `verification.md`,
 //! in capability folders at any depth under `azimuth/capabilities/` and in mechanism folders at
-//! any depth under `azimuth/mechanisms/`. `realization.md` and `README.md` are prose until a
-//! later increment gives them a reader.
+//! any depth under `azimuth/mechanisms/`, and roots from `realization.md` in all of these and in
+//! patterns. `README.md` is prose.
 
 mod condition;
 mod keys;
 mod markdown;
 mod patterns;
 mod reader;
+mod realization;
 
 pub use condition::{read_reported, Condition, ContextLine, Literal};
 pub use markdown::is_valid_id;
 pub use patterns::{marks, prose};
 pub use reader::read;
+pub use realization::{Home, LineWord, Realization, RealizationLine};
 
 pub const CAPABILITIES_FOLDER: &str = "azimuth/capabilities";
 pub const MECHANISMS_FOLDER: &str = "azimuth/mechanisms";
@@ -41,6 +43,7 @@ pub struct Model {
     /// totals and the reading commands count Requirements of capabilities and mechanisms.
     pub patterns: Vec<Pattern>,
     pub checks: Vec<Check>,
+    pub realizations: Vec<Realization>,
     /// Requirement and Scenario headings of `verification.md`, which must name ids of
     /// `intent.md`. Lint compares them.
     pub verification_headings: Vec<VerificationHeading>,
