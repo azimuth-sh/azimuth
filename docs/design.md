@@ -4893,7 +4893,7 @@ Open: a pattern of several Requirements that every use takes together. Its use w
 
 ### A use
 
-**A use is a Requirement in a capability that names a pattern.** Under its heading stand `Pattern: <name>`, a line `Fill: <term>. <what it is here>` for each term of the pattern, the use's own prose, its declarations and its own Scenarios. `Fill:` is a declaration, so it reads the same wherever it stands under the heading.
+**A use is a Requirement in a capability or a mechanism that names a pattern.** Under its heading stand `Pattern: <name>`, a line `Fill: <term>. <what it is here>` for each term of the pattern, the use's own prose, its declarations and its own Scenarios. `Fill:` is a declaration, so it reads the same wherever it stands under the heading.
 
 ```markdown
 ### Requirement: payout-creation-is-rate-limited
