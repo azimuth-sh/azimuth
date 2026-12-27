@@ -853,6 +853,14 @@ Example: a script in the folder of its suite asks the running payouts API for pa
 
 **Reporting the applied context is an optional adapter capability.** The command adapter has it for files that start the components they test.
 
+**The project file names the command adapter as `adapter = "azimuth command-adapter"`.** The core starts the CLI itself with that verb, so the adapter always has the CLI's version. Its report names the adapter `azimuth-command-adapter`. Example: the suite `probes` of `payouts` says `adapter = "azimuth command-adapter"` and `marker = "# Check: <id>"`.
+
+**The command adapter finds its tests by the suite's marker form, as lint does.** The request gains `marker`, the marker form, beside `marker_key`. The adapter looks in the subfolders of the suite's folder too, because lint reads the markers there. Example: `probes/payouts/unapproved.sh` carries `# Check: no-payout-is-sent-unapproved`, and the adapter lists it as one test.
+
+**A file runs in the suite's folder, with no arguments.** When it exits with 2, what it printed on standard output is the `reason` of its test in the report, and the core puts that reason into the `detail` of the Check. What a file prints on standard error goes to the adapter's standard error. Example: `unapproved.sh` cannot reach the API, prints "the API does not answer" and exits with 2. Its Check is owed with the reason `no result`, and `detail` holds "the API does not answer".
+
+**Each file gets `AZIMUTH_CONTEXT` and `AZIMUTH_READS`, as each test process of the adapter for `cargo test` does.** A file that starts the components it tests writes their reads into that folder. The adapter collects the reads after the last file ends.
+
 **Azimuth never adopts a job that runs on its own timer.** A result counts only if the core produced it in one launch. A Check reads what the job left behind, through the product, and that reading is the test.
 
 Example: suppose a nightly job compares sent payouts with the statement of the bank. The Check is a test that asks the API for the last run and expects "finished within a day, zero differences, more than zero items examined".
