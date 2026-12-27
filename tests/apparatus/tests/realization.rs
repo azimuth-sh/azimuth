@@ -386,6 +386,79 @@ fn checks_or_review_under_a_heading_of_realization_is_a_reading_error() {
     }
 }
 
+/// `azimuth status` stops at the line, in the `realization.md` that holds it, and says the file
+/// where the line has a meaning.
+#[track_caller]
+fn expect_misplaced(repo: &Repo, file: &str, line: &str, belongs: &str) {
+    let number = repo.line_of(file, line);
+    let document = repo.expect_reading_error(Some(file), Some(number));
+    let errors = document["errors"].as_array().cloned().unwrap_or_default();
+    let said = errors
+        .iter()
+        .any(|error| error["file"] == file && error["line"].as_u64() == Some(number) && message(error).contains(belongs));
+    assert!(said, "{line} in {file}: the message does not name {belongs}: {document:#}");
+}
+
+/// The line under a Requirement heading, in a capability's file and in a mechanism's.
+#[track_caller]
+fn expect_misplaced_under_a_heading(line: &str, belongs: &str) {
+    for (file, opening, heading) in [(LENDING, "", LOAN_LIMIT), (CACHE, "# Mechanism: loan-count-cache\n\n", COUNTED)] {
+        let repo = Repo::sample();
+        write_cache(&repo);
+        repo.write(file, &format!("{opening}### Requirement: {heading}\n{PRODUCT_UNIT}{line}\n"));
+        expect_misplaced(&repo, file, line, belongs);
+    }
+}
+
+// behavior-alpha-14-mechanisms: A `Reuse:`, `Suite:`, `Focus:`, `Context:`, `Pattern:` or `Fill:` line in `realization.md` is a reading error
+#[test]
+fn a_reuse_line_under_a_heading_of_realization_is_a_reading_error() {
+    expect_misplaced_under_a_heading("Reuse: never, the probe reads the running cluster", "verification.md");
+}
+
+// behavior-alpha-14-mechanisms: A `Reuse:`, `Suite:`, `Focus:`, `Context:`, `Pattern:` or `Fill:` line in `realization.md` is a reading error
+#[test]
+fn a_suite_line_under_a_heading_of_realization_is_a_reading_error() {
+    expect_misplaced_under_a_heading("Suite: desk-checks", "verification.md");
+}
+
+// behavior-alpha-14-mechanisms: A `Reuse:`, `Suite:`, `Focus:`, `Context:`, `Pattern:` or `Fill:` line in `realization.md` is a reading error
+#[test]
+fn a_focus_line_under_a_heading_of_realization_is_a_reading_error() {
+    expect_misplaced_under_a_heading("Focus: two loans at the same moment", "verification.md");
+}
+
+// behavior-alpha-14-mechanisms: A `Reuse:`, `Suite:`, `Focus:`, `Context:`, `Pattern:` or `Fill:` line in `realization.md` is a reading error
+#[test]
+fn a_context_line_under_a_heading_of_realization_is_a_reading_error() {
+    expect_misplaced_under_a_heading("Context: at the desk", "intent.md");
+}
+
+// behavior-alpha-14-mechanisms: A `Reuse:`, `Suite:`, `Focus:`, `Context:`, `Pattern:` or `Fill:` line in `realization.md` is a reading error
+#[test]
+fn a_pattern_line_under_a_heading_of_realization_is_a_reading_error() {
+    expect_misplaced_under_a_heading("Pattern: limits/limit-per-borrower", "intent.md");
+}
+
+// behavior-alpha-14-mechanisms: A `Reuse:`, `Suite:`, `Focus:`, `Context:`, `Pattern:` or `Fill:` line in `realization.md` is a reading error
+#[test]
+fn a_fill_line_under_a_heading_of_realization_is_a_reading_error() {
+    expect_misplaced_under_a_heading("Fill: limit = five loans", "intent.md");
+}
+
+// behavior-alpha-14-mechanisms: A `Reuse:`, `Suite:`, `Focus:`, `Context:`, `Pattern:` or `Fill:` line in `realization.md` is a reading error
+#[test]
+fn a_misplaced_declaration_in_the_shared_part_of_realization_is_a_reading_error() {
+    for (file, opening) in [(LENDING, ""), (CACHE, "# Mechanism: loan-count-cache\n\n")] {
+        for (line, belongs) in [("Suite: desk-checks", "verification.md"), ("Context: at the desk", "intent.md")] {
+            let repo = Repo::sample();
+            write_cache(&repo);
+            repo.write(file, &format!("{opening}{line}\n{CHOICE}"));
+            expect_misplaced(&repo, file, line, belongs);
+        }
+    }
+}
+
 // Changes
 
 /// The `change-2` document of an edit made on a branch from the last commit.
