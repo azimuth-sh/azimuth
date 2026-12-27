@@ -2345,13 +2345,14 @@ Commands are grouped by noun.
 
 A lane is wider than Checks. Later it also runs Challenges and the start-up guard. `azimuth check run` with no id is an error, so nobody has two ways to say the same thing. `azimuth check run <id>` runs a Check of another repository in that repository's checkout, and its result goes into that repository's store. When no repository read here marks the Check and `.azimuth/checkouts.toml` names no checkout of a repository that has suites, the command runs nothing, names each such repository with the line to add, and ends with status 2. `--all` on `azimuth run` and on `azimuth lint` widens the command from this repository to every repository of the project that `.azimuth/checkouts.toml` names.
 
-**The `structure` commands act on the whole tree,** although they stand under a noun.
+**The `structure` commands act on the whole tree,** although they stand under a noun. `azimuth structure guide` acts on the areas it names.
 
 | Command | Does |
 | --- | --- |
 | `azimuth structure lint` | reports what the structure rules find. A finding inside a managed folder fails it, and a finding outside only warns |
 | `azimuth structure units` | prints the units the graph builder reports |
 | `azimuth structure facts` | prints the facts the graph builder reports |
+| `azimuth structure guide <area>...` | prints the kinds and the rules of the structure profile of each area, for the authoring agent, see Guidance on rules |
 
 Example: an agent adds `Payouts/RefundPayout.cs` and runs `azimuth structure units` to see that the file is the unit `slice Payouts/RefundPayout`.
 
@@ -2360,23 +2361,23 @@ Example: an agent adds `Payouts/RefundPayout.cs` and runs `azimuth structure uni
 | Command | Does |
 | --- | --- |
 | `azimuth status` | shows, for each Requirement, whether its review is current, and why it is owed |
-| `azimuth review show <requirement>` | prints what the review watches and what the reviewer reads and judges in a round. With `--json` it prints `review-show-1` |
+| `azimuth review brief <requirement>` | prints what the review watches and what the reviewer reads and judges in a round. With `--json` it prints `review-brief-1` |
 | `azimuth review record <requirement> --reviewer <name> [--model <model> --effort <effort>]` | records one round of one reviewer. It reads the findings as JSON on standard input, and an empty list means accepted. It refuses when a file the review watches is not committed, and after the round limit |
 | `azimuth review reopen <requirement> --reason <text>` | opens a current review, or one that the round limit stopped, again, so that its reviewers record another round. A Challenge finding that arrives later reopens it too |
 | `azimuth review dismiss <issue> --reviewer <name> --reason <text>` | records an outcome without a fix for one open issue: withdrawn, by the reviewer who raised it, with the reason. It refuses another reviewer. An issue is named by the digest of its record and its number, such as `9f3a#1`. An overrule and a deferral are a person's decisions, recorded from the server rung, see The review loop |
 
-Example: the reviewer of `payout-is-approved-only-by-finance` runs `azimuth review show`, reads the code and runs `azimuth review record` with one finding. `azimuth status` then shows the review as owed.
+Example: the reviewer of `payout-is-approved-only-by-finance` runs `azimuth review brief`, reads the code and runs `azimuth review record` with one finding. `azimuth status` then shows the review as owed.
 
-**`azimuth review show` prints what one round reads and judges.**
+**`azimuth review brief` prints what one round reads and judges.**
 
 | It prints | Content |
 | --- | --- |
 | What the review watches | the parts in the table of When a review is current |
 | The questions | the four questions of the code part and the question of the Checks part, see What the reviewer judges |
 | `Focus:` | the question that the Requirement adds |
-| Rules over the units the review watches | each `leaves` as a question, and each rule with `level = "review"` by its `says` |
+| Rules over the units the review watches | each rule that has a `reviewer_guide`, by its id, its `says` and its `reviewer_guide` |
 
-In a later round it lists only the rules over units that changed since the round before. It also lists the files that changed since the round before and the files of open findings. A finding may name a rule id. The reviewer is not asked to answer every question in writing. An edit of the `guide` or the `leaves` of a rule makes no review stale.
+In a later round it lists only the rules over units that changed since the round before. It also lists the files that changed since the round before and the files of open findings. A finding may name a rule id. The reviewer is not asked to answer every question in writing. An edit of the `author_guide` or the `reviewer_guide` of a rule makes no review stale.
 
 Example: the second round on `payout-is-approved-only-by-finance`, after the author fixed one finding in `ApprovePayout.cs`. The money type is shared code, so the review does not watch it.
 
@@ -3154,22 +3155,28 @@ Open: the route collision validation has to be written.
 
 ### Guidance on rules
 
-**Only structure rules carry guidance. A kind has none of its own.** Every structure rule may carry `guide`, for the authoring agent, and `leaves`, for the reviewing agent. A convention that a machine cannot check is a rule with `level = "review"`. It has `says`, `guide` and `leaves` and no verdict. It guides and is judged, and it is not checked.
+**Only structure rules carry guidance. A kind has none of its own.** Every structure rule may carry `author_guide`, for the authoring agent, and `reviewer_guide`, for the reviewing agent. A convention that a machine cannot check is a rule with `level = "review"`. It has `says`, `author_guide` and `reviewer_guide` and no verdict. It guides and is judged, and it is not checked.
 
-**A rule names where it applies with `applies_to`:** kinds, roles or managed folders. Example: `applies_to = { kind = "slice" }`. `applies_to` is read against the path patterns of the kinds, so a file that does not exist yet gets its rules.
+**A rule names where it applies with `applies_to`:** kinds, roles or managed folders. Example: `applies_to = { kind = "slice" }`. A rule with no `applies_to` applies to the whole area of its structure profile.
 
-**`azimuth guide <path>...` prints the guides of the rules that apply,** in three groups: the file's kind, its role, the whole project. Within a group the rules keep their order in the profile, a rule appears once, and each guide starts with its rule id. For a file that no kind matches, the command says that no rule applies.
+**`azimuth structure guide <area>...` prints the kinds and the rules of the structure profile of each area.** It lists each kind with its role and its path patterns, or says that the kind is matched by code. Then it prints every rule, also a rule with no `author_guide`. A rule prints its id, its `says` and its `author_guide`. Example: the kind `slice` of `api` prints as the role operation and the path pattern `{Domain}/{Name}.cs`.
 
-**The `azimuth-change` skill runs `azimuth guide`** for the files of the plan before the Build, and for a new file before creating it.
+**The rules stand in groups: each kind, each role, each folder, and the whole area.** A rule stands in the group of each kind, role or folder that its `applies_to` names. A rule with no `applies_to` stands in the group of the whole area. Within a group the rules keep their order in the profile. Example: `one-unit-per-file` stands in the group of the kind `slice`.
+
+**The core rules stand in the group of their role,** each with a `says` and an `author_guide` that the core holds. Example: the group of the role operation holds "Only tests and global units reference an operation", with the guide "Do not call another operation. Move what both need into shared code."
+
+**A finding of structure lint carries the rule's `says` and its `author_guide`.** Example: a test that opens a socket gets the finding of `tests-use-no-lower-level-http` with "Send the request with HttpClient and write the route at the call."
+
+**Every session that writes a plan or code runs `azimuth structure guide` for the areas that the change touches, before it starts.** The `azimuth-change` skill says so in the Intent step, before the plan, and at the start of the Build. A session that took over the change after the Intent stop has not read the guide, so it runs the command again.
 
 Example: the payouts profile has these two rules.
 
-| Rule id | `applies_to` | Checked | `guide` | `leaves` |
+| Rule id | `applies_to` | Checked | `author_guide` | `reviewer_guide` |
 | --- | --- | --- | --- | --- |
 | `one-unit-per-file` | `{ kind = "slice" }` | yes | Write each operation as one slice in its own file `{Domain}/{Name}.cs`, with its endpoint, request and handler. | Does the slice do one operation? |
 | `slice-named-for-the-action` | `{ kind = "slice" }` | no, `level = "review"` | Name the slice for what the caller does, such as `RefundPayout`. | Would the caller recognize the name? |
 
-An agent is about to add refunds. It runs `azimuth guide Payouts/RefundPayout.cs` before the file exists. The path matches the kind `slice`, so the command prints both guides under the file's kind. The agent writes a slice in that file and not a method in `ApprovePayout.cs`. When an entry in `realization.md` then names `Unit: file Payouts/RefundPayout.cs, in api`, lint reports it and says to write `slice Payouts/RefundPayout, in api`.
+An agent is about to plan refunds. It runs `azimuth structure guide api` before it writes the plan. The kind `slice` has the path pattern `{Domain}/{Name}.cs`, and both rules stand in its group. The plan adds the slice `Payouts/RefundPayout.cs`, and not a method in `ApprovePayout.cs`. When an entry in `realization.md` then names `Unit: file Payouts/RefundPayout.cs, in api`, lint reports it and says to write `slice Payouts/RefundPayout, in api`.
 
 ### The structure profile file
 
@@ -3252,11 +3259,10 @@ The keys of `match`:
 | `says` | what the rule asks, and why where that is not plain | required |
 | `level` | `"warn"` or `"review"` | default: the rule is enforced, and inside a managed folder a broken rule stops the merge |
 | `forbidden`, `required`, `allowed` | the verdict with its form, see Structure rules | exactly one; none with `level = "review"` |
-| `applies_to` | where the rule applies: `kind`, `role` or `folder`, such as `{ kind = "slice" }` | default: the whole project |
-| `guide` | the text for the authoring agent | default: none; required with `level = "review"` |
-| `leaves` | the questions for the reviewing agent | default: none; required with `level = "review"` |
+| `applies_to` | where the rule applies: `kind`, `role` or `folder`, such as `{ kind = "slice" }` | default: the whole area of the structure profile |
+| `author_guide` | the text for the authoring agent | default: none; required with `level = "review"` |
+| `reviewer_guide` | the questions for the reviewing agent, written as questions | default: none; required with `level = "review"` |
 | `planted` | the folder of the planted cases | every rule without `level` should have it; none with `level = "review"` |
-| `fix` | the text of the finding that says what to do | default: the finding carries `says` alone |
 
 Whether a rule is static or dynamic follows from its enforcer, and no key says it.
 
@@ -3405,7 +3411,7 @@ id = "tests-use-no-lower-level-http"
 says = "A test reaches api through HttpClient, so that Azimuth can read what it calls."
 forbidden = { fact = "low_level_http", in_roles = ["test", "apparatus"] }
 planted = "azimuth/structure/planted/tests-use-no-lower-level-http"
-fix = "Send the request with HttpClient and write the route at the call."
+author_guide = "Send the request with HttpClient and write the route at the call."
 
 [[need]]
 name = "tests-call-api"
@@ -4957,7 +4963,7 @@ The cost. Until an input provider narrows the files, a pattern edit owes every C
 
 **One approval, as for a term.** The reviewing agent answers one fixed question for each use: does it still say what was intended? Twenty approvals for one edit would undo what the pattern saves.
 
-**A pattern's own review has records like a Requirement's.** `azimuth review show` and `azimuth review record` take the id of the pattern's Requirement. Example: a changed choice in the pattern `rate-limiting` owes its own review, and its reviewer records a round under that id.
+**A pattern's own review has records like a Requirement's.** `azimuth review brief` and `azimuth review record` take the id of the pattern's Requirement. Example: a changed choice in the pattern `rate-limiting` owes its own review, and its reviewer records a round under that id.
 
 **A use takes its pattern's `Checks:` and `Review:` declarations.** A use may raise them, such as asking for more reviewers, and may not lower them. A lower declaration in a use is a lint finding, because the pattern promises its rigor for every use. Example: the pattern asks `Review: required, 2 reviewers`, and a use that says `Review: required` is reported. The review of such a use still asks for the pattern's count, here two reviewers.
 
