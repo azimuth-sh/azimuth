@@ -3177,6 +3177,8 @@ Open: the route collision validation has to be written.
 
 **`azimuth structure guide <area>...` prints the kinds and the rules of the structure profile of each area.** It lists each kind with its role and its path patterns, or says that the kind is matched by code. Then it prints every rule, also a rule with no `author_guide`. A rule prints its id, its `says` and its `author_guide`. Example: the kind `slice` of `api` prints as the role operation and the path pattern `{Domain}/{Name}.cs`.
 
+**An area that the project file does not declare, or no area at all, is a wrong argument.** The command ends with status 2. For an area with no structure profile, the command says so and ends with 0. Example: in `payouts-cli`, `azimuth structure guide payouts-cli` says that the area has no structure profile.
+
 **The rules stand in groups: each kind, each role, each folder, and the whole area.** A rule stands in the group of each kind, role or folder that its `applies_to` names. A rule with no `applies_to` stands in the group of the whole area. Within a group the rules keep their order in the profile. Example: `one-unit-per-file` stands in the group of the kind `slice`.
 
 **The core rules stand in the group of their role,** each with a `says` and an `author_guide` that the core holds. Example: the group of the role operation holds "Only tests and global units reference an operation", with the guide "Do not call another operation. Move what both need into shared code."
@@ -3201,6 +3203,8 @@ An agent is about to plan refunds. It runs `azimuth structure guide api` before 
 **An unknown key is a reading error.** The graph builder that the structure profile names reports an unknown key that only it reads, and that is a reading error too. Example: `discoverd_through` on a kind is refused.
 
 **The core rules are always on.** A structure profile does not list them. Example: the payouts profile has no entry for "only tests and global units reference an operation".
+
+**The core rules about code are five.** Only tests and global units reference an operation. A file holds no units of a code role together with units of the role test or apparatus. A kind claims every file that the graph builder reads in a managed folder. Unreached code is a finding. Apparatus that nothing reaches and no suite loads is a finding. `azimuth structure guide` prints each of them in the group of every role it judges, and the rule on unclaimed files in the group of the whole area. Example: the rule on unreached code stands in the groups of the roles operation, private and shared.
 
 **Every path in a structure profile starts at the root of the repository,** as in a discovery. Example: in `payouts` the code of `api` stands at the root, so the slice that approves a payout is the path `Payouts/ApprovePayout.cs`, and its tests stand under `tests/Api.Tests`.
 
@@ -4376,7 +4380,7 @@ Example: a plan for approval rights named the unique index that decides between 
 
 Example: in `payouts` a fix for a wrong status code in `Payouts/` is a branch with no folder. Renaming the partner routes from `…/transfers` to `…/payouts` changes Scenarios, so it is one change with a short proposal and no initiative. Instant payouts need many changes, so they get a map.
 
-**A proposal has five parts and fits on one page.**
+**A proposal has five parts and fits on one page.** Each part stands under a heading of its own, with the part's name.
 
 | Part | Content |
 | --- | --- |
