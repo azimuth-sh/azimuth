@@ -979,6 +979,8 @@ Example: `website-tests` starts `website` and uses a stand-in for `api`. For `pa
 
 **A suite names under `loads` the files its runner loads.** Some files of a suite have no reference from any test: the runner loads them before the tests start. For example, `playwright.config.ts`, a script that starts the website, and a stand-in that answers in place of the API.
 
+**A `loads` entry is a pattern from the root of the repository that the suite's area names,** as the suite's `path` and the mounts are. Example: `loads = ["global.json", "website/tests/stand-ins/**"]`.
+
 **An edit to a file a suite loads owes every Check of that suite, and nothing in the other suites.** For example, an edit to the stand-in that `website-tests` loads owes every Check of `website-tests` and none of `api-tests`. The files a suite loads are part of the other part of every Check of that suite.
 
 **A file that several suites load stands in the `loads` of each of them.** For example, `global.json` pins the SDK for `api-tests` and `worker-tests`, so it stands in the `loads` of both, and an edit to it owes the Checks of each.
@@ -1187,7 +1189,7 @@ For example, `WaitForURLAsync("**/payouts/42")` with `address = "glob"` gives th
 
 **One rule covers the files that are not units of a code kind.** Such a file is an input of the Checks whose suites use its area. A suite uses an area when the area builds a component that the suite starts, holds the suite, or is run by the suite's wiring. The rule of use narrows only when a graph builder computes the uses.
 
-**A unit that no reference reaches and no suite loads owes only the floor. A file that is in no unit owes every Check of the suites that use its area.** The net of the core makes such a unit of the role operation, private or shared a finding, see Code that nothing references. A unit outside the managed folders takes the global fallback instead. The rule for a file in no unit is the global fallback, which also serves the units outside managed folders, see Code that nothing references.
+**A unit that no reference reaches and no suite loads owes only the floor. A file that is in no unit owes every Check of the suites that use its area.** Structure lint makes such a unit of the role operation, private or shared a finding, see Code that nothing references. A unit outside the managed folders takes the global fallback instead. The rule for a file in no unit is the global fallback, which also serves the units outside managed folders, see Code that nothing references.
 
 Example: the text of the email that asks for an approval is in no unit. Its area builds `api`. An edit of it owes every Check of the suites that start `api`.
 
@@ -1507,7 +1509,7 @@ Example: `Common/Errors.cs` holds, for example, 9 exception classes, and 200 of 
 | --- | --- |
 | units | the code part of each Check |
 | references between units, with the member used | the owed Checks |
-| the needs and offers of units, each with its link `kind` | the net |
+| the needs and offers of units, each with its link `kind` | finding unreached code |
 | what each test calls | the findings of lint |
 | the start roots, where start-up begins | |
 
@@ -3002,7 +3004,7 @@ Example: `Program.cs` of `api` finds every slice through `IEndpoint`, so the kin
 
 1. **Targeted rules that a team turns on.** Example: a .NET structure profile has the rule "EF configurations are applied explicitly", so `ApplyConfigurationsFromAssembly` is a finding.
 2. **Graph builders that model conventions.** A structure profile declares the file conventions of a framework as references. Example: the Next.js profile of `website` declares `layout`, `error` and `not-found`, so `layout.tsx` is referenced by the pages below its folder.
-3. **The net of the core.** A unit of the role operation, private or shared that no link or reference reaches and no suite loads is a finding of structure lint. For planning it owes only the floor. Inside a managed folder the finding stops the merge, so the team declares how the code is loaded, or deletes it. Tests, global units and apparatus stand outside the net. The net works inside managed folders. Outside them, every unit takes the global fallback. Example: nothing references `Common/PayoutExport`, and no suite loads it. Structure lint names it. An edit of it owes only the floor. The merge stops until the team adds `discovered_through` to its kind, adds a `loads` entry to the suite that runs it, or deletes the file.
+3. **Unreached code, a finding of the core.** A unit of the role operation, private or shared that no link or reference reaches and no suite loads is a finding of structure lint. For planning it owes only the floor. Inside a managed folder the finding stops the merge, so the team declares how the code is loaded, or deletes it. Tests, global units and apparatus are never unreached code. Unreached code is found only inside managed folders. Outside them, every unit takes the global fallback. Example: nothing references `Common/PayoutExport`, and no suite loads it. Structure lint names it. An edit of it owes only the floor. The merge stops until the team adds `discovered_through` to its kind, adds a `loads` entry to the suite that runs it, or deletes the file.
 
 **The global fallback makes a file or a unit an input of every Check of the suites that use its area.** Files that are not units says when a suite uses an area. It serves a file that no kind claims and the units outside managed folders, see Managed folders. So no Check that starts the component is left out because of it.
 
@@ -3148,6 +3150,8 @@ Open: the route collision validation has to be written.
 **A team turns rules on folder by folder.** The structure profile lists its managed folders for each area it reads. `managed = ["."]` covers a whole area. Example: the payouts profile starts the area `api` with `managed = ["Payouts"]` and adds folders as their code follows the rules.
 
 **Inside a managed folder every rule applies.** A broken rule is a finding of structure lint, unless the rule is declared `level = "warn"`. Inside a managed folder, a file that no kind claims is a finding of structure lint, and it takes the global fallback until a kind claims it. Outside managed folders, such a file is no finding, and it takes the global fallback.
+
+**The graph builder names the files that no kind claims, among the files it reads.** A file that it does not read is no such finding. Example: in the managed folder `Payouts/`, `Payouts/Internal/Retry.cs` matches no kind and is a finding, and `Payouts/README.md` is none.
 
 **Units outside managed folders take the global fallback.** So an edit there owes every Check of the suites that use its area.
 
