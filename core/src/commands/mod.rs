@@ -3,6 +3,7 @@
 pub mod change;
 pub mod init;
 pub mod lint;
+pub mod page;
 pub mod run;
 pub mod show;
 pub mod skills;

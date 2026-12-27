@@ -26,6 +26,8 @@ pub struct Entry {
     pub requirement: String,
     pub line: u64,
     pub lines: Vec<RealizationLine>,
+    /// Every line below the heading as written, prose and choices with their reasons included.
+    pub text: Vec<String>,
 }
 
 #[derive(Debug)]
@@ -92,12 +94,18 @@ pub(super) fn parse<'t>(text: &'t str, home: Home, file: &str) -> (Realization, 
     for (index, raw) in text.lines().enumerate() {
         let line = index as u64 + 1;
         let indent = raw.len() - raw.trim_start().len();
-        if choice.is_some_and(|opened| indent > opened || raw.trim().is_empty()) {
+        let in_choice = choice.is_some_and(|opened| indent > opened || raw.trim().is_empty());
+        if in_choice || markdown::structure_heading(raw).is_none_or(|(word, _)| word != StructureWord::Requirement) {
+            if let Some(entry) = realization.entries.last_mut() {
+                entry.text.push(raw.to_string());
+            }
+        }
+        if in_choice {
             continue;
         }
         choice = raw.trim_start().starts_with("- Choice:").then_some(indent);
         if let Some((StructureWord::Requirement, id)) = markdown::structure_heading(raw) {
-            realization.entries.push(Entry { requirement: id.to_string(), line, lines: Vec::new() });
+            realization.entries.push(Entry { requirement: id.to_string(), line, lines: Vec::new(), text: Vec::new() });
             continue;
         }
         let Some((word, value)) = markdown::leading_word(raw) else {

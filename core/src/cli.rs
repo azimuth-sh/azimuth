@@ -10,6 +10,7 @@ pub enum Command {
     Status { json: bool },
     Lint { json: bool, all: bool },
     ChangeDiff { target: Option<String>, json: bool },
+    ChangePage { change: Option<String>, open: bool },
     SkillsInstall { harness: String },
     Init { model: Option<String> },
     Sync,
@@ -39,6 +40,7 @@ const USAGE: &str = "usage: azimuth <command>\n\
   status [--json]                 where does the project tree stand?\n\
   lint [--all] [--json]           is the description consistent with itself and with the code?\n\
   change diff [--target <ref>] [--json]  what did this change do to the model?\n\
+  change page [--change <name>] [--open]  write the page of the change in progress\n\
   skills install <claude|codex>   write the default process for an agent harness\n\
   init [--model <folder>]         start a project here, or join the project whose model is in <folder>\n\
   sync                            move records from the outbox into the store\n\
@@ -54,11 +56,15 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
     let mut model: Option<&str> = None;
     let mut lane: Option<&str> = None;
     let mut target: Option<&str> = None;
+    let mut change: Option<&str> = None;
+    let mut open = false;
     let mut rest = args.iter().map(String::as_str);
     while let Some(arg) = rest.next() {
         match arg {
             "--json" => json = true,
             "--all" => all = true,
+            "--open" => open = true,
+            "--change" => change = Some(rest.next().ok_or("`--change` needs the name of a change folder")?),
             "--model" => model = Some(rest.next().ok_or("`--model` needs the folder of a checkout of the model repository")?),
             "--lane" => lane = Some(rest.next().ok_or("`--lane` needs the name of a lane")?),
             "--target" => target = Some(rest.next().ok_or("`--target` needs a ref to compare with")?),
@@ -66,7 +72,12 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
             word => words.push(word),
         }
     }
+    if (change.is_some() || open) && words != ["change", "page"] {
+        return Err("`--change` and `--open` belong to `azimuth change page`".to_string());
+    }
     let command = match words.as_slice() {
+        ["change", "page"] if json => return Err("`azimuth change page` writes a page, so it takes no `--json`".to_string()),
+        ["change", "page"] => Command::ChangePage { change: change.map(str::to_string), open },
         ["change", "diff"] if lane.is_none() => return Ok(Command::ChangeDiff { target: target.map(str::to_string), json }),
         ["run"] if target.is_none() && model.is_none() => {
             let lane = match lane {

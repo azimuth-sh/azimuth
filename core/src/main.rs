@@ -60,6 +60,7 @@ fn dispatch(command: Command) -> i32 {
         Command::Status { json } => commands::status::run(json),
         Command::Lint { json, all } => commands::lint::run(json, all),
         Command::ChangeDiff { target, json } => commands::change::run(target, json),
+        Command::ChangePage { change, open } => commands::page::run(change, open),
         Command::SkillsInstall { harness } => commands::skills::install(&harness),
         Command::Init { model } => commands::init::run(model),
         Command::Sync => commands::sync::run(),

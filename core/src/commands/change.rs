@@ -21,7 +21,7 @@ pub fn run(target: Option<String>, json: bool) -> i32 {
     let git = &workspace.git;
     let own = workspace.repository.name.as_str();
     let target = target.unwrap_or_else(|| workspace.project.repository(&workspace.repository.name).map(|repository| repository.target.clone()).unwrap_or_default());
-    let base = match common_commit(git, &target) {
+    let base = match common_commit(git, &target, "Name another with `--target <ref>`") {
         Ok(base) => base,
         Err(message) => return output::could_not(&message),
     };
@@ -63,7 +63,7 @@ pub fn run(target: Option<String>, json: bool) -> i32 {
 /// The commit to compare with. On the target branch itself the change is the working tree
 /// against the last commit. Elsewhere it is the common ancestor with the remote-tracking copy of
 /// the target as last fetched, or with the local one when no remote has it.
-fn common_commit(git: &Git, target: &str) -> Result<String, String> {
+pub fn common_commit(git: &Git, target: &str, advice: &str) -> Result<String, String> {
     let head = git.head_commit().ok_or("the branch has no commit yet, so there is no change to compare")?;
     if git.current_branch().as_deref() == Some(target) {
         return Ok(head);
@@ -76,7 +76,7 @@ fn common_commit(git: &Git, target: &str) -> Result<String, String> {
         .find(|reference| git.commit_of(reference).is_some())
         .unwrap_or_else(|| target.to_string());
     if git.commit_of(&reference).is_none() {
-        return Err(format!("the target `{target}` is not in this clone. Name another with `--target <ref>`"));
+        return Err(format!("the target `{target}` is not in this clone. {advice}"));
     }
     git.merge_base(&head, &reference).ok_or_else(|| {
         format!("the common commit is not in this clone: git holds no commit shared by HEAD and `{target}`. Fetch the missing history, for example with `git fetch --unshallow`")

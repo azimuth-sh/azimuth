@@ -12,7 +12,7 @@ mod realization;
 
 pub use condition::{read_reported, Condition, ContextLine, Literal};
 pub use markdown::is_valid_id;
-pub use patterns::{marks, prose};
+pub use patterns::{fill_block, marks, prose};
 pub use reader::read;
 pub use realization::{Home, LineWord, Realization, RealizationLine};
 

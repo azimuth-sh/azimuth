@@ -214,7 +214,7 @@ fn content(lines: &[String]) -> &[String] {
     &lines[start..end]
 }
 
-fn requirement_lists(before: &Model, after: &Model) -> Lists {
+pub fn requirement_lists(before: &Model, after: &Model) -> Lists {
     let mut lists = Lists::default();
     for requirement in &after.requirements {
         match before.requirement(&requirement.id) {
@@ -247,7 +247,7 @@ fn scenarios_of(model: &Model) -> BTreeMap<String, &[String]> {
     scenarios
 }
 
-fn scenario_lists(before: &Model, after: &Model) -> Lists {
+pub fn scenario_lists(before: &Model, after: &Model) -> Lists {
     let (old, new) = (scenarios_of(before), scenarios_of(after));
     let mut lists = Lists::default();
     for (id, text) in &new {
@@ -302,7 +302,7 @@ fn files_of(side: &Side, pattern: &Pattern) -> BTreeMap<String, String> {
 
 /// Patterns by name. A pattern is changed when any file of its folder differs, so an edit of
 /// two of its files names it once.
-fn pattern_lists(before: &Side, after: &Side) -> Lists {
+pub fn pattern_lists(before: &Side, after: &Side) -> Lists {
     let mut lists = Lists::default();
     for pattern in &after.model.patterns {
         match before.model.pattern(&pattern.name) {
