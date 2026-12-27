@@ -34,6 +34,7 @@ Status of this list: read and accepted by a person on 2026-12-27.
 | A change to a mechanism's `verification.md` is class C | `verification.md`, a file with a marker, any file inside a suite's folder |
 | A change to a mechanism's `README.md` is class A | it is what remains |
 | A declaration removed from the top of a mechanism gives one `rigor_lowered` entry for each Requirement whose required evidence goes down | from every level: under the Requirement, at the top of its capability or mechanism or of a capability above, and from its pattern. |
+| A Requirement in a mechanism with a `Pattern: <name>` line is a use of that pattern | **A use is a Requirement in a capability or a mechanism that names a pattern.** |
 
 ## Step 9. The realization reader, choices and roots without a structure profile
 
