@@ -5113,7 +5113,7 @@ When a Check with no `Suite:` has markers in exactly one suite, the message name
 | `Checks:`, `Review:` | in `verification.md`, above the first Requirement heading or under a Requirement |
 | `Focus:` | under a Requirement in `verification.md` whose review is required by a `Review:` at any level |
 | `Context:` | under a Requirement or Scenario in `intent.md` |
-| `Pattern:` | under a Requirement in a capability's `intent.md` |
+| `Pattern:` | under a Requirement in a capability's `intent.md` or a mechanism's |
 | `Fill:` | under a Requirement in `intent.md` that has `Pattern:` |
 | `Term:` | above the first heading of a pattern's `intent.md` |
 

@@ -64,6 +64,7 @@ Status of this list: read and accepted by a person on 2026-12-27.
 | A mechanism's `realization.md` that opens with `# Mechanism: <name>`, a shared part and no entry is read with no finding | A shared part follows, which a mechanism always has, then an optional entry per Requirement |
 | A pattern's `realization.md` with the Requirement heading, `Unit:` lines and choices is read with no finding | the Requirement heading, its roots and its choices |
 | A `Checks:` or `Review:` line under a Requirement heading in `realization.md` is a reading error | **A declaration that stands where it has no meaning is a reading error.** |
+| A `Reuse:`, `Suite:`, `Focus:`, `Context:`, `Pattern:` or `Fill:` line in `realization.md` is a reading error | **A declaration that stands where it has no meaning is a reading error.** |
 | A change to the `realization.md` of a capability makes the class at least B | also roots or choices |
 | A change to the `realization.md` of a mechanism makes the class at least B | also roots or choices |
 | A change to `realization.md` alone puts no Requirement on the changed list of `change-2` | its text above its first Scenario, its capability, or its evidence declarations changed |
