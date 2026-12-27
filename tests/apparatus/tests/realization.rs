@@ -533,7 +533,11 @@ fn write_rooted_cache(repo: &Repo, reviews: bool) {
 /// mechanisms of the cycle. The design does not say how many findings one cycle gets.
 #[track_caller]
 fn expect_cycle(repo: &Repo, lines: &[(&str, &str)], names: &[&str]) {
-    let places: Vec<(&str, u64)> = lines.iter().map(|(file, words)| (*file, repo.line_of(file, words))).collect();
+    let whole_line = |file: &str, words: &str| {
+        let index = repo.read(file).lines().position(|line| line.trim_end() == words);
+        index.unwrap_or_else(|| panic!("{file} has no line that is {words:?}")) as u64 + 1
+    };
+    let places: Vec<(&str, u64)> = lines.iter().map(|(file, words)| (*file, whole_line(file, words))).collect();
     let findings = repo.lint_findings(1);
     assert!(!findings.is_empty(), "no finding for the cycle of {names:?}");
     for finding in &findings {
