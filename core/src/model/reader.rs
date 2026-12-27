@@ -25,6 +25,11 @@ pub fn read(source: &dyn Source) -> (Model, Vec<ReadingError>) {
     for kind in [FolderKind::Capability, FolderKind::Mechanism] {
         collect_model_folders(source, ModelFolder { kind, path: String::new() }, &mut model_folders);
     }
+    reader.model.mechanisms = model_folders
+        .iter()
+        .filter(|folder| folder.kind == FolderKind::Mechanism && !folder.path.is_empty())
+        .map(|folder| folder.path.clone())
+        .collect();
     for folder in &model_folders {
         let intent = format!("{}/intent.md", folder.location());
         if let Some(text) = source.read_text(&intent) {

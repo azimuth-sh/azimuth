@@ -1,7 +1,7 @@
 //! Lint findings: the model reads fine and disagrees with the code or with itself. Lint works
 //! from source alone, so it runs no test, proves no facility and needs no build.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 
 use serde_json::{json, Value};
 
@@ -11,7 +11,7 @@ use crate::git::Entry;
 use crate::markers::Marker;
 use crate::project::{normalize_folder, Project, PROJECT_FILE};
 use crate::repository::{covers, RepositoryFile};
-use crate::model::{marks, Check, ContextLine, FolderKind, Home, Key, KeyType, LineWord, Literal, Model, RealizationLine, Requirement, Scenario, KEY_FILE};
+use crate::model::{marks, Check, ContextLine, FolderKind, Home, Key, KeyType, LineWord, Literal, Model, RealizationLine, Requirement, Scenario, KEY_FILE, MECHANISMS_FOLDER};
 use unicode_normalization::UnicodeNormalization;
 use crate::output;
 use crate::store::WORKTREE_FOLDER;
@@ -262,6 +262,9 @@ fn model_findings(model: &Model, project: &Project, markers: &[Marker], reach: &
     pattern_findings(model, project, findings);
     root_findings(model, findings);
     realization_findings(model, project, reach, findings);
+    mechanism_cycle_findings(model, findings);
+    named_unit_findings(model, findings);
+    unreviewed_mechanism_findings(model, findings);
 
     for slip in &model.slips {
         findings.push(Finding {
@@ -498,6 +501,19 @@ fn root_findings(model: &Model, findings: &mut Vec<Finding>) {
         if requirement.evidence.reviewers.is_none() || model.has_root(&home, &requirement.id) {
             continue;
         }
+        if holds_only_mechanism_lines(model, &home, &requirement.id) {
+            findings.push(Finding {
+                repository: String::new(),
+                kind: "only mechanism lines",
+                file: requirement.file.clone(),
+                line: Some(requirement.line),
+                message: format!(
+                    "the entry of the Requirement `{}` holds only `Mechanism:` lines, and `Review: required` applies to it. A `Mechanism:` line is no root: the mechanism is reviewed on its own, so this reviewer has no place to start. Add a `Unit:` line under the heading for the code that relies on the mechanism",
+                    requirement.id
+                ),
+            });
+            continue;
+        }
         let (folder, shared) = match &home {
             Home::Folder(folder) if folder.kind == FolderKind::Mechanism => (folder.location(), ", or in its shared part"),
             Home::Folder(folder) => (folder.location(), ""),
@@ -533,6 +549,7 @@ fn realization_findings(model: &Model, project: &Project, reach: &Reach, finding
                 ));
             } else {
                 findings.extend(code_line_finding(project, reach, file, line));
+                findings.extend(named_findings(model, project, file, line));
             }
         }
         for entry in &realization.entries {
@@ -547,7 +564,10 @@ fn realization_findings(model: &Model, project: &Project, reach: &Reach, finding
                     ),
                 ));
             }
-            findings.extend(entry.lines.iter().filter_map(|line| code_line_finding(project, reach, file, line)));
+            for line in &entry.lines {
+                findings.extend(code_line_finding(project, reach, file, line));
+                findings.extend(named_findings(model, project, file, line));
+            }
         }
     }
 }
@@ -565,11 +585,7 @@ fn code_line_finding(project: &Project, reach: &Reach, file: &str, line: &Realiz
         _ => return None,
     }
     let unmatched = |message: String| Some(line_finding("unit matches nothing", file, line.line, message));
-    let written = line.value.rsplit_once(", in ").and_then(|(unit, area)| {
-        let (kind, name) = unit.trim().split_once([' ', '\t'])?;
-        Some((kind, name.trim(), area.trim()))
-    });
-    let Some((kind, name, area)) = written else {
+    let Some((kind, name, area)) = written_unit(&line.value) else {
         return unmatched(format!("`Unit: {}` names no unit of an area. Write `Unit: <kind> <name>, in <area>`", line.value));
     };
     if kind != "file" && kind != "folder" {
@@ -594,6 +610,216 @@ fn code_line_finding(project: &Project, reach: &Reach, file: &str, line: &Realiz
         "`Unit: {kind} {name}` matches no {kind} of the area `{area}`. Write the path from the root of the repository {}, inside a mount of the area",
         repository.name
     ))
+}
+
+/// The kind, name and area of the value of a `Unit:` line.
+fn written_unit(value: &str) -> Option<(&str, &str, &str)> {
+    let (unit, area) = value.rsplit_once(", in ")?;
+    let (kind, name) = unit.trim().split_once([' ', '\t'])?;
+    Some((kind, name.trim(), area.trim()))
+}
+
+/// What a `Mechanism:` or `Link:` line names that the model or the project file does not hold.
+/// Whether code bears a line out takes a structure profile, and no area has one.
+fn named_findings(model: &Model, project: &Project, file: &str, line: &RealizationLine) -> Vec<Finding> {
+    match line.word {
+        LineWord::Mechanism if !model.mechanisms.contains(&line.value) => vec![line_finding(
+            "unknown mechanism",
+            file,
+            line.line,
+            format!(
+                "`Mechanism: {}` names no mechanism. Write the path of its folder under {MECHANISMS_FOLDER}/, or add the mechanism there",
+                line.value
+            ),
+        )],
+        LineWord::Link => link_end_findings(project, file, line),
+        _ => Vec::new(),
+    }
+}
+
+/// The ends follow the last comma, because the address has the form of its link kind.
+fn link_end_findings(project: &Project, file: &str, line: &RealizationLine) -> Vec<Finding> {
+    let Some((from, to)) = line.value.rsplit_once(',').and_then(|(_, ends)| ends.split_once(" to ")) else {
+        return Vec::new();
+    };
+    let finding = |end: &str| {
+        let end = end.trim();
+        let (name, side) = match end.strip_suffix(')').and_then(|end| end.split_once('(')) {
+            Some((name, side)) => (name.trim(), Some(side.trim())),
+            None => (end, None),
+        };
+        let Some(component) = project.component(name) else {
+            return Some(line_finding(
+                "link end names no component",
+                file,
+                line.line,
+                format!(
+                    "this `Link:` line has an end in the component `{name}`, which no [[component]] of {PROJECT_FILE} declares. Declare the component, or correct its name"
+                ),
+            ));
+        };
+        let side = side.filter(|side| !component.sides.iter().any(|declared| declared == side))?;
+        Some(line_finding(
+            "link end names no side",
+            file,
+            line.line,
+            format!(
+                "this `Link:` line names the side `{side}` of the component `{name}`, which its `sides` in {PROJECT_FILE} does not list. Correct the side, or list it"
+            ),
+        ))
+    };
+    [from, to].into_iter().filter_map(finding).collect()
+}
+
+/// The lines of the Requirement's entry in the `realization.md` of its own folder.
+fn entry_lines<'m>(model: &'m Model, home: &'m Home, requirement: &'m str) -> impl Iterator<Item = (&'m str, &'m RealizationLine)> {
+    model.realizations.iter().filter(move |realization| realization.home == *home).flat_map(move |realization| {
+        let entries = realization.entries.iter().filter(move |entry| entry.requirement == requirement);
+        entries.flat_map(|entry| &entry.lines).map(|line| (realization.file.as_str(), line))
+    })
+}
+
+fn holds_only_mechanism_lines(model: &Model, home: &Home, requirement: &str) -> bool {
+    let mut lines = entry_lines(model, home, requirement).peekable();
+    lines.peek().is_some() && lines.all(|(_, line)| line.word == LineWord::Mechanism)
+}
+
+/// The lines of a mechanism's `realization.md`, its shared part first.
+fn mechanism_lines<'m>(model: &'m Model, mechanism: &'m str) -> impl Iterator<Item = (&'m str, &'m RealizationLine)> {
+    model
+        .realizations
+        .iter()
+        .filter(move |realization| {
+            matches!(&realization.home, Home::Folder(folder) if folder.kind == FolderKind::Mechanism && folder.path == mechanism)
+        })
+        .flat_map(|realization| {
+            let entries = realization.entries.iter().flat_map(|entry| &entry.lines);
+            realization.shared.iter().chain(entries).map(|line| (realization.file.as_str(), line))
+        })
+}
+
+/// One finding per cycle, at the line by which its first mechanism in path order enters it. A
+/// mechanism of a reported cycle starts no search, so overlapping cycles show one at a time.
+fn mechanism_cycle_findings(model: &Model, findings: &mut Vec<Finding>) {
+    let mut reported: BTreeSet<&str> = BTreeSet::new();
+    for start in &model.mechanisms {
+        if reported.contains(start.as_str()) {
+            continue;
+        }
+        let Some((file, line, cycle)) = shortest_cycle(model, start) else {
+            continue;
+        };
+        findings.push(line_finding(
+            "mechanism cycle",
+            file,
+            line,
+            format!("`Mechanism:` lines form a cycle: {} → {start}. Remove one of these lines", cycle.join(" → ")),
+        ));
+        reported.extend(cycle);
+    }
+}
+
+/// The mechanisms of a shortest way from `start` back to itself, with the file and line of its
+/// first step.
+fn shortest_cycle<'m>(model: &'m Model, start: &'m str) -> Option<(&'m str, u64, Vec<&'m str>)> {
+    let named = |mechanism: &'m str| {
+        mechanism_lines(model, mechanism).filter(|(_, line)| line.word == LineWord::Mechanism)
+    };
+    let mut ways: VecDeque<(&str, u64, Vec<&str>)> =
+        named(start).map(|(file, line)| (file, line.line, vec![start, line.value.as_str()])).collect();
+    let mut seen: BTreeSet<&str> = BTreeSet::new();
+    while let Some((file, first, mut way)) = ways.pop_front() {
+        let last = way[way.len() - 1];
+        if last == start {
+            way.pop();
+            return Some((file, first, way));
+        }
+        if !seen.insert(last) {
+            continue;
+        }
+        for (_, line) in named(last) {
+            let mut longer = way.clone();
+            longer.push(line.value.as_str());
+            ways.push_back((file, first, longer));
+        }
+    }
+    None
+}
+
+/// A `Unit:` line of an entry that a mechanism of the same entry already names, which would watch
+/// the unit twice and have it reviewed twice.
+fn named_unit_findings(model: &Model, findings: &mut Vec<Finding>) {
+    let unit = |line: &RealizationLine| {
+        let (kind, name, area) = written_unit(&line.value).filter(|_| line.word == LineWord::Unit)?;
+        Some((kind.to_string(), normalize_folder(name), area.to_string()))
+    };
+    for realization in &model.realizations {
+        for entry in &realization.entries {
+            for mechanism in entry.lines.iter().filter(|line| line.word == LineWord::Mechanism) {
+                for line in &entry.lines {
+                    let Some(own) = unit(line) else {
+                        continue;
+                    };
+                    if mechanism_lines(model, &mechanism.value).any(|(_, theirs)| unit(theirs).as_ref() == Some(&own)) {
+                        findings.push(line_finding(
+                            "unit a mechanism names",
+                            &realization.file,
+                            line.line,
+                            format!(
+                                "the mechanism `{}`, which this entry names, already names `Unit: {}`. Remove this line: the unit is watched and reviewed at the mechanism",
+                                mechanism.value, line.value
+                            ),
+                        ));
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A reviewed Requirement that relies on a mechanism none of whose Requirements is reviewed. The
+/// shared part of a mechanism names mechanisms for each of its Requirements.
+fn unreviewed_mechanism_findings(model: &Model, findings: &mut Vec<Finding>) {
+    let reviewed = |mechanism: &str| {
+        model.requirements.iter().any(|requirement| {
+            requirement.folder.kind == FolderKind::Mechanism
+                && requirement.folder.path == mechanism
+                && requirement.evidence.reviewers.is_some()
+        })
+    };
+    let requirements = model.requirements.iter().map(|requirement| (requirement, Home::Folder(requirement.folder.clone())));
+    let patterns = model.patterns.iter().map(|pattern| (&pattern.requirement, Home::Pattern(pattern.folder.clone())));
+    for (requirement, home) in requirements.chain(patterns) {
+        if requirement.evidence.reviewers.is_none() {
+            continue;
+        }
+        let shared = model
+            .realizations
+            .iter()
+            .filter(|realization| {
+                realization.home == home && matches!(&home, Home::Folder(folder) if folder.kind == FolderKind::Mechanism)
+            })
+            .flat_map(|realization| realization.shared.iter().map(|line| (realization.file.as_str(), line)));
+        let mut checked: BTreeSet<&str> = BTreeSet::new();
+        for (file, line) in shared.chain(entry_lines(model, &home, &requirement.id)) {
+            let name = line.value.as_str();
+            let unreviewed = line.word == LineWord::Mechanism
+                && checked.insert(name)
+                && model.mechanisms.iter().any(|mechanism| mechanism == name)
+                && !reviewed(name);
+            if unreviewed {
+                findings.push(line_finding(
+                    "mechanism without review",
+                    file,
+                    line.line,
+                    format!(
+                        "`Review: required` applies to the Requirement `{}`, which names the mechanism `{name}`, and no Requirement of that mechanism requires a review. Add `Review: required` to {MECHANISMS_FOLDER}/{name}/verification.md",
+                        requirement.id
+                    ),
+                ));
+            }
+        }
+    }
 }
 
 fn line_finding(kind: &'static str, file: &str, line: u64, message: String) -> Finding {

@@ -44,6 +44,9 @@ pub struct Model {
     pub patterns: Vec<Pattern>,
     pub checks: Vec<Check>,
     pub realizations: Vec<Realization>,
+    /// The path of every folder below `azimuth/mechanisms/`, which is how a `Mechanism:` line
+    /// names one. A folder is a mechanism before it declares a Requirement.
+    pub mechanisms: Vec<String>,
     /// Requirement and Scenario headings of `verification.md`, which must name ids of
     /// `intent.md`. Lint compares them.
     pub verification_headings: Vec<VerificationHeading>,
