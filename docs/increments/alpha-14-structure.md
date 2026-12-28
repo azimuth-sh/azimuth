@@ -153,6 +153,25 @@ Paths start at the root of the repository. The core reads an absent list as empt
 | A `[[reads]]` entry with no `files` or no `by` is a reading error | A missing required key. |
 | A `planted` folder that leaves the repository is a reading error | A path of `planted` or `reads` that leaves the repository |
 | A `reads` pattern that leaves the repository is a reading error | A path of `planted` or `reads` that leaves the repository |
+| An unknown key in a `[[need]]` entry is a reading error | **An unknown key is a reading error.** |
+| An unknown key in a `[[fact]]` entry is a reading error | **An unknown key is a reading error.** |
+| An unknown key in a `[[resource]]` entry is a reading error | **An unknown key is a reading error.** |
+| An unknown key in a `[[reads]]` entry is a reading error | **An unknown key is a reading error.** |
+| An unknown key in a verdict table, such as in `reference`, `from` or `to`, is a reading error | **An unknown key is a reading error.** |
+| An unknown key in `applies_to` is a reading error | **An unknown key is a reading error.** |
+| An unknown key in the test of one column in `where` is a reading error | **An unknown key is a reading error.** |
+| An unknown key inside a selection form, such as in `call` or `creation`, is a reading error | **An unknown key is a reading error.** |
+| A key of a `[[rule]]` with a value of the wrong TOML type is a reading error | A field of the wrong TOML type. |
+| A key of a `[[need]]` entry with a value of the wrong TOML type is a reading error | A field of the wrong TOML type. |
+| A key of a `[[fact]]` entry with a value of the wrong TOML type is a reading error | A field of the wrong TOML type. |
+| A key of a `[[resource]]` entry with a value of the wrong TOML type is a reading error | A field of the wrong TOML type. |
+| A key of a `[[reads]]` entry with a value of the wrong TOML type is a reading error | A field of the wrong TOML type. |
+| A `[[resource]]` entry with both `select` and `files`, or with neither, is a reading error | exactly one of `select` and `files` |
+| A `reference` verdict with no `from` or no `to` is a reading error | A missing required key. |
+| An `allowed` verdict over a fact with no `column` or no `values` is a reading error | A missing required key. |
+| A verdict with both `reference` and `fact` is a reading error | a verdict holds `reference` or `fact` |
+| A selection form without its required key, such as `creation` or `argument` with no `type`, `declaration` with no `implements`, `statements` with no `in_method` or `members` with no `of_type_named`, is a reading error | A missing required key. |
+| A value form with `reads` and no `call_on` is a reading error | A missing required key. |
 
 ## Step 14. `azimuth structure guide`
 
