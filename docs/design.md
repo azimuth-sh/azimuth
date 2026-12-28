@@ -674,7 +674,7 @@ The cost. A sentence of prose cannot start with one of these words and a colon. 
 
 | Role | Meaning for planning | Example |
 | --- | --- | --- |
-| operation | the code of one operation that a caller starts through a door, such as a route handler, a message consumer or a job handler; an input of the Checks whose tests reach it, through its link or by referencing it when they test it in isolation | `ApprovePayout`, the handler of `POST /api/payouts/{id}/approve` |
+| operation | the code of one operation that a caller starts through a door, such as a route handler, a message consumer or a job handler; an input of the Checks whose tests reach it, through its link, or by referencing it from a test or from apparatus | `ApprovePayout`, the handler of `POST /api/payouts/{id}/approve` |
 | shared | code that serves units of several capabilities; an input of the Checks whose code part reaches it by reference | the money type that payouts, approvals and limits all use |
 | private | code that serves the units of one capability; an input of the Checks whose code part reaches it by reference, as for shared | the approval policy that every payouts slice uses |
 | global | code every start or request passes through; an input of every Check whose suite starts its component | the middleware that reads who sent each request |
@@ -2996,9 +2996,11 @@ forbidden = { fact = "link", where = [{ from_side = "browser", to_component = "a
 
 ### The core rule
 
-**Only tests and global units reference an operation.** Any other reference is a finding of structure lint. The rule needs a graph builder. Without one, it does not run. It protects the meaning of the role.
+**Only tests, apparatus and global units reference an operation.** Any other reference is a finding of structure lint. The rule needs a graph builder. Without one, it does not run. It protects the meaning of the role.
 
 Example: if `ApprovePayout` called a method of `RefundPayout`, structure lint would report it. Status would otherwise call an edit of `RefundPayout` a change of the Check's own code for Checks that never reach its route.
+
+**Apparatus may reference an operation, because tests often prepare their state through the operations of the product.** Example: the builder `SeedApprovedPayout` sends the commands of `CreatePayout` and `ApprovePayout`, and structure lint reports nothing. An edit of `CreatePayout` then owes the Checks whose tests use that builder. A team that prepares state only in the database writes that as a rule of its own structure profile.
 
 ### Code that nothing references
 
@@ -3028,7 +3030,7 @@ Example: `PayoutsDbContext` has a DbSet for payouts and one for payout limits, a
 
 | Kind of rule | What states it | Example |
 | --- | --- | --- |
-| A rule from roles | the core, from the roles of the units | only tests and global units reference an operation |
+| A rule from roles | the core, from the roles of the units | only tests, apparatus and global units reference an operation |
 | A rule over the graph | the structure profile, with the form `reference`, which has `from` and `to` | forbidden: from a slice to a harness |
 | A rule over facts about calls and names | the structure profile, with the form `fact`, or an outside tool whose report is read as SARIF | every HTTP call in a test names its route at the call |
 
@@ -3119,7 +3121,7 @@ Example: structure rules of the payouts product.
 
 | Rule | Home | Enforced by |
 | --- | --- | --- |
-| Only tests and global units reference an operation | core | Static enforcer |
+| Only tests, apparatus and global units reference an operation | core | Static enforcer |
 | An `Endpoint` can only map routes | structure profile | Compiler, through the `IEndpointRouteBuilder` parameter |
 | A file holds one unit | structure profile | Static enforcer |
 | A test class belongs to exactly one slice, by name | structure profile | Static enforcer |
@@ -3181,7 +3183,7 @@ Open: the route collision validation has to be written.
 
 **The rules stand in groups: each kind, each role, each folder, and the whole area.** A rule stands in the group of each kind, role or folder that its `applies_to` names. A rule with no `applies_to` stands in the group of the whole area. Within a group the rules keep their order in the profile. Example: `one-unit-per-file` stands in the group of the kind `slice`.
 
-**The core rules stand in the group of their role,** each with a `says` and an `author_guide` that the core holds. Example: the group of the role operation holds "Only tests and global units reference an operation", with the guide "Do not call another operation. Move what both need into shared code."
+**The core rules stand in the group of their role,** each with a `says` and an `author_guide` that the core holds. Example: the group of the role operation holds "Only tests, apparatus and global units reference an operation", with the guide "Do not call another operation. Move what both need into shared code."
 
 **A finding of structure lint carries the rule's `says` and its `author_guide`.** Example: a test that opens a socket gets the finding of `tests-use-no-lower-level-http` with "Send the request with HttpClient and write the route at the call."
 
@@ -3210,9 +3212,9 @@ An agent is about to plan refunds. It runs `azimuth structure guide api` before 
 
 **An unknown key is a reading error.** The graph builder that the structure profile names reports an unknown key that only it reads, and that is a reading error too. Example: `discoverd_through` on a kind is refused.
 
-**The core rules are always on.** A structure profile does not list them. Example: the payouts profile has no entry for "only tests and global units reference an operation".
+**The core rules are always on.** A structure profile does not list them. Example: the payouts profile has no entry for "only tests, apparatus and global units reference an operation".
 
-**The core rules about code are five.** Only tests and global units reference an operation. A file holds no units of a code role together with units of the role test or apparatus. A kind claims every file that the graph builder reads in a managed folder. Unreached code is a finding. Apparatus that nothing reaches and no suite loads is a finding. `azimuth structure guide` prints each of them in the group of every role it judges, and the rule on unclaimed files in the group of the whole area. Example: the rule on unreached code stands in the groups of the roles operation, private and shared.
+**The core rules about code are five.** Only tests, apparatus and global units reference an operation. A file holds no units of a code role together with units of the role test or apparatus. A kind claims every file that the graph builder reads in a managed folder. Unreached code is a finding. Apparatus that nothing reaches and no suite loads is a finding. `azimuth structure guide` prints each of them in the group of every role it judges, and the rule on unclaimed files in the group of the whole area. Example: the rule on unreached code stands in the groups of the roles operation, private and shared.
 
 **Every path in a structure profile starts at the root of the repository,** as in a discovery. Example: in `payouts` the code of `api` stands at the root, so the slice that approves a payout is the path `Payouts/ApprovePayout.cs`, and its tests stand under `tests/Api.Tests`.
 
@@ -4329,7 +4331,7 @@ An agent moves the step that checks the role after the step that runs the endpoi
 - **A choice starts in the plan as proposed.** It moves to `realization.md` only if the finished code follows it.
 - **The plan has no history.** It says what remains to be done now.
 - **A person approves the plan.** It is the cheapest place to control an agent, because no code exists yet.
-- **A work package is a set of slices.** Only tests and global units reference an operation, so a slice of one worker does not reference a slice of another. Shared units stay with the coordinator.
+- **A work package is a set of slices.** Only tests, apparatus and global units reference an operation, so a slice of one worker does not reference a slice of another. Shared units stay with the coordinator.
 
 **A change needs a plan where a Requirement's review is required. The person reads the plan at the Intent stop.**
 
