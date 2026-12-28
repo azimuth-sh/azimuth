@@ -186,6 +186,7 @@ Paths start at the root of the repository. The core reads an absent list as empt
 | A test in `where` of `unit` or `file` over a declared fact is read with no reading error | **The columns of a declared fact are the keys of its `columns`, and `unit` and `file`.** |
 | A test in `where` of `line` over a declared fact is a reading error | **The columns of a declared fact are the keys of its `columns`, and `unit` and `file`.** |
 | A verdict whose `fact` names neither a declared fact nor a built-in fact is a reading error | **A rule over a fact that the structure profile does not declare and the core does not build in is a reading error.** |
+| An unknown key inside a value-form table, such as `reads` beside `first_of`, is a reading error | **An unknown key is a reading error.** |
 
 ## Step 14. `azimuth structure guide`
 
