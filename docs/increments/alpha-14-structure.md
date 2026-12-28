@@ -172,6 +172,9 @@ Paths start at the root of the repository. The core reads an absent list as empt
 | A verdict with both `reference` and `fact` is a reading error | a verdict holds `reference` or `fact` |
 | A selection form without its required key, such as `creation` or `argument` with no `type`, `declaration` with no `implements`, `statements` with no `in_method` or `members` with no `of_type_named`, is a reading error | A missing required key. |
 | A value form with `reads` and no `call_on` is a reading error | A missing required key. |
+| An `edge` of a `[[resource]]` entry other than `defines` or `uses` is a reading error | An `edge` other than `defines` or `uses`. |
+| An `address` of a `[[need]]` entry other than `path`, `glob` or `regex` is a reading error | An `address` other than `path`, `glob` or `regex`. |
+| Two `[[fact]]` entries with one name in one structure profile, in one file or in two, are a reading error | Two facts with one name in one structure profile, in one file or in two. |
 
 ## Step 14. `azimuth structure guide`
 
