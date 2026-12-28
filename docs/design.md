@@ -3131,12 +3131,12 @@ The test class `ListPayoutsTests` calls `client.GetAsync("/api/payouts")`. The b
 **`where` tests the columns of a row.** It tests equality, a list, a glob on a path, and a number above or below a value. Example: the payouts rule "A file holds one unit" reads as follows.
 
 ```toml
-forbidden = { fact = "file_units", where = [{ file = "**/*.cs", units = { above = 1 } }] }
+forbidden = { fact = "file_units", where = [{ file = { glob = "**/*.cs" }, units = { above = 1 } }] }
 ```
 
 **`allowed` over a fact names a `column` and its `values`.** Example: `allowed = { fact = "package", column = "package", values = ["MediatR", "FluentValidation"] }` reports every other package.
 
-**A column that the fact does not have is a reading error.** A test of such a column would never match, and the rule would report nothing. Example: `where = [{ fiel = "**/*.cs" }]` over `file_units` is refused, because its columns are `file`, `units` and `roles`.
+**A column that the fact does not have is a reading error.** A test of such a column would never match, and the rule would report nothing. Example: `where = [{ fiel = { glob = "**/*.cs" } }]` over `file_units` is refused, because its columns are `file`, `units` and `roles`.
 
 **The columns of a declared fact are the keys of its `columns`, and `unit` and `file`.** Example: `where = [{ file = { glob = "src/Infra/**" } }]` over `low_level_http` keeps the calls in that folder. A rule does not test `line`, because a line number changes whenever code moves.
 
