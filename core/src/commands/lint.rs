@@ -11,6 +11,7 @@ use crate::reading::ReadingError;
 use crate::repository::{self, REPOSITORY_FILE};
 use crate::source::Disk;
 use crate::store::WORKTREE_FOLDER;
+use crate::structure::{self, StructureProfile};
 use crate::tree::Tree;
 use crate::workspace::Workspace;
 
@@ -29,11 +30,18 @@ impl From<String> for Failure {
 /// names, each against its own areas and its markers against the one model.
 pub fn collect(workspace: &Workspace, all: bool) -> Result<Vec<Finding>, Failure> {
     let mut repositories = vec![(workspace.repository.name.as_str(), &workspace.git, &workspace.repository)];
+    let mut profiles_of_checkouts = Vec::new();
     if all {
         let mut errors = Vec::new();
         for checkout in &workspace.checkouts {
             let label = format!("{}/{REPOSITORY_FILE}", checkout.written);
             errors.extend(repository::check_against_project(&checkout.file, &workspace.project, &label));
+            let (profiles, faults) = structure::read(&Disk { root: checkout.git.root() }, &checkout.file);
+            profiles_of_checkouts.extend(profiles);
+            errors.extend(faults.into_iter().map(|mut fault| {
+                fault.file = format!("{}/{}", checkout.written, fault.file);
+                fault
+            }));
             repositories.push((checkout.repository.as_str(), &checkout.git, &checkout.file));
         }
         if !errors.is_empty() {
@@ -58,7 +66,8 @@ pub fn collect(workspace: &Workspace, all: bool) -> Result<Vec<Finding>, Failure
         .filter(|repository| workspace.project.suites_of(&repository.name).next().is_some())
         .all(|repository| read.contains(repository.name.as_str()));
     let read_repositories: Vec<ReadRepository> = repositories.iter().zip(&trees).map(|((name, _, file), tree)| ReadRepository { name, mounts: file, files: &tree.files }).collect();
-    let reach = Reach { model_repository: &workspace.repository.model_repository, model_linted: all || workspace.repository.is_model(), every_suite_read, repositories: &read_repositories };
+    let structure_profiles: Vec<&StructureProfile> = workspace.structure_profiles.iter().chain(&profiles_of_checkouts).collect();
+    let reach = Reach { model_repository: &workspace.repository.model_repository, model_linted: all || workspace.repository.is_model(), every_suite_read, repositories: &read_repositories, structure_profiles: &structure_profiles };
     let mut findings = lint::findings(&workspace.model, &workspace.project, &markers, &reach);
     findings.extend(findings_of_files);
     Ok(findings)

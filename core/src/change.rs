@@ -10,6 +10,7 @@ use crate::model::{Model, Pattern, CAPABILITIES_FOLDER, KEY_FILE, MECHANISMS_FOL
 use crate::project::{Project, PROJECT_FILE};
 use crate::repository::REPOSITORY_FILE;
 use crate::skills;
+use crate::structure::StructureProfile;
 
 /// One side of the comparison.
 pub struct Side<'a> {
@@ -20,6 +21,7 @@ pub struct Side<'a> {
     pub project: Option<&'a Project>,
     pub model: &'a Model,
     pub markers: &'a [Marker],
+    pub structure_profiles: &'a [StructureProfile],
 }
 
 #[derive(Default)]
@@ -198,7 +200,8 @@ fn file_class(path: &str, marked_files: &BTreeSet<&str>, before: &Side, after: &
         .into_iter()
         .filter_map(|side| side.project.map(|project| (project, side.repository)))
         .any(|(project, repository)| project.suites_of(repository).any(|suite| suite.contains(path)));
-    if (in_model && name == "verification.md") || marked_files.contains(path) || in_a_suite {
+    let judges_structure = [before, after].into_iter().flat_map(|side| side.structure_profiles).any(|profile| profile.judges(path));
+    if (in_model && name == "verification.md") || marked_files.contains(path) || in_a_suite || judges_structure {
         return 'C';
     }
     if in_model && name == "realization.md" {

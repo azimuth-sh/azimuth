@@ -13,6 +13,7 @@ use crate::project::{self, Project, PROJECT_FILE};
 use crate::reading::ReadingError;
 use crate::repository::{self, RepositoryFile, REPOSITORY_FILE};
 use crate::source::{Disk, Source};
+use crate::structure::{self, StructureProfile};
 use crate::tree::Tree;
 
 /// The checkout of another repository of the project.
@@ -29,6 +30,8 @@ pub struct Workspace {
     pub repository: RepositoryFile,
     pub project: Project,
     pub model: Model,
+    /// The structure profiles of the areas of this repository.
+    pub structure_profiles: Vec<StructureProfile>,
     /// The other checkouts, in the order of the checkouts file. The model checkout is one of
     /// them in a repository that is not the model repository.
     pub checkouts: Vec<Checkout>,
@@ -156,19 +159,22 @@ impl Workspace {
         }
         let project = project::read(&model_disk);
         let (model, model_errors) = model::read(&model_disk);
+        let (structure_profiles, structure_errors) = structure::read(&Disk { root: &root }, &repository);
         match project {
             Ok(project) => {
                 errors.extend(repository::check_against_project(&repository, &project, REPOSITORY_FILE));
+                errors.extend(structure_errors);
                 errors.extend(model_errors);
                 errors.extend(suite_errors(&model, &project, &repository.name, &git, &checkouts));
                 if errors.is_empty() {
-                    Ok(Workspace { git, repository, project, model, checkouts })
+                    Ok(Workspace { git, repository, project, model, structure_profiles, checkouts })
                 } else {
                     Err(Stop::Reading(errors))
                 }
             }
             Err(more) => {
                 errors.extend(more);
+                errors.extend(structure_errors);
                 errors.extend(model_errors);
                 Err(Stop::Reading(errors))
             }

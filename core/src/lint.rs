@@ -15,6 +15,7 @@ use crate::model::{marks, Check, ContextLine, FolderKind, Home, Key, KeyType, Li
 use unicode_normalization::UnicodeNormalization;
 use crate::output;
 use crate::store::WORKTREE_FOLDER;
+use crate::structure::StructureProfile;
 use crate::model::PATTERNS_FOLDER;
 
 #[derive(Debug)]
@@ -62,6 +63,8 @@ pub struct Reach<'a> {
     pub every_suite_read: bool,
     /// A `Unit:` line can be matched only against the files of a repository that is read.
     pub repositories: &'a [ReadRepository<'a>],
+    /// The structure profiles of the areas of those repositories.
+    pub structure_profiles: &'a [&'a StructureProfile],
 }
 
 pub struct ReadRepository<'a> {
@@ -76,6 +79,7 @@ pub fn findings(model: &Model, project: &Project, markers: &[Marker], reach: &Re
     if reach.model_linted {
         model_findings(model, project, markers, reach, &mut findings);
     }
+    side_findings(project, reach, &mut findings);
     for marker in markers {
         if model.check(&marker.check).is_none() {
             findings.push(Finding {
@@ -96,6 +100,32 @@ pub fn findings(model: &Model, project: &Project, markers: &[Marker], reach: &Re
         }
     }
     findings
+}
+
+/// Stated only when every area of the component is read, because a profile of an unread area may
+/// publish the side.
+fn side_findings(project: &Project, reach: &Reach, findings: &mut Vec<Finding>) {
+    let is_read = |name: &String| project.area(name).is_some_and(|area| reach.repositories.iter().any(|repository| repository.name == area.repository));
+    for component in project.components.iter().filter(|component| component.areas.iter().all(is_read)) {
+        let reading: Vec<&&StructureProfile> = reach.structure_profiles.iter().filter(|profile| component.areas.contains(&profile.area)).collect();
+        if reading.is_empty() {
+            continue;
+        }
+        for side in component.sides.iter().filter(|side| !reading.iter().any(|profile| profile.sides.contains(*side))) {
+            let files: Vec<String> = reading.iter().map(|profile| format!("`{}`", profile.files[0])).collect();
+            findings.push(Finding {
+                repository: String::new(),
+                kind: "side no structure profile publishes",
+                file: PROJECT_FILE.to_string(),
+                line: None,
+                message: format!(
+                    "the component `{}` lists `{side}` in `sides`, and no kind of the structure profile that reads it, {}, declares `side = \"{side}\"`. Declare the side on a kind, or remove it from `sides`",
+                    component.name,
+                    files.join(" and ")
+                ),
+            });
+        }
+    }
 }
 
 fn model_findings(model: &Model, project: &Project, markers: &[Marker], reach: &Reach, findings: &mut Vec<Finding>) {
@@ -572,8 +602,8 @@ fn realization_findings(model: &Model, project: &Project, reach: &Reach, finding
     }
 }
 
-/// What is wrong with a `Unit:` or `Kind:` line. No area has a structure profile, so a line can
-/// name files and folders only.
+/// What is wrong with a `Unit:` or `Kind:` line. No line is matched against the units of a
+/// structure profile, so a line can name files and folders only.
 fn code_line_finding(project: &Project, reach: &Reach, file: &str, line: &RealizationLine) -> Option<Finding> {
     let kind_without_profile = || {
         let message = "this line names a kind, and the area has no structure profile. Use a `file` or `folder` unit.";
@@ -620,7 +650,7 @@ fn written_unit(value: &str) -> Option<(&str, &str, &str)> {
 }
 
 /// What a `Mechanism:` or `Link:` line names that the model or the project file does not hold.
-/// Whether code bears a line out takes a structure profile, and no area has one.
+/// Whether code bears a line out takes the facts of a graph builder, which lint does not start.
 fn named_findings(model: &Model, project: &Project, file: &str, line: &RealizationLine) -> Vec<Finding> {
     match line.word {
         LineWord::Mechanism if !model.mechanisms.contains(&line.value) => vec![line_finding(

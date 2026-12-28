@@ -9,7 +9,9 @@ use crate::markers;
 use crate::model;
 use crate::output::{self, status};
 use crate::project;
+use crate::repository::{self, REPOSITORY_FILE};
 use crate::source::{Disk, Stored};
+use crate::structure;
 use crate::tree::Tree;
 
 pub fn run(target: Option<String>, json: bool) -> i32 {
@@ -41,6 +43,11 @@ pub fn run(target: Option<String>, json: bool) -> i32 {
     // A model that the target cannot read compares as what could be read of it; the working
     // tree, which this change is about, reads without errors or the command stopped above.
     let (base_model, _) = model::read(&stored);
+    // As with the model, a target whose profiles cannot all be read gives what could be read.
+    let base_profiles = match repository::read(&stored, REPOSITORY_FILE) {
+        Ok(Some(file)) => structure::read(&stored, &file).0,
+        _ => Vec::new(),
+    };
     let base_markers = markers::scan(&stored, base_project.as_ref().unwrap_or(&workspace.project), own, &base_files);
     if let Some(message) = stored.error() {
         return output::could_not(&message);
@@ -48,8 +55,8 @@ pub fn run(target: Option<String>, json: bool) -> i32 {
     let markers_now = markers::scan(&Disk { root: git.root() }, &workspace.project, own, &tree.files);
 
     let change = change::compare(
-        &Side { repository: own, files: &base_files, project: base_project.as_ref(), model: &base_model, markers: &base_markers },
-        &Side { repository: own, files: &tree.files, project: Some(&workspace.project), model: &workspace.model, markers: &markers_now },
+        &Side { repository: own, files: &base_files, project: base_project.as_ref(), model: &base_model, markers: &base_markers, structure_profiles: &base_profiles },
+        &Side { repository: own, files: &tree.files, project: Some(&workspace.project), model: &workspace.model, markers: &markers_now, structure_profiles: &workspace.structure_profiles },
     );
 
     if json {

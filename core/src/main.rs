@@ -24,6 +24,7 @@ mod skills;
 mod source;
 mod state;
 mod store;
+mod structure;
 mod survey;
 mod tree;
 mod views;

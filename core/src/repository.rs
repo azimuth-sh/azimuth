@@ -25,6 +25,9 @@ pub struct MountedArea {
     pub name: String,
     /// Folders and single files from the root of the repository, without a trailing slash.
     pub mounts: Vec<String>,
+    /// The path of the structure profile, as written.
+    pub profile: Option<String>,
+    pub profile_line: u64,
     pub line: u64,
 }
 
@@ -83,10 +86,11 @@ impl Reader {
 
     fn mounted_area(&mut self, table: &Table, index: usize) -> MountedArea {
         let place = Place::Entry("area", index);
-        self.refuse_unknown_keys(table, place, &["name", "mounts"]);
+        self.refuse_unknown_keys(table, place, &["name", "mounts", "profile"]);
         let name = self.text(table, place, "name");
         let mounts: Vec<String> = self.texts(table, place, "mounts", true).iter().map(|mount| normalize_folder(mount)).collect();
-        MountedArea { name, mounts, line: self.line_of(place, None) }
+        let profile = table.contains_key("profile").then(|| self.text(table, place, "profile")).filter(|path| !path.is_empty());
+        MountedArea { name, mounts, profile, profile_line: self.line_of(place, Some("profile")), line: self.line_of(place, None) }
     }
 }
 
@@ -137,6 +141,7 @@ pub fn check_against_project(file: &RepositoryFile, project: &Project, label: &s
         }
     }
     errors.extend(overlaps(file, label));
+    errors.extend(file.areas.iter().filter_map(|area| profiled_area_error(area, project, label)));
     for suite in project.suites_of(&file.name) {
         let Some(mounted) = file.area(&suite.area) else {
             continue;
@@ -154,6 +159,28 @@ pub fn check_against_project(file: &RepositoryFile, project: &Project, label: &s
         }
     }
     errors
+}
+
+/// A profile finds routes and other offers, and only one component can be the one that offers
+/// them.
+fn profiled_area_error(area: &MountedArea, project: &Project, label: &str) -> Option<ReadingError> {
+    area.profile.as_ref()?;
+    let listing: Vec<String> = project
+        .components
+        .iter()
+        .filter(|component| component.areas.contains(&area.name))
+        .map(|component| format!("`{}`", component.name))
+        .collect();
+    let problem = match listing.len() {
+        1 => return None,
+        0 => "no component lists it. List it in the `areas` of one [[component]] of the project file, or remove `profile`".to_string(),
+        _ => format!(
+            "the components {} list it. An area with a `profile` belongs to one component; take it out of the others",
+            listing.join(" and ")
+        ),
+    };
+    let message = format!("the area `{}` has a `profile` in {label}, and {problem}", area.name);
+    Some(ReadingError::new(KIND, REPOSITORY_FILE, area.line, message))
 }
 
 /// Within one repository no folder is mounted twice, and no mount lies inside another.

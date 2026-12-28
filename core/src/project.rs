@@ -156,6 +156,7 @@ fn parse(text: &str) -> Result<Project, Vec<ReadingError>> {
 #[derive(Clone, Copy, PartialEq)]
 pub enum Place<'a> {
     Top,
+    Table(&'a str),
     Entry(&'a str, usize),
 }
 
@@ -163,6 +164,7 @@ impl Place<'_> {
     fn describe(&self, noun: &str) -> String {
         match self {
             Place::Top => format!("the top of {noun}"),
+            Place::Table(name) => format!("[{name}]"),
             Place::Entry(name, index) => format!("entry {} of [[{name}]]", index + 1),
         }
     }
@@ -173,14 +175,18 @@ pub struct Reader {
     locator: Locator,
     pub errors: Vec<ReadingError>,
     kind: &'static str,
-    file: &'static str,
+    file: String,
     /// How a message calls the file, such as "the project file".
     noun: &'static str,
 }
 
 impl Reader {
-    pub fn new(text: &str, kind: &'static str, file: &'static str, noun: &'static str) -> Reader {
-        Reader { locator: Locator::new(text), errors: Vec::new(), kind, file, noun }
+    pub fn new(text: &str, kind: &'static str, file: &str, noun: &'static str) -> Reader {
+        Reader { locator: Locator::new(text), errors: Vec::new(), kind, file: file.to_string(), noun }
+    }
+
+    pub fn describe(&self, place: Place) -> String {
+        place.describe(self.noun)
     }
 
     pub fn line_of(&self, place: Place, key: Option<&str>) -> u64 {
@@ -190,21 +196,26 @@ impl Reader {
 
     pub fn error(&mut self, place: Place, key: Option<&str>, message: String) {
         let line = self.locator.line_of(place, key);
-        self.errors.push(ReadingError::new(self.kind, self.file, line, message));
+        self.errors.push(ReadingError::new(self.kind, &self.file, line, message));
     }
 
     pub fn refuse_unknown_keys(&mut self, table: &Table, place: Place, known: &[&str]) {
         for key in table.keys() {
             if !known.contains(&key.as_str()) {
-                let message = format!(
-                    "{} has the key `{key}` in {}, and the CLI does not know it. Remove it or correct its name; known keys there are {}",
-                    self.noun,
-                    place.describe(self.noun),
-                    known.iter().map(|known| format!("`{known}`")).collect::<Vec<_>>().join(", ")
-                );
-                self.error(place, Some(key), message);
+                self.unknown_key(place, key, key, &place.describe(self.noun), known);
             }
         }
+    }
+
+    /// `line_key` is the key whose line the error stands on, which differs from `key` inside an
+    /// inline table.
+    pub fn unknown_key(&mut self, place: Place, line_key: &str, key: &str, described: &str, known: &[&str]) {
+        let message = format!(
+            "{} has the key `{key}` in {described}, and the CLI does not know it. Remove it or correct its name; known keys there are {}",
+            self.noun,
+            known.iter().map(|known| format!("`{known}`")).collect::<Vec<_>>().join(", ")
+        );
+        self.error(place, Some(line_key), message);
     }
 
     fn project(&mut self, table: &Table) -> Project {
@@ -546,6 +557,7 @@ impl Locator {
     fn line_of(&self, place: Place, key: Option<&str>) -> u64 {
         let wanted = match place {
             Place::Top => OwnedPlace::Top,
+            Place::Table(name) => OwnedPlace::Table(name.to_string()),
             Place::Entry(name, index) => OwnedPlace::Entry(name.to_string(), index),
         };
         let found = self.lines.iter().position(|(line_place, holds)| {

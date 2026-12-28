@@ -134,7 +134,7 @@ fn page(workspace: &Workspace, chosen: Option<&str>) -> Result<String, String> {
         body.push_str("</section>\n");
     }
 
-    let side = |files, model| Side { repository, files, project: None, model, markers: &[] };
+    let side = |files, model| Side { repository, files, project: None, model, markers: &[], structure_profiles: &[] };
     let patterns = change::pattern_lists(&side(&base_files, &base_model), &side(&now.files, model));
     for pattern in model.patterns.iter().filter(|pattern| patterns.added.contains(&pattern.name) || patterns.changed.contains(&pattern.name)) {
         body.push_str(&format!("<section>\n<h2>Pattern {}</h2>\n", escape(&pattern.name)));
