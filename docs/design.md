@@ -3237,7 +3237,9 @@ An agent is about to plan refunds. It runs `azimuth structure guide api` before 
 
 **The core rules are always on.** A structure profile does not list them. Example: the payouts profile has no entry for "only tests, apparatus and global units reference an operation".
 
-**The core rules about code are five.** Only tests, apparatus and global units reference an operation. A file holds no units of a code role together with units of the role test or apparatus. A kind claims every file that the graph builder reads in a managed folder. Unreached code is a finding. Apparatus that nothing reaches and no suite loads is a finding. `azimuth structure guide` prints each of them in the group of every role it judges, and the rule on unclaimed files in the group of the whole area. Example: the rule on unreached code stands in the groups of the roles operation, private and shared.
+**The core rules about code are six.** Only tests, apparatus and global units reference an operation. A file holds no units of a code role together with units of the role test or apparatus. A kind claims every file that the graph builder reads in a managed folder. Unreached code is a finding. Apparatus that nothing reaches and no suite loads is a finding. A marked test stands in a unit of the role test. `azimuth structure guide` prints each of them in the group of every role it judges, and the rule on unclaimed files in the group of the whole area. Example: the rule on unreached code stands in the groups of the roles operation, private and shared.
+
+**Structure lint reports a marker that stands in a unit of a role other than test.** The finding stands at the marker's file and line. Example: `src/payouts/approve_payout.rs` of a Rust service keeps its tests in `#[cfg(test)] mod tests { … }`, and no test kind matches the module. The marked tests sit inside the operation unit, and structure lint reports each marker. Where a test kind matches the module, the file holds an operation and a test, and structure lint reports the file. The fix is the line `#[cfg(test)] mod tests;` in the slice, with the tests in `src/payouts/approve_payout/tests.rs`, where a test kind matches them.
 
 **Every path in a structure profile starts at the root of the repository,** as in a discovery. Example: in `payouts` the code of `api` stands at the root, so the slice that approves a payout is the path `Payouts/ApprovePayout.cs`, and its tests stand under `tests/Api.Tests`.
 
@@ -5071,6 +5073,7 @@ The cost. A fix the publisher makes reaches no team that does not notice it.
 | A broken structure rule | The structure profile's static enforcers with the code |
 | A reference to an operation from a unit that is neither a test nor global, reported by structure lint | The references with the structure profile's roles |
 | A file that holds units of a code role and units of the role test or apparatus, reported by structure lint | The structure profile's units with their files |
+| A marker that stands in a unit of a role other than test, reported by structure lint | The structure profile's units with the marker lines |
 | A file in a managed folder that no kind claims, reported by structure lint | The files of the managed folders with the structure profile's kinds |
 | A unit of the role operation, private or shared, in a managed folder, that no link or reference reaches and no suite loads, reported by structure lint | The structure profile's units with the links, the references, the implementations and each suite's `loads` |
 | A link that a test reached and that no need finder read, reported by structure lint | The harness log with the needs that the finders read |
