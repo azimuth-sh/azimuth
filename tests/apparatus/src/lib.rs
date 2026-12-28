@@ -168,6 +168,8 @@ pub fn build_binaries(dir: &Path) {
             "process-tree",
             "--bin",
             "git-recorder",
+            "--bin",
+            "test-graph-builder",
         ])
         .env("CARGO_TARGET_DIR", target_dir);
     if cfg!(feature = "dotnet") {
@@ -186,6 +188,7 @@ pub fn build_binaries(dir: &Path) {
         "stdin-recorder",
         "process-tree",
         "git-recorder",
+        "test-graph-builder",
     ] {
         assert!(
             dir.join(name).exists(),
@@ -1212,6 +1215,91 @@ impl Repo {
     /// folders live in this repository's temporary folder.
     pub fn path_without(&self, program: &str) -> String {
         self.path_without_programs(&[program])
+    }
+}
+
+/// The structure profile of the sample's desk that the tests of the graph builder share. Its kinds
+/// are the ones the test documents report.
+pub const GRAPH_PROFILE: &str = "azimuth/structure/desk.toml";
+
+pub const GRAPH_KINDS: &str = "[[kind]]\nname = \"slice\"\nrole = \"operation\"\nmatch = { path = \"desk/{Name}.txt\" }\nunit_name = \"{Name}\"\n\n[[kind]]\nname = \"shared\"\nrole = \"shared\"\nmatch = { path = \"shared/{Name}.txt\" }\nunit_name = \"{Name}\"\n\n[[kind]]\nname = \"handler\"\nrole = \"operation\"\nmatch = { path = \"handlers/{Name}.txt\" }\nunit_name = \"{Name}\"\nreached_with = \"T\"\n";
+
+/// A `graph-1` document of the test graph builder with these lists, such as `{"units": [...]}`.
+pub fn graph_document(lists: Value) -> Value {
+    let mut document = json!({ "format": "graph-1", "builder": { "name": "test-graph-builder", "version": "1" } });
+    for (name, list) in lists.as_object().expect("the lists of a document") {
+        document[name] = list.clone();
+    }
+    document
+}
+
+/// The `[builder]` table that starts the test graph builder with these arguments.
+pub fn graph_builder_table(arguments: &str) -> String {
+    format!("[builder]\ncommand = \"test-graph-builder {arguments}\"\n")
+}
+
+impl Repo {
+    /// The sample with the component `desk`, whose area `all` has a structure profile of this text,
+    /// committed.
+    pub fn desk_with_profile(profile: &str, files: &[(&str, &str)]) -> Repo {
+        let repo = Repo::sample();
+        repo.append(PROJECT_FILE, "\n[[component]]\nname = \"desk\"\nareas = [\"all\"]\n");
+        repo.write(GRAPH_PROFILE, profile);
+        for (path, text) in files {
+            repo.write(path, text);
+        }
+        repo.replace(REPOSITORY_FILE, "mounts = [\".\"]\n", &format!("mounts = [\".\"]\nprofile = \"{GRAPH_PROFILE}\"\n"));
+        repo.commit_all("a structure profile for the desk");
+        repo
+    }
+
+    /// The desk whose builder prints this document. `repo.write_graph` changes what it prints.
+    pub fn desk_with_graph(document: &Value) -> Repo {
+        let repo = Repo::sample();
+        let graph = repo.beside("graph.json");
+        let profile = format!(
+            "link_kinds = [\"grpc\"]\n\n{}\n{GRAPH_KINDS}",
+            graph_builder_table(&format!("--document {}", graph.display()))
+        );
+        repo.append(PROJECT_FILE, "\n[[component]]\nname = \"desk\"\nareas = [\"all\"]\n");
+        repo.write(GRAPH_PROFILE, &profile);
+        repo.replace(REPOSITORY_FILE, "mounts = [\".\"]\n", &format!("mounts = [\".\"]\nprofile = \"{GRAPH_PROFILE}\"\n"));
+        repo.commit_all("a structure profile for the desk");
+        repo.write_graph("graph.json", document);
+        repo
+    }
+
+    /// A repository with the areas `api` and `website`, each a component with a structure profile
+    /// whose builder prints the document of its area.
+    pub fn two_areas_with_graphs(api: &Value, website: &Value) -> Repo {
+        let repo = Repo::in_new_folder("payouts", "main");
+        let mut project = format!("cli = \"{}\"\n\n[[repository]]\nname = \"payouts\"\ntarget = \"main\"\n", cli_version());
+        let mut repository = "model_repository = \"payouts\"\nname = \"payouts\"\n".to_string();
+        for (area, document) in [("api", api), ("website", website)] {
+            project.push_str(&format!("\n[[area]]\nname = \"{area}\"\nrepository = \"payouts\"\n\n[[component]]\nname = \"{area}\"\nareas = [\"{area}\"]\n"));
+            repository.push_str(&format!("\n[[area]]\nname = \"{area}\"\nmounts = [\"{area}\"]\nprofile = \"azimuth/structure/{area}.toml\"\n"));
+            let graph = repo.beside(&format!("{area}.json"));
+            repo.write(
+                &format!("azimuth/structure/{area}.toml"),
+                &format!("{}\n{GRAPH_KINDS}", graph_builder_table(&format!("--document {}", graph.display()))),
+            );
+            repo.write(&format!("{area}/readme.txt"), "the code of the area\n");
+            repo.write_graph(&format!("{area}.json"), document);
+        }
+        repo.write(PROJECT_FILE, &project);
+        repo.write(REPOSITORY_FILE, &repository);
+        repo.commit_all("two areas with a structure profile each");
+        repo
+    }
+
+    /// Writes what a builder prints into a file beside the repository.
+    pub fn write_graph(&self, name: &str, document: &Value) {
+        fs::write(self.beside(name), document.to_string()).unwrap();
+    }
+
+    /// Every start of the test graph builder, in order.
+    pub fn graph_builder_starts(&self) -> Vec<Value> {
+        self.log_entries().into_iter().filter(|entry| entry["program"] == "test-graph-builder").collect()
     }
 }
 

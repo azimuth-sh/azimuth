@@ -20,6 +20,10 @@ path = "src/bin/facility-probe.rs"
 name = "stdin-recorder"
 path = "src/bin/stdin-recorder.rs"
 
+[[bin]]
+name = "test-graph-builder"
+path = "src/bin/test-graph-builder.rs"
+
 [features]
 # The .NET adapter tests need the .NET SDK and the real adapter, so they run only on request.
 dotnet = []
