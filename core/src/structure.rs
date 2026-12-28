@@ -299,6 +299,8 @@ pub struct Kind {
     pub matched_by_code: bool,
     /// The interfaces through which start-up finds the units without naming them.
     pub discovered_through: Vec<String>,
+    /// The component side of a link end that comes from a unit of this kind.
+    pub side: Option<String>,
     /// Whether a unit is reached through the type argument of its interface, and not through it.
     pub reached_through_type_argument: bool,
 }
@@ -460,7 +462,6 @@ pub struct Resource {
     pub separators: Vec<String>,
 }
 
-#[allow(dead_code)]
 #[derive(Debug)]
 pub struct Reads {
     pub files: String,
@@ -950,9 +951,8 @@ impl Reader {
             );
             self.error(place, Some("role"), message);
         }
-        if let Some(side) = self.optional_text(table, place, "side") {
-            profile.sides.insert(side);
-        }
+        let side = self.optional_text(table, place, "side");
+        profile.sides.extend(side.clone());
         match table.get("measuring") {
             None | Some(Value::Boolean(false)) => {}
             Some(Value::Boolean(true)) => {
@@ -987,6 +987,7 @@ impl Reader {
             path_patterns: texts_of(matched.and_then(|matched| matched.get("path"))),
             matched_by_code: matched.is_some_and(|matched| matched.keys().any(|key| key != "path")),
             discovered_through: texts_of(table.get("discovered_through")),
+            side,
             reached_through_type_argument: table.contains_key("reached_with"),
         });
         if name.is_empty() {

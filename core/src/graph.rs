@@ -28,6 +28,8 @@ const LISTS: [&str; 8] = [
 /// The document of the builder of one area, with the component in front of every address.
 pub struct Graph {
     pub area: String,
+    /// The component that the area is part of.
+    pub component: String,
     document: Value,
 }
 
@@ -171,6 +173,7 @@ fn read_one(
     }
     Ok(Graph {
         area: profile.area.clone(),
+        component: component.name.clone(),
         document,
     })
 }

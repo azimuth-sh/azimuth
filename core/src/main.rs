@@ -12,6 +12,7 @@ mod fingerprint;
 mod git;
 mod graph;
 mod launch;
+mod links;
 mod lint;
 mod markers;
 mod model;

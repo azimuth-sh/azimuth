@@ -7,7 +7,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde_json::{json, Map, Value};
 
 use crate::checkouts::CHECKOUTS_FILE;
+use crate::git::Entry;
 use crate::graph::{self, Fault, Graph};
+use crate::links;
 use crate::markers::{self, Marker};
 use crate::output::{self, status};
 use crate::planted::{self, Case, Planted, Refusal};
@@ -15,7 +17,9 @@ use crate::project::{Area, Suite, PROJECT_FILE};
 use crate::reading::ReadingError;
 use crate::repository::{self, REPOSITORY_FILE};
 use crate::source::Disk;
-use crate::structure::{self, from_root, Kind, Level, Rule, StructureProfile, CORE_RULES, ROLES};
+use crate::structure::{
+    self, from_root, Kind, Level, Reads, Rule, StructureProfile, CORE_RULES, ROLES,
+};
 use crate::tree::Tree;
 use crate::verdicts::{self, Broken};
 use crate::workspace::{Checkout, Workspace};
@@ -327,13 +331,19 @@ pub struct Finding {
 const CASES_MISSING: &str = "an-enforced-rule-has-planted-cases";
 const CASE_UNREPORTED: &str = "a-planted-case-is-reported";
 const CASE_UNWRITTEN: &str = "a-planted-case-is-written";
+const PATTERN_WITHOUT_FILE: &str = "a-reads-pattern-matches-a-file";
+const READER_NO_UNIT: &str = "a-reader-is-a-unit";
 
 impl Finding {
-    /// A finding about the structure profile itself stops the merge wherever the profile stands.
     fn about(rule: &Rule, id: &str, message: String) -> Finding {
+        Finding::at_entry(&rule.file, rule.line, id, message)
+    }
+
+    /// A finding about the structure profile itself stops the merge wherever the profile stands.
+    fn at_entry(file: &str, line: u64, id: &str, message: String) -> Finding {
         Finding {
-            file: rule.file.clone(),
-            line: Some(rule.line),
+            file: file.to_string(),
+            line: Some(line),
             message,
             rule: id.to_string(),
             stops_merge: true,
@@ -409,35 +419,117 @@ fn judge(workspace: &Workspace, graphs: &[Graph]) -> Result<Vec<Finding>, Fault>
         .project
         .suites_of(&workspace.repository.name)
         .collect();
+    let has_reads = workspace
+        .structure_profiles
+        .iter()
+        .any(|profile| !profile.reads.is_empty());
+    let tree = if graphs.is_empty() && !has_reads {
+        None
+    } else {
+        Some(Tree::current(&workspace.git).map_err(Fault::Builder)?)
+    };
+    let no_files = BTreeMap::new();
+    let files = tree.as_ref().map_or(&no_files, |tree| &tree.files);
     let markers = if graphs.is_empty() {
         Vec::new()
     } else {
-        markers_of(workspace).map_err(Fault::Builder)?
+        markers_of(workspace, files)
     };
-    for graph in graphs {
-        let Some(profile) = workspace
-            .structure_profiles
-            .iter()
-            .find(|profile| profile.area == graph.area)
-        else {
-            continue;
-        };
+    let graphs: Vec<&Graph> = graphs.iter().collect();
+    let areas = areas_of(workspace, &graphs);
+    let links = links::between(&graphs);
+    let reached = verdicts::reach_of_areas(&areas, &links, &suites);
+    for (position, (&(profile, graph), reached)) in areas.iter().zip(&reached).enumerate() {
         findings.extend(
-            verdicts::core_rules(profile, graph, &suites)
+            verdicts::core_rules(profile, graph, reached)
                 .into_iter()
                 .chain(verdicts::markers_outside_tests(graph, &markers))
                 .map(|(rule, broken)| in_code(profile, rule.id, Level::Enforced, broken)),
         );
+        let link_rows = verdicts::link_rows(&areas, &links, position);
         for rule in &profile.rules {
             findings.extend(
-                verdicts::rule(profile, rule, graph)
+                verdicts::rule(profile, rule, graph, &link_rows)
                     .into_iter()
                     .map(|broken| in_code(profile, &rule.id, rule.level, broken)),
             );
         }
     }
-    findings.extend(prove(workspace)?);
+    findings.extend(judge_reads(workspace, &graphs, files));
+    findings.extend(prove(workspace, &graphs)?);
     Ok(findings.into_iter().collect())
+}
+
+/// Each graph with the structure profile of its area.
+fn areas_of<'w>(workspace: &'w Workspace, graphs: &[&'w Graph]) -> Vec<verdicts::Area<'w>> {
+    graphs
+        .iter()
+        .map(|&graph| {
+            let profile = workspace
+                .structure_profiles
+                .iter()
+                .find(|profile| profile.area == graph.area)
+                .expect("a graph is read for a structure profile");
+            (profile, graph)
+        })
+        .collect()
+}
+
+/// A concern file may be included by several structure profiles, so a reader of one of its entries
+/// may be a unit of any of them. With no graph builder, nothing names the units.
+fn judge_reads(
+    workspace: &Workspace,
+    graphs: &[&Graph],
+    files: &BTreeMap<String, Entry>,
+) -> Vec<Finding> {
+    let mut entries: BTreeMap<(&str, u64), (&Reads, Vec<&StructureProfile>)> = BTreeMap::new();
+    for profile in &workspace.structure_profiles {
+        for reads in &profile.reads {
+            entries
+                .entry((&reads.file, reads.line))
+                .or_insert_with(|| (reads, Vec::new()))
+                .1
+                .push(profile);
+        }
+    }
+    let mut findings = Vec::new();
+    for (reads, profiles) in entries.into_values() {
+        if !files.keys().any(|file| verdicts::glob(&reads.files, file)) {
+            let message = format!(
+                "the `[[reads]]` pattern `{}` matches no file of the repository. Write the pattern from the root of the repository, or remove the entry",
+                reads.files
+            );
+            findings.push(Finding::at_entry(
+                &reads.file,
+                reads.line,
+                PATTERN_WITHOUT_FILE,
+                message,
+            ));
+        }
+        let mut read = graphs
+            .iter()
+            .filter(|graph| profiles.iter().any(|profile| profile.area == graph.area))
+            .peekable();
+        let named = |graph: &&Graph| {
+            graph
+                .entries("units")
+                .iter()
+                .any(|unit| unit["name"] == reads.by.as_str())
+        };
+        if read.peek().is_some() && !read.any(named) {
+            let message = format!(
+                "the `[[reads]]` reader `{}` is no unit. Write under `by` the name of a unit as `azimuth structure units` prints it, or remove the entry",
+                reads.by
+            );
+            findings.push(Finding::at_entry(
+                &reads.file,
+                reads.line,
+                READER_NO_UNIT,
+                message,
+            ));
+        }
+    }
+    findings
 }
 
 fn in_code(profile: &StructureProfile, rule: &str, level: Level, broken: Broken) -> Finding {
@@ -451,17 +543,11 @@ fn in_code(profile: &StructureProfile, rule: &str, level: Level, broken: Broken)
 }
 
 /// The markers of the suites of this repository.
-fn markers_of(workspace: &Workspace) -> Result<Vec<Marker>, String> {
-    let tree = Tree::current(&workspace.git)?;
+fn markers_of(workspace: &Workspace, files: &BTreeMap<String, Entry>) -> Vec<Marker> {
     let disk = Disk {
         root: workspace.git.root(),
     };
-    Ok(markers::scan(
-        &disk,
-        &workspace.project,
-        &workspace.repository.name,
-        &tree.files,
-    ))
+    markers::scan(&disk, &workspace.project, &workspace.repository.name, files)
 }
 
 /// A rule with planted cases, with every structure profile that holds it: a concern file may be
@@ -492,8 +578,9 @@ fn rules_of<'w>(workspace: &'w Workspace) -> Vec<Proven<'w>> {
 }
 
 /// Writes the planted cases of all rules, runs the graph builders once more over them, and removes
-/// them. Returns what is wrong with the proof of a rule.
-fn prove(workspace: &Workspace) -> Result<Vec<Finding>, Fault> {
+/// them. Returns what is wrong with the proof of a rule. `graphs` are those of the tree without the
+/// cases.
+fn prove(workspace: &Workspace, graphs: &[&Graph]) -> Result<Vec<Finding>, Fault> {
     let root = workspace.git.root();
     let mut findings = Vec::new();
     let mut planted = Planted::new(root).map_err(Fault::Builder)?;
@@ -562,7 +649,7 @@ fn prove(workspace: &Workspace) -> Result<Vec<Finding>, Fault> {
         return Ok(findings);
     }
 
-    let mut graphs = Vec::new();
+    let mut planted_graphs = Vec::new();
     for profile in &workspace.structure_profiles {
         let holds_a_case = awaited.iter().any(|(proven, ..)| {
             proven
@@ -572,18 +659,33 @@ fn prove(workspace: &Workspace) -> Result<Vec<Finding>, Fault> {
         });
         if let Some(command) = profile.builder.as_ref().filter(|_| holds_a_case) {
             let graph = graph::read_planted(workspace, profile, command, &|| planted.remove())?;
-            graphs.push(graph);
+            planted_graphs.push(graph);
         }
     }
     drop(planted);
 
+    // A link rule also needs the offers of the areas that hold no case.
+    let with_cases: Vec<&Graph> = graphs
+        .iter()
+        .map(|&graph| {
+            planted_graphs
+                .iter()
+                .find(|planted| planted.area == graph.area)
+                .unwrap_or(graph)
+        })
+        .collect();
+    let areas = areas_of(workspace, &with_cases);
+    let links = links::between(&with_cases);
+
     for (proven, case, path) in awaited {
         let reported = proven.profiles.iter().any(|profile| {
-            graphs
+            areas
                 .iter()
-                .filter(|graph| graph.area == profile.area)
-                .any(|graph| {
-                    verdicts::rule(profile, proven.rule, graph)
+                .enumerate()
+                .filter(|(_, (_, graph))| graph.area == profile.area)
+                .any(|(position, &(_, graph))| {
+                    let link_rows = verdicts::link_rows(&areas, &links, position);
+                    verdicts::rule(profile, proven.rule, graph, &link_rows)
                         .iter()
                         .any(|broken| broken.file == from_root(&path))
                 })

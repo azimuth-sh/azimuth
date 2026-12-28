@@ -1,25 +1,102 @@
-//! Which units of one graph are reached. A step leads from one unit to another, and every source of
-//! steps adds to one list, so what is reached is found in one way whatever leads there.
+//! Which units are reached. A step leads from one unit to another, and every source of steps adds to
+//! one list, so what is reached is found in one way whatever leads there. A link leads from one area
+//! into another, so the units of all areas are walked together.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value as Json;
 
-use super::{Unit, CODE_ROLES, TEST_CODE_ROLES};
+use super::{units, Area, Unit, CODE_ROLES, TEST_CODE_ROLES, TEST_ROLE};
 use crate::graph::Graph;
+use crate::links::Link;
+use crate::project::Suite;
 use crate::structure::StructureProfile;
 
 /// The positions of two units: the one a step leaves and the one it reaches.
 type Step = (usize, usize);
 
-pub fn steps(profile: &StructureProfile, graph: &Graph, units: &[Unit]) -> Vec<Step> {
-    let positions: BTreeMap<&str, usize> = units
+/// Whether each unit of one area is reached, in the order of the units of its graph.
+pub struct Reached {
+    /// From where reach of code starts.
+    pub code: Vec<bool>,
+    /// From where reach of apparatus starts.
+    pub apparatus: Vec<bool>,
+}
+
+/// What is reached in each area, in the order of the areas.
+pub fn of_areas(areas: &[Area], links: &[Link], suites: &[&Suite]) -> Vec<Reached> {
+    let mut steps = Vec::new();
+    let mut code_starts = Vec::new();
+    let mut apparatus_starts = Vec::new();
+    // A unit name is unique only within its area.
+    let mut positions = Vec::new();
+    let mut firsts = Vec::new();
+    for &(profile, graph) in areas {
+        let units = units(graph);
+        let first = code_starts.len();
+        let named = positions_of(&units);
+        steps.extend(
+            steps_within(profile, graph, &units, &named)
+                .into_iter()
+                .map(|(from, to)| (first + from, first + to)),
+        );
+        for unit in &units {
+            let loaded = unit
+                .files
+                .iter()
+                .any(|file| suites.iter().any(|suite| suite.loads_file(file)));
+            let discovered = profile
+                .kinds
+                .iter()
+                .any(|kind| kind.name == unit.kind && !kind.discovered_through.is_empty());
+            code_starts
+                .push([TEST_ROLE, "global", "setup"].contains(&unit.role) || loaded || discovered);
+            apparatus_starts.push(unit.role == TEST_ROLE || loaded);
+        }
+        firsts.push(first);
+        positions.push(named);
+    }
+    let position = |area: usize, unit: &Json| {
+        let position = positions[area].get(unit.as_str()?)?;
+        Some(firsts[area] + position)
+    };
+    steps.extend(links.iter().filter_map(|link| {
+        Some((
+            position(link.from, &link.need["unit"])?,
+            position(link.to, &link.offer["unit"])?,
+        ))
+    }));
+
+    let code = reached(&steps, code_starts);
+    let apparatus = reached(&steps, apparatus_starts);
+    let ends = firsts.iter().skip(1).copied().chain([code.len()]);
+    firsts
+        .iter()
+        .zip(ends)
+        .map(|(&first, end)| Reached {
+            code: code[first..end].to_vec(),
+            apparatus: apparatus[first..end].to_vec(),
+        })
+        .collect()
+}
+
+fn positions_of<'g>(units: &[Unit<'g>]) -> BTreeMap<&'g str, usize> {
+    units
         .iter()
         .enumerate()
         .map(|(position, unit)| (unit.name, position))
-        .collect();
-    let mut steps = references(profile, graph, units, &positions);
-    steps.extend(type_arguments(graph, &positions));
+        .collect()
+}
+
+/// The steps that the graph of one area holds, which lead to units of that area only.
+fn steps_within(
+    profile: &StructureProfile,
+    graph: &Graph,
+    units: &[Unit],
+    positions: &BTreeMap<&str, usize>,
+) -> Vec<Step> {
+    let mut steps = references(profile, graph, units, positions);
+    steps.extend(type_arguments(graph, positions));
     steps
 }
 
@@ -112,13 +189,13 @@ fn type_arguments(graph: &Graph, positions: &BTreeMap<&str, usize>) -> Vec<Step>
 }
 
 /// Whether each unit is one where reach starts, or a step from a reached unit leads to it.
-pub fn reached(steps: &[Step], units: &[Unit], starts: impl Fn(&Unit) -> bool) -> Vec<bool> {
-    let mut leading = vec![Vec::new(); units.len()];
+fn reached(steps: &[Step], starts: Vec<bool>) -> Vec<bool> {
+    let mut leading = vec![Vec::new(); starts.len()];
     for &(from, to) in steps {
         leading[from].push(to);
     }
-    let mut reached: Vec<bool> = units.iter().map(starts).collect();
-    let mut open: Vec<usize> = (0..units.len()).filter(|&unit| reached[unit]).collect();
+    let mut reached = starts;
+    let mut open: Vec<usize> = (0..reached.len()).filter(|&unit| reached[unit]).collect();
     while let Some(from) = open.pop() {
         for &to in &leading[from] {
             if !reached[to] {

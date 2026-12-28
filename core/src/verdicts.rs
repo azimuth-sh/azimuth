@@ -7,11 +7,16 @@ use serde_json::{json, Map, Value as Json};
 use toml::{Table, Value};
 
 use crate::graph::Graph;
+use crate::links::Link;
 use crate::markers::Marker;
-use crate::project::Suite;
 use crate::structure::{CoreRule, Effect, Form, Rule, Selector, StructureProfile, CORE_RULES};
 
 mod reach;
+
+pub use reach::{of_areas as reach_of_areas, Reached};
+
+/// The structure profile of one area with the document of its graph builder.
+pub type Area<'w> = (&'w StructureProfile, &'w Graph);
 
 const OPERATION_ROLE: &str = "operation";
 const TEST_ROLE: &str = "test";
@@ -90,7 +95,7 @@ fn references<'u, 'g>(graph: &'g Graph, units: &'u [Unit<'g>]) -> Vec<Reference<
 pub fn core_rules(
     profile: &StructureProfile,
     graph: &Graph,
-    suites: &[&Suite],
+    reached: &Reached,
 ) -> Vec<(&'static CoreRule, Broken)> {
     let [operations, mixed, unclaimed, unreached, apparatus, _] = &CORE_RULES;
     let units = units(graph);
@@ -125,23 +130,7 @@ pub fn core_rules(
         }
     }
 
-    let steps = reach::steps(profile, graph, &units);
-    let loaded = |unit: &Unit| {
-        unit.files
-            .iter()
-            .any(|file| suites.iter().any(|suite| suite.loads_file(file)))
-    };
-    let discovered = |unit: &Unit| {
-        profile
-            .kinds
-            .iter()
-            .any(|kind| kind.name == unit.kind && !kind.discovered_through.is_empty())
-    };
-
-    let code_reached = reach::reached(&steps, &units, |unit| {
-        [TEST_ROLE, "global", "setup"].contains(&unit.role) || loaded(unit) || discovered(unit)
-    });
-    for (unit, reached) in units.iter().zip(code_reached) {
+    for (unit, &reached) in units.iter().zip(&reached.code) {
         if reached || !unreached.roles.contains(&unit.role) {
             continue;
         }
@@ -154,10 +143,7 @@ pub fn core_rules(
         }
     }
 
-    let apparatus_reached = reach::reached(&steps, &units, |unit| {
-        unit.role == TEST_ROLE || loaded(unit)
-    });
-    for (unit, reached) in units.iter().zip(apparatus_reached) {
+    for (unit, &reached) in units.iter().zip(&reached.apparatus) {
         if reached || unit.role != APPARATUS_ROLE {
             continue;
         }
@@ -234,7 +220,7 @@ fn roles_of_files<'g>(units: &[Unit<'g>]) -> BTreeMap<&'g str, BTreeSet<&'g str>
     files
 }
 
-pub fn rule(profile: &StructureProfile, rule: &Rule, graph: &Graph) -> Vec<Broken> {
+pub fn rule(profile: &StructureProfile, rule: &Rule, graph: &Graph, links: &[Row]) -> Vec<Broken> {
     let Some(verdict) = &rule.verdict else {
         return Vec::new();
     };
@@ -297,7 +283,14 @@ pub fn rule(profile: &StructureProfile, rule: &Rule, graph: &Graph) -> Vec<Broke
                         .any(|condition| meets(condition, row, &profile.lists))
             };
             let mut found = Vec::new();
-            for row in rows(name, graph, &units) {
+            let built;
+            let rows = if name == "link" {
+                links
+            } else {
+                built = rows(name, graph, &units);
+                &built
+            };
+            for row in rows {
                 if !in_roles.is_empty()
                     && !row
                         .roles
@@ -307,13 +300,13 @@ pub fn rule(profile: &StructureProfile, rule: &Rule, graph: &Graph) -> Vec<Broke
                     continue;
                 }
                 match verdict.effect {
-                    Effect::Forbidden if picked(&row) => {
+                    Effect::Forbidden if picked(row) => {
                         found.push(broken(&row.file, row.line, row.described(name)));
                     }
-                    Effect::Required if !picked(&row) => {
+                    Effect::Required if !picked(row) => {
                         found.push(broken(&row.file, row.line, row.described(name)));
                     }
-                    Effect::Allowed if picked(&row) => {
+                    Effect::Allowed if picked(row) => {
                         let column = column.as_deref().unwrap_or_default();
                         for cell in cells(row.columns.get(column)) {
                             let held = text_of_cell(cell);
@@ -354,7 +347,8 @@ fn any_selects(selectors: &[Selector], unit: &Unit) -> bool {
     })
 }
 
-struct Row {
+/// One row of a fact.
+pub struct Row {
     file: String,
     line: Option<u64>,
     /// The roles of the units that the row is about, which `in_roles` reads.
@@ -376,8 +370,55 @@ impl Row {
     }
 }
 
-/// The rows of a fact. The core computes `file_units` from the units, and every other fact is the
-/// builder's.
+/// The rows of the fact `link` whose need stands in the area at this position. A row stands at its
+/// need, and `in_roles` reads the role of the unit that has the need.
+pub fn link_rows(areas: &[Area], links: &[Link], area: usize) -> Vec<Row> {
+    let end = |position: usize, unit: &Json| {
+        let (profile, graph) = areas[position];
+        let unit = units(graph).into_iter().find(|known| unit == known.name)?;
+        let side = profile
+            .kinds
+            .iter()
+            .find(|kind| kind.name == unit.kind)
+            .and_then(|kind| kind.side.clone());
+        Some((unit.role.to_string(), side))
+    };
+    links
+        .iter()
+        .filter(|link| link.from == area)
+        .map(|link| {
+            let from = end(link.from, &link.need["unit"]);
+            let to = end(link.to, &link.offer["unit"]);
+            let mut columns = Map::new();
+            columns.insert("kind".to_string(), link.offer["kind"].clone());
+            // The offer's address, so one route has one address whatever its callers write.
+            columns.insert("address".to_string(), link.offer["address"].clone());
+            columns.insert(
+                "from_component".to_string(),
+                json!(areas[link.from].1.component),
+            );
+            columns.insert(
+                "to_component".to_string(),
+                json!(areas[link.to].1.component),
+            );
+            if let Some(side) = from.as_ref().and_then(|(_, side)| side.as_ref()) {
+                columns.insert("from_side".to_string(), json!(side));
+            }
+            if let Some(side) = to.and_then(|(_, side)| side) {
+                columns.insert("to_side".to_string(), json!(side));
+            }
+            Row {
+                file: link.need["file"].as_str().unwrap_or_default().to_string(),
+                line: link.need["line"].as_u64(),
+                roles: from.map(|(role, _)| role).into_iter().collect(),
+                columns,
+            }
+        })
+        .collect()
+}
+
+/// The rows of a fact other than `link`. The core computes `file_units` from the units, and every
+/// other fact is the builder's.
 fn rows(name: &str, graph: &Graph, units: &[Unit]) -> Vec<Row> {
     if name == "file_units" {
         return file_units(units);
