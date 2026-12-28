@@ -896,3 +896,51 @@ fn a_started_component_with_no_report_does_not_count_for_a_checks_condition() {
     start_components(&repo, &[BANK, API]);
     lint_is_clean(&repo);
 }
+
+/// The sample whose suite loads these entries.
+fn suite_that_loads(value: &str) -> Repo {
+    let repo = Repo::sample();
+    repo.replace(PROJECT_FILE, "needs = []", &format!("needs = []\nloads = {value}"));
+    repo
+}
+
+// behavior-alpha-14-structure: A `[[suite]]` with a list of files under `loads` is read with no reading error
+#[test]
+fn a_suite_may_name_the_files_it_loads() {
+    lint_is_clean(&suite_that_loads("[\"desk/lending.txt\", \"desk/returns.txt\"]"));
+}
+
+// behavior-alpha-14-structure: A `loads` of the wrong TOML type is a reading error
+#[test]
+fn a_loads_of_the_wrong_type_is_a_reading_error() {
+    lint_is_clean(&suite_that_loads("[\"desk/lending.txt\"]"));
+    for value in ["\"desk/lending.txt\"", "3", "[1]", "{ path = \"desk/lending.txt\" }"] {
+        let repo = suite_that_loads(value);
+        let line = repo.line_of(PROJECT_FILE, "loads = ");
+        repo.expect_reading_error(Some(PROJECT_FILE), Some(line));
+    }
+}
+
+/// The one finding of lint names this entry of `loads`.
+fn lint_reports_only_the_loads_entry(repo: &Repo, entry: &str) {
+    let findings = repo.lint_findings(1);
+    assert_eq!(findings.len(), 1, "{findings:#?}");
+    assert!(findings[0]["message"].as_str().is_some_and(|message| message.contains(entry)), "{findings:#?}");
+}
+
+// behavior-alpha-14-structure: `azimuth lint` reports a `loads` path that matches no file
+#[test]
+fn lint_reports_a_loads_path_that_matches_no_file() {
+    for entry in ["desk/renewals.txt", "stand-ins/**"] {
+        let repo = suite_that_loads(&format!("[\"desk/lending.txt\", \"{entry}\"]"));
+        lint_reports_only_the_loads_entry(&repo, entry);
+    }
+    lint_is_clean(&suite_that_loads("[\"desk/**\"]"));
+}
+
+// behavior-alpha-14-structure: A `loads` entry is read from the root of the repository, not from the suite's folder
+#[test]
+fn a_loads_entry_is_read_from_the_root() {
+    lint_reports_only_the_loads_entry(&suite_that_loads("[\"loan-limit.test\"]"), "loan-limit.test");
+    lint_is_clean(&suite_that_loads(&format!("[\"{LOAN_LIMIT_TESTS}\"]")));
+}
