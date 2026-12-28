@@ -1527,7 +1527,7 @@ Example: the builder reports that a test of `ApprovePayout` needs a route, that 
 
 Example: `Payouts/ApprovePayout.cs` is saved half written, and the builder cannot read it. The builder returns the facts of the files as they are and names this file with the reason. An edit of it owes every Check of the suites that use its area.
 
-**The core starts a graph builder as a command and reads one document from its output.** It passes the root of the repository with `--root`, the profile with `--profile`, the project file with `--project-file` and the cache folder with `--cache`. The document names its format, `graph-1`. A document of another format stops the command with exit status 2. Example: for the area `api`, the core passes `--profile azimuth/structure/api.toml` and `--cache .azimuth/graph/api/`.
+**The core starts a graph builder as a command and reads one document from its output.** It passes the root of the repository with `--root`, the profile with `--profile`, the project file with `--project-file` and the cache folder with `--cache`. Each concern file of the profile gets its own `--profile` after it, in the order of `include`, and the builder reads them as one profile. The document names its format, `graph-1`. A document of another format stops the command with exit status 2. Example: for the area `api`, the core passes `--profile azimuth/structure/api.toml` and `--cache .azimuth/graph/api/`.
 
 **The core starts a graph builder at the root of the repository, with no shell.** It splits the command line on spaces, as it does for an adapter. A `structure` command ends with status 2 when a builder is missing, ends with a failure or prints no document. It names the structure profile and the fault. The CLI knows the install lines of its own builders, and for any other command it names only the missing program. Example: `dotnet azimuth-graph-dotnet` ends with a failure, and `azimuth structure units` names `azimuth/structure/api.toml` with the message of dotnet and ends with 2.
 
@@ -3175,7 +3175,7 @@ Open: the route collision validation has to be written.
 
 **`applies_to` places the guides of a rule, and it does not narrow the verdict.** The form of the verdict names what is judged, and inside a managed folder every rule applies. Example: the rule `tests-use-no-lower-level-http` has `applies_to = { role = "test" }`, and its verdict still judges the rows of apparatus, because `in_roles` names both roles.
 
-**`azimuth structure guide <area>...` prints the kinds and the rules of the structure profile of each area.** It lists each kind with its role and its path patterns, or says that the kind is matched by code. Then it prints every rule, also a rule with no `author_guide`. A rule prints its id, its `says` and its `author_guide`. Example: the kind `slice` of `api` prints as the role operation and the path pattern `{Domain}/{Name}.cs`.
+**`azimuth structure guide <area>...` prints the kinds and the rules of the structure profile of each area.** It lists each kind with its role and its path patterns, or says that the kind is matched by code. Then it prints every rule, also a rule with no `author_guide`. A rule prints its id, its `says` and its `author_guide`. A rule of a concern file also names that file. Example: the kind `slice` of `api` prints as the role operation and the path pattern `{Domain}/{Name}.cs`.
 
 **An area that the project file does not declare, or no area at all, is a wrong argument.** The command ends with status 2. For an area with no structure profile, the command says so and ends with 0. Example: in `payouts-cli`, `azimuth structure guide payouts-cli` says that the area has no structure profile.
 
@@ -3200,6 +3200,14 @@ An agent is about to plan refunds. It runs `azimuth structure guide api` before 
 
 **A structure profile is one TOML file.** An area names it with `profile`, see Project topology. So the structure profile has no key for its folders or its component. Example: `azimuth/structure/api.toml` of `payouts` reads the files of the area `api`, and it offers the routes of the component `api`.
 
+**A structure profile may include concern files with `include`.** A concern file holds the kinds, facts, finders, `[[reads]]` and rules of one concern, such as vertical slices, validation or EF Core. The core joins the structure profile and its concern files into one structure profile for the area, with one graph builder. Example: `azimuth/structure/api.toml` says `include = ["azimuth/structure/vertical-slices.toml", "azimuth/structure/validation.toml", "azimuth/structure/ef-core.toml"]`.
+
+**The structure profile comes first, then its concern files in the order of `include`.** That order decides which kind is tried first. A kind name or a rule id in two of the files is a reading error, so no file overrides another. A rule may name a kind of another file. Example: a rule of `ef-core.toml` speaks about the kind `slice` of `vertical-slices.toml`.
+
+**Only the structure profile holds `managed`, `[builder]` and `include`.** Each of them in a concern file is a reading error, so a concern file includes no other file. The lists `link_kinds` and `extension_points` join across the files. Example: `validation.toml` with a `[builder]` table is refused.
+
+**Later, `include` also names the structure part of a package.** It is pinned by digest, as Rules for packages says. Until then a team keeps its concern files in its repository.
+
 **An unknown key is a reading error.** The graph builder that the structure profile names reports an unknown key that only it reads, and that is a reading error too. Example: `discoverd_through` on a kind is refused.
 
 **The core rules are always on.** A structure profile does not list them. Example: the payouts profile has no entry for "only tests and global units reference an operation".
@@ -3216,6 +3224,7 @@ The top level:
 | `link_kinds` | the further link kinds that the structure profile publishes, such as `["grpc"]` | default: none |
 | `extension_points` | the service types that a setup may register although they are declared outside its folder, such as `["Payouts.Common.ISeeder"]` | default: none |
 | `[builder]` | the graph builder and the keys that only it reads | default: no graph builder |
+| `include` | the concern files that the structure profile joins, in order, such as `["azimuth/structure/vertical-slices.toml"]` | default: none |
 | `[[kind]]` | the structure kinds, in the order in which they are tried | default: none |
 | `[[rule]]` | the structure rules | default: none |
 | `[[need]]` | the need finders for calls | default: none |
@@ -5124,7 +5133,7 @@ The cost. One reading error anywhere blinds every command for the whole project,
 
 | File | Reading error |
 | --- | --- |
-| A structure profile | a rule without `level = "review"` that has two of `forbidden`, `required` and `allowed`, or none. A rule with `level = "review"` that has one of them, or `planted`. Text that is not TOML. An unknown key, selection form or value form. A missing required key. A field of the wrong TOML type. A `level` other than `warn` or `review`. A role that is not one of the eight. `measuring = true` outside the role apparatus. `discovered_through` outside the roles operation and setup. Two rules with one id. A `[[fact]]` named `file_units`, `package`, `link` or `resource`. A `link_kinds` entry that is `route` or `message`. A path of `planted` or `reads` that leaves the repository. The same rule id in two structure profiles of one repository |
+| A structure profile | a rule without `level = "review"` that has two of `forbidden`, `required` and `allowed`, or none. A rule with `level = "review"` that has one of them, or `planted`. Text that is not TOML. An unknown key, selection form or value form. A missing required key. A field of the wrong TOML type. A `level` other than `warn` or `review`. A role that is not one of the eight. `measuring = true` outside the role apparatus. `discovered_through` outside the roles operation and setup. Two rules with one id. A `[[fact]]` named `file_units`, `package`, `link` or `resource`. A `link_kinds` entry that is `route` or `message`. A path of `planted` or `reads` that leaves the repository. The same rule id in two structure profiles of one repository. An `include` path that names no file. Two kinds with one name in two files of one structure profile. `managed`, `[builder]` or `include` in a concern file |
 | `intent.md` | a Scenario heading with no Requirement heading above it. A Scenario id used twice in one Requirement. A Requirement id used twice in the project |
 | `verification.md` | `Checks:` with a value other than `required`. `Review:` with a value other than `required` or `required, <n> reviewers` with n of 2 or more; `Review: required, 1 reviewer` is one too. A Check that stands under no Scenario heading. A second `Reuse:` line on one Check. A Check id used twice in the project. A Check with no `Suite:` line, or with two. A `Suite:` that names no suite of the project file |
 | A pattern and its uses | an `intent.md` in a pattern with no Requirement, or with two. A `- Check:` or `Suite:` line in a pattern's `verification.md`. A Requirement id of a pattern that is also the id of another Requirement in the project, in a capability, a mechanism or a pattern. Two `Pattern:` lines under one Requirement. A Check with no prose under a Scenario whose pattern gives it no claim. A Scenario of a use with the id of one of its pattern's Scenarios. A `verification.md` or `realization.md` in a folder under `azimuth/patterns/` with no `intent.md`. Two `Fill:` lines for one term under one Requirement |
@@ -5531,6 +5540,7 @@ Example: a grant covers `Partners/` in `payouts` with ceiling A. A fix to `ApiKe
 | `verification.md`, a file with a marker, any file inside a suite's folder | C | the path, the marker, the suite's declared folder |
 | `realization.md` | B | the path |
 | A structure profile, and the files of its planted cases | C | the `profile` of an area, and the `planted` of its rules |
+| A concern file of a structure profile | C | the `include` of the structure profile |
 | Everything else | A | it is what remains |
 
 Every file inside a suite's folder is part of the judge, with or without a marker. The reference graph only adds to this: it finds apparatus that lives outside the suite's folder and raises those files to class C. It never lowers a file.
