@@ -51,7 +51,6 @@ Rows of prose: a person reads the text, and one test compares the whole text wit
 
 | Behavior | Quote from the design |
 | --- | --- |
-| Step 2 says that a Requirement and its Scenarios speak about the system as somebody outside it meets it | A Requirement and its Scenarios speak about the system as somebody outside it meets it: a learner, an admin, an operator, another system |
 
 ## The skill: the parts of a Check
 
@@ -78,11 +77,8 @@ Rows of prose: a person reads the text, and one test compares the whole text wit
 
 | Behavior | Quote from the design |
 | --- | --- |
-| Step 2 says that the change needs a plan when a Requirement that it adds or changes declares `Realization:` | A change needs a plan when a Requirement that it adds or changes declares `Realization:` |
 | It says that a change with no such Requirement needs no plan | A change with no such Requirement needs no plan |
-| It says that the plan covers the whole change, also what is built for a Requirement that declares no `Realization:` | A plan covers the whole change, also what the change builds for a Requirement that declares no `Realization:` |
 | It puts the writing of the plan after the Scenarios and the Checks, and before the one stop of the step | The agent writes the plan in the Intent step, after the Scenarios and the Checks, and the person reads all three at the one stop |
-| It names what the plan holds at the stop: the proposed decisions, the units to add, change or delete, and the migration steps | At that stop the plan holds the proposed decisions, the units to add, change or delete, and the migration steps |
 | It says that what somebody outside the system can observe is a Scenario and no line of the plan, and that the addresses and the answers between the team's own components are in the plan | What somebody outside the system can observe is not in the plan. It is a Scenario. The addresses and the answers between the team's own components are in the plan |
 | It asks about data and the release before | What data is added or changed, and how does the release before it run beside it? |
 | It asks about the promises between components | What do the team's own components promise each other? |
@@ -90,7 +86,6 @@ Rows of prose: a person reads the text, and one test compares the whole text wit
 | It asks how a refusal reaches the caller | How does a refusal reach the caller? |
 | It asks about two requests that meet | What happens when two requests meet? |
 | It asks what can no longer be deleted | What can no longer be deleted? |
-| It says that a question with an answer becomes a proposed decision, and that a question with no answer leaves no line | A question with an answer becomes a proposed decision in the plan. A question with no answer leaves no line. |
 | The stop of step 2 names the plan among what the person reads | The person reads the plan at the Intent stop. |
 | It names the file of the plan, `azimuth/changes/<name>/plan.md` | The plan is the file `plan.md` in the folder of its change. |
 
@@ -100,20 +95,15 @@ Rows of prose: a person reads the text, and one test compares the whole text wit
 
 | Behavior | Quote from the design |
 | --- | --- |
-| Step 3 tells the agent to move a proposed decision into `realization.md` only when the finished code follows it | It moves to `realization.md` only if the finished code follows it. |
 | Step 3 puts the tests through a door before the code, and the tests of one part in isolation after it, written from the Scenario and not from the code | A test of one part in isolation needs the part and is written after it, from the Scenario and not from the code. |
 | Step 3 puts the writing of `realization.md` before the last run | `realization.md` is written before the last run of the Build. |
-| Step 3 says where `realization.md` stands: beside `specification.md`, in the folder of the module | specification.md, realization.md and verification.md |
-| Step 3 says what `realization.md` holds: the heading of the Requirement again, its roots, and its decisions with their reasons, where a root marks where the realization starts | A root marks where the realization of a Requirement starts. |
 | Step 3 ends when `azimuth run` succeeds and `azimuth status` names nothing that a run could settle | runs `azimuth run` until it succeeds and `azimuth status` names nothing that a run could settle |
 | It says what may be left: a review, which this version does not record, a Check that runs only in CI, and a Check that cannot run here | a review, which this version does not record, a Check that runs only in CI, or a Check that cannot run here |
 | It says that a Check that a run here could settle is work of the Build | A Check that a run here could settle is work of the Build. |
-| Step 4 tells the agent to name every proposed decision that the finished code does not follow, and to say why | At the hand over the agent names every proposed decision that the finished code does not follow, and says why |
 | Step 4 tells the agent to name what `azimuth status` still names | The agent names what is left at the hand over. |
 | Step 4 says that a declared review is still owed and is done outside Azimuth | Until increment 4 the review is done outside Azimuth, and status shows it as owed. |
 | Step 4 says what follows a commit lane that fails: after status 1 the agent repairs the code or the tests, after 2 the model, and it runs the lane again | after 1 an agent fixes the code or the tests, and after 2 it fixes the model, the command line or the installation |
 | Step 4 says that when the commit lane fails because a Check cannot run here, the agent names that Check, says that the commit lane of CI decides, and repairs nothing for it | The agent names that Check and says that the commit lane of CI decides. |
-| Step 4 tells the agent to name a proposed decision that served a Requirement with no `Realization:` as archived with the plan | A decision for such a Requirement has no `realization.md` to move to, and it is archived with the plan |
 
 ## The command of the skill
 
