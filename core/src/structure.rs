@@ -158,7 +158,29 @@ const COLUMN_TEST_KEYS: [(&str, Shape); 6] = [
     ("below", Shape::Number),
     ("outside_folder_of_file", Shape::Flag),
 ];
-const BUILT_IN_FACTS: [&str; 4] = ["file_units", "package", "link", "resource"];
+/// The keys of a verdict table that only the `fact` form has.
+const FACT_FORM_KEYS: [&str; 4] = ["in_roles", "where", "column", "values"];
+/// Each built-in fact with its columns.
+const BUILT_IN_FACTS: [(&str, &[&str]); 4] = [
+    ("file_units", &["file", "units", "roles"]),
+    ("package", &["project", "package"]),
+    (
+        "link",
+        &[
+            "kind",
+            "address",
+            "from_component",
+            "from_side",
+            "to_component",
+            "to_side",
+        ],
+    ),
+    ("resource", &["kind", "name", "area", "unit", "edge"]),
+];
+/// The columns that every declared fact has besides the keys of its `columns`. `line` is none,
+/// because a line number changes whenever code moves.
+const DECLARED_FACT_COLUMNS: [&str; 2] = ["unit", "file"];
+const VALUE_FORM_TABLE_KEYS: [&str; 3] = ["first_of", "call_on", "declared_at"];
 const SELECTION_FORMS: [&str; 6] = [
     "call",
     "creation",
@@ -429,6 +451,8 @@ struct Declared {
     kinds: BTreeMap<String, String>,
     rules: BTreeMap<String, String>,
     facts: BTreeMap<String, String>,
+    /// The keys of the `columns` of each declared fact, also of those with a faulty value form.
+    fact_columns: BTreeMap<String, BTreeSet<String>>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -554,7 +578,72 @@ fn read_profile(
             )),
         }
     }
+    refuse_unknown_facts_and_columns(&profile, &declared, errors);
     profile
+}
+
+/// Judged after every file of the profile is read, because a rule may name a fact that a later
+/// file declares.
+fn refuse_unknown_facts_and_columns(
+    profile: &StructureProfile,
+    declared: &Declared,
+    errors: &mut Vec<ReadingError>,
+) {
+    for rule in &profile.rules {
+        let Some(Verdict {
+            form:
+                Form::Fact {
+                    name,
+                    conditions,
+                    column,
+                    ..
+                },
+            ..
+        }) = &rule.verdict
+        else {
+            continue;
+        };
+        let mut refuse = |message: String| {
+            errors.push(ReadingError::new(KIND, &rule.file, rule.line, message));
+        };
+        let Some(columns) = columns_of_fact(name, declared) else {
+            let built_in = BUILT_IN_FACTS.map(|(fact, _)| fact);
+            refuse(format!(
+                "the rule `{}` is over the fact `{name}`, which the structure profile does not declare and the core does not build in. Declare it with [[fact]] or correct its name; the built-in facts are {}",
+                rule.id,
+                quoted(&built_in)
+            ));
+            continue;
+        };
+        let named: BTreeSet<&str> = conditions
+            .iter()
+            .flat_map(|table| table.keys())
+            .chain(column)
+            .map(String::as_str)
+            .collect();
+        for absent in named.into_iter().filter(|name| !columns.contains(name)) {
+            refuse(format!(
+                "the rule `{}` names the column `{absent}`, which the fact `{name}` does not have. Its columns are {}",
+                rule.id,
+                quoted(&columns)
+            ));
+        }
+    }
+}
+
+/// `None` for a fact that is neither built in nor declared.
+fn columns_of_fact<'a>(name: &str, declared: &'a Declared) -> Option<Vec<&'a str>> {
+    if let Some((_, columns)) = BUILT_IN_FACTS.iter().find(|(fact, _)| *fact == name) {
+        return Some(columns.to_vec());
+    }
+    let written = declared.fact_columns.get(name)?;
+    let mut columns: Vec<&str> = written.iter().map(String::as_str).collect();
+    columns.extend(
+        DECLARED_FACT_COLUMNS
+            .into_iter()
+            .filter(|column| !written.contains(*column)),
+    );
+    Some(columns)
 }
 
 /// Adds what one file declares to the profile. Returns what the file includes, which only the
@@ -910,8 +999,15 @@ impl Reader {
                     self.error(place, Some(key), message);
                     return None;
                 }
-                (Some(reference), false) => return self.reference_form(reference, place, key),
-                (None, true) => return Some(self.fact_form(verdict, place, key)),
+                (Some(reference), false) => {
+                    self.refuse_fact_form_keys(verdict, place, key, id);
+                    return self.reference_form(reference, place, key);
+                }
+                (None, true) => {
+                    let form = self.fact_form(verdict, place, key);
+                    // A `fact` that is no text is reported for its type, and names no fact.
+                    return verdict["fact"].is_str().then_some(form);
+                }
                 (None, false) => {}
             }
         }
@@ -927,6 +1023,15 @@ impl Reader {
         let message = format!("`{key}` of the rule `{id}` holds {held}, and a verdict has the form `reference` or `fact`");
         self.error(place, Some(key), message);
         None
+    }
+
+    fn refuse_fact_form_keys(&mut self, verdict: &Table, place: Place, key: &str, id: &str) {
+        for fact_key in FACT_FORM_KEYS {
+            if verdict.contains_key(fact_key) {
+                let message = format!("`{key}` of the rule `{id}` holds `reference` and `{fact_key}`, and `{fact_key}` is a key of the `fact` form; remove it");
+                self.error(place, Some(key), message);
+            }
+        }
     }
 
     fn reference_form(&mut self, value: &Value, place: Place, line_key: &str) -> Option<Form> {
@@ -1010,6 +1115,7 @@ impl Reader {
                     self.describe(place)
                 );
                 self.check_keys(test, place, Some(key), &described, &COLUMN_TEST_KEYS);
+                self.refuse_second_test(test, place, key, &described);
             }
         }
         Form::Fact {
@@ -1018,6 +1124,22 @@ impl Reader {
             conditions,
             column: text_of(verdict, "column"),
             values: texts_of(verdict.get("values")),
+        }
+    }
+
+    fn refuse_second_test(&mut self, test: &Table, place: Place, line_key: &str, described: &str) {
+        let written: Vec<&str> = COLUMN_TEST_KEYS
+            .iter()
+            .map(|(key, _)| *key)
+            .filter(|key| test.contains_key(*key))
+            .collect();
+        let is_range = written.contains(&"above") && written.contains(&"below");
+        if written.len() - usize::from(is_range) > 1 {
+            let message = format!(
+                "{described} has {}, and a column has one test in one table; keep one",
+                quoted(&written)
+            );
+            self.error(place, Some(line_key), message);
         }
     }
 
@@ -1091,7 +1213,7 @@ impl Reader {
         let place = Place::Entry("fact", index);
         self.check_entry(table, place, &FACT_KEYS);
         let name = self.text(table, place, "name");
-        if BUILT_IN_FACTS.contains(&name.as_str()) {
+        if BUILT_IN_FACTS.iter().any(|(fact, _)| *fact == name) {
             let message = format!(
                 "{} has the name `{name}`, which is the name of a built-in fact. Rename the fact",
                 self.describe(place)
@@ -1103,6 +1225,16 @@ impl Reader {
         self.required(table, place, "columns");
         let columns = self.columns(table, place);
         if !name.is_empty() {
+            let written = table.get("columns").and_then(Value::as_table);
+            declared
+                .fact_columns
+                .entry(name.clone())
+                .or_default()
+                .extend(
+                    written
+                        .into_iter()
+                        .flat_map(|columns| columns.keys().cloned()),
+                );
             if let Some(first) = declared.facts.insert(name.clone(), path.to_string()) {
                 let message = format!("two facts of one structure profile have the name `{name}`, in {first} and in {path}. A name is unique; rename one");
                 self.error(place, Some("name"), message);
@@ -1144,6 +1276,19 @@ impl Reader {
                     "a selection in `select` of {} holds no form, and the forms of a selection are {}",
                     self.describe(place),
                     quoted(&SELECTION_FORMS)
+                );
+                self.error(place, Some("select"), message);
+            }
+            let forms: Vec<&str> = item
+                .keys()
+                .map(String::as_str)
+                .filter(|form| SELECTION_FORMS.contains(form))
+                .collect();
+            if forms.len() > 1 {
+                let message = format!(
+                    "a selection in `select` of {} holds {}, and a selection has one form; write one selection for each",
+                    self.describe(place),
+                    quoted(&forms)
                 );
                 self.error(place, Some("select"), message);
             }
@@ -1199,6 +1344,10 @@ impl Reader {
                                 ValueFault::WrongType(key, shape) => {
                                     format!("`{key}` of {described} must be {shape}")
                                 }
+                                ValueFault::SecondForm(forms) => format!(
+                                    "{described} has {}, and a column has one value form; keep one",
+                                    quoted(&forms)
+                                ),
                                 ValueFault::NoCallOn => {
                                     format!("{described} has `reads` and no `call_on`")
                                 }
@@ -1513,6 +1662,8 @@ enum ValueFault {
     /// A key of a value form, and the type its value has.
     WrongType(&'static str, &'static str),
     NoCallOn,
+    /// The keys of the two or more value forms of one table.
+    SecondForm(Vec<&'static str>),
 }
 
 fn value_form(value: &Value) -> Result<ValueForm, ValueFault> {
@@ -1524,6 +1675,13 @@ fn value_form(value: &Value) -> Result<ValueForm, ValueFault> {
         Value::Table(table) => table,
         other => return Err(ValueFault::Unlisted(other.to_string())),
     };
+    let forms: Vec<&str> = VALUE_FORM_TABLE_KEYS
+        .into_iter()
+        .filter(|key| table.contains_key(*key))
+        .collect();
+    if forms.len() > 1 {
+        return Err(ValueFault::SecondForm(forms));
+    }
     if let Some(choices) = table.get("first_of") {
         let choices = choices
             .as_array()
