@@ -228,6 +228,9 @@ Paths start at the root of the repository. The core reads an absent list as empt
 | `azimuth structure guide` with no area is a wrong argument, with status 2 | **An area that the project file does not declare, or no area at all, is a wrong argument.** |
 | For an area with no structure profile `azimuth structure guide` says that the area has none | For an area with no structure profile, the command says so and ends with 0. |
 | For such an area the command ends with status 0 | For an area with no structure profile, the command says so and ends with 0. |
+| An `applies_to` that names a kind the structure profile does not have is a reading error | **An `applies_to` that names nothing of the area is a reading error.** |
+| An `applies_to` that names a role other than the eight is a reading error | An `applies_to` that names a kind the structure profile does not have, a role other than the eight, or a folder that is not managed. |
+| An `applies_to` that names a folder that is not managed is a reading error | An `applies_to` that names a kind the structure profile does not have, a role other than the eight, or a folder that is not managed. |
 
 ## Step 15. Starting a graph builder, `structure units` and `structure facts`
 
