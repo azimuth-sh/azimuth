@@ -1128,6 +1128,12 @@ Example: a test of `ApprovePayout` needs the route `POST /api/payouts/{id}/appro
 
 **The core does not follow the implementations of a discovery interface.** Example: `Program.cs` finds every slice through `IEndpoint`. The slices do not become part of global code for that.
 
+**The closure from global code does not follow a reference that registers an offer.** The graph builder reads an offer at the call that registers a handler for an address. The unit of the handler offers it, and the reference to the handler is a registering reference. Example: in a Rust service built on axum, `src/lib.rs` calls `.route("/api/payouts/{id}/approve", post(payouts::approve_payout::handle))`. The unit `payouts/approve_payout` offers `POST /api/payouts/{id}/approve`, and an edit of it does not owe every Check that starts the service.
+
+**A call that adds the routes of another unit under a prefix registers that unit too.** Example: `src/lib.rs` calls `.nest("/api/refunds", refunds::routes())`. The router `refunds` offers nothing itself, its handlers offer the routes under `/api/refunds`, and global code does not reach the router through the call.
+
+**A registering reference still counts as a use for the role setup.** Example: the router `refunds` is a unit of the role setup. An edit of it owes the Checks whose code part holds one of its handlers.
+
 **The core does not follow an interface to a unit whose kind declares `reached_with`.** That unit is reached through the type argument of its interface. Example: `PayoutEvents` calls `IPayoutEventHandler<T>.Handle` for every event, and the kind `event-handler` declares `reached_with = "T"`. `NotifyFinance` implements `IPayoutEventHandler<PayoutApproved>`, so a Check whose code part holds `PayoutApproved` holds `NotifyFinance`. A Check that holds only `PayoutEvents` does not hold every handler.
 
 **An interface of a code role reaches no implementation of the role test or apparatus.** Example: `FakeBank` in `tests/Api.Tests` implements `IBankClient`. A Check whose code part holds `IBankClient` does not hold `FakeBank` for that. A test reaches `FakeBank` through the harness that registers it.
@@ -1530,7 +1536,7 @@ Example: `Common/Errors.cs` holds, for example, 9 exception classes, and 200 of 
 | The graph builder reports | The core computes |
 | --- | --- |
 | units | the code part of each Check |
-| references between units, with the member used | the owed Checks |
+| references between units, with the member used, and which of them register an offer | the owed Checks |
 | the needs and offers of units, each with its link `kind` | finding unreached code |
 | what each test calls | the findings of lint |
 | the implementations of interfaces, with their members | |
@@ -3016,6 +3022,8 @@ forbidden = { fact = "link", where = [{ from_side = "browser", to_component = "a
 Example: if `ApprovePayout` called a method of `RefundPayout`, structure lint would report it. Status would otherwise call an edit of `RefundPayout` a change of the Check's own code for Checks that never reach its route.
 
 **Apparatus may reference an operation, because tests often prepare their state through the operations of the product.** Example: the builder `SeedApprovedPayout` sends the commands of `CreatePayout` and `ApprovePayout`, and structure lint reports nothing. An edit of `CreatePayout` then owes the Checks whose tests use that builder. A team that prepares state only in the database writes that as a rule of its own structure profile.
+
+**A registering reference is not a reference for the core rule.** Example: the router `refunds` registers `refunds::refund_payout::handle`, and structure lint reports nothing. A call of the handler from the router's own code would be reported.
 
 ### Code that nothing references
 
