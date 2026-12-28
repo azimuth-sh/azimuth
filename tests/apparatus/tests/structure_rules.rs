@@ -250,8 +250,8 @@ fn a_rule_id_twice_in_one_file_is_a_reading_error() {
 #[test]
 fn a_rule_that_says_where_it_applies_is_read() {
     for applies_to in ["applies_to = { kind = \"desk\" }\n", "applies_to = { role = \"test\" }\n", "applies_to = { folder = \"desk\" }\n"] {
-        clean_desk(&rule(&[ID, SAYS, WARN, FORBIDDEN, applies_to]));
-        clean_desk(&rule(&[ID, SAYS, REVIEW, AUTHOR_GUIDE, REVIEWER_GUIDE, applies_to]));
+        clean_desk(&format!("managed = [\"desk\"]\n\n{}", rule(&[ID, SAYS, WARN, FORBIDDEN, applies_to])));
+        clean_desk(&format!("managed = [\"desk\"]\n\n{}", rule(&[ID, SAYS, REVIEW, AUTHOR_GUIDE, REVIEWER_GUIDE, applies_to])));
     }
 }
 
@@ -749,7 +749,7 @@ fn an_unknown_key_inside_a_selection_form_is_a_reading_error() {
 fn a_rule_value_of_the_wrong_type_is_a_reading_error() {
     let applies_to = "applies_to = { kind = \"desk\", role = \"test\", folder = \"desk\" }\n";
     let planted = "planted = \"azimuth/structure/planted/stand-alone\"\n";
-    let sound = rule(&[ID, SAYS, WARN, FORBIDDEN, applies_to, AUTHOR_GUIDE, REVIEWER_GUIDE, planted]);
+    let sound = format!("managed = [\"desk\"]\n\n{}", rule(&[ID, SAYS, WARN, FORBIDDEN, applies_to, AUTHOR_GUIDE, REVIEWER_GUIDE, planted]));
     let mut faults = Vec::new();
     for (line, faulty, key) in [
         (ID, "id = 3\n", "`id`"),
@@ -1400,4 +1400,144 @@ fn an_unknown_key_inside_a_value_form_table_is_a_reading_error() {
         faults.push((with_sent(&format!("{{ first_of = [\"callee\", {{ {form}, {foreign} }}] }}")), vec![word]));
     }
     expect_faults(&with_sent(&format!("{{ {call_on} }}")), &faults);
+}
+
+// An `applies_to` that names nothing of the area
+
+const CONCERN_KIND: &str = "[[kind]]\nname = \"hold-slice\"\nrole = \"operation\"\nmatch = { path = \"holds/{Name}.txt\" }\nunit_name = \"{Name}\"\n";
+const WORKER_KIND: &str = "[[kind]]\nname = \"settlement-job\"\nrole = \"operation\"\nmatch = { path = \"worker/{Name}.txt\" }\nunit_name = \"{Name}\"\n";
+
+fn applying(id: &str, value: &str) -> String {
+    format!("{}applies_to = {value}\n", warn_table(id))
+}
+
+/// The desk with a concern file that declares the kind `hold-slice`. Both files hold one rule, and
+/// the profile has these `managed` folders.
+fn desk_applying(managed: &str, profile_value: &str, concern_value: &str) -> (String, String) {
+    let profile = format!(
+        "managed = {managed}\ninclude = [\"{CONCERN}\"]\n\n{KIND}{}",
+        applying("desk-rule", profile_value)
+    );
+    let concern = format!("{CONCERN_KIND}{}", applying("concern-rule", concern_value));
+    (profile, concern)
+}
+
+/// The sound pair of values is read. Then one rule at a time takes a faulty value, and the reading
+/// error stands in the file of that rule and holds the word.
+fn expect_applies_to_faults(managed: &str, sound: (&str, &str), faults: &[(&str, &str)]) {
+    let (profile, concern) = desk_applying(managed, sound.0, sound.1);
+    let repo = desk_with_files(&profile, &[(CONCERN, concern.as_str())]);
+    read_clean(&repo);
+    for (faulty, word) in faults {
+        let (faulty_profile, _) = desk_applying(managed, faulty, sound.1);
+        repo.write(PROFILE, &faulty_profile);
+        repo.expect_reading_error_naming(PROFILE, &[word]);
+
+        let (_, faulty_concern) = desk_applying(managed, sound.0, faulty);
+        repo.write(PROFILE, &profile);
+        repo.write(CONCERN, &faulty_concern);
+        repo.expect_reading_error_naming(CONCERN, &[word]);
+        repo.write(CONCERN, &concern);
+    }
+}
+
+// behavior-alpha-14-structure: An `applies_to` that names a kind the structure profile does not have is a reading error
+#[test]
+fn an_applies_to_with_a_kind_that_the_profile_does_not_have_is_a_reading_error() {
+    // The rule of the profile names a kind of the concern file, and the other way round.
+    expect_applies_to_faults(
+        "[]",
+        ("{ kind = \"hold-slice\" }", "{ kind = [\"desk\", \"hold-slice\"] }"),
+        &[
+            ("{ kind = \"slcie\" }", "slcie"),
+            ("{ kind = [\"desk\", \"slcie\"] }", "slcie"),
+            ("{ role = \"operation\", kind = \"slcie\" }", "slcie"),
+        ],
+    );
+
+    let review = |kind: &str| rule(&[ID, SAYS, REVIEW, AUTHOR_GUIDE, REVIEWER_GUIDE, &format!("applies_to = {{ kind = \"{kind}\" }}\n")]);
+    expect_fault(&review("desk"), &review("slcie"), &["slcie"]);
+
+    // A kind of the structure profile of another area is no kind of this one.
+    let api = format!("{KIND}{}", applying("api-rule", "{ kind = \"desk\" }"));
+    let worker = |kind: &str| format!("{WORKER_KIND}{}", applying("worker-rule", &format!("{{ kind = \"{kind}\" }}")));
+    let workspace = two_profiles(&api, &worker("settlement-job"), &[]);
+    read_clean(&workspace.model);
+    workspace.model.write("azimuth/structure/worker.toml", &worker("desk"));
+    workspace.model.expect_reading_error_naming("azimuth/structure/worker.toml", &["desk"]);
+}
+
+// behavior-alpha-14-structure: An `applies_to` that names a role other than the eight is a reading error
+#[test]
+fn an_applies_to_with_a_role_other_than_the_eight_is_a_reading_error() {
+    let every_role = "{ role = [\"operation\", \"shared\", \"private\", \"global\", \"setup\", \"test\", \"apparatus\", \"other\"] }";
+    expect_applies_to_faults(
+        "[]",
+        (every_role, every_role),
+        &[
+            ("{ role = \"tset\" }", "tset"),
+            ("{ role = \"Test\" }", "Test"),
+            ("{ role = [\"test\", \"tset\"] }", "tset"),
+            ("{ kind = \"desk\", role = \"helper\" }", "helper"),
+            // A name of a kind is no role.
+            ("{ role = \"hold-slice\" }", "hold-slice"),
+        ],
+    );
+
+    let review = |role: &str| rule(&[ID, SAYS, REVIEW, AUTHOR_GUIDE, REVIEWER_GUIDE, &format!("applies_to = {{ role = \"{role}\" }}\n")]);
+    expect_fault(&review("test"), &review("tset"), &["tset"]);
+}
+
+// behavior-alpha-14-structure: An `applies_to` that names a folder that is not managed is a reading error
+#[test]
+fn an_applies_to_with_a_folder_that_is_not_managed_is_a_reading_error() {
+    // A folder inside a managed folder is managed, a trailing slash is ignored, and the folder
+    // does not have to exist.
+    for (folders, folder) in [
+        ("[\"desk\"]", "desk/returns"),
+        ("[\".\"]", "desk"),
+        ("[\".\"]", "desk/returns"),
+        ("[\"desk\"]", "desk/"),
+        ("[\"desk\"]", "desk/returns/"),
+        ("[\"desk\"]", "desk/never-written"),
+    ] {
+        let value = format!("{{ folder = \"{folder}\" }}");
+        let (profile, concern) = desk_applying(folders, &value, &value);
+        read_clean(&desk_with_files(&profile, &[(CONCERN, concern.as_str())]));
+    }
+
+    // A concern file holds no `managed`, so its rules name the folders of the structure profile.
+    expect_applies_to_faults(
+        "[\"desk\", \"holds/open\"]",
+        ("{ folder = \"holds/open\" }", "{ folder = [\"desk\", \"holds/open\"] }"),
+        &[
+            ("{ folder = \"shelves\" }", "shelves"),
+            ("{ folder = [\"desk\", \"shelves\"] }", "shelves"),
+            ("{ kind = \"desk\", folder = \"shelves\" }", "shelves"),
+            // Only a part of `holds` is managed.
+            ("{ folder = \"holds\" }", "holds"),
+            // A name that only starts like a managed folder lies outside it.
+            ("{ folder = \"deskside\" }", "deskside"),
+        ],
+    );
+
+    let applies_to = "applies_to = { folder = \"shelves\" }\n";
+    let managed = |folders: &str, rule: &str| format!("managed = {folders}\n\n{rule}");
+    for rule in [
+        rule(&[ID, SAYS, WARN, FORBIDDEN, applies_to]),
+        rule(&[ID, SAYS, REVIEW, AUTHOR_GUIDE, REVIEWER_GUIDE, applies_to]),
+    ] {
+        // With no `managed`, no folder is managed.
+        expect_fault(&managed("[\"shelves\"]", &rule), &rule, &["shelves"]);
+    }
+
+    // A folder that only the structure profile of another area manages is not managed here.
+    let api = format!("managed = [\"api\"]\n\n{KIND}{}", applying("api-rule", "{ folder = \"api\" }"));
+    let worker = |folder: &str| {
+        format!("managed = [\"worker\"]\n\n{WORKER_KIND}{}", applying("worker-rule", &format!("{{ folder = \"{folder}\" }}")))
+    };
+    let workspace = two_profiles(&api, &worker("worker"), &[]);
+    read_clean(&workspace.model);
+    workspace.model.write("azimuth/structure/worker.toml", &worker("api"));
+    workspace.model.expect_reading_error_naming("azimuth/structure/worker.toml", &["api"]);
 }
