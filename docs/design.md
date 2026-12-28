@@ -1132,6 +1132,8 @@ Example: a test of `ApprovePayout` needs the route `POST /api/payouts/{id}/appro
 
 **A call that adds the routes of another unit under a prefix registers that unit too.** Example: `src/lib.rs` calls `.nest("/api/refunds", refunds::routes())`. The router `refunds` offers nothing itself, its handlers offer the routes under `/api/refunds`, and global code does not reach the router through the call.
 
+**With `routes = "axum"`, the Rust graph builder reads the routes of a `Router`.** `.route` with `get`, `post`, `put`, `patch`, `delete` or `on` gives one offer for each handler. `.nest` adds the routes of a function of the workspace under a prefix, and `.merge` adds them with no prefix. `route_service`, `fallback` and `nest_service` give no offer, so a need for their addresses meets no offer. Example: `.route("/api/payouts", get(list).post(create))` gives the offers `GET /api/payouts` at `list` and `POST /api/payouts` at `create`.
+
 **A registering reference still counts as a use for the role setup.** Example: the router `refunds` is a unit of the role setup. An edit of it owes the Checks whose code part holds one of its handlers.
 
 **The core does not follow an interface to a unit whose kind declares `reached_with`.** That unit is reached through the type argument of its interface. Example: `PayoutEvents` calls `IPayoutEventHandler<T>.Handle` for every event, and the kind `event-handler` declares `reached_with = "T"`. `NotifyFinance` implements `IPayoutEventHandler<PayoutApproved>`, so a Check whose code part holds `PayoutApproved` holds `NotifyFinance`. A Check that holds only `PayoutEvents` does not hold every handler.
@@ -1553,6 +1555,12 @@ Example: `Payouts/ApprovePayout.cs` is saved half written, and the builder canno
 **The core starts a graph builder at the root of the repository, with no shell.** It splits the command line on spaces, as it does for an adapter. A `structure` command ends with status 2 when a builder is missing, ends with a failure or prints no document. It names the structure profile and the fault. The CLI knows the install lines of its own builders, and for any other command it names only the missing program. Example: `dotnet azimuth-graph-dotnet` ends with a failure, and `azimuth structure units` names `azimuth/structure/api.toml` with the message of dotnet and ends with 2.
 
 **The cache of a graph builder lives in the worktree, in `.azimuth/graph/<area>/`.** A builder rewrites its cache files whole, so two worktrees writing one cache at once would spoil it. Example: two worktrees of `payouts` each keep their own `.azimuth/graph/api/`, and the first pass in a new worktree is a cold pass.
+
+**The Rust graph builder keeps the document of its last pass on disk**, under the digests of the files it read, the `Cargo.toml` and `Cargo.lock` files and `rust-toolchain.toml`. While none changed, it returns that document. Any change takes a full pass, because rust-analyzer keeps nothing between runs. Example: an agent runs `azimuth status` twice with no edit, and the second run starts no rust-analyzer.
+
+**The Rust graph builder adds a file that `include_str!`, `include_bytes!` or `include!` names to the files of the unit where the macro stands.** Example: the slice that renders the approval email reads its template with `include_str!`, so an edit of the template is an edit of that slice.
+
+**The Rust graph builder reports a file as unreadable where a macro in it was not expanded.** References inside such a macro are unknown. Example: a file of a Rust service calls a function-like macro whose arguments name items of the crate, and rust-analyzer resolved none of them. An edit of the file owes every Check of the suites that use its area.
 
 **The .NET graph builder keeps a cache on disk.** It holds the facts of each file under the digest of the file, an index of names, and the compile inputs from MSBuild. A pass that reads the whole project without the cache is a cold pass. A pass that starts from the cache is a warm pass. To bind a file is to work out what each name in it refers to.
 
@@ -3033,6 +3041,8 @@ A framework loads some code that no code references. Azimuth finds such code in 
 
 Example: `Program.cs` of `api` finds every slice through `IEndpoint`, so the kind `slice` declares `discovered_through = "IEndpoint"`. An edit of `ApprovePayout.cs` then does not owe every Check that starts `api`.
 
+In Rust, start-up finds units without naming them through a registry of trait objects, such as `inventory` or a `linkme` distributed slice of `&dyn Endpoint`. The kind names that trait in `discovered_through`. Example: every slice of a Rust service submits a `&dyn Endpoint`, and `app` calls `Endpoint::register` on each, so the kind `slice` declares `discovered_through = "api::Endpoint"`.
+
 **Three layers cover code that the framework loads and nothing references.**
 
 1. **Targeted rules that a team turns on.** Example: a .NET structure profile has the rule "EF configurations are applied explicitly", so `ApplyConfigurationsFromAssembly` is a finding.
@@ -3114,7 +3124,7 @@ The test class `ListPayoutsTests` calls `client.GetAsync("/api/payouts")`. The b
 | Fact | One row for each | Columns |
 | --- | --- | --- |
 | `file_units` | file | `file`, `units`, which is a count, and `roles` |
-| `package` | package of a project | `project` and `package` |
+| `package` | package of a project; in Rust the project is a Cargo package, and each of its declared dependencies is a package | `project` and `package` |
 | `link` | link | `kind`, `address`, `from_component`, `from_side`, `to_component`, `to_side` |
 | `resource` | edge between a unit and a resource | `kind`, `name`, `area`, `unit` and `edge`, which is `defines` or `uses` |
 
@@ -3265,6 +3275,8 @@ The top level:
 | --- | --- | --- |
 | `command` | the command that starts the graph builder, such as `"dotnet azimuth-graph-dotnet"` | required |
 | `solution` | .NET: the solution file, such as `"Payouts.sln"` | required by the .NET graph builder |
+| `workspace` | Rust: the `Cargo.toml` of the workspace or package that the graph builder reads, such as `"Cargo.toml"` | required by the Rust graph builder |
+| `routes` | Rust: the web framework whose route registrations the graph builder reads as offers; `"axum"` | default: the builder reads no offers |
 | `app` | TypeScript: the folder of the application's pages and route handlers | required by the TypeScript graph builder |
 | `exclude` | TypeScript: globs of files that the graph builder leaves out | default: none |
 | `[[builder.convention]]` | TypeScript: a file convention, with `from` and `to`, which name kinds, and `in`, which is `folder` or `folder-and-above` | default: none; all three keys are required in an entry |
@@ -3280,13 +3292,13 @@ The top level:
 | `name` | the name of the kind, such as `slice` | required |
 | `role` | one of the eight roles | required |
 | `match` | which code is a unit of the kind, see the next table; all its keys must hold | required |
-| `unit_name` | the name of a unit, with `{file}`, `{type}`, `{T}` or a part that `path` captures, such as `{Domain}/{Name}` | required |
+| `unit_name` | the name of a unit, with `{file}`, `{type}`, `{T}`, `{module}` or a part that `path` captures, such as `{Domain}/{Name}`; in Rust `{type}` is the crate, the module path and the item, such as `api::payouts::Approval`, and `{module}` is the module path, such as `api::payouts::approve_payout::tests` | required |
 | `side` | the component side of the units, such as `"browser"` | default: no side |
 | `measuring` | `true` for apparatus that decides what a test observes; only the role apparatus | default: `false` |
 | `discovered_through` | an interface or a list of interfaces through which start-up finds the units; only the roles operation and setup | default: none |
 | `units` | TypeScript: `"file"` for one unit per file, or `"exports"` for one unit per exported function | default: `"file"` |
 | `follow` | .NET: `"used properties"`, so that members are counted by use | default: every reference is followed |
-| `reached_with` | .NET: `"T"`, the type argument of the implemented interface, whose unit reaches this one | default: none |
+| `reached_with` | .NET and Rust: `"T"`, the type argument of the implemented interface or trait, whose unit reaches this one | default: none |
 | `serves` | TypeScript: `"page"`, `"route-handler"` or `"metadata-route"`, for units that offer routes | default: the units offer no route |
 
 The keys of `match`:
@@ -3294,12 +3306,14 @@ The keys of `match`:
 | Key | Holds | Required or default |
 | --- | --- | --- |
 | `path` | by path: a pattern or a list of patterns, such as `{Domain}/{Name}.cs` | default: any path |
-| `implements` | .NET: by code, the types that implement one of these interfaces | default: not tested |
+| `implements` | .NET: by code, the types that implement one of these interfaces. Rust: the types that an `impl` of one of these traits names, such as `"api::Endpoint"` | default: not tested |
 | `nested_implements` | .NET: by code, the types that hold a nested type that implements one of these interfaces | default: not tested |
 | `derives_from` | .NET: by code, the types that derive from one of these classes | default: not tested |
 | `method_attribute` | .NET: by code, the types with a method that carries one of these attributes, such as `"Xunit.FactAttribute"` | default: not tested |
 | `dbset_of` | .NET: by code, the types that a `DbSet` of one of these database contexts holds | default: not tested |
 | `any_type` | .NET: `true` for every type | default: not tested |
+| `fn_attribute` | Rust: by code, the modules that hold a function with one of these attributes, such as `"test"` or `"tokio::test"`; an attribute matches as written or by the macro it resolves to | default: not tested |
+| `cfg_test` | Rust: `true` for the modules that `#[cfg(test)]` gates | default: not tested |
 | `run_by_start_up` | .NET: `true` for the types that start-up runs | default: not tested |
 | `bound_as_options` | .NET: `true` for the types that are bound to configuration as options | default: not tested |
 | `under_suite_path` | .NET: `true` for the files under the path of a suite | default: not tested |
@@ -3373,6 +3387,8 @@ A test of one column in `where`:
 | `address` | `path`, `glob` or `regex`, see Landing addresses | default: `path` |
 | `route_argument` | the position of the argument that holds the path, from 0 | default: `0` |
 | `options_argument` | TypeScript: the position of the options that name the method | default: no options, and the method is `verb` or GET |
+| `verb_argument` | the position of the argument that holds the method, from 0, such as `0` for `client.request(Method::POST, url)` | default: the call names the method, or `verb` |
+| `verb_call` | the call in the same chain whose first argument holds the method, such as `"method"` for `Request::builder().method("POST").uri(…)` | default: the call names the method, or `verb` |
 | `spread_has_no_method` | TypeScript: `true` when options that are spread into the call never name a method | default: `false`, and such a call is unread |
 
 `[[fact]]`:
@@ -3409,6 +3425,10 @@ The value forms of a column:
 | `container_kind`, `container_static` | .NET: what a declared type is nested in, and whether that is static | one value form for each column |
 | `{ first_of = [...] }` | the first of several value forms that gives a value | one value form for each column |
 | `{ call_on = T, reads = [...] }` | .NET: `true` when a statement is a call on a name of the type `T` and every column in `reads` was read | `call_on` is required; `reads` defaults to none |
+
+**In Rust, the receiver of an associated function is its type, and the receiver of a free function is its module.** Example: `TcpStream::connect(addr)` has the receiver `std::net::TcpStream`, and `std::env::var("PAYOUTS_LIMIT")` has the receiver `std::env`. A selection `creation` picks out struct expressions.
+
+**In Rust, a `format!` call is an interpolated text.** Each `{…}` placeholder is a hole, and a placeholder at the start is the base. Example: `format!("{base}/api/payouts/{id}")` in a test of `api` gives the need `api: GET /api/payouts/{id}` when an entry names `base = "base"`.
 | `{ declared_at = column }` | .NET: the file that declares the type in another column, or `outside` | one value form for each column |
 
 `[[resource]]`:
@@ -3709,7 +3729,7 @@ The project file names the command of each suite's adapter. The core starts that
 
 A missing adapter is a named state. `azimuth run` says which command is missing and how to install it, and `azimuth init` prints the same line for each stack it found.
 
-**A graph builder is installed and pinned like an adapter.** The .NET builder is the dotnet tool `Azimuth.Graph.DotNet` with the command `azimuth-graph-dotnet`, pinned in `.config/dotnet-tools.json`. The TypeScript builder is the npm package `@azimuth-sh/graph-typescript`, a development dependency. The `[builder]` table of a structure profile names the command, as `adapter` does for a suite. A missing builder is a named state: the command says which program is missing and how to install it. Example: the profile of the area `api` of `payouts` holds `command = "dotnet azimuth-graph-dotnet"` under `[builder]`.
+**A graph builder is installed and pinned like an adapter.** The .NET builder is the dotnet tool `Azimuth.Graph.DotNet` with the command `azimuth-graph-dotnet`, pinned in `.config/dotnet-tools.json`. The TypeScript builder is the npm package `@azimuth-sh/graph-typescript`, a development dependency. The Rust builder is the binary `azimuth-graph-rust`, which comes with the CLI, as `azimuth-cargo` does, and the core finds it first in its own version's folder. It reads the code through `rust-analyzer scip` of the repository's own toolchain. So a repository pins rust-analyzer by listing `"rust-analyzer"` and `"rust-src"` in the `components` of `rust-toolchain.toml`, and that file is a source of the builder's report. The builder reports its own version and the version of rust-analyzer, and it refuses a rust-analyzer outside the range it was tested with, naming the version and the range. The `[builder]` table of a structure profile names the command, as `adapter` does for a suite. A missing builder is a named state: the command says which program is missing and how to install it. Example: the profile of the area `api` of `payouts` holds `command = "dotnet azimuth-graph-dotnet"` under `[builder]`.
 
 **`not started` means that the program on the command line could not be started.** An adapter that is started through a host program, such as `dotnet azimuth-xunit`, cannot be told from a crashed one when it is missing: the host starts, ends with a failure and prints a text, and reading that text would be a guess. Such a launch is `crashed`. The host's own message goes to standard error and names the fix.
 
@@ -3827,7 +3847,7 @@ Example: the payouts product has three stacks in one project.
 
 **A rule id stands in one structure profile.** The same rule id in two profiles is refused. A rule runs only against the document of its own builder. Example: a rule of the .NET profile about slices never reads what the TypeScript builder reports.
 
-The planned order of graph builders is .NET, then TypeScript, then Rust.
+Alpha.14 builds the .NET, Rust and TypeScript graph builders, in that order.
 
 ### Teams write their own stack support
 
