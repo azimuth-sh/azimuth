@@ -511,6 +511,8 @@ struct Declared {
     facts: BTreeMap<String, String>,
     /// The keys of the `columns` of each declared fact, also of those with a faulty value form.
     fact_columns: BTreeMap<String, BTreeSet<String>>,
+    /// The `managed` folders, which only the structure profile holds.
+    managed: Vec<String>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -638,7 +640,66 @@ fn read_profile(
         }
     }
     refuse_unknown_facts_and_columns(&profile, &declared, errors);
+    refuse_applies_to_of_nothing(&profile, &declared, errors);
     profile
+}
+
+/// A rule that applies to nothing of the area has its guides in a group that no agent reads. Judged
+/// after every file of the profile is read, because a rule may name a kind of a later file.
+fn refuse_applies_to_of_nothing(
+    profile: &StructureProfile,
+    declared: &Declared,
+    errors: &mut Vec<ReadingError>,
+) {
+    for rule in &profile.rules {
+        let mut refuse = |message: String| {
+            errors.push(ReadingError::new(KIND, &rule.file, rule.line, message));
+        };
+        let applies_to = &rule.applies_to;
+        for kind in applies_to
+            .kinds
+            .iter()
+            .filter(|kind| !declared.kinds.contains_key(*kind))
+        {
+            refuse(format!(
+                "the rule `{}` names the kind `{kind}` in `applies_to`, and the structure profile has no such kind. Declare it with [[kind]] or correct its name",
+                rule.id
+            ));
+        }
+        for role in applies_to
+            .roles
+            .iter()
+            .filter(|role| !ROLES.contains(&role.as_str()))
+        {
+            refuse(format!(
+                "the rule `{}` names the role `{role}` in `applies_to`, and the roles are {}",
+                rule.id,
+                ROLES.join(", ")
+            ));
+        }
+        for folder in applies_to
+            .folders
+            .iter()
+            .filter(|folder| !is_managed(folder, &declared.managed))
+        {
+            refuse(format!(
+                "the rule `{}` names the folder `{folder}` in `applies_to`, and it is not a managed folder. Name a folder of `managed` or one inside it, or add the folder to `managed`",
+                rule.id
+            ));
+        }
+    }
+}
+
+/// A folder inside a managed folder is managed. It need not exist, because a rule may guide the
+/// first file of a folder.
+fn is_managed(folder: &str, managed: &[String]) -> bool {
+    if leaves_repository(folder) {
+        return false;
+    }
+    let folder = from_root(folder);
+    managed
+        .iter()
+        .any(|managed| covers(&from_root(managed), &folder))
 }
 
 /// Judged after every file of the profile is read, because a rule may name a fact that a later
@@ -804,7 +865,7 @@ impl Reader {
         if part == Part::Concern {
             return Vec::new();
         }
-        self.texts(table, Place::Top, "managed", false);
+        declared.managed = self.texts(table, Place::Top, "managed", false);
         self.builder(table);
         self.texts(table, Place::Top, "include", false)
     }
