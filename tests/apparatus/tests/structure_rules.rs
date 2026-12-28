@@ -708,7 +708,7 @@ fn an_unknown_key_in_applies_to_is_a_reading_error() {
 // behavior-alpha-14-structure: An unknown key in the test of one column in `where` is a reading error
 #[test]
 fn an_unknown_key_in_a_column_test_is_a_reading_error() {
-    let over = |conditions: &str| verdict_rule(&format!("forbidden = {{ fact = \"low_level_http\", where = [{conditions}] }}\n"));
+    let over = |conditions: &str| verdict_over_declared(&format!("forbidden = {{ fact = \"low_level_http\", where = [{conditions}] }}\n"));
     let sound = over("{ api = { in = [\"Send\"] } }");
     let mut faults = Vec::new();
     for conditions in [
@@ -1081,4 +1081,297 @@ fn a_fact_name_twice_in_one_structure_profile_is_a_reading_error() {
     let area = |rule_id: &str| format!("{}{}", entry("fact", first), warn_table(rule_id));
     let workspace = two_profiles(&area("api-slices-stand-alone"), &area("worker-slices-stand-alone"), &[]);
     read_clean(&workspace.model);
+}
+
+// Columns that a fact does not have
+
+/// A rule with this verdict beside the declared fact `low_level_http`, whose `columns` hold `api`.
+fn verdict_over_declared(verdict: &str) -> String {
+    format!("{}\n[[fact]]\n{FACT_NAME}{SELECT}{COLUMNS}", verdict_rule(verdict))
+}
+
+fn testing(fact: &str, conditions: &str) -> String {
+    format!("forbidden = {{ fact = \"{fact}\", where = [{conditions}] }}\n")
+}
+
+// behavior-alpha-14-structure: A test in `where` of a column that the fact does not have, a built-in fact or a declared one, is a reading error
+#[test]
+fn a_test_of_a_column_that_a_built_in_fact_does_not_have_is_a_reading_error() {
+    for (fact, every_column, absent) in [
+        (
+            "file_units",
+            "{ file = \"**/*.cs\", units = { above = 1 }, roles = \"test\" }",
+            // The second is a column of another built-in fact, and the last stands beside a sound
+            // table.
+            vec![("{ fiel = \"**/*.cs\" }", "fiel"), ("{ project = \"Desk.Tests\" }", "project"), ("{ file = \"**/*.cs\" }, { unit = \"Desk.Loan\" }", "unit")],
+        ),
+        (
+            "package",
+            "{ project = \"Desk.Tests\", package = \"MediatR\" }",
+            vec![("{ pakage = \"MediatR\" }", "pakage"), ("{ package = \"MediatR\", roles = \"test\" }", "roles")],
+        ),
+        (
+            "link",
+            "{ kind = \"route\", address = \"GET /loans\", from_component = \"desk\", from_side = \"browser\", to_component = \"desk\", to_side = \"server\" }",
+            vec![("{ from_componnet = \"desk\" }", "from_componnet"), ("{ name = \"desk\" }", "name")],
+        ),
+        (
+            "resource",
+            "{ kind = \"setting\", name = \"Desk:Limit\", area = \"all\", unit = \"Desk.Loan\", edge = \"uses\" }",
+            vec![("{ egde = \"uses\" }", "egde"), ("{ address = \"Desk:Limit\" }", "address")],
+        ),
+    ] {
+        let faults: Vec<(String, Vec<&str>)> = absent
+            .iter()
+            .map(|(conditions, column)| (verdict_rule(&testing(fact, conditions)), vec![*column]))
+            .collect();
+        expect_faults(&verdict_rule(&testing(fact, every_column)), &faults);
+    }
+}
+
+// behavior-alpha-14-structure: A test in `where` of a column that the fact does not have, a built-in fact or a declared one, is a reading error
+#[test]
+fn a_test_of_a_column_that_a_declared_fact_does_not_have_is_a_reading_error() {
+    let faults: Vec<(String, Vec<&str>)> = [
+        ("{ apy = \"Send\" }", "apy"),
+        ("{ units = { above = 1 } }", "units"),
+        ("{ api = \"Send\", line = 3 }", "line"),
+        ("{ api = \"Send\" }, { rout = { glob = \"/loans\" } }", "rout"),
+    ]
+    .iter()
+    .map(|(conditions, column)| (verdict_over_declared(&testing("low_level_http", conditions)), vec![*column]))
+    .collect();
+    expect_faults(&verdict_over_declared(&testing("low_level_http", "{ api = \"Send\" }")), &faults);
+}
+
+// behavior-alpha-14-structure: A test in `where` of a column that the fact does not have, a built-in fact or a declared one, is a reading error
+// behavior-alpha-14-structure: A `column` of an `allowed` verdict that the fact does not have is a reading error
+#[test]
+fn the_columns_of_a_fact_that_another_file_declares_are_known_to_a_rule() {
+    let declared = format!("[[fact]]\n{FACT_NAME}{SELECT}{COLUMNS}");
+    let ruled = |verdict: &str| format!("[[rule]]\n{ID}{SAYS}{verdict}\n");
+    let over = |column: &str| testing("low_level_http", &format!("{{ {column} = \"Send\" }}"));
+    let allowed = |column: &str| format!("allowed = {{ fact = \"low_level_http\", column = \"{column}\", values = [\"Send\"] }}\n");
+    let own = format!("include = [\"{CONCERN}\"]\n{KIND}");
+
+    for (sound, faulty) in [(over("api"), over("apy")), (allowed("api"), allowed("apy"))] {
+        for rule_in_concern in [true, false] {
+            let files = |verdict: &str| {
+                if rule_in_concern {
+                    (format!("{own}\n{declared}"), ruled(verdict))
+                } else {
+                    (format!("{own}\n{}", ruled(verdict)), declared.clone())
+                }
+            };
+            let (profile, concern) = files(&sound);
+            let repo = desk_with_files(&profile, &[(CONCERN, concern.as_str())]);
+            read_clean(&repo);
+            let (profile, concern) = files(&faulty);
+            repo.write(PROFILE, &profile);
+            repo.write(CONCERN, &concern);
+            expect_error_in_one_of(&repo, [PROFILE, CONCERN], "apy");
+        }
+    }
+}
+
+// behavior-alpha-14-structure: A `column` of an `allowed` verdict that the fact does not have is a reading error
+#[test]
+fn a_column_of_an_allowed_verdict_that_the_fact_does_not_have_is_a_reading_error() {
+    let allowed = |fact: &str, column: &str| format!("allowed = {{ fact = \"{fact}\", column = \"{column}\", values = [\"MediatR\"] }}\n");
+    for (fact, columns, absent) in [
+        ("file_units", vec!["file", "units", "roles"], vec!["fiel", "package"]),
+        ("package", vec!["project", "package"], vec!["pakage", "file"]),
+        ("link", vec!["kind", "address", "from_component", "from_side", "to_component", "to_side"], vec!["adress", "unit"]),
+        ("resource", vec!["kind", "name", "area", "unit", "edge"], vec!["egde", "project"]),
+        ("low_level_http", vec!["api", "unit", "file"], vec!["apy", "line"]),
+    ] {
+        for column in &columns {
+            clean_desk(&verdict_over_declared(&allowed(fact, column)));
+        }
+        let faults: Vec<(String, Vec<&str>)> = absent
+            .iter()
+            .map(|column| (verdict_over_declared(&allowed(fact, column)), vec![*column]))
+            .collect();
+        expect_faults(&verdict_over_declared(&allowed(fact, columns[0])), &faults);
+    }
+}
+
+// Keys of the other form of a verdict
+
+// behavior-alpha-14-structure: A `reference` verdict that holds `in_roles`, `where`, `column` or `values` is a reading error
+#[test]
+fn a_reference_verdict_with_a_key_of_the_fact_form_is_a_reading_error() {
+    let reference = "reference = { from = { kind = \"desk\" }, to = { role = \"shared\" } }";
+    let mut faults = Vec::new();
+    for key in ["forbidden", "required", "allowed"] {
+        for (more, word) in [
+            ("in_roles = [\"test\"]", "`in_roles`"),
+            ("where = [{ file = \"**/*.cs\" }]", "`where`"),
+            ("column = \"package\"", "`column`"),
+            ("values = [\"MediatR\"]", "`values`"),
+        ] {
+            faults.push((verdict_rule(&format!("{key} = {{ {reference}, {more} }}\n")), vec![word]));
+        }
+    }
+    expect_faults(&verdict_rule(&format!("forbidden = {{ {reference} }}\n")), &faults);
+}
+
+// behavior-alpha-14-structure: A `fact` verdict that holds `from` or `to` is a reading error
+#[test]
+fn a_fact_verdict_with_a_key_of_the_reference_form_is_a_reading_error() {
+    let fact = "fact = \"package\", column = \"package\", values = [\"MediatR\"]";
+    let mut faults = Vec::new();
+    for key in ["forbidden", "required", "allowed"] {
+        for (more, word) in [
+            ("from = { kind = \"desk\" }", "`from`"),
+            ("to = { role = \"shared\" }", "`to`"),
+            ("to = [{ role = \"shared\" }]", "`to`"),
+        ] {
+            faults.push((verdict_rule(&format!("{key} = {{ {fact}, {more} }}\n")), vec![word]));
+        }
+    }
+    expect_faults(&verdict_rule(&format!("allowed = {{ {fact} }}\n")), &faults);
+}
+
+// Two forms or tests where one stands
+
+// behavior-alpha-14-structure: A selection with two forms, such as `call` and `creation`, is a reading error
+#[test]
+fn a_selection_with_two_forms_is_a_reading_error() {
+    let call = "call = { method = [\"Connect\"] }";
+    let creation = "creation = { type = [\"System.Net.Sockets.Socket\"] }";
+    let declaration = "declaration = { implements = [\"Desk.IEndpoint\"] }";
+    let argument = "argument = { type = [\"System.Type\"] }";
+    let statements = "statements = { in_method = \"Register\" }";
+    let members = "members = { of_type_named = \"Request\" }";
+    let sound = selecting(&format!("{{ {call} }}, {{ {creation} }}"));
+    let mut faults = Vec::new();
+    for (first, second, words) in [
+        (call, creation, ["`call`", "`creation`"]),
+        (declaration, argument, ["`declaration`", "`argument`"]),
+        (statements, members, ["`statements`", "`members`"]),
+    ] {
+        faults.push((selecting(&format!("{{ {first}, {second} }}")), words.to_vec()));
+    }
+    faults.push((selecting(&format!("{{ {members} }}, {{ {call}, {creation} }}")), vec!["`call`", "`creation`"]));
+    faults.push((
+        entry("resource", &[RESOURCE_KIND, EDGE, &format!("select = [{{ {call}, {creation} }}]\n"), RESOURCE_NAME]),
+        vec!["`call`", "`creation`"],
+    ));
+    expect_faults(&sound, &faults);
+}
+
+// behavior-alpha-14-structure: A column with two value forms is a reading error
+#[test]
+fn a_column_with_two_value_forms_is_a_reading_error() {
+    let sent = |form: &str| entry("fact", &[FACT_NAME, SELECT, &format!("columns = {{ api = \"callee\", sent = {form} }}\n")]);
+    let first_of = "first_of = [\"callee\"]";
+    let call_on = "call_on = \"Desk.IServices\"";
+    let declared_at = "declared_at = \"api\"";
+    for form in [first_of, call_on, declared_at] {
+        clean_desk(&sent(&format!("{{ {form} }}")));
+    }
+    let mut faults = Vec::new();
+    for (first, second, words) in [
+        (first_of, call_on, ["`first_of`", "`call_on`"]),
+        (first_of, declared_at, ["`first_of`", "`declared_at`"]),
+        (call_on, declared_at, ["`call_on`", "`declared_at`"]),
+    ] {
+        faults.push((sent(&format!("{{ {first}, {second} }}")), words.to_vec()));
+    }
+    faults.push((
+        sent(&format!("{{ first_of = [\"callee\", {{ {call_on}, {declared_at} }}] }}")),
+        vec!["`call_on`", "`declared_at`"],
+    ));
+    expect_faults(&sent(&format!("{{ {call_on}, reads = [\"api\"] }}")), &faults);
+}
+
+// behavior-alpha-14-structure: A column with two tests in one table of `where`, such as `glob` and `not_in`, is a reading error
+#[test]
+fn a_column_with_two_tests_in_one_table_is_a_reading_error() {
+    let over = |conditions: &str| verdict_rule(&testing("file_units", conditions));
+    // One test of each column in a table, and two tests of one column in two tables.
+    let sound = over("{ file = { glob = \"**/*.cs\" }, roles = { not_in = [\"test\"] } }, { file = { not_in = [\"desk/Program.cs\"] } }");
+    let mut faults = Vec::new();
+    for (conditions, words) in [
+        ("{ file = { glob = \"**/*.cs\", not_in = [\"desk/Program.cs\"] } }", vec!["`glob`", "`not_in`"]),
+        ("{ roles = { in = [\"test\"], not_in = [\"apparatus\"] } }", vec!["`in`", "`not_in`"]),
+        ("{ file = { in = [\"desk/Program.cs\"], glob = \"**/*.cs\" } }", vec!["`in`", "`glob`"]),
+        ("{ file = { glob = \"**/*.cs\", outside_folder_of_file = true } }", vec!["`glob`", "`outside_folder_of_file`"]),
+        ("{ units = { above = 1, in = [2] } }", vec!["`above`", "`in`"]),
+        ("{ units = { below = 3, not_in = [2] } }", vec!["`below`", "`not_in`"]),
+        ("{ units = { above = 1, below = 3, not_in = [2] } }", vec!["`not_in`"]),
+        ("{ roles = \"test\" }, { file = { glob = \"**/*.cs\", not_in = [\"desk/Program.cs\"] } }", vec!["`glob`", "`not_in`"]),
+    ] {
+        faults.push((over(conditions), words));
+    }
+    expect_faults(&sound, &faults);
+}
+
+// behavior-alpha-14-structure: `above` with `below` on one column is one test, a range, and is read with no reading error
+#[test]
+fn above_with_below_on_one_column_is_a_range_and_is_read() {
+    clean_desk(&verdict_rule(&testing("file_units", "{ units = { above = 1, below = 5 } }")));
+    clean_desk(&verdict_rule(&testing("file_units", "{ file = \"**/*.cs\", units = { below = 5.5, above = 0.5 } }")));
+    clean_desk(&verdict_over_declared(&testing("low_level_http", "{ api = { above = 1, below = 5 } }")));
+}
+
+// The columns that every declared fact has
+
+// behavior-alpha-14-structure: A test in `where` of `unit` or `file` over a declared fact is read with no reading error
+#[test]
+fn a_test_of_unit_or_file_over_a_declared_fact_is_read() {
+    for conditions in [
+        "{ unit = \"Desk.Loan\" }",
+        "{ file = { glob = \"desk/infra/**\" } }",
+        "{ unit = { in = [\"Desk.Loan\"] }, file = { outside_folder_of_file = true } }",
+        "{ api = \"Send\", file = \"desk/Program.cs\" }, { unit = { not_in = [\"Desk.Loan\"] } }",
+    ] {
+        clean_desk(&verdict_over_declared(&testing("low_level_http", conditions)));
+    }
+}
+
+// behavior-alpha-14-structure: A test in `where` of `line` over a declared fact is a reading error
+#[test]
+fn a_test_of_line_over_a_declared_fact_is_a_reading_error() {
+    let faults: Vec<(String, Vec<&str>)> = [
+        "{ line = 3 }",
+        "{ line = { above = 1, below = 5 } }",
+        "{ file = \"desk/Program.cs\", line = { in = [3] } }",
+        "{ api = \"Send\" }, { line = 3 }",
+    ]
+    .iter()
+    .map(|conditions| (verdict_over_declared(&testing("low_level_http", conditions)), vec!["line"]))
+    .collect();
+    expect_faults(&verdict_over_declared(&testing("low_level_http", "{ file = \"desk/Program.cs\" }")), &faults);
+}
+
+// A fact that does not exist
+
+// behavior-alpha-14-structure: A verdict whose `fact` names neither a declared fact nor a built-in fact is a reading error
+#[test]
+fn a_verdict_over_a_fact_that_does_not_exist_is_a_reading_error() {
+    for built_in in ["file_units", "package", "link", "resource"] {
+        clean_desk(&verdict_rule(&format!("forbidden = {{ fact = \"{built_in}\" }}\n")));
+    }
+    let faults: Vec<(String, Vec<&str>)> = [
+        "forbidden = { fact = \"low_level_htp\" }\n",
+        "required = { fact = \"low_level_htp\", where = [{ api = \"Send\" }] }\n",
+        "allowed = { fact = \"low_level_htp\", column = \"api\", values = [\"Send\"] }\n",
+    ]
+    .iter()
+    .map(|verdict| (verdict_over_declared(verdict), vec!["low_level_htp"]))
+    .collect();
+    expect_faults(&verdict_over_declared("forbidden = { fact = \"low_level_http\" }\n"), &faults);
+}
+
+// behavior-alpha-14-structure: A verdict whose `fact` names neither a declared fact nor a built-in fact is a reading error
+#[test]
+fn a_fact_that_only_another_structure_profile_declares_is_a_reading_error() {
+    let ruled = |id: &str, fact: &str| format!("{KIND}\n[[rule]]\nid = \"{id}\"\n{SAYS}forbidden = {{ fact = \"{fact}\" }}\n");
+    let api = format!("{}\n[[fact]]\n{FACT_NAME}{SELECT}{COLUMNS}", ruled("api-opens-no-socket", "low_level_http"));
+    let workspace = two_profiles(&api, &ruled("worker-units-stand-alone", "package"), &[]);
+    read_clean(&workspace.model);
+    workspace.model.write("azimuth/structure/worker.toml", &ruled("worker-units-stand-alone", "low_level_http"));
+    workspace.model.expect_reading_error_naming("azimuth/structure/worker.toml", &["low_level_http"]);
 }
