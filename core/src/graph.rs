@@ -67,7 +67,7 @@ pub fn read(workspace: &Workspace) -> Result<Vec<Graph>, Fault> {
         let Some(command) = &profile.builder else {
             continue;
         };
-        let graph = read_one(workspace, profile, command).map_err(Fault::Builder)?;
+        let graph = read_one(workspace, profile, command, &|| {}).map_err(Fault::Builder)?;
         errors.extend(refused_keys(&graph, &profile.files[0]));
         graphs.push(graph);
     }
@@ -78,10 +78,28 @@ pub fn read(workspace: &Workspace) -> Result<Vec<Graph>, Fault> {
     }
 }
 
+/// One more run of one builder, over a tree with planted cases. `before_stop_exit` runs when the
+/// command is stopped, before it exits.
+pub fn read_planted(
+    workspace: &Workspace,
+    profile: &StructureProfile,
+    command: &str,
+    before_stop_exit: &dyn Fn(),
+) -> Result<Graph, Fault> {
+    let graph = read_one(workspace, profile, command, before_stop_exit).map_err(Fault::Builder)?;
+    let errors = refused_keys(&graph, &profile.files[0]);
+    if errors.is_empty() {
+        Ok(graph)
+    } else {
+        Err(Fault::Reading(errors))
+    }
+}
+
 fn read_one(
     workspace: &Workspace,
     profile: &StructureProfile,
     command: &str,
+    before_stop_exit: &dyn Fn(),
 ) -> Result<Graph, String> {
     let root = workspace.git.root();
     let path = &profile.files[0];
@@ -93,18 +111,20 @@ fn read_one(
         .unwrap_or_default();
     let fault = |what: String| format!("{path}: the graph builder `{program}` {what}");
 
-    let text = launch::start_builder(root, command, &arguments(workspace, profile)).map_err(
-        |started| match started {
-            Started::No(why) => {
-                let install = runners::builder_install_line(command)
-                    .map(|line| format!(". Install it: {line}"))
-                    .unwrap_or_default();
-                format!("{path}: the graph builder could not start: {why}{install}")
+    let arguments = arguments(workspace, profile);
+    let text =
+        launch::start_builder(root, command, &arguments, before_stop_exit).map_err(|started| {
+            match started {
+                Started::No(why) => {
+                    let install = runners::builder_install_line(command)
+                        .map(|line| format!(". Install it: {line}"))
+                        .unwrap_or_default();
+                    format!("{path}: the graph builder could not start: {why}{install}")
+                }
+                Started::Preparation(detail) => format!("{path}: {detail}"),
+                Started::Crashed(what) => fault(what),
             }
-            Started::Preparation(detail) => format!("{path}: {detail}"),
-            Started::Crashed(what) => fault(what),
-        },
-    )?;
+        })?;
     let mut document: Value = serde_json::from_str(&text)
         .map_err(|error| fault(format!("printed no document: {error}")))?;
     match document["format"].as_str() {

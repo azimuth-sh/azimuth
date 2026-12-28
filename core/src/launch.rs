@@ -232,10 +232,11 @@ impl Running<'_> {
         }
     }
 
-    fn wait_until_exit(mut self, files: &[&File]) -> std::io::Result<Completed> {
+    fn wait_until_exit(mut self, files: &[&File], before_stop_exit: &dyn Fn()) -> std::io::Result<Completed> {
         loop {
             if STOP_REQUESTED.load(Ordering::Relaxed) {
                 let _ = self.stop(files);
+                before_stop_exit();
                 std::process::exit(1);
             }
             match self.poll_exit(files) {
@@ -520,7 +521,7 @@ pub fn start_adapter(dir: &Path, command: &str, request: &Value) -> Result<Strin
     let stdout = report.try_clone().map_err(|error| Started::Preparation(format!("hold the adapter report: {error}")))?;
     let request = request.to_string();
     let running = spawn_adapter(dir, command, request.as_bytes(), stdout, Stdio::inherit(), None)?;
-    let completed = running.wait_until_exit(&[&report]).map_err(|error| Started::Crashed(format!("wait for the adapter: {error}")))?;
+    let completed = running.wait_until_exit(&[&report], &|| {}).map_err(|error| Started::Crashed(format!("wait for the adapter: {error}")))?;
     if completed.status.success() {
         report_text(&report, completed.snapshot.lengths[0]).map_err(|error| Started::Crashed(format!("read the adapter report: {error}")))
     } else {
@@ -530,9 +531,13 @@ pub fn start_adapter(dir: &Path, command: &str, request: &Value) -> Result<Strin
 
 /// Starts a graph builder at the root of the repository, with nothing on standard input, and
 /// returns what it wrote on standard output when it ended with status 0. Its standard error is the
-/// command's own. The command line is followed by the arguments the core adds.
-pub fn start_builder(root: &Path, command: &str, added: &[OsString]) -> Result<String, Started> {
-    exit_if_stopped();
+/// command's own. The command line is followed by the arguments the core adds. A stopped command
+/// runs `before_stop_exit` after the builder has ended, to undo what it did to the tree.
+pub fn start_builder(root: &Path, command: &str, added: &[OsString], before_stop_exit: &dyn Fn()) -> Result<String, Started> {
+    if STOP_REQUESTED.load(Ordering::Relaxed) {
+        before_stop_exit();
+        std::process::exit(1);
+    }
     let words = split_command(command);
     let Some((program, args)) = words.split_first() else {
         return Err(Started::No("the command is empty".to_string()));
@@ -551,7 +556,7 @@ pub fn start_builder(root: &Path, command: &str, added: &[OsString]) -> Result<S
         .spawn()
         .map_err(|error| Started::No(format!("`{program}`: {error}")))?;
     let running = Running { child, started, input: None };
-    let completed = running.wait_until_exit(&[&document]).map_err(|error| Started::Crashed(format!("could not be waited for: {error}")))?;
+    let completed = running.wait_until_exit(&[&document], before_stop_exit).map_err(|error| Started::Crashed(format!("could not be waited for: {error}")))?;
     if completed.status.success() {
         report_text(&document, completed.snapshot.lengths[0]).map_err(|error| Started::Crashed(format!("printed no document: {error}")))
     } else {

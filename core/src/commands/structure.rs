@@ -1,19 +1,21 @@
 //! The `azimuth structure` commands. `guide` is what an agent reads before it writes code in an
 //! area: it reads the structure profiles and starts no graph builder. `units` and `facts` print
-//! what the graph builders report.
+//! what the graph builders report, and `lint` judges it against the rules.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{json, Map, Value};
 
 use crate::checkouts::CHECKOUTS_FILE;
 use crate::graph::{self, Fault, Graph};
 use crate::output::{self, status};
+use crate::planted::{self, Case, Planted, Refusal};
 use crate::project::{Area, PROJECT_FILE};
 use crate::reading::ReadingError;
-use crate::repository::{self, REPOSITORY_FILE};
+use crate::repository::{self, covers, REPOSITORY_FILE};
 use crate::source::Disk;
-use crate::structure::{self, Kind, StructureProfile, CORE_RULES, ROLES};
+use crate::structure::{self, from_root, Kind, Level, Rule, StructureProfile, CORE_RULES, ROLES};
+use crate::verdicts::{self, Broken};
 use crate::workspace::{Checkout, Workspace};
 
 pub fn guide(names: &[String]) -> i32 {
@@ -307,6 +309,236 @@ pub fn facts(json: bool) -> i32 {
         print_areas(&workspace, &graphs, print_facts);
     }
     status::FINE
+}
+
+/// One finding of structure lint. The order of the fields is the order of the output.
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+struct Finding {
+    file: String,
+    line: Option<u64>,
+    message: String,
+    stops_merge: bool,
+}
+
+impl Finding {
+    /// A finding about the structure profile itself stops the merge wherever the profile stands.
+    fn about(rule: &Rule, message: String) -> Finding {
+        Finding {
+            file: rule.file.clone(),
+            line: Some(rule.line),
+            message,
+            stops_merge: true,
+        }
+    }
+
+    fn to_text(&self) -> String {
+        match self.line {
+            Some(line) => format!("{}:{line}: {}", self.file, self.message),
+            None => format!("{}: {}", self.file, self.message),
+        }
+    }
+}
+
+pub fn lint() -> i32 {
+    let (workspace, graphs) = match read_graphs(false) {
+        Ok(read) => read,
+        Err(status) => return status,
+    };
+    let mut findings = BTreeSet::new();
+    for graph in &graphs {
+        let Some(profile) = workspace
+            .structure_profiles
+            .iter()
+            .find(|profile| profile.area == graph.area)
+        else {
+            continue;
+        };
+        let broken = verdicts::core_rule(graph).into_iter().chain(
+            profile
+                .rules
+                .iter()
+                .flat_map(|rule| verdicts::rule(profile, rule, graph)),
+        );
+        findings.extend(broken.map(|broken| in_code(profile, broken)));
+    }
+    match prove(&workspace) {
+        Ok(unproven) => findings.extend(unproven),
+        Err(Fault::Reading(errors)) => return output::reading_errors(&errors, false),
+        Err(Fault::Builder(message)) => return output::could_not(&message),
+    }
+
+    for finding in &findings {
+        println!("{}", finding.to_text());
+    }
+    match findings.len() {
+        0 => println!("structure lint: no finding"),
+        1 => println!("structure lint: 1 finding"),
+        count => println!("structure lint: {count} findings"),
+    }
+    if findings.iter().any(|finding| finding.stops_merge) {
+        status::NOT_FINE
+    } else {
+        status::FINE
+    }
+}
+
+fn in_code(profile: &StructureProfile, broken: Broken) -> Finding {
+    Finding {
+        stops_merge: profile
+            .managed
+            .iter()
+            .any(|folder| covers(folder, &broken.file)),
+        file: broken.file,
+        line: broken.line,
+        message: broken.message,
+    }
+}
+
+/// A rule with planted cases, with every structure profile that holds it: a concern file may be
+/// included by several.
+#[derive(Clone)]
+struct Proven<'w> {
+    rule: &'w Rule,
+    profiles: Vec<&'w StructureProfile>,
+}
+
+fn rules_of<'w>(workspace: &'w Workspace) -> Vec<Proven<'w>> {
+    let mut rules: Vec<Proven> = Vec::new();
+    for profile in &workspace.structure_profiles {
+        for rule in &profile.rules {
+            match rules
+                .iter_mut()
+                .find(|known| known.rule.file == rule.file && known.rule.id == rule.id)
+            {
+                Some(known) => known.profiles.push(profile),
+                None => rules.push(Proven {
+                    rule,
+                    profiles: vec![profile],
+                }),
+            }
+        }
+    }
+    rules
+}
+
+/// Writes the planted cases of all rules, runs the graph builders once more over them, and removes
+/// them. Returns what is wrong with the proof of a rule.
+fn prove(workspace: &Workspace) -> Result<Vec<Finding>, Fault> {
+    let root = workspace.git.root();
+    let mut findings = Vec::new();
+    let mut planted = Planted::new(root).map_err(Fault::Builder)?;
+    let mut written: BTreeMap<String, Vec<u8>> = BTreeMap::new();
+    let mut awaited: Vec<(Proven, Case, String)> = Vec::new();
+    for proven in rules_of(workspace) {
+        let rule = proven.rule;
+        let cases = match &rule.planted {
+            Some(folder) => planted::cases(root, folder).map_err(Fault::Builder)?,
+            None => Vec::new(),
+        };
+        if cases.is_empty() && rule.level == Level::Enforced {
+            findings.push(Finding::about(rule, without_cases(rule)));
+        }
+        let run = proven
+            .profiles
+            .iter()
+            .any(|profile| profile.builder.is_some());
+        for case in cases {
+            let refused = |why: String| {
+                Finding::about(
+                    rule,
+                    format!(
+                        "the planted case `{}` of the rule `{}` is not written: {why}",
+                        case.source, rule.id
+                    ),
+                )
+            };
+            let Some(path) = case.path.clone() else {
+                findings.push(refused("its first line names no path. Start it with a comment line that holds `azimuth-planted path=<path>`".to_string()));
+                continue;
+            };
+            if !run {
+                findings.push(Finding::about(rule, format!("the rule `{}` does not report its planted case `{}`: no structure profile that holds the rule has a `[builder]`, so nothing reads the case", rule.id, case.source)));
+                continue;
+            }
+            match written.get(&path) {
+                Some(text) if *text == case.text => {}
+                Some(_) => {
+                    findings.push(refused(format!(
+                        "another planted case with another text is written at `{path}`"
+                    )));
+                    continue;
+                }
+                None => match planted.write(&path, &case.text).map_err(Fault::Builder)? {
+                    Ok(()) => {
+                        written.insert(path.clone(), case.text.clone());
+                    }
+                    Err(Refusal::LeavesRepository) => {
+                        findings.push(refused(format!(
+                            "`{path}` is not a path inside the repository"
+                        )));
+                        continue;
+                    }
+                    Err(Refusal::HoldsFile) => {
+                        findings.push(refused(format!("`{path}` already holds a file")));
+                        continue;
+                    }
+                },
+            }
+            awaited.push((proven.clone(), case, path));
+        }
+    }
+    if planted.is_empty() {
+        return Ok(findings);
+    }
+
+    let mut graphs = Vec::new();
+    for profile in &workspace.structure_profiles {
+        let holds_a_case = awaited.iter().any(|(proven, ..)| {
+            proven
+                .profiles
+                .iter()
+                .any(|holder| holder.area == profile.area)
+        });
+        if let Some(command) = profile.builder.as_ref().filter(|_| holds_a_case) {
+            let graph = graph::read_planted(workspace, profile, command, &|| planted.remove())?;
+            graphs.push(graph);
+        }
+    }
+    drop(planted);
+
+    for (proven, case, path) in awaited {
+        let reported = proven.profiles.iter().any(|profile| {
+            graphs
+                .iter()
+                .filter(|graph| graph.area == profile.area)
+                .any(|graph| {
+                    verdicts::rule(profile, proven.rule, graph)
+                        .iter()
+                        .any(|broken| broken.file == from_root(&path))
+                })
+        });
+        if !reported {
+            findings.push(Finding::about(
+                proven.rule,
+                format!(
+                    "the rule `{}` does not report its planted case `{}`, written at `{path}`. Correct the rule, its facts or the case",
+                    proven.rule.id, case.source
+                ),
+            ));
+        }
+    }
+    Ok(findings)
+}
+
+fn without_cases(rule: &Rule) -> String {
+    let missing = match &rule.planted {
+        Some(folder) => format!("its folder `{folder}` holds no file"),
+        None => "it has no `planted` key".to_string(),
+    };
+    format!(
+        "the rule `{}` is enforced and has no planted case: {missing}. Add a file that breaks the rule to the folder that `planted` names, or declare the rule `level = \"warn\"`",
+        rule.id
+    )
 }
 
 fn read_graphs(json: bool) -> Result<(Workspace, Vec<Graph>), i32> {

@@ -14,6 +14,7 @@ pub enum Command {
     StructureGuide { areas: Vec<String> },
     StructureUnits { json: bool },
     StructureFacts { json: bool },
+    StructureLint,
     SkillsInstall { harness: String },
     Init { model: Option<String> },
     Sync,
@@ -47,6 +48,7 @@ const USAGE: &str = "usage: azimuth <command>\n\
   structure guide <area>...       what are the kinds and the rules of these areas?\n\
   structure units [--json]        which units do the graph builders report?\n\
   structure facts [--json]        which facts do the graph builders report?\n\
+  structure lint                  does the code keep the rules of the structure profiles?\n\
   skills install <claude|codex>   write the default process for an agent harness\n\
   init [--model <folder>]         start a project here, or join the project whose model is in <folder>\n\
   sync                            move records from the outbox into the store\n\
@@ -108,6 +110,8 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
         ["structure", "guide", areas @ ..] => Command::StructureGuide { areas: areas.iter().map(|area| area.to_string()).collect() },
         ["structure", "units"] => Command::StructureUnits { json },
         ["structure", "facts"] => Command::StructureFacts { json },
+        ["structure", "lint"] if json => return Err("`azimuth structure lint` prints no document, so it takes no `--json`".to_string()),
+        ["structure", "lint"] => Command::StructureLint,
         ["skills", "install", harness] if !json => Command::SkillsInstall { harness: harness.to_string() },
         ["skills", "install"] => return Err("`azimuth skills install` needs the name of a harness: `claude` or `codex`".to_string()),
         ["init"] if !json && !all => return Ok(Command::Init { model: model.map(str::to_string) }),

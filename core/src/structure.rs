@@ -258,6 +258,10 @@ pub struct StructureProfile {
     pub files: Vec<String>,
     /// The command line of the graph builder. `None` when the profile has no `[builder]`.
     pub builder: Option<String>,
+    /// The managed folders, from the root of the repository.
+    pub managed: Vec<String>,
+    /// The lists of the top level that a `not_in` or `in` test names, joined across the files.
+    pub lists: BTreeMap<String, Vec<String>>,
     /// The component sides that the kinds declare.
     pub sides: BTreeSet<String>,
     /// In the order of `files`, and within one file as declared.
@@ -318,7 +322,6 @@ pub enum Level {
     Review,
 }
 
-#[allow(dead_code)]
 #[derive(Debug)]
 pub struct Verdict {
     pub effect: Effect,
@@ -332,7 +335,6 @@ pub enum Effect {
     Allowed,
 }
 
-#[allow(dead_code)]
 #[derive(Debug)]
 pub enum Form {
     Reference {
@@ -349,7 +351,6 @@ pub enum Form {
     },
 }
 
-#[allow(dead_code)]
 #[derive(Debug)]
 pub struct Selector {
     pub kind: Option<String>,
@@ -584,11 +585,11 @@ fn find(source: &dyn Source, written: &str) -> Option<(String, Vec<u8>)> {
     source.read(&path).map(|bytes| (path, bytes))
 }
 
-fn leaves_repository(written: &str) -> bool {
+pub fn leaves_repository(written: &str) -> bool {
     written.starts_with('/') || written.split('/').any(|part| part == "..")
 }
 
-fn from_root(written: &str) -> String {
+pub fn from_root(written: &str) -> String {
     let parts: Vec<&str> = written
         .split('/')
         .filter(|part| !part.is_empty() && *part != ".")
@@ -611,6 +612,8 @@ fn read_profile(
         area: area.to_string(),
         files: vec![path.clone()],
         builder: None,
+        managed: Vec::new(),
+        lists: BTreeMap::new(),
         sides: BTreeSet::new(),
         kinds: Vec::new(),
         rules: Vec::new(),
@@ -843,8 +846,18 @@ impl Reader {
         }
         self.refuse_unknown_keys(&judged, Place::Top, &known);
 
-        self.link_kinds(table);
-        self.texts(table, Place::Top, "extension_points", false);
+        let link_kinds = self.link_kinds(table);
+        let extension_points = self.texts(table, Place::Top, "extension_points", false);
+        for (name, list) in [
+            ("link_kinds", link_kinds),
+            ("extension_points", extension_points),
+        ] {
+            profile
+                .lists
+                .entry(name.to_string())
+                .or_default()
+                .extend(list);
+        }
         for (index, entry) in self.entries(table, "kind") {
             self.structure_kind(entry, index, profile, declared, path);
         }
@@ -869,17 +882,24 @@ impl Reader {
             return Vec::new();
         }
         declared.managed = self.texts(table, Place::Top, "managed", false);
+        profile.managed = declared
+            .managed
+            .iter()
+            .map(|folder| from_root(folder))
+            .collect();
         profile.builder = self.builder(table);
         self.texts(table, Place::Top, "include", false)
     }
 
-    fn link_kinds(&mut self, table: &Table) {
-        for kind in self.texts(table, Place::Top, "link_kinds", false) {
+    fn link_kinds(&mut self, table: &Table) -> Vec<String> {
+        let kinds = self.texts(table, Place::Top, "link_kinds", false);
+        for kind in &kinds {
             if CORE_LINK_KINDS.contains(&kind.as_str()) {
                 let message = format!("`link_kinds` lists `{kind}`, a link kind that Azimuth itself has. Remove it from the list");
                 self.error(Place::Top, Some("link_kinds"), message);
             }
         }
+        kinds
     }
 
     /// The command of the graph builder that the profile names.
