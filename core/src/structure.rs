@@ -1351,6 +1351,14 @@ impl Reader {
                                 ValueFault::NoCallOn => {
                                     format!("{described} has `reads` and no `call_on`")
                                 }
+                                ValueFault::UnknownKeys(keys, known) => {
+                                    for key in keys {
+                                        self.unknown_key(
+                                            place, "columns", &key, &described, known,
+                                        );
+                                    }
+                                    continue;
+                                }
                             };
                             self.error(place, Some("columns"), message);
                         }
@@ -1664,6 +1672,8 @@ enum ValueFault {
     NoCallOn,
     /// The keys of the two or more value forms of one table.
     SecondForm(Vec<&'static str>),
+    /// The keys that the value form of the table does not take, and those it takes.
+    UnknownKeys(Vec<String>, &'static [&'static str]),
 }
 
 fn value_form(value: &Value) -> Result<ValueForm, ValueFault> {
@@ -1681,6 +1691,21 @@ fn value_form(value: &Value) -> Result<ValueForm, ValueFault> {
         .collect();
     if forms.len() > 1 {
         return Err(ValueFault::SecondForm(forms));
+    }
+    if let Some(&form) = forms.first() {
+        let known: &'static [&'static str] = match form {
+            "call_on" => &["call_on", "reads"],
+            "first_of" => &["first_of"],
+            _ => &["declared_at"],
+        };
+        let unknown: Vec<String> = table
+            .keys()
+            .filter(|key| !known.contains(&key.as_str()))
+            .cloned()
+            .collect();
+        if !unknown.is_empty() {
+            return Err(ValueFault::UnknownKeys(unknown, known));
+        }
     }
     if let Some(choices) = table.get("first_of") {
         let choices = choices
