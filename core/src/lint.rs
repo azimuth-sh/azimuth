@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 
 use crate::git::Entry;
 use crate::markers::Marker;
-use crate::project::{normalize_folder, Project, PROJECT_FILE};
+use crate::project::{normalize_folder, Project, Suite, PROJECT_FILE};
 use crate::repository::{covers, RepositoryFile};
 use crate::model::{marks, Check, ContextLine, FolderKind, Home, Key, KeyType, LineWord, Literal, Model, RealizationLine, Requirement, Scenario, KEY_FILE, MECHANISMS_FOLDER};
 use unicode_normalization::UnicodeNormalization;
@@ -80,6 +80,7 @@ pub fn findings(model: &Model, project: &Project, markers: &[Marker], reach: &Re
         model_findings(model, project, markers, reach, &mut findings);
     }
     side_findings(project, reach, &mut findings);
+    loads_findings(project, reach, &mut findings);
     for marker in markers {
         if model.check(&marker.check).is_none() {
             findings.push(Finding {
@@ -100,6 +101,31 @@ pub fn findings(model: &Model, project: &Project, markers: &[Marker], reach: &Re
         }
     }
     findings
+}
+
+/// A suite is judged when the repository of its area is read.
+fn loads_findings(project: &Project, reach: &Reach, findings: &mut Vec<Finding>) {
+    for repository in reach.repositories {
+        for suite in project.suites_of(repository.name) {
+            for entry in suite.loads.iter().filter(|entry| {
+                !repository
+                    .files
+                    .keys()
+                    .any(|file| Suite::loads_entry_names(entry, file))
+            }) {
+                findings.push(Finding {
+                    repository: String::new(),
+                    kind: "suite loads no file",
+                    file: PROJECT_FILE.to_string(),
+                    line: None,
+                    message: format!(
+                        "the suite `{}` names `{entry}` under `loads`, and no file of the repository `{}` matches it. Correct the entry, or remove it",
+                        suite.name, repository.name
+                    ),
+                });
+            }
+        }
+    }
 }
 
 /// Stated only when every area of the component is read, because a profile of an unread area may

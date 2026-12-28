@@ -6,6 +6,7 @@ use toml::{Table, Value};
 
 use crate::reading::ReadingError;
 use crate::source::Source;
+use crate::verdicts::glob;
 
 pub const PROJECT_FILE: &str = "azimuth/project.toml";
 
@@ -55,6 +56,8 @@ pub struct Suite {
     pub needs: Vec<String>,
     /// The names of the components the suite starts. Lint compares them with the declarations.
     pub starts: Vec<String>,
+    /// The patterns of the files that the runner loads, from the root of the repository.
+    pub loads: Vec<String>,
     pub time_limit_minutes: u64,
 }
 
@@ -66,6 +69,17 @@ impl Suite {
     /// Whether a path from the repository root lies inside the suite's folder.
     pub fn contains(&self, path: &str) -> bool {
         self.path == "." || path == self.path || path.starts_with(&format!("{}/", self.path))
+    }
+
+    /// Whether one entry of `loads` names the file.
+    pub fn loads_entry_names(entry: &str, path: &str) -> bool {
+        glob(entry.trim_start_matches("./"), path)
+    }
+
+    pub fn loads_file(&self, path: &str) -> bool {
+        self.loads
+            .iter()
+            .any(|entry| Suite::loads_entry_names(entry, path))
     }
 }
 
@@ -319,7 +333,7 @@ impl Reader {
 
     fn suite(&mut self, table: &Table, index: usize) -> Suite {
         let place = Place::Entry("suite", index);
-        self.refuse_unknown_keys(table, place, &["name", "area", "path", "adapter", "marker", "marker_key", "about", "needs", "starts", "time_limit_minutes"]);
+        self.refuse_unknown_keys(table, place, &["name", "area", "path", "adapter", "marker", "marker_key", "about", "needs", "starts", "loads", "time_limit_minutes"]);
         let path = self.text(table, place, "path");
         let marker = self.text(table, place, "marker");
         if !marker.is_empty() && marker.matches("<id>").count() != 1 {
@@ -371,6 +385,7 @@ impl Reader {
             about,
             needs: self.texts(table, place, "needs", false),
             starts: self.texts(table, place, "starts", false),
+            loads: self.texts(table, place, "loads", false),
         }
     }
 

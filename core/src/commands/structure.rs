@@ -8,13 +8,15 @@ use serde_json::{json, Map, Value};
 
 use crate::checkouts::CHECKOUTS_FILE;
 use crate::graph::{self, Fault, Graph};
+use crate::markers::{self, Marker};
 use crate::output::{self, status};
 use crate::planted::{self, Case, Planted, Refusal};
-use crate::project::{Area, PROJECT_FILE};
+use crate::project::{Area, Suite, PROJECT_FILE};
 use crate::reading::ReadingError;
-use crate::repository::{self, covers, REPOSITORY_FILE};
+use crate::repository::{self, REPOSITORY_FILE};
 use crate::source::Disk;
 use crate::structure::{self, from_root, Kind, Level, Rule, StructureProfile, CORE_RULES, ROLES};
+use crate::tree::Tree;
 use crate::verdicts::{self, Broken};
 use crate::workspace::{Checkout, Workspace};
 
@@ -403,6 +405,15 @@ pub fn collect(workspace: &Workspace) -> Result<Vec<Finding>, Fault> {
 
 fn judge(workspace: &Workspace, graphs: &[Graph]) -> Result<Vec<Finding>, Fault> {
     let mut findings = BTreeSet::new();
+    let suites: Vec<&Suite> = workspace
+        .project
+        .suites_of(&workspace.repository.name)
+        .collect();
+    let markers = if graphs.is_empty() {
+        Vec::new()
+    } else {
+        markers_of(workspace).map_err(Fault::Builder)?
+    };
     for graph in graphs {
         let Some(profile) = workspace
             .structure_profiles
@@ -412,9 +423,10 @@ fn judge(workspace: &Workspace, graphs: &[Graph]) -> Result<Vec<Finding>, Fault>
             continue;
         };
         findings.extend(
-            verdicts::core_rule(graph)
+            verdicts::core_rules(profile, graph, &suites)
                 .into_iter()
-                .map(|broken| in_code(profile, CORE_RULES[0].id, Level::Enforced, broken)),
+                .chain(verdicts::markers_outside_tests(graph, &markers))
+                .map(|(rule, broken)| in_code(profile, rule.id, Level::Enforced, broken)),
         );
         for rule in &profile.rules {
             findings.extend(
@@ -430,16 +442,26 @@ fn judge(workspace: &Workspace, graphs: &[Graph]) -> Result<Vec<Finding>, Fault>
 
 fn in_code(profile: &StructureProfile, rule: &str, level: Level, broken: Broken) -> Finding {
     Finding {
-        stops_merge: level == Level::Enforced
-            && profile
-                .managed
-                .iter()
-                .any(|folder| covers(folder, &broken.file)),
+        stops_merge: level == Level::Enforced && profile.manages(&broken.file),
         file: broken.file,
         line: broken.line,
         message: broken.message,
         rule: rule.to_string(),
     }
+}
+
+/// The markers of the suites of this repository.
+fn markers_of(workspace: &Workspace) -> Result<Vec<Marker>, String> {
+    let tree = Tree::current(&workspace.git)?;
+    let disk = Disk {
+        root: workspace.git.root(),
+    };
+    Ok(markers::scan(
+        &disk,
+        &workspace.project,
+        &workspace.repository.name,
+        &tree.files,
+    ))
 }
 
 /// A rule with planted cases, with every structure profile that holds it: a concern file may be

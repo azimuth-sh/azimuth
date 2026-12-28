@@ -1,0 +1,131 @@
+//! Which units of one graph are reached. A step leads from one unit to another, and every source of
+//! steps adds to one list, so what is reached is found in one way whatever leads there.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use serde_json::Value as Json;
+
+use super::{Unit, CODE_ROLES, TEST_CODE_ROLES};
+use crate::graph::Graph;
+use crate::structure::StructureProfile;
+
+/// The positions of two units: the one a step leaves and the one it reaches.
+type Step = (usize, usize);
+
+pub fn steps(profile: &StructureProfile, graph: &Graph, units: &[Unit]) -> Vec<Step> {
+    let positions: BTreeMap<&str, usize> = units
+        .iter()
+        .enumerate()
+        .map(|(position, unit)| (unit.name, position))
+        .collect();
+    let mut steps = references(profile, graph, units, &positions);
+    steps.extend(type_arguments(graph, &positions));
+    steps
+}
+
+/// Every reference reaches what it names, and one that calls a member also reaches the
+/// implementations of that member.
+fn references(
+    profile: &StructureProfile,
+    graph: &Graph,
+    units: &[Unit],
+    positions: &BTreeMap<&str, usize>,
+) -> Vec<Step> {
+    let discovery: BTreeSet<&str> = profile
+        .kinds
+        .iter()
+        .flat_map(|kind| kind.discovered_through.iter().map(String::as_str))
+        .collect();
+    let reached_through_type_argument: BTreeSet<&str> = profile
+        .kinds
+        .iter()
+        .filter(|kind| kind.reached_through_type_argument)
+        .map(|kind| kind.name.as_str())
+        .collect();
+
+    // The implementations that a call of one member of one interface may reach.
+    let mut implementations: BTreeMap<(&str, &str), Vec<usize>> = BTreeMap::new();
+    for implementation in graph.entries("implementations") {
+        let (Some(interface), Some(&target)) = (
+            implementation["interface"].as_str(),
+            implementation["unit"]
+                .as_str()
+                .and_then(|unit| positions.get(unit)),
+        ) else {
+            continue;
+        };
+        let found_at_start_up = implementation["interface_type"]
+            .as_str()
+            .is_some_and(|name| discovery.contains(name));
+        let from_code_into_tests = positions
+            .get(interface)
+            .is_some_and(|&position| CODE_ROLES.contains(&units[position].role))
+            && TEST_CODE_ROLES.contains(&units[target].role);
+        if found_at_start_up
+            || from_code_into_tests
+            || reached_through_type_argument.contains(units[target].kind)
+        {
+            continue;
+        }
+        for member in implementation["members"].as_array().into_iter().flatten() {
+            if let Some(member) = member.as_str() {
+                implementations
+                    .entry((interface, member))
+                    .or_default()
+                    .push(target);
+            }
+        }
+    }
+
+    let mut steps = Vec::new();
+    for reference in graph.entries("references") {
+        let (Some(&from), Some(to)) = (
+            reference["from"]
+                .as_str()
+                .and_then(|from| positions.get(from)),
+            reference["to"].as_str(),
+        ) else {
+            continue;
+        };
+        steps.extend(positions.get(to).map(|&to| (from, to)));
+        if let Some(member) = reference["member"].as_str() {
+            let targets = implementations.get(&(to, member)).into_iter().flatten();
+            steps.extend(targets.map(|&target| (from, target)));
+        }
+    }
+    steps
+}
+
+/// A unit that names units under `reached_with` is reached from each of them.
+fn type_arguments(graph: &Graph, positions: &BTreeMap<&str, usize>) -> Vec<Step> {
+    let mut steps = Vec::new();
+    for (position, unit) in graph.entries("units").iter().enumerate() {
+        let arguments = unit["reached_with"].as_array().into_iter().flatten();
+        steps.extend(
+            arguments
+                .filter_map(Json::as_str)
+                .filter_map(|argument| positions.get(argument))
+                .map(|&argument| (argument, position)),
+        );
+    }
+    steps
+}
+
+/// Whether each unit is one where reach starts, or a step from a reached unit leads to it.
+pub fn reached(steps: &[Step], units: &[Unit], starts: impl Fn(&Unit) -> bool) -> Vec<bool> {
+    let mut leading = vec![Vec::new(); units.len()];
+    for &(from, to) in steps {
+        leading[from].push(to);
+    }
+    let mut reached: Vec<bool> = units.iter().map(starts).collect();
+    let mut open: Vec<usize> = (0..units.len()).filter(|&unit| reached[unit]).collect();
+    while let Some(from) = open.pop() {
+        for &to in &leading[from] {
+            if !reached[to] {
+                reached[to] = true;
+                open.push(to);
+            }
+        }
+    }
+    reached
+}

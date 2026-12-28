@@ -1,5 +1,5 @@
-//! What breaks the rules of a structure profile in the document of its graph builder: the core rule
-//! on references to operations and the `reference` and `fact` rules of the profile.
+//! What breaks the rules of a structure profile in the document of its graph builder: the core
+//! rules about code and the `reference` and `fact` rules of the profile.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -7,9 +7,17 @@ use serde_json::{json, Map, Value as Json};
 use toml::{Table, Value};
 
 use crate::graph::Graph;
-use crate::structure::{Effect, Form, Rule, Selector, StructureProfile, CORE_RULES};
+use crate::markers::Marker;
+use crate::project::Suite;
+use crate::structure::{CoreRule, Effect, Form, Rule, Selector, StructureProfile, CORE_RULES};
+
+mod reach;
 
 const OPERATION_ROLE: &str = "operation";
+const TEST_ROLE: &str = "test";
+const APPARATUS_ROLE: &str = "apparatus";
+const CODE_ROLES: [&str; 5] = [OPERATION_ROLE, "setup", "shared", "private", "global"];
+const TEST_CODE_ROLES: [&str; 2] = [TEST_ROLE, APPARATUS_ROLE];
 const ROLES_THAT_REFERENCE_OPERATIONS: [&str; 3] = ["test", "apparatus", "global"];
 
 /// A place in the code that breaks a rule.
@@ -78,29 +86,152 @@ fn references<'u, 'g>(graph: &'g Graph, units: &'u [Unit<'g>]) -> Vec<Reference<
         .collect()
 }
 
-pub fn core_rule(graph: &Graph) -> Vec<Broken> {
-    let rule = &CORE_RULES[0];
+/// What breaks the core rules about code, but for the rule on markers.
+pub fn core_rules(
+    profile: &StructureProfile,
+    graph: &Graph,
+    suites: &[&Suite],
+) -> Vec<(&'static CoreRule, Broken)> {
+    let [operations, mixed, unclaimed, unreached, apparatus, _] = &CORE_RULES;
     let units = units(graph);
-    references(graph, &units)
-        .into_iter()
-        .filter(|reference| {
-            !reference.registers
-                && reference.to.role == OPERATION_ROLE
-                && !ROLES_THAT_REFERENCE_OPERATIONS.contains(&reference.from.role)
-        })
-        .map(|reference| Broken {
-            file: reference.file.to_string(),
-            line: reference.line,
-            message: message(
-                rule.says,
-                Some(rule.author_guide),
-                &format!(
-                    "`{}` references `{}`",
-                    reference.from.name, reference.to.name
-                ),
-            ),
+    let mut found = Vec::new();
+
+    for reference in references(graph, &units) {
+        if !reference.registers
+            && reference.to.role == OPERATION_ROLE
+            && !ROLES_THAT_REFERENCE_OPERATIONS.contains(&reference.from.role)
+        {
+            let what = format!(
+                "`{}` references `{}`",
+                reference.from.name, reference.to.name
+            );
+            found.push(breaks(operations, reference.file, reference.line, &what));
+        }
+    }
+
+    for (file, roles) in roles_of_files(&units) {
+        if roles.iter().any(|role| CODE_ROLES.contains(role))
+            && roles.iter().any(|role| TEST_CODE_ROLES.contains(role))
+        {
+            let held: Vec<String> = roles.iter().map(|role| format!("`{role}`")).collect();
+            let what = format!("it holds units of the roles {}", held.join(", "));
+            found.push(breaks(mixed, file, None, &what));
+        }
+    }
+
+    for file in graph.entries("unclaimed").iter().filter_map(Json::as_str) {
+        if profile.manages(file) {
+            found.push(breaks(unclaimed, file, None, "no kind claims it"));
+        }
+    }
+
+    let steps = reach::steps(profile, graph, &units);
+    let loaded = |unit: &Unit| {
+        unit.files
+            .iter()
+            .any(|file| suites.iter().any(|suite| suite.loads_file(file)))
+    };
+    let discovered = |unit: &Unit| {
+        profile
+            .kinds
+            .iter()
+            .any(|kind| kind.name == unit.kind && !kind.discovered_through.is_empty())
+    };
+
+    let code_reached = reach::reached(&steps, &units, |unit| {
+        [TEST_ROLE, "global", "setup"].contains(&unit.role) || loaded(unit) || discovered(unit)
+    });
+    for (unit, reached) in units.iter().zip(code_reached) {
+        if reached || !unreached.roles.contains(&unit.role) {
+            continue;
+        }
+        if let Some(file) = unit.files.iter().find(|file| profile.manages(file)) {
+            let what = format!(
+                "nothing that is reached references `{}`, and no suite loads it",
+                unit.name
+            );
+            found.push(breaks(unreached, file, None, &what));
+        }
+    }
+
+    let apparatus_reached = reach::reached(&steps, &units, |unit| {
+        unit.role == TEST_ROLE || loaded(unit)
+    });
+    for (unit, reached) in units.iter().zip(apparatus_reached) {
+        if reached || unit.role != APPARATUS_ROLE {
+            continue;
+        }
+        let file = unit
+            .files
+            .iter()
+            .find(|file| profile.manages(file))
+            .or(unit.files.first());
+        if let Some(file) = file {
+            let what = format!("no test reaches `{}`, and no suite loads it", unit.name);
+            found.push(breaks(apparatus, file, None, &what));
+        }
+    }
+    found
+}
+
+/// The markers that stand in no unit of the role test, in the files that the builder reads.
+pub fn markers_outside_tests(
+    graph: &Graph,
+    markers: &[Marker],
+) -> Vec<(&'static CoreRule, Broken)> {
+    let [.., marked] = &CORE_RULES;
+    let units = units(graph);
+    let read: BTreeSet<&str> = units
+        .iter()
+        .flat_map(|unit| unit.files.iter().copied())
+        .chain(graph.entries("unclaimed").iter().filter_map(Json::as_str))
+        .collect();
+    let stands_in_test = |marker: &Marker| {
+        graph
+            .entries("units")
+            .iter()
+            .filter(|unit| unit["role"] == TEST_ROLE)
+            .flat_map(|unit| unit["files"].as_array().into_iter().flatten())
+            .any(|held| {
+                held["file"] == marker.file.as_str()
+                    && held["first_line"]
+                        .as_u64()
+                        .zip(held["last_line"].as_u64())
+                        .is_some_and(|(first, last)| (first..=last).contains(&marker.line))
+            })
+    };
+    markers
+        .iter()
+        .filter(|marker| read.contains(marker.file.as_str()) && !stands_in_test(marker))
+        .map(|marker| {
+            let what = format!("the marker of the Check `{}`", marker.check);
+            breaks(marked, &marker.file, Some(marker.line), &what)
         })
         .collect()
+}
+
+fn breaks(
+    rule: &'static CoreRule,
+    file: &str,
+    line: Option<u64>,
+    what: &str,
+) -> (&'static CoreRule, Broken) {
+    let broken = Broken {
+        file: file.to_string(),
+        line,
+        message: message(rule.says, Some(rule.author_guide), what),
+    };
+    (rule, broken)
+}
+
+fn roles_of_files<'g>(units: &[Unit<'g>]) -> BTreeMap<&'g str, BTreeSet<&'g str>> {
+    let mut files: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    for unit in units {
+        for file in &unit.files {
+            files.entry(file).or_default().insert(unit.role);
+        }
+    }
+    files
 }
 
 pub fn rule(profile: &StructureProfile, rule: &Rule, graph: &Graph) -> Vec<Broken> {
@@ -393,7 +524,7 @@ fn is_outside_folder_of(path: &str, file: &str) -> bool {
 }
 
 /// `*` and `?` match within a folder or file name, and `**` matches any number of folders.
-fn glob(pattern: &str, path: &str) -> bool {
+pub fn glob(pattern: &str, path: &str) -> bool {
     fn name(pattern: &[char], text: &[char]) -> bool {
         match pattern.split_first() {
             None => text.is_empty(),

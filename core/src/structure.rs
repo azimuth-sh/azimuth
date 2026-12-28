@@ -283,6 +283,11 @@ impl StructureProfile {
                 .filter_map(|rule| rule.planted.as_deref())
                 .any(|folder| covers(folder, path))
     }
+
+    /// Whether a file stands in a managed folder, where a broken rule stops the merge.
+    pub fn manages(&self, path: &str) -> bool {
+        self.managed.iter().any(|folder| covers(folder, path))
+    }
 }
 
 #[derive(Debug)]
@@ -292,6 +297,10 @@ pub struct Kind {
     pub path_patterns: Vec<String>,
     /// Whether `match` also, or only, asks something of the code.
     pub matched_by_code: bool,
+    /// The interfaces through which start-up finds the units without naming them.
+    pub discovered_through: Vec<String>,
+    /// Whether a unit is reached through the type argument of its interface, and not through it.
+    pub reached_through_type_argument: bool,
 }
 
 // The entries below are read in full so that their faults are reading errors. The commands that
@@ -977,6 +986,8 @@ impl Reader {
             role,
             path_patterns: texts_of(matched.and_then(|matched| matched.get("path"))),
             matched_by_code: matched.is_some_and(|matched| matched.keys().any(|key| key != "path")),
+            discovered_through: texts_of(table.get("discovered_through")),
+            reached_through_type_argument: table.contains_key("reached_with"),
         });
         if name.is_empty() {
             return;
