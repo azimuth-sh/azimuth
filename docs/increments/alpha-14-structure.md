@@ -175,6 +175,14 @@ Paths start at the root of the repository. The core reads an absent list as empt
 | An `edge` of a `[[resource]]` entry other than `defines` or `uses` is a reading error | An `edge` other than `defines` or `uses`. |
 | An `address` of a `[[need]]` entry other than `path`, `glob` or `regex` is a reading error | An `address` other than `path`, `glob` or `regex`. |
 | Two `[[fact]]` entries with one name in one structure profile, in one file or in two, are a reading error | Two facts with one name in one structure profile, in one file or in two. |
+| A test in `where` of a column that the fact does not have, a built-in fact or a declared one, is a reading error | **A column that the fact does not have is a reading error.** |
+| A `column` of an `allowed` verdict that the fact does not have is a reading error | A column in `where` or `column` that the fact does not have. |
+| A `reference` verdict that holds `in_roles`, `where`, `column` or `values` is a reading error | A key of the other form of a verdict, such as `column` beside `reference`. |
+| A `fact` verdict that holds `from` or `to` is a reading error | A key of the other form of a verdict, such as `column` beside `reference`. |
+| A selection with two forms, such as `call` and `creation`, is a reading error | A selection with two forms, or a column with two value forms or two tests. |
+| A column with two value forms is a reading error | A selection with two forms, or a column with two value forms or two tests. |
+| A column with two tests in one table of `where`, such as `glob` and `not_in`, is a reading error | A selection with two forms, or a column with two value forms or two tests. |
+| `above` with `below` on one column is one test, a range, and is read with no reading error | a number above or below a value |
 
 ## Step 14. `azimuth structure guide`
 
