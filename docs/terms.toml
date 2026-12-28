@@ -58,7 +58,7 @@ keys = ["word", "meaning", "example"]
 [[term]]
 table = "Three vocabularies"
 word = "operation"
-meaning = "the code of one operation that a caller starts through a door, such as a route handler, a message consumer or a job handler; an input of the Checks whose tests reach it, through its link or by referencing it when they test it in isolation"
+meaning = "the code of one operation that a caller starts through a door, such as a route handler, a message consumer or a job handler; an input of the Checks whose tests reach it, through its link, or by referencing it from a test or from apparatus"
 example = "`ApprovePayout`, the handler of `POST /api/payouts/{id}/approve`"
 
 [[term]]
