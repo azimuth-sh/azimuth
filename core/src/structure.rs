@@ -256,6 +256,8 @@ pub struct StructureProfile {
     pub area: String,
     /// The profile first, then its concern files in the order of `include`.
     pub files: Vec<String>,
+    /// The command line of the graph builder. `None` when the profile has no `[builder]`.
+    pub builder: Option<String>,
     /// The component sides that the kinds declare.
     pub sides: BTreeSet<String>,
     /// In the order of `files`, and within one file as declared.
@@ -608,6 +610,7 @@ fn read_profile(
     let mut profile = StructureProfile {
         area: area.to_string(),
         files: vec![path.clone()],
+        builder: None,
         sides: BTreeSet::new(),
         kinds: Vec::new(),
         rules: Vec::new(),
@@ -866,7 +869,7 @@ impl Reader {
             return Vec::new();
         }
         declared.managed = self.texts(table, Place::Top, "managed", false);
-        self.builder(table);
+        profile.builder = self.builder(table);
         self.texts(table, Place::Top, "include", false)
     }
 
@@ -879,17 +882,21 @@ impl Reader {
         }
     }
 
-    fn builder(&mut self, table: &Table) {
+    /// The command of the graph builder that the profile names.
+    fn builder(&mut self, table: &Table) -> Option<String> {
         match table.get("builder") {
-            None => {}
+            None => None,
             Some(Value::Table(builder)) => {
-                self.text(builder, Place::Table("builder"), "command");
+                Some(self.text(builder, Place::Table("builder"), "command"))
             }
-            Some(_) => self.error(
-                Place::Top,
-                Some("builder"),
-                "`builder` must be a table, written [builder]".to_string(),
-            ),
+            Some(_) => {
+                self.error(
+                    Place::Top,
+                    Some("builder"),
+                    "`builder` must be a table, written [builder]".to_string(),
+                );
+                None
+            }
         }
     }
 

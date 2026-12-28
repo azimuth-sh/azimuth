@@ -2,6 +2,7 @@
 //! folder with one request on standard input, and the report it writes on standard output.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::ffi::OsString;
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Write};
 use std::os::fd::AsRawFd;
@@ -524,6 +525,37 @@ pub fn start_adapter(dir: &Path, command: &str, request: &Value) -> Result<Strin
         report_text(&report, completed.snapshot.lengths[0]).map_err(|error| Started::Crashed(format!("read the adapter report: {error}")))
     } else {
         Err(Started::Crashed(format!("the adapter ended with {} and gave no report", completed.status)))
+    }
+}
+
+/// Starts a graph builder at the root of the repository, with nothing on standard input, and
+/// returns what it wrote on standard output when it ended with status 0. Its standard error is the
+/// command's own. The command line is followed by the arguments the core adds.
+pub fn start_builder(root: &Path, command: &str, added: &[OsString]) -> Result<String, Started> {
+    exit_if_stopped();
+    let words = split_command(command);
+    let Some((program, args)) = words.split_first() else {
+        return Err(Started::No("the command is empty".to_string()));
+    };
+    let program = resolve_program(program)?;
+    let document = temporary_file().map_err(|error| Started::Preparation(format!("prepare the document of the graph builder: {error}")))?;
+    let stdout = document.try_clone().map_err(|error| Started::Preparation(format!("hold the document of the graph builder: {error}")))?;
+    let started = Instant::now();
+    let child = Command::new(&program)
+        .args(args)
+        .args(added)
+        .current_dir(root)
+        .process_group(0)
+        .stdin(Stdio::null())
+        .stdout(Stdio::from(stdout))
+        .spawn()
+        .map_err(|error| Started::No(format!("`{program}`: {error}")))?;
+    let running = Running { child, started, input: None };
+    let completed = running.wait_until_exit(&[&document]).map_err(|error| Started::Crashed(format!("could not be waited for: {error}")))?;
+    if completed.status.success() {
+        report_text(&document, completed.snapshot.lengths[0]).map_err(|error| Started::Crashed(format!("printed no document: {error}")))
+    } else {
+        Err(Started::Crashed(format!("ended with {}", completed.status)))
     }
 }
 

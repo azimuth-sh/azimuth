@@ -123,6 +123,19 @@ pub fn install_line(adapter: &str) -> Option<String> {
     known(adapter).map(Runner::install_line)
 }
 
+/// The install line of a graph builder of the CLI's own.
+pub fn builder_install_line(command: &str) -> Option<String> {
+    let words: Vec<&str> = command.split(' ').filter(|word| !word.is_empty()).collect();
+    let version = crate::VERSION;
+    match words.as_slice() {
+        ["dotnet", "azimuth-graph-dotnet", ..] => Some(format!("dotnet tool install --local --create-manifest-if-needed Azimuth.Graph.DotNet --version {version}")),
+        ["npx", "--no", "@azimuth-sh/graph-typescript", ..] => Some(format!("npm install --save-dev --save-exact @azimuth-sh/graph-typescript@{version}")),
+        // It comes with the CLI, so the CLI's own script installs it.
+        ["azimuth-graph-rust", ..] => Some(crate::output::INSTALL_COMMAND.to_string()),
+        _ => None,
+    }
+}
+
 /// The runner whose adapter command the words begin with.
 pub fn known(adapter: &str) -> Option<&'static Runner> {
     let words: Vec<&str> = adapter.split(' ').filter(|word| !word.is_empty()).collect();

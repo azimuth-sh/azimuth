@@ -10,6 +10,7 @@ mod contexts;
 mod digest;
 mod fingerprint;
 mod git;
+mod graph;
 mod launch;
 mod lint;
 mod markers;
@@ -63,6 +64,8 @@ fn dispatch(command: Command) -> i32 {
         Command::ChangeDiff { target, json } => commands::change::run(target, json),
         Command::ChangePage { change, open } => commands::page::run(change, open),
         Command::StructureGuide { areas } => commands::structure::guide(&areas),
+        Command::StructureUnits { json } => commands::structure::units(json),
+        Command::StructureFacts { json } => commands::structure::facts(json),
         Command::SkillsInstall { harness } => commands::skills::install(&harness),
         Command::Init { model } => commands::init::run(model),
         Command::Sync => commands::sync::run(),

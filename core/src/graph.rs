@@ -1,0 +1,192 @@
+//! The facts of the graph builders. The core starts the builder of each structure profile of this
+//! repository and reads one `graph-1` document from its output.
+
+use std::ffi::OsString;
+
+use serde_json::Value;
+
+use crate::launch::{self, Started};
+use crate::project::PROJECT_FILE;
+use crate::reading::ReadingError;
+use crate::runners;
+use crate::store;
+use crate::structure::StructureProfile;
+use crate::workspace::Workspace;
+
+const FORMAT: &str = "graph-1";
+const LISTS: [&str; 8] = [
+    "errors",
+    "units",
+    "unclaimed",
+    "unreadable",
+    "references",
+    "implementations",
+    "needs",
+    "offers",
+];
+
+/// The document of the builder of one area, with the component in front of every address.
+pub struct Graph {
+    pub area: String,
+    document: Value,
+}
+
+impl Graph {
+    /// The entries of one list. An absent list is empty.
+    pub fn entries(&self, list: &str) -> &[Value] {
+        self.document[list].as_array().map_or(&[], Vec::as_slice)
+    }
+
+    /// Each declared fact with its rows.
+    pub fn facts(&self) -> impl Iterator<Item = (&str, &[Value])> {
+        self.document["facts"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .map(|(name, rows)| {
+                (
+                    name.as_str(),
+                    rows.as_array().map_or(&[][..], Vec::as_slice),
+                )
+            })
+    }
+}
+
+pub enum Fault {
+    /// A builder refuses keys that only it reads.
+    Reading(Vec<ReadingError>),
+    /// A builder gave no document that the core can read.
+    Builder(String),
+}
+
+/// The graphs in the order of the areas. A profile with no builder has none.
+pub fn read(workspace: &Workspace) -> Result<Vec<Graph>, Fault> {
+    let mut graphs = Vec::new();
+    let mut errors = Vec::new();
+    for profile in &workspace.structure_profiles {
+        let Some(command) = &profile.builder else {
+            continue;
+        };
+        let graph = read_one(workspace, profile, command).map_err(Fault::Builder)?;
+        errors.extend(refused_keys(&graph, &profile.files[0]));
+        graphs.push(graph);
+    }
+    if errors.is_empty() {
+        Ok(graphs)
+    } else {
+        Err(Fault::Reading(errors))
+    }
+}
+
+fn read_one(
+    workspace: &Workspace,
+    profile: &StructureProfile,
+    command: &str,
+) -> Result<Graph, String> {
+    let root = workspace.git.root();
+    let path = &profile.files[0];
+    store::ensure_worktree_folder(&root.join(store::WORKTREE_FOLDER))
+        .map_err(|message| format!("{path}: {message}"))?;
+    let program = command
+        .split(' ')
+        .find(|word| !word.is_empty())
+        .unwrap_or_default();
+    let fault = |what: String| format!("{path}: the graph builder `{program}` {what}");
+
+    let text = launch::start_builder(root, command, &arguments(workspace, profile)).map_err(
+        |started| match started {
+            Started::No(why) => {
+                let install = runners::builder_install_line(command)
+                    .map(|line| format!(". Install it: {line}"))
+                    .unwrap_or_default();
+                format!("{path}: the graph builder could not start: {why}{install}")
+            }
+            Started::Preparation(detail) => format!("{path}: {detail}"),
+            Started::Crashed(what) => fault(what),
+        },
+    )?;
+    let mut document: Value = serde_json::from_str(&text)
+        .map_err(|error| fault(format!("printed no document: {error}")))?;
+    match document["format"].as_str() {
+        Some(FORMAT) => {}
+        Some(other) => {
+            return Err(fault(format!(
+                "printed a document of the format `{other}`, and this azimuth reads `{FORMAT}`"
+            )))
+        }
+        None => {
+            return Err(fault(format!(
+                "printed a document with no `format`, and this azimuth reads `{FORMAT}`"
+            )))
+        }
+    }
+    // A list of another type would be read as empty, and its facts would be lost without a word.
+    if let Some(list) = LISTS
+        .into_iter()
+        .find(|list| !document[*list].is_null() && !document[*list].is_array())
+    {
+        return Err(fault(format!(
+            "printed a `{FORMAT}` document whose `{list}` is no list"
+        )));
+    }
+    let facts = &document["facts"];
+    if !facts.is_null()
+        && !facts
+            .as_object()
+            .is_some_and(|facts| facts.values().all(Value::is_array))
+    {
+        return Err(fault(format!("printed a `{FORMAT}` document whose `facts` does not hold a list of rows under each name")));
+    }
+
+    let component = workspace
+        .project
+        .components
+        .iter()
+        .find(|component| component.areas.contains(&profile.area))
+        .expect("an area with a profile belongs to a component");
+    for offer in document["offers"].as_array_mut().into_iter().flatten() {
+        if let Some(address) = offer["address"].as_str() {
+            offer["address"] = Value::String(format!("{}: {address}", component.name));
+        }
+    }
+    Ok(Graph {
+        area: profile.area.clone(),
+        document,
+    })
+}
+
+/// The paths are from the root, where the builder works, except the project file of another checkout.
+fn arguments(workspace: &Workspace, profile: &StructureProfile) -> Vec<OsString> {
+    let project_file = match workspace.model_checkout() {
+        Some(checkout) => checkout.git.root().join(PROJECT_FILE).into_os_string(),
+        None => PROJECT_FILE.into(),
+    };
+    let mut arguments: Vec<OsString> = vec!["--root".into(), workspace.git.root().into()];
+    for file in &profile.files {
+        arguments.extend(["--profile".into(), file.into()]);
+    }
+    arguments.extend([
+        "--project-file".into(),
+        project_file,
+        "--cache".into(),
+        format!("{}/graph/{}/", store::WORKTREE_FOLDER, profile.area).into(),
+    ]);
+    arguments
+}
+
+fn refused_keys(graph: &Graph, profile: &str) -> Vec<ReadingError> {
+    graph
+        .entries("errors")
+        .iter()
+        .map(|error| {
+            ReadingError::new(
+                "structure profile",
+                error["file"].as_str().unwrap_or(profile),
+                error["line"].as_u64().unwrap_or(1),
+                error["message"]
+                    .as_str()
+                    .unwrap_or("the graph builder refuses this and gives no message"),
+            )
+        })
+        .collect()
+}
