@@ -92,6 +92,72 @@ const VERDICT_KEYS: [(&str, Effect); 3] = [
     ("allowed", Effect::Allowed),
 ];
 const NEED_CALL_KEYS: [&str; 5] = ["receiver", "function", "client", "base", "host"];
+const NEED_KEYS: [(&str, Shape); 18] = [
+    ("name", Shape::CheckedApart),
+    ("kind", Shape::Text),
+    ("guarded_by", Shape::Texts),
+    ("receiver", Shape::Text),
+    ("function", Shape::Text),
+    ("client", Shape::Text),
+    ("base", Shape::Text),
+    ("host", Shape::Text),
+    ("methods", Shape::Texts),
+    ("from_side", Shape::Text),
+    ("component", Shape::Text),
+    ("verb", Shape::Text),
+    ("address", Shape::Text),
+    ("route_argument", Shape::Integer),
+    ("options_argument", Shape::Integer),
+    ("verb_argument", Shape::Integer),
+    ("verb_call", Shape::Text),
+    ("spread_has_no_method", Shape::Flag),
+];
+const ADDRESSES: [&str; 3] = ["path", "glob", "regex"];
+const FACT_KEYS: [(&str, Shape); 3] = [
+    ("name", Shape::CheckedApart),
+    ("select", Shape::CheckedApart),
+    ("columns", Shape::CheckedApart),
+];
+const RESOURCE_KEYS: [(&str, Shape); 7] = [
+    ("kind", Shape::CheckedApart),
+    ("edge", Shape::CheckedApart),
+    ("select", Shape::CheckedApart),
+    ("name", Shape::CheckedApart),
+    ("files", Shape::Text),
+    ("keys", Shape::CheckedApart),
+    ("separators", Shape::Texts),
+];
+const EDGES: [&str; 2] = ["defines", "uses"];
+const READS_KEYS: [(&str, Shape); 2] =
+    [("files", Shape::CheckedApart), ("by", Shape::CheckedApart)];
+const APPLIES_TO_KEYS: [(&str, Shape); 3] = [
+    ("kind", Shape::Texts),
+    ("role", Shape::Texts),
+    ("folder", Shape::Texts),
+];
+const VERDICT_TABLE_KEYS: [(&str, Shape); 6] = [
+    ("reference", Shape::CheckedApart),
+    ("fact", Shape::Text),
+    ("in_roles", Shape::Texts),
+    ("where", Shape::CheckedApart),
+    ("column", Shape::Text),
+    ("values", Shape::Texts),
+];
+const REFERENCE_KEYS: [(&str, Shape); 2] =
+    [("from", Shape::CheckedApart), ("to", Shape::CheckedApart)];
+const SELECTOR_KEYS: [(&str, Shape); 3] = [
+    ("kind", Shape::Text),
+    ("role", Shape::Text),
+    ("path", Shape::Text),
+];
+const COLUMN_TEST_KEYS: [(&str, Shape); 6] = [
+    ("in", Shape::Values),
+    ("not_in", Shape::Values),
+    ("glob", Shape::Text),
+    ("above", Shape::Number),
+    ("below", Shape::Number),
+    ("outside_folder_of_file", Shape::Flag),
+];
 const BUILT_IN_FACTS: [&str; 4] = ["file_units", "package", "link", "resource"];
 const SELECTION_FORMS: [&str; 6] = [
     "call",
@@ -312,11 +378,57 @@ pub struct Reads {
     pub line: u64,
 }
 
-/// Where each kind name and rule id of one structure profile stands.
+/// The TOML type that the value of a key has.
+#[derive(Clone, Copy)]
+enum Shape {
+    Text,
+    /// One text or a list of texts.
+    Texts,
+    /// One text or a list of values of any type.
+    Values,
+    Integer,
+    Number,
+    Flag,
+    /// The reader of the key checks its value.
+    CheckedApart,
+}
+
+impl Shape {
+    fn fits(self, value: &Value) -> bool {
+        match self {
+            Shape::Text => value.is_str(),
+            Shape::Texts => match value {
+                Value::String(_) => true,
+                Value::Array(items) => items.iter().all(Value::is_str),
+                _ => false,
+            },
+            Shape::Values => value.is_str() || value.is_array(),
+            Shape::Integer => value.is_integer(),
+            Shape::Number => value.is_integer() || value.is_float(),
+            Shape::Flag => value.is_bool(),
+            Shape::CheckedApart => true,
+        }
+    }
+
+    fn words(self) -> &'static str {
+        match self {
+            Shape::Text => "text",
+            Shape::Texts => "text or a list of text",
+            Shape::Values => "text or a list",
+            Shape::Integer => "a whole number",
+            Shape::Number => "a number",
+            Shape::Flag => "true or false",
+            Shape::CheckedApart => "of its own type",
+        }
+    }
+}
+
+/// Where each kind name, rule id and fact name of one structure profile stands.
 #[derive(Default)]
 struct Declared {
     kinds: BTreeMap<String, String>,
     rules: BTreeMap<String, String>,
+    facts: BTreeMap<String, String>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -531,7 +643,9 @@ impl Reader {
             profile.needs.push(self.need_finder(entry, index));
         }
         for (index, entry) in self.entries(table, "fact") {
-            profile.facts.push(self.declared_fact(entry, index));
+            profile
+                .facts
+                .push(self.declared_fact(entry, index, declared, path));
         }
         for (index, entry) in self.entries(table, "resource") {
             profile.resources.push(self.resource_finder(entry, index));
@@ -699,6 +813,9 @@ impl Reader {
             let reviewer_guide = self.text(table, place, "reviewer_guide");
             (None, Some(author_guide), Some(reviewer_guide))
         } else {
+            for key in ["author_guide", "reviewer_guide"] {
+                self.check_shape(table, place, key, Shape::Text);
+            }
             (
                 self.verdict(table, place, &id),
                 text_of(table, "author_guide"),
@@ -714,7 +831,7 @@ impl Reader {
             says,
             level,
             verdict,
-            applies_to: applies_to(table),
+            applies_to: self.applies_to(table, place),
             author_guide,
             reviewer_guide,
             planted,
@@ -785,20 +902,17 @@ impl Reader {
 
     fn verdict_form(&mut self, value: &Value, place: Place, key: &str, id: &str) -> Option<Form> {
         if let Some(verdict) = value.as_table() {
-            if let Some(reference) = verdict.get("reference") {
-                return Some(Form::Reference {
-                    from: selectors(reference.get("from")),
-                    to: selectors(reference.get("to")),
-                });
-            }
-            if verdict.contains_key("fact") {
-                return Some(Form::Fact {
-                    name: text_of(verdict, "fact").unwrap_or_default(),
-                    in_roles: texts_of(verdict.get("in_roles")),
-                    conditions: tables_of(verdict.get("where")),
-                    column: text_of(verdict, "column"),
-                    values: texts_of(verdict.get("values")),
-                });
+            let described = format!("`{key}` of {}", self.describe(place));
+            self.check_keys(verdict, place, Some(key), &described, &VERDICT_TABLE_KEYS);
+            match (verdict.get("reference"), verdict.contains_key("fact")) {
+                (Some(_), true) => {
+                    let message = format!("`{key}` of the rule `{id}` holds `reference` and `fact`, and a verdict has one form; keep one");
+                    self.error(place, Some(key), message);
+                    return None;
+                }
+                (Some(reference), false) => return self.reference_form(reference, place, key),
+                (None, true) => return Some(self.fact_form(verdict, place, key)),
+                (None, false) => {}
             }
         }
         let written: Vec<&str> = value
@@ -815,9 +929,129 @@ impl Reader {
         None
     }
 
+    fn reference_form(&mut self, value: &Value, place: Place, line_key: &str) -> Option<Form> {
+        let described = format!("`reference` of {}", self.describe(place));
+        let Some(reference) = value.as_table() else {
+            let message = format!("{described} must be a table with `from` and `to`");
+            self.error(place, Some(line_key), message);
+            return None;
+        };
+        self.check_keys(
+            reference,
+            place,
+            Some(line_key),
+            &described,
+            &REFERENCE_KEYS,
+        );
+        Some(Form::Reference {
+            from: self.selectors(reference, "from", place, line_key),
+            to: self.selectors(reference, "to", place, line_key),
+        })
+    }
+
+    fn selectors(
+        &mut self,
+        reference: &Table,
+        end: &str,
+        place: Place,
+        line_key: &str,
+    ) -> Vec<Selector> {
+        let described = format!("`{end}` of {}", self.describe(place));
+        let Some(written) = reference.get(end) else {
+            let message = format!("`reference` of {} has no `{end}`", self.describe(place));
+            self.error(place, Some(line_key), message);
+            return Vec::new();
+        };
+        if !is_table_or_tables(written) {
+            let message =
+                format!("{described} must be a selection of units or a list of selections");
+            self.error(place, Some(line_key), message);
+        }
+        let tables = tables_of(Some(written));
+        for table in &tables {
+            self.check_keys(table, place, Some(line_key), &described, &SELECTOR_KEYS);
+        }
+        tables
+            .iter()
+            .map(|table| Selector {
+                kind: text_of(table, "kind"),
+                role: text_of(table, "role"),
+                path: text_of(table, "path"),
+            })
+            .collect()
+    }
+
+    fn fact_form(&mut self, verdict: &Table, place: Place, key: &str) -> Form {
+        if key == "allowed" {
+            for required in ["column", "values"] {
+                if !verdict.contains_key(required) {
+                    let message = format!(
+                        "`allowed` over a fact in {} has no `{required}`",
+                        self.describe(place)
+                    );
+                    self.error(place, Some(key), message);
+                }
+            }
+        }
+        if let Some(written) = verdict.get("where") {
+            if !is_table_or_tables(written) {
+                let message = format!(
+                    "`where` in {} must be a list of tables that test columns",
+                    self.describe(place)
+                );
+                self.error(place, Some(key), message);
+            }
+        }
+        let conditions = tables_of(verdict.get("where"));
+        for (column, test) in conditions.iter().flatten() {
+            if let Some(test) = test.as_table() {
+                let described = format!(
+                    "the test of `{column}` in `where` of {}",
+                    self.describe(place)
+                );
+                self.check_keys(test, place, Some(key), &described, &COLUMN_TEST_KEYS);
+            }
+        }
+        Form::Fact {
+            name: text_of(verdict, "fact").unwrap_or_default(),
+            in_roles: texts_of(verdict.get("in_roles")),
+            conditions,
+            column: text_of(verdict, "column"),
+            values: texts_of(verdict.get("values")),
+        }
+    }
+
+    fn applies_to(&mut self, rule: &Table, place: Place) -> AppliesTo {
+        let described = format!("`applies_to` of {}", self.describe(place));
+        match rule.get("applies_to") {
+            None => AppliesTo::default(),
+            Some(Value::Table(table)) => {
+                self.check_keys(
+                    table,
+                    place,
+                    Some("applies_to"),
+                    &described,
+                    &APPLIES_TO_KEYS,
+                );
+                AppliesTo {
+                    kinds: texts_of(table.get("kind")),
+                    roles: texts_of(table.get("role")),
+                    folders: texts_of(table.get("folder")),
+                }
+            }
+            Some(_) => {
+                let message = format!("{described} must be a table");
+                self.error(place, Some("applies_to"), message);
+                AppliesTo::default()
+            }
+        }
+    }
+
     fn need_finder(&mut self, table: &Table, index: usize) -> Need {
         let place = Place::Entry("need", index);
+        self.check_entry(table, place, &NEED_KEYS);
         let name = self.text(table, place, "name");
+        self.refuse_unlisted(table, place, "address", "an address", &ADDRESSES);
         if !NEED_CALL_KEYS.iter().any(|key| table.contains_key(*key)) {
             let message = format!(
                 "{} has none of `receiver`, `function`, `client`, `base` and `host`, so it picks out no call. Add one of them",
@@ -847,8 +1081,15 @@ impl Reader {
         }
     }
 
-    fn declared_fact(&mut self, table: &Table, index: usize) -> Fact {
+    fn declared_fact(
+        &mut self,
+        table: &Table,
+        index: usize,
+        declared: &mut Declared,
+        path: &str,
+    ) -> Fact {
         let place = Place::Entry("fact", index);
+        self.check_entry(table, place, &FACT_KEYS);
         let name = self.text(table, place, "name");
         if BUILT_IN_FACTS.contains(&name.as_str()) {
             let message = format!(
@@ -861,6 +1102,12 @@ impl Reader {
         let select = self.selections(table, place);
         self.required(table, place, "columns");
         let columns = self.columns(table, place);
+        if !name.is_empty() {
+            if let Some(first) = declared.facts.insert(name.clone(), path.to_string()) {
+                let message = format!("two facts of one structure profile have the name `{name}`, in {first} and in {path}. A name is unique; rename one");
+                self.error(place, Some("name"), message);
+            }
+        }
         Fact {
             name,
             select,
@@ -901,20 +1148,34 @@ impl Reader {
                 self.error(place, Some("select"), message);
             }
             for (form, body) in item {
-                match selection(form, body) {
-                    Some(selection) => selections.push(selection),
-                    None => {
-                        let message = format!(
-                            "`select` in {} has the selection form `{form}`, and the forms of a selection are {}",
-                            self.describe(place),
-                            quoted(&SELECTION_FORMS)
-                        );
-                        self.error(place, Some("select"), message);
-                    }
-                }
+                selections.extend(self.selection(place, form, body));
             }
         }
         selections
+    }
+
+    fn selection(&mut self, place: Place, form: &str, body: &Value) -> Option<Selection> {
+        let Some(keys) = selection_keys(form) else {
+            let message = format!(
+                "`select` in {} has the selection form `{form}`, and the forms of a selection are {}",
+                self.describe(place),
+                quoted(&SELECTION_FORMS)
+            );
+            self.error(place, Some("select"), message);
+            return None;
+        };
+        let described = format!("`{form}` in `select` of {}", self.describe(place));
+        let Some(body) = body.as_table() else {
+            let message = format!("{described} must be a table");
+            self.error(place, Some("select"), message);
+            return None;
+        };
+        self.check_keys(body, place, Some("select"), &described, keys.known);
+        if let Some(key) = keys.required.filter(|key| !body.contains_key(*key)) {
+            let message = format!("{described} has no `{key}`");
+            self.error(place, Some("select"), message);
+        }
+        selection_of(form, body)
     }
 
     fn columns(&mut self, table: &Table, place: Place) -> BTreeMap<String, ValueForm> {
@@ -927,12 +1188,21 @@ impl Reader {
                         Ok(form) => {
                             columns.insert(column.clone(), form);
                         }
-                        Err(unknown) => {
-                            let message = format!(
-                                "the column `{column}` in {} has the value form `{unknown}`, and the value forms are {}, `argument_form:<n>`, `argument_text:<n>`, `type_argument:<n>`, `first_of`, `call_on` and `declared_at`",
-                                self.describe(place),
-                                quoted(&PLAIN_VALUE_FORMS)
-                            );
+                        Err(fault) => {
+                            let described =
+                                format!("the column `{column}` in {}", self.describe(place));
+                            let message = match fault {
+                                ValueFault::Unlisted(written) => format!(
+                                    "{described} has the value form `{written}`, and the value forms are {}, `argument_form:<n>`, `argument_text:<n>`, `type_argument:<n>`, `first_of`, `call_on` and `declared_at`",
+                                    quoted(&PLAIN_VALUE_FORMS)
+                                ),
+                                ValueFault::WrongType(key, shape) => {
+                                    format!("`{key}` of {described} must be {shape}")
+                                }
+                                ValueFault::NoCallOn => {
+                                    format!("{described} has `reads` and no `call_on`")
+                                }
+                            };
                             self.error(place, Some("columns"), message);
                         }
                     }
@@ -951,15 +1221,39 @@ impl Reader {
 
     fn resource_finder(&mut self, table: &Table, index: usize) -> Resource {
         let place = Place::Entry("resource", index);
+        self.check_entry(table, place, &RESOURCE_KEYS);
         let kind = self.text(table, place, "kind");
         let edge = self.text(table, place, "edge");
+        if !edge.is_empty() {
+            self.refuse_unlisted(table, place, "edge", "an edge", &EDGES);
+        }
+        let over_code = table.contains_key("select");
+        let over_files = table.contains_key("files");
+        if over_code == over_files {
+            let held = if over_code {
+                "both `select` and `files`"
+            } else {
+                "neither `select` nor `files`"
+            };
+            let message = format!(
+                "{} has {held}. A resource finder has exactly one of them",
+                self.describe(place)
+            );
+            self.error(place, None, message);
+        }
         let select = self.selections(table, place);
-        let name = table
-            .contains_key("select")
-            .then(|| self.text(table, place, "name"));
-        let keys = table
-            .contains_key("files")
-            .then(|| self.text(table, place, "keys"));
+        let name = if over_code {
+            Some(self.text(table, place, "name"))
+        } else {
+            self.check_shape(table, place, "name", Shape::Text);
+            None
+        };
+        let keys = if over_files {
+            Some(self.text(table, place, "keys"))
+        } else {
+            self.check_shape(table, place, "keys", Shape::Text);
+            None
+        };
         Resource {
             kind,
             edge,
@@ -973,6 +1267,7 @@ impl Reader {
 
     fn reads_entry(&mut self, table: &Table, index: usize, path: &str) -> Option<Reads> {
         let place = Place::Entry("reads", index);
+        self.check_entry(table, place, &READS_KEYS);
         let files = self.text(table, place, "files");
         let by = self.text(table, place, "by");
         if files.is_empty() || !self.inside_repository(place, "files", &files) || by.is_empty() {
@@ -996,6 +1291,72 @@ impl Reader {
             self.error(place, Some(key), message);
         }
         inside
+    }
+
+    fn check_entry(&mut self, table: &Table, place: Place, keys: &[(&str, Shape)]) {
+        let described = self.describe(place);
+        self.check_keys(table, place, None, &described, keys);
+    }
+
+    /// Refuses the keys of a table that are not among `keys`, and a value of another type than its
+    /// key takes. `line_key` is the key of the entry that holds a nested table, on whose line the
+    /// errors stand.
+    fn check_keys(
+        &mut self,
+        table: &Table,
+        place: Place,
+        line_key: Option<&str>,
+        described: &str,
+        keys: &[(&str, Shape)],
+    ) {
+        for (key, value) in table {
+            let line = line_key.unwrap_or(key);
+            match keys.iter().find(|(known, _)| known == key) {
+                Some((_, shape)) => {
+                    if !shape.fits(value) {
+                        let message = format!("`{key}` in {described} must be {}", shape.words());
+                        self.error(place, Some(line), message);
+                    }
+                }
+                None => {
+                    let known: Vec<&str> = keys.iter().map(|(known, _)| *known).collect();
+                    self.unknown_key(place, line, key, described, &known);
+                }
+            }
+        }
+    }
+
+    fn check_shape(&mut self, table: &Table, place: Place, key: &str, shape: Shape) {
+        if table.get(key).is_some_and(|value| !shape.fits(value)) {
+            let message = format!(
+                "`{key}` in {} must be {}",
+                self.describe(place),
+                shape.words()
+            );
+            self.error(place, Some(key), message);
+        }
+    }
+
+    /// Leaves a value that is no text to the check of its type.
+    fn refuse_unlisted(
+        &mut self,
+        table: &Table,
+        place: Place,
+        key: &str,
+        noun: &str,
+        listed: &[&str],
+    ) {
+        let Some(written) = table.get(key).and_then(Value::as_str) else {
+            return;
+        };
+        if !listed.contains(&written) {
+            let message = format!(
+                "`{key}` in {} is `{written}`, and {noun} is one of {}",
+                self.describe(place),
+                quoted(listed)
+            );
+            self.error(place, Some(key), message);
+        }
     }
 
     fn optional_text(&mut self, table: &Table, place: Place, key: &str) -> Option<String> {
@@ -1047,6 +1408,14 @@ fn texts_of(value: Option<&Value>) -> Vec<String> {
     }
 }
 
+fn is_table_or_tables(value: &Value) -> bool {
+    match value {
+        Value::Table(_) => true,
+        Value::Array(items) => items.iter().all(Value::is_table),
+        _ => false,
+    }
+}
+
 /// One table or a list of tables.
 fn tables_of(value: Option<&Value>) -> Vec<Table> {
     match value {
@@ -1067,32 +1436,48 @@ fn flag_of(table: &Table, key: &str) -> bool {
     table.get(key).and_then(Value::as_bool).unwrap_or(false)
 }
 
-fn selectors(value: Option<&Value>) -> Vec<Selector> {
-    tables_of(value)
-        .iter()
-        .map(|table| Selector {
-            kind: text_of(table, "kind"),
-            role: text_of(table, "role"),
-            path: text_of(table, "path"),
-        })
-        .collect()
-}
-
-fn applies_to(rule: &Table) -> AppliesTo {
-    match rule.get("applies_to") {
-        Some(Value::Table(table)) => AppliesTo {
-            kinds: texts_of(table.get("kind")),
-            roles: texts_of(table.get("role")),
-            folders: texts_of(table.get("folder")),
-        },
-        _ => AppliesTo::default(),
-    }
+struct SelectionKeys {
+    known: &'static [(&'static str, Shape)],
+    required: Option<&'static str>,
 }
 
 /// `None` for a form that a selection does not have.
-fn selection(form: &str, body: &Value) -> Option<Selection> {
-    let empty = Table::new();
-    let body = body.as_table().unwrap_or(&empty);
+fn selection_keys(form: &str) -> Option<SelectionKeys> {
+    let (known, required): (&'static [_], _) = match form {
+        "call" => (
+            &[
+                ("receiver", Shape::Texts),
+                ("receiver_not", Shape::Texts),
+                ("method", Shape::Texts),
+            ],
+            None,
+        ),
+        "creation" => (&[("type", Shape::Texts)], Some("type")),
+        "declaration" => (&[("implements", Shape::Texts)], Some("implements")),
+        "argument" => (
+            &[
+                ("type", Shape::Texts),
+                ("callee_outside_repository", Shape::Flag),
+            ],
+            Some("type"),
+        ),
+        "statements" => (
+            &[("in_method", Shape::Text), ("in_role", Shape::Text)],
+            Some("in_method"),
+        ),
+        "members" => (
+            &[
+                ("of_type_named", Shape::Text),
+                ("nested_in_kind", Shape::Text),
+            ],
+            Some("of_type_named"),
+        ),
+        _ => return None,
+    };
+    Some(SelectionKeys { known, required })
+}
+
+fn selection_of(form: &str, body: &Table) -> Option<Selection> {
     let selection = match form {
         "call" => Selection::Call {
             receiver: texts_of(body.get("receiver")),
@@ -1122,32 +1507,58 @@ fn selection(form: &str, body: &Value) -> Option<Selection> {
     Some(selection)
 }
 
-/// The error is what was written in the place of a value form.
-fn value_form(value: &Value) -> Result<ValueForm, String> {
-    match value {
-        Value::String(word) if is_named_value_form(word) => Ok(ValueForm::Named(word.clone())),
-        Value::String(word) => Err(word.clone()),
-        Value::Table(table) => {
-            if let Some(Value::Array(choices)) = table.get("first_of") {
-                return choices
-                    .iter()
-                    .map(value_form)
-                    .collect::<Result<_, _>>()
-                    .map(ValueForm::FirstOf);
-            }
-            if let Some(on) = text_of(table, "call_on") {
-                return Ok(ValueForm::CallOn {
-                    on,
-                    reads: texts_of(table.get("reads")),
-                });
-            }
-            if let Some(column) = text_of(table, "declared_at") {
-                return Ok(ValueForm::DeclaredAt(column));
-            }
-            Err(table.keys().cloned().collect::<Vec<_>>().join(", "))
+/// Why what stands in the place of a value form is none.
+enum ValueFault {
+    Unlisted(String),
+    /// A key of a value form, and the type its value has.
+    WrongType(&'static str, &'static str),
+    NoCallOn,
+}
+
+fn value_form(value: &Value) -> Result<ValueForm, ValueFault> {
+    let table = match value {
+        Value::String(word) if is_named_value_form(word) => {
+            return Ok(ValueForm::Named(word.clone()))
         }
-        other => Err(other.to_string()),
+        Value::String(word) => return Err(ValueFault::Unlisted(word.clone())),
+        Value::Table(table) => table,
+        other => return Err(ValueFault::Unlisted(other.to_string())),
+    };
+    if let Some(choices) = table.get("first_of") {
+        let choices = choices
+            .as_array()
+            .ok_or(ValueFault::WrongType("first_of", "a list of value forms"))?;
+        return choices
+            .iter()
+            .map(value_form)
+            .collect::<Result<_, _>>()
+            .map(ValueForm::FirstOf);
     }
+    if let Some(on) = table.get("call_on") {
+        let on = on
+            .as_str()
+            .ok_or(ValueFault::WrongType("call_on", Shape::Text.words()))?;
+        let reads = table.get("reads");
+        if reads.is_some_and(|reads| !Shape::Texts.fits(reads)) {
+            return Err(ValueFault::WrongType("reads", Shape::Texts.words()));
+        }
+        return Ok(ValueForm::CallOn {
+            on: on.to_string(),
+            reads: texts_of(reads),
+        });
+    }
+    if let Some(column) = table.get("declared_at") {
+        return column
+            .as_str()
+            .map(|column| ValueForm::DeclaredAt(column.to_string()))
+            .ok_or(ValueFault::WrongType("declared_at", Shape::Text.words()));
+    }
+    if table.contains_key("reads") {
+        return Err(ValueFault::NoCallOn);
+    }
+    Err(ValueFault::Unlisted(
+        table.keys().cloned().collect::<Vec<_>>().join(", "),
+    ))
 }
 
 fn is_named_value_form(word: &str) -> bool {
