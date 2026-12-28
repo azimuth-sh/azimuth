@@ -313,67 +313,80 @@ pub fn facts(json: bool) -> i32 {
 
 /// One finding of structure lint. The order of the fields is the order of the output.
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
-struct Finding {
+pub struct Finding {
     file: String,
     line: Option<u64>,
     message: String,
-    stops_merge: bool,
+    rule: String,
+    pub stops_merge: bool,
 }
+
+/// The findings about the structure profile itself, under the ids of the core.
+const CASES_MISSING: &str = "an-enforced-rule-has-planted-cases";
+const CASE_UNREPORTED: &str = "a-planted-case-is-reported";
+const CASE_UNWRITTEN: &str = "a-planted-case-is-written";
 
 impl Finding {
     /// A finding about the structure profile itself stops the merge wherever the profile stands.
-    fn about(rule: &Rule, message: String) -> Finding {
+    fn about(rule: &Rule, id: &str, message: String) -> Finding {
         Finding {
             file: rule.file.clone(),
             line: Some(rule.line),
             message,
+            rule: id.to_string(),
             stops_merge: true,
         }
     }
 
-    fn to_text(&self) -> String {
+    pub fn to_text(&self) -> String {
         match self.line {
             Some(line) => format!("{}:{line}: {}", self.file, self.message),
             None => format!("{}: {}", self.file, self.message),
         }
     }
+
+    pub fn to_json(&self) -> Value {
+        let mut finding = json!({
+            "rule": self.rule,
+            "file": self.file,
+            "message": self.message,
+            "stops_merge": self.stops_merge,
+        });
+        output::set_present(&mut finding, "line", self.line);
+        finding
+    }
 }
 
-pub fn lint() -> i32 {
-    let (workspace, graphs) = match read_graphs(false) {
+/// How many findings structure lint has, as one line.
+pub fn summary(findings: &[Finding]) -> String {
+    match findings.len() {
+        0 => "structure lint: no finding".to_string(),
+        1 => "structure lint: 1 finding".to_string(),
+        count => format!("structure lint: {count} findings"),
+    }
+}
+
+pub fn lint(json: bool) -> i32 {
+    let (workspace, graphs) = match read_graphs(json) {
         Ok(read) => read,
         Err(status) => return status,
     };
-    let mut findings = BTreeSet::new();
-    for graph in &graphs {
-        let Some(profile) = workspace
-            .structure_profiles
-            .iter()
-            .find(|profile| profile.area == graph.area)
-        else {
-            continue;
-        };
-        let broken = verdicts::core_rule(graph).into_iter().chain(
-            profile
-                .rules
-                .iter()
-                .flat_map(|rule| verdicts::rule(profile, rule, graph)),
-        );
-        findings.extend(broken.map(|broken| in_code(profile, broken)));
-    }
-    match prove(&workspace) {
-        Ok(unproven) => findings.extend(unproven),
-        Err(Fault::Reading(errors)) => return output::reading_errors(&errors, false),
+    let findings = match judge(&workspace, &graphs) {
+        Ok(findings) => findings,
+        Err(Fault::Reading(errors)) => return output::reading_errors(&errors, json),
         Err(Fault::Builder(message)) => return output::could_not(&message),
-    }
+    };
 
-    for finding in &findings {
-        println!("{}", finding.to_text());
-    }
-    match findings.len() {
-        0 => println!("structure lint: no finding"),
-        1 => println!("structure lint: 1 finding"),
-        count => println!("structure lint: {count} findings"),
+    if json {
+        output::document(&json!({
+            "format": "structure-lint-1",
+            "findings": findings.iter().map(Finding::to_json).collect::<Vec<_>>(),
+        }));
+    } else {
+        for finding in &findings {
+            println!("{}", finding.to_text());
+        }
+        println!("{}", summary(&findings));
     }
     if findings.iter().any(|finding| finding.stops_merge) {
         status::NOT_FINE
@@ -382,15 +395,50 @@ pub fn lint() -> i32 {
     }
 }
 
-fn in_code(profile: &StructureProfile, broken: Broken) -> Finding {
-    Finding {
-        stops_merge: profile
-            .managed
+/// Runs the graph builders and judges what they report.
+pub fn collect(workspace: &Workspace) -> Result<Vec<Finding>, Fault> {
+    let graphs = graph::read(workspace)?;
+    judge(workspace, &graphs)
+}
+
+fn judge(workspace: &Workspace, graphs: &[Graph]) -> Result<Vec<Finding>, Fault> {
+    let mut findings = BTreeSet::new();
+    for graph in graphs {
+        let Some(profile) = workspace
+            .structure_profiles
             .iter()
-            .any(|folder| covers(folder, &broken.file)),
+            .find(|profile| profile.area == graph.area)
+        else {
+            continue;
+        };
+        findings.extend(
+            verdicts::core_rule(graph)
+                .into_iter()
+                .map(|broken| in_code(profile, CORE_RULES[0].id, Level::Enforced, broken)),
+        );
+        for rule in &profile.rules {
+            findings.extend(
+                verdicts::rule(profile, rule, graph)
+                    .into_iter()
+                    .map(|broken| in_code(profile, &rule.id, rule.level, broken)),
+            );
+        }
+    }
+    findings.extend(prove(workspace)?);
+    Ok(findings.into_iter().collect())
+}
+
+fn in_code(profile: &StructureProfile, rule: &str, level: Level, broken: Broken) -> Finding {
+    Finding {
+        stops_merge: level == Level::Enforced
+            && profile
+                .managed
+                .iter()
+                .any(|folder| covers(folder, &broken.file)),
         file: broken.file,
         line: broken.line,
         message: broken.message,
+        rule: rule.to_string(),
     }
 }
 
@@ -436,7 +484,7 @@ fn prove(workspace: &Workspace) -> Result<Vec<Finding>, Fault> {
             None => Vec::new(),
         };
         if cases.is_empty() && rule.level == Level::Enforced {
-            findings.push(Finding::about(rule, without_cases(rule)));
+            findings.push(Finding::about(rule, CASES_MISSING, without_cases(rule)));
         }
         let run = proven
             .profiles
@@ -446,6 +494,7 @@ fn prove(workspace: &Workspace) -> Result<Vec<Finding>, Fault> {
             let refused = |why: String| {
                 Finding::about(
                     rule,
+                    CASE_UNWRITTEN,
                     format!(
                         "the planted case `{}` of the rule `{}` is not written: {why}",
                         case.source, rule.id
@@ -457,7 +506,7 @@ fn prove(workspace: &Workspace) -> Result<Vec<Finding>, Fault> {
                 continue;
             };
             if !run {
-                findings.push(Finding::about(rule, format!("the rule `{}` does not report its planted case `{}`: no structure profile that holds the rule has a `[builder]`, so nothing reads the case", rule.id, case.source)));
+                findings.push(Finding::about(rule, CASE_UNREPORTED, format!("the rule `{}` does not report its planted case `{}`: no structure profile that holds the rule has a `[builder]`, so nothing reads the case", rule.id, case.source)));
                 continue;
             }
             match written.get(&path) {
@@ -520,6 +569,7 @@ fn prove(workspace: &Workspace) -> Result<Vec<Finding>, Fault> {
         if !reported {
             findings.push(Finding::about(
                 proven.rule,
+                CASE_UNREPORTED,
                 format!(
                     "the rule `{}` does not report its planted case `{}`, written at `{path}`. Correct the rule, its facts or the case",
                     proven.rule.id, case.source

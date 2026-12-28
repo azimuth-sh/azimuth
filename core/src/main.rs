@@ -68,7 +68,7 @@ fn dispatch(command: Command) -> i32 {
         Command::StructureGuide { areas } => commands::structure::guide(&areas),
         Command::StructureUnits { json } => commands::structure::units(json),
         Command::StructureFacts { json } => commands::structure::facts(json),
-        Command::StructureLint => commands::structure::lint(),
+        Command::StructureLint { json } => commands::structure::lint(json),
         Command::SkillsInstall { harness } => commands::skills::install(&harness),
         Command::Init { model } => commands::init::run(model),
         Command::Sync => commands::sync::run(),

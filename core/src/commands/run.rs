@@ -7,9 +7,11 @@ use serde_json::{json, Value};
 
 use crate::cli::Lane;
 use crate::clock;
+use crate::commands::structure;
 use crate::commands::sync::report_waiting;
 use crate::launch::{self, Launch, Verdict};
 use crate::contexts;
+use crate::graph::Fault;
 use crate::lint::{self, Finding};
 use crate::model::Condition;
 use crate::output::{self, status};
@@ -160,11 +162,19 @@ pub fn run(selection: Selection, json: bool, all: bool) -> i32 {
         Selection::One(_) => Lane::Local,
     };
     let mut findings = match lane {
-        Lane::Commit => match lint_step(&workspace, json) {
-            Ok(findings) => Some(findings),
-            Err(Failure::Reading(errors)) => return output::reading_errors(&errors, json),
-            Err(Failure::Message(message)) => return output::could_not(&message),
-        },
+        Lane::Commit => {
+            let lint = match lint_step(&workspace, json) {
+                Ok(findings) => findings,
+                Err(Failure::Reading(errors)) => return output::reading_errors(&errors, json),
+                Err(Failure::Message(message)) => return output::could_not(&message),
+            };
+            let structure = match structure_step(&workspace, json) {
+                Ok(findings) => findings,
+                Err(Fault::Reading(errors)) => return output::reading_errors(&errors, json),
+                Err(Fault::Builder(message)) => return output::could_not(&message),
+            };
+            Some(CommitFindings { lint, structure })
+        }
         Lane::Local => None,
     };
 
@@ -300,7 +310,7 @@ pub fn run(selection: Selection, json: bool, all: bool) -> i32 {
                     }
                     for (id, verdict) in launch::judge(&report, ids, &markers_in_suite, &marked_anywhere) {
                         if let (Verdict::Mismatch(detail), Some(findings)) = (&verdict, findings.as_mut()) {
-                            findings.push(mismatch_finding(&survey, suite, &id, detail));
+                            findings.lint.push(mismatch_finding(&survey, suite, &id, detail));
                         }
                         if !entries.contains_key(&id) {
                             continue;
@@ -364,7 +374,7 @@ pub fn run(selection: Selection, json: bool, all: bool) -> i32 {
         eprintln!("azimuth: a result could not be written: {error}");
     }
 
-    let fine = entries.values().all(|entry| entry.fine_for(lane)) && findings.as_ref().is_none_or(Vec::is_empty);
+    let fine = entries.values().all(|entry| entry.fine_for(lane)) && findings.as_ref().is_none_or(CommitFindings::fine);
     let own = workspace.repository.name.as_str();
     if json {
         let mut document = json!({
@@ -376,7 +386,7 @@ pub fn run(selection: Selection, json: bool, all: bool) -> i32 {
             "repositories": output::lines_json(&lines),
         });
         if let Some(findings) = &findings {
-            document["findings"] = findings.iter().map(|finding| finding.to_json(false)).collect();
+            document["findings"] = findings.to_json();
         }
         output::document(&document);
     } else {
@@ -410,6 +420,29 @@ fn launch_line(launch: &Value) -> String {
     format!("suite {} ({condition}): launch {}{duration}, Checks: {}", launch["name"].as_str().unwrap_or_default(), launch["launch"].as_str().unwrap_or_default(), checks.join(", "))
 }
 
+/// What the commit lane's lint steps found, in the order of the steps.
+struct CommitFindings {
+    lint: Vec<Finding>,
+    structure: Vec<structure::Finding>,
+}
+
+impl CommitFindings {
+    /// A structure finding that only warns fails nothing.
+    fn fine(&self) -> bool {
+        self.lint.is_empty() && !self.structure.iter().any(|finding| finding.stops_merge)
+    }
+
+    fn to_json(&self) -> Value {
+        let lint = self.lint.iter().map(|finding| finding.to_json(false));
+        let structure = self.structure.iter().map(|finding| {
+            let mut entry = finding.to_json();
+            entry["kind"] = json!("structure");
+            entry
+        });
+        lint.chain(structure).collect()
+    }
+}
+
 /// The first step of the commit lane. Its output comes first and names lint, on standard output
 /// for text and on standard error beside a document.
 fn lint_step(workspace: &Workspace, json: bool) -> Result<Vec<Finding>, Failure> {
@@ -420,6 +453,24 @@ fn lint_step(workspace: &Workspace, json: bool) -> Result<Vec<Finding>, Failure>
         count => format!("lint: {count} findings"),
     }];
     lines.extend(findings.iter().map(|finding| finding.to_text(None)));
+    print_step(&lines, json);
+    Ok(findings)
+}
+
+/// The second step of the commit lane. With no structure profile there is nothing to judge.
+fn structure_step(workspace: &Workspace, json: bool) -> Result<Vec<structure::Finding>, Fault> {
+    if workspace.structure_profiles.is_empty() {
+        return Ok(Vec::new());
+    }
+    let findings = structure::collect(workspace)?;
+    let mut lines = vec![structure::summary(&findings)];
+    lines.extend(findings.iter().map(structure::Finding::to_text));
+    print_step(&lines, json);
+    Ok(findings)
+}
+
+/// Text goes to standard error beside a document, which stands alone on standard output.
+fn print_step(lines: &[String], json: bool) {
     for line in lines {
         if json {
             eprintln!("{line}");
@@ -427,7 +478,6 @@ fn lint_step(workspace: &Workspace, json: bool) -> Result<Vec<Finding>, Failure>
             println!("{line}");
         }
     }
-    Ok(findings)
 }
 
 /// A disagreement between a report and the markers in source. It points at the Check's
