@@ -11,6 +11,7 @@ pub enum Command {
     Lint { json: bool, all: bool },
     ChangeDiff { target: Option<String>, json: bool },
     ChangePage { change: Option<String>, open: bool },
+    StructureGuide { areas: Vec<String> },
     SkillsInstall { harness: String },
     Init { model: Option<String> },
     Sync,
@@ -41,6 +42,7 @@ const USAGE: &str = "usage: azimuth <command>\n\
   lint [--all] [--json]           is the description consistent with itself and with the code?\n\
   change diff [--target <ref>] [--json]  what did this change do to the model?\n\
   change page [--change <name>] [--open]  write the page of the change in progress\n\
+  structure guide <area>...       what are the kinds and the rules of these areas?\n\
   skills install <claude|codex>   write the default process for an agent harness\n\
   init [--model <folder>]         start a project here, or join the project whose model is in <folder>\n\
   sync                            move records from the outbox into the store\n\
@@ -97,6 +99,9 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
         ["status"] => Command::Status { json },
         ["lint"] if model.is_none() => return Ok(Command::Lint { json, all }),
         ["sync"] if json => return Err("`azimuth sync` prints no document, so it takes no `--json`".to_string()),
+        ["structure", "guide", ..] if json => return Err("`azimuth structure guide` prints no document, so it takes no `--json`".to_string()),
+        ["structure", "guide"] => return Err("`azimuth structure guide` needs the name of one area or more".to_string()),
+        ["structure", "guide", areas @ ..] => Command::StructureGuide { areas: areas.iter().map(|area| area.to_string()).collect() },
         ["skills", "install", harness] if !json => Command::SkillsInstall { harness: harness.to_string() },
         ["skills", "install"] => return Err("`azimuth skills install` needs the name of a harness: `claude` or `codex`".to_string()),
         ["init"] if !json && !all => return Ok(Command::Init { model: model.map(str::to_string) }),

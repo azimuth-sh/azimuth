@@ -59,7 +59,7 @@ const MATCH_FLAG_KEYS: [&str; 7] = [
     "no_jsx",
 ];
 const MATCH_DIRECTIVE_KEY: &str = "directive";
-const ROLES: [&str; 8] = [
+pub const ROLES: [&str; 8] = [
     "operation",
     "shared",
     "private",
@@ -202,6 +202,54 @@ const PLAIN_VALUE_FORMS: [&str; 8] = [
 const NUMBERED_VALUE_FORMS: [&str; 3] = ["argument_form", "argument_text", "type_argument"];
 const TYPE_ARGUMENT_FORM: &str = "type_argument";
 
+/// A rule about code that is always on, so no structure profile lists it.
+pub struct CoreRule {
+    pub id: &'static str,
+    pub says: &'static str,
+    pub author_guide: &'static str,
+    /// The roles that the rule judges. None means the whole area.
+    pub roles: &'static [&'static str],
+}
+
+pub const CORE_RULES: [CoreRule; 6] = [
+    CoreRule {
+        id: "only-tests-apparatus-and-global-units-reference-an-operation",
+        says: "Only tests, apparatus and global units reference an operation.",
+        author_guide: "Do not call another operation. Move what both need into shared code.",
+        roles: &["operation", "setup", "shared", "private"],
+    },
+    CoreRule {
+        id: "code-and-tests-stand-in-separate-files",
+        says: "A file holds no units of a code role together with units of the role test or apparatus.",
+        author_guide: "Write tests and test helpers in files of their own. In Rust, write `#[cfg(test)] mod tests;` and put the tests in `tests.rs` in the folder of the module.",
+        roles: &["operation", "shared", "private", "global", "setup", "test", "apparatus"],
+    },
+    CoreRule {
+        id: "a-kind-claims-every-file",
+        says: "A kind claims every file that the graph builder reads in a managed folder.",
+        author_guide: "Put a new file where a kind of this area matches it. When no kind fits, ask for a new kind before you write the file.",
+        roles: &[],
+    },
+    CoreRule {
+        id: "code-is-reached-or-loaded",
+        says: "Unreached code is a finding.",
+        author_guide: "Reference new code from the code that uses it, or delete it. Code that a suite loads by path needs a `loads` entry on that suite.",
+        roles: &["operation", "shared", "private"],
+    },
+    CoreRule {
+        id: "apparatus-is-reached-or-loaded",
+        says: "Apparatus that nothing reaches and no suite loads is a finding.",
+        author_guide: "Delete test helpers that no test uses. A helper that a runner loads by path needs a `loads` entry on its suite.",
+        roles: &["apparatus"],
+    },
+    CoreRule {
+        id: "a-marked-test-stands-in-a-test-unit",
+        says: "A marked test stands in a unit of the role test.",
+        author_guide: "Put a marker only on a test, in a file that a kind of the role test claims.",
+        roles: &["test"],
+    },
+];
+
 /// The structure profile of one area, joined with its concern files.
 #[derive(Debug)]
 pub struct StructureProfile {
@@ -210,6 +258,8 @@ pub struct StructureProfile {
     pub files: Vec<String>,
     /// The component sides that the kinds declare.
     pub sides: BTreeSet<String>,
+    /// In the order of `files`, and within one file as declared.
+    pub kinds: Vec<Kind>,
     pub rules: Vec<Rule>,
     pub needs: Vec<Need>,
     pub facts: Vec<Fact>,
@@ -227,6 +277,15 @@ impl StructureProfile {
                 .filter_map(|rule| rule.planted.as_deref())
                 .any(|folder| covers(folder, path))
     }
+}
+
+#[derive(Debug)]
+pub struct Kind {
+    pub name: String,
+    pub role: String,
+    pub path_patterns: Vec<String>,
+    /// Whether `match` also, or only, asks something of the code.
+    pub matched_by_code: bool,
 }
 
 // The entries below are read in full so that their faults are reading errors. The commands that
@@ -297,7 +356,6 @@ pub struct Selector {
 }
 
 /// Where the guides of a rule stand. All empty means the whole area of the structure profile.
-#[allow(dead_code)]
 #[derive(Debug, Default)]
 pub struct AppliesTo {
     pub kinds: Vec<String>,
@@ -549,6 +607,7 @@ fn read_profile(
         area: area.to_string(),
         files: vec![path.clone()],
         sides: BTreeSet::new(),
+        kinds: Vec::new(),
         rules: Vec::new(),
         needs: Vec::new(),
         facts: Vec::new(),
@@ -824,6 +883,13 @@ impl Reader {
         for key in ["units", "follow", "reached_with", "serves"] {
             self.optional_text(table, place, key);
         }
+        let matched = table.get("match").and_then(Value::as_table);
+        profile.kinds.push(Kind {
+            name: name.clone(),
+            role,
+            path_patterns: texts_of(matched.and_then(|matched| matched.get("path"))),
+            matched_by_code: matched.is_some_and(|matched| matched.keys().any(|key| key != "path")),
+        });
         if name.is_empty() {
             return;
         }
