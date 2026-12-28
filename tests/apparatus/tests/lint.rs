@@ -264,7 +264,6 @@ fn text_above_the_first_requirement_is_prose() {
     repo.azimuth(&["status", "--json"]).expect_status(0);
 }
 
-// behavior: It resolves no structure unit and reads no profile
 #[test]
 fn lint_resolves_no_root_and_needs_no_profile() {
     let repo = Repo::sample();

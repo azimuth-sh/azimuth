@@ -117,7 +117,6 @@ fn a_repository_toml_that_is_not_toml_is_a_reading_error() {
     workspace.cli.expect_reading_error_naming(REPOSITORY_FILE, &[]);
 }
 
-// behavior-several-repositories: Besides the two keys a `repository.toml` holds only `[[area]]` entries, each with `name` and `mounts`
 #[test]
 fn an_area_entry_without_mounts_or_with_another_key_is_a_reading_error() {
     let workspace = Workspace::new();
