@@ -1375,3 +1375,29 @@ fn a_fact_that_only_another_structure_profile_declares_is_a_reading_error() {
     workspace.model.write("azimuth/structure/worker.toml", &ruled("worker-units-stand-alone", "low_level_http"));
     workspace.model.expect_reading_error_naming("azimuth/structure/worker.toml", &["low_level_http"]);
 }
+
+// Unknown keys inside a value-form table
+
+// behavior-alpha-14-structure: An unknown key inside a value-form table, such as `reads` beside `first_of`, is a reading error
+#[test]
+fn an_unknown_key_inside_a_value_form_table_is_a_reading_error() {
+    let with_sent = |sent: &str| entry("fact", &[FACT_NAME, SELECT, &format!("columns = {{ api = \"callee\", sent = {sent} }}\n")]);
+    let first_of = "first_of = [\"callee\"]";
+    let call_on = "call_on = \"Desk.IServices\", reads = [\"api\"]";
+    let declared_at = "declared_at = \"api\"";
+    for form in [first_of, declared_at] {
+        clean_desk(&with_sent(&format!("{{ {form} }}")));
+    }
+    let mut faults = Vec::new();
+    for (form, foreign, word) in [
+        (first_of, "reads = [\"api\"]", "`reads`"),
+        (declared_at, "reads = [\"api\"]", "`reads`"),
+        (first_of, "shelf_mark = 1", "shelf_mark"),
+        (call_on, "shelf_mark = 1", "shelf_mark"),
+        (declared_at, "shelf_mark = 1", "shelf_mark"),
+    ] {
+        faults.push((with_sent(&format!("{{ {form}, {foreign} }}")), vec![word]));
+        faults.push((with_sent(&format!("{{ first_of = [\"callee\", {{ {form}, {foreign} }}] }}")), vec![word]));
+    }
+    expect_faults(&with_sent(&format!("{{ {call_on} }}")), &faults);
+}
