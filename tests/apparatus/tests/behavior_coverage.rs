@@ -20,6 +20,7 @@
 //! Patterns use `// behavior-patterns:` for their accepted list.
 //! The names and declarations of alpha.14 use `// behavior-alpha-14-names:` for theirs.
 //! Mechanisms and the realization of alpha.14 use `// behavior-alpha-14-mechanisms:` for theirs.
+//! Structure without planning in alpha.14 uses `// behavior-alpha-14-structure:` for its list.
 //! Rows of prose need no annotation, and an annotation naming one is an error.
 
 use std::collections::BTreeSet;
@@ -58,6 +59,7 @@ fn every_behavior_of_the_increment_has_a_test() {
                     || line.trim_start().starts_with("// behavior-patterns:")
                     || line.trim_start().starts_with("// behavior-alpha-14-names:")
                     || line.trim_start().starts_with("// behavior-alpha-14-mechanisms:")
+                    || line.trim_start().starts_with("// behavior-alpha-14-structure:")
                     || line.trim_start().starts_with("// behavior-contexts-keys:")
                     || line.trim_start().starts_with("// behavior-contexts-conditions:")
                     || line.trim_start().starts_with("// behavior-contexts-components:")
@@ -104,6 +106,9 @@ fn every_behavior_of_the_increment_has_a_test() {
                             || lines[next]
                                 .trim_start()
                                 .starts_with("// behavior-alpha-14-mechanisms:")
+                            || lines[next]
+                                .trim_start()
+                                .starts_with("// behavior-alpha-14-structure:")
                             || lines[next]
                                 .trim_start()
                                 .starts_with("// behavior-contexts-keys:")
@@ -252,6 +257,12 @@ fn every_behavior_of_the_increment_has_a_test() {
                 {
                     named.insert((
                         "increments/alpha-14-mechanisms.md".to_string(),
+                        behavior.trim_end().to_string(),
+                    ));
+                } else if let Some(behavior) = line.trim_start().strip_prefix("// behavior-alpha-14-structure: ")
+                {
+                    named.insert((
+                        "increments/alpha-14-structure.md".to_string(),
                         behavior.trim_end().to_string(),
                     ));
                 } else if let Some(behavior) = line.trim_start().strip_prefix("// behavior-patterns: ")
