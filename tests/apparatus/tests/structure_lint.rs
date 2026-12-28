@@ -1032,3 +1032,233 @@ fn a_case_that_its_rule_does_not_report_is_a_finding() {
     let output = lint(&repo, 1);
     profile_finding(&output, PLANTED_ID);
 }
+
+// Managed folders and levels
+
+/// The desk with the planted rule, proven by its case, whose tree breaks the rule in `desk/Lend.txt`.
+fn desk_with_a_broken_proven_rule(top: &str) -> Repo {
+    let repo = planted_desk(top, &case(PLANTED_PATH), true);
+    repo.write_graph("graph.json", &graph_of(&[("slice:Lend", "harness:Scene")]));
+    repo
+}
+
+// behavior-alpha-14-structure: A rule with `level = "review"` gives no finding of its own
+#[test]
+fn a_rule_that_a_reviewer_judges_gives_no_finding() {
+    const ID: &str = "slices-are-named-for-the-action";
+    let tail = rule(ID, "level = \"review\"\nauthor_guide = \"Name the slice for what the caller does.\"\nreviewer_guide = \"Would the caller recognize the name?\"");
+    let output = lint(&desk(&tail, &graph_of(&[("slice:Lend", "shared:Money")])), 0);
+    assert!(!output.stdout.contains(ID), "{}", output.text());
+    assert!(!output.stdout.contains(&says(ID)), "{}", output.text());
+}
+
+// behavior-alpha-14-structure: A broken rule inside a managed folder ends `azimuth structure lint` with status 1
+#[test]
+fn a_broken_rule_inside_a_managed_folder_fails() {
+    let repo = desk_with_a_broken_proven_rule("managed = [\"desk\"]\n");
+    let output = lint(&repo, 1);
+    rule_reports(&output, PLANTED_ID, &["slice:Lend"], &[]);
+    no_profile_finding(&output, PLANTED_ID);
+}
+
+// behavior-alpha-14-structure: A broken rule outside the managed folders is shown, and the command ends with status 0
+#[test]
+fn a_broken_rule_outside_the_managed_folders_only_warns() {
+    let repo = desk_with_a_broken_proven_rule("managed = [\"shared\"]\n");
+    let output = lint(&repo, 0);
+    rule_reports(&output, PLANTED_ID, &["slice:Lend"], &[]);
+}
+
+// behavior-alpha-14-structure: A structure profile with no `managed` has no finding about code that stops a merge
+#[test]
+fn without_managed_no_finding_about_code_stops_a_merge() {
+    let repo = desk_with_a_broken_proven_rule("");
+    repo.write_graph("graph.json", &graph_of(&[("slice:Lend", "harness:Scene"), ("shared:Jobs", "slice:Return")]));
+    let output = lint(&repo, 0);
+    rule_reports(&output, PLANTED_ID, &["slice:Lend"], &[]);
+    reported(&output, "shared/Jobs.txt", CORE_SAYS);
+}
+
+// behavior-alpha-14-structure: With `managed = ["."]` a finding anywhere in the area stops the merge
+#[test]
+fn managing_the_whole_area_stops_the_merge_anywhere() {
+    for from in ["slice:Return", "shared:Money", "policy:LoanPolicy", "loose:Script", "setup:LoansSetup"] {
+        let output = lint(&desk("", &graph_of(&[(from, "slice:Lend")])), 1);
+        reported(&output, &file_of(from), CORE_SAYS);
+    }
+}
+
+// behavior-alpha-14-structure: A broken rule with `level = "warn"` inside a managed folder is shown, and the command ends with status 0
+#[test]
+fn a_broken_rule_that_warns_fails_nothing() {
+    const ID: &str = "policies-use-no-entity";
+    let tail = rule(ID, &format!("level = \"warn\"\n{NEVER_MATCHES}"));
+    let output = lint(&desk(&tail, &graph_of(&[("policy:LoanPolicy", "entity:Loan")])), 0);
+    rule_reports(&output, ID, &["policy:LoanPolicy"], &[]);
+}
+
+// behavior-alpha-14-structure: `azimuth structure lint` with no finding that stops a merge ends with status 0
+#[test]
+fn a_lint_with_nothing_that_stops_a_merge_ends_with_status_0() {
+    const ID: &str = "policies-use-no-entity";
+    let warns = rule(ID, &format!("level = \"warn\"\n{NEVER_MATCHES}"));
+    lint(&desk(&warns, &graph_of(&[("slice:Lend", "shared:Money")])), 0);
+
+    let outside = desk_with("managed = [\"shared\"]\n", "", "", &[], &graph_of(&[("slice:Return", "slice:Lend")]));
+    reported(&lint(&outside, 0), "desk/Return.txt", CORE_SAYS);
+
+    let warned = lint(&desk(&warns, &graph_of(&[("policy:LoanPolicy", "entity:Loan")])), 0);
+    rule_reports(&warned, ID, &["policy:LoanPolicy"], &[]);
+}
+
+// The `structure-lint-1` document
+
+const CORE_ID: &str = "only-tests-apparatus-and-global-units-reference-an-operation";
+
+/// The findings of `azimuth structure lint --json`.
+fn lint_json(repo: &Repo, status: i32) -> Vec<serde_json::Value> {
+    let output = repo.azimuth(&["structure", "lint", "--json"]);
+    output.expect_status(status);
+    let document = output.json();
+    assert_eq!(document["format"], "structure-lint-1", "{document:#}");
+    assert_no_null(&document, "structure-lint-1");
+    document["findings"].as_array().cloned().unwrap_or_else(|| panic!("no findings list: {document:#}"))
+}
+
+fn of_rule<'a>(findings: &'a [serde_json::Value], id: &str) -> &'a serde_json::Value {
+    let found: Vec<&serde_json::Value> = findings.iter().filter(|finding| finding["rule"] == id).collect();
+    assert_eq!(found.len(), 1, "not one finding of the rule `{id}`: {findings:#?}");
+    found[0]
+}
+
+/// The line of the `[[rule]]` that holds this id, counted from 1.
+fn rule_line(repo: &Repo, file: &str, id: &str) -> u64 {
+    let text = repo.read(file);
+    let lines: Vec<&str> = text.lines().collect();
+    let held = lines.iter().position(|line| *line == format!("id = \"{id}\"")).unwrap_or_else(|| panic!("no rule `{id}` in {file}"));
+    let start = lines[..held].iter().rposition(|line| *line == "[[rule]]").expect("the start of the rule");
+    start as u64 + 1
+}
+
+// behavior-alpha-14-structure: `azimuth structure lint --json` prints a `structure-lint-1` document whose `findings` each hold `rule`, `file`, `line`, `message` and `stops_merge`
+#[test]
+fn the_json_document_holds_each_finding_with_its_fields() {
+    let document = graph_of(&[("slice:Return", "slice:Lend"), ("shared:Jobs", "slice:Renew")]);
+    let findings = lint_json(&desk_with("managed = [\"desk\"]\n", "", "", &[], &document), 1);
+    assert_eq!(findings.len(), 2, "{findings:#?}");
+    for finding in &findings {
+        let mut fields: Vec<&str> = finding.as_object().expect("a finding is an object").keys().map(String::as_str).collect();
+        fields.sort_unstable();
+        assert_eq!(fields, ["file", "line", "message", "rule", "stops_merge"], "{finding:#}");
+        assert!(finding["message"].as_str().is_some_and(|message| message.contains(CORE_SAYS)), "{finding:#}");
+    }
+    for (file, stops_merge) in [("desk/Return.txt", true), ("shared/Jobs.txt", false)] {
+        let at = findings_at(&findings, file, Some(3));
+        assert_eq!(at.len(), 1, "{findings:#?}");
+        assert_eq!(at[0]["stops_merge"], stops_merge, "{findings:#?}");
+    }
+}
+
+// behavior-alpha-14-structure: The `rule` of a finding of a profile rule is the rule's id
+#[test]
+fn a_finding_of_a_profile_rule_has_the_rules_id() {
+    const ID: &str = "policies-use-no-entity";
+    let tail = rule(ID, &format!("level = \"warn\"\n{NEVER_MATCHES}"));
+    let findings = lint_json(&desk(&tail, &graph_of(&[("policy:LoanPolicy", "entity:Loan")])), 0);
+    assert_eq!(of_rule(&findings, ID)["file"], "policy/LoanPolicy.txt", "{findings:#?}");
+}
+
+// behavior-alpha-14-structure: The finding of the core rule has `rule` `only-tests-apparatus-and-global-units-reference-an-operation`
+#[test]
+fn the_finding_of_the_core_rule_has_its_id() {
+    let findings = lint_json(&desk("", &graph_of(&[("slice:Return", "slice:Lend")])), 1);
+    assert_eq!(of_rule(&findings, CORE_ID)["file"], "desk/Return.txt", "{findings:#?}");
+}
+
+/// The one finding with this `rule` names the rule of the profile in its message.
+fn names_the_rule(findings: &[serde_json::Value], id: &str, named: &str) {
+    let finding = of_rule(findings, id);
+    assert!(finding["message"].as_str().is_some_and(|message| message.contains(named)), "{finding:#}");
+}
+
+// behavior-alpha-14-structure: The finding for a rule without planted cases has `rule` `an-enforced-rule-has-planted-cases`, and its `message` names the rule
+#[test]
+fn the_finding_about_missing_cases_has_its_id() {
+    const ID: &str = "policies-use-no-entity";
+    let findings = lint_json(&desk(&rule(ID, NEVER_MATCHES), &graph(&[], &[], json!({}))), 1);
+    names_the_rule(&findings, "an-enforced-rule-has-planted-cases", ID);
+}
+
+// behavior-alpha-14-structure: The finding for a planted case that its rule does not report has `rule` `a-planted-case-is-reported`, and its `message` names the rule
+#[test]
+fn the_finding_about_an_unreported_case_has_its_id() {
+    let findings = lint_json(&planted_desk(MANAGED, &case(PLANTED_PATH), false), 1);
+    names_the_rule(&findings, "a-planted-case-is-reported", PLANTED_ID);
+}
+
+// behavior-alpha-14-structure: The finding for a planted case that is not written has `rule` `a-planted-case-is-written`, and its `message` names the rule
+#[test]
+fn the_finding_about_an_unwritten_case_has_its_id() {
+    let findings = lint_json(&planted_desk(MANAGED, &case("../escaped.txt"), false), 1);
+    names_the_rule(&findings, "a-planted-case-is-written", PLANTED_ID);
+}
+
+// behavior-alpha-14-structure: The `file` of a finding about a rule of the structure profile is the structure profile, and its `line` is where the `[[rule]]` starts
+#[test]
+fn a_finding_about_a_rule_stands_at_the_rule_in_the_profile() {
+    const IDS: [&str; 2] = ["policies-use-no-entity", "policies-use-no-entity-either"];
+    let repo = desk(&format!("{}{}", rule(IDS[0], NEVER_MATCHES), rule(IDS[1], NEVER_MATCHES)), &graph(&[], &[], json!({})));
+    let findings = lint_json(&repo, 1);
+    assert_eq!(findings.len(), 2, "{findings:#?}");
+    for id in IDS {
+        let line = rule_line(&repo, GRAPH_PROFILE, id);
+        let at = findings_at(&findings, GRAPH_PROFILE, Some(line));
+        assert!(at.len() == 1 && at[0]["file"] == GRAPH_PROFILE, "no finding at line {line}: {findings:#?}");
+        assert!(at[0]["message"].as_str().is_some_and(|message| message.contains(&format!("`{id}`"))), "{findings:#?}");
+    }
+}
+
+// behavior-alpha-14-structure: The `file` of a finding about a rule of a concern file is that concern file, and its `line` is where the `[[rule]]` starts
+#[test]
+fn a_finding_about_a_rule_stands_at_the_rule_in_its_concern_file() {
+    const ID: &str = "policies-use-no-entity";
+    const CONCERN: &str = "azimuth/structure/policies.toml";
+    let concern = format!("# The rules of the policies.\n{}", rule(ID, NEVER_MATCHES));
+    let repo = desk_with(&format!("include = [\"{CONCERN}\"]\n{MANAGED}"), "", "", &[(CONCERN, &concern)], &graph(&[], &[], json!({})));
+    let findings = lint_json(&repo, 1);
+    assert_eq!(findings.len(), 1, "{findings:#?}");
+    assert_eq!(findings[0]["file"], CONCERN, "{findings:#?}");
+    assert_eq!(findings[0]["line"], rule_line(&repo, CONCERN, ID), "{findings:#?}");
+}
+
+// behavior-alpha-14-structure: A finding of a `reference` rule has the `file` and `line` of the reference in the `from` unit
+#[test]
+fn a_finding_of_a_reference_rule_stands_at_the_reference() {
+    const ID: &str = "policies-use-no-entity";
+    let tail = rule(ID, &format!("level = \"warn\"\n{NEVER_MATCHES}"));
+    let mut used = reference("policy:LoanPolicy", "entity:Loan");
+    used["line"] = json!(7);
+    let document = graph(&units(&["policy:LoanPolicy", "entity:Loan"]), &[used], json!({}));
+    let findings = lint_json(&desk(&tail, &document), 0);
+    let finding = of_rule(&findings, ID);
+    assert_eq!(finding["file"], "policy/LoanPolicy.txt", "{finding:#}");
+    assert_eq!(finding["line"], 7, "{finding:#}");
+}
+
+// behavior-alpha-14-structure: A finding about a whole unit has a `file` of the unit and no `line`
+#[test]
+fn a_finding_about_a_whole_unit_has_no_line() {
+    const ID: &str = "slices-use-an-entity";
+    let tail = rule(ID, "level = \"warn\"\nrequired = { reference = { from = { kind = \"slice\" }, to = { kind = \"entity\" } } }");
+    let findings = lint_json(&desk(&tail, &graph(&units(&["slice:Return"]), &[], json!({}))), 0);
+    let finding = of_rule(&findings, ID);
+    assert_eq!(finding["file"], "desk/Return.txt", "{finding:#}");
+    assert!(finding.get("line").is_none(), "{finding:#}");
+}
+
+// behavior-alpha-14-structure: With no finding, `findings` is an empty list
+#[test]
+fn a_document_with_no_finding_holds_an_empty_list() {
+    let findings = lint_json(&desk("", &graph_of(&[("slice:Lend", "shared:Money")])), 0);
+    assert!(findings.is_empty(), "{findings:#?}");
+}
