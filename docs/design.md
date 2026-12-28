@@ -3425,11 +3425,11 @@ The value forms of a column:
 | `container_kind`, `container_static` | .NET: what a declared type is nested in, and whether that is static | one value form for each column |
 | `{ first_of = [...] }` | the first of several value forms that gives a value | one value form for each column |
 | `{ call_on = T, reads = [...] }` | .NET: `true` when a statement is a call on a name of the type `T` and every column in `reads` was read | `call_on` is required; `reads` defaults to none |
+| `{ declared_at = column }` | .NET: the file that declares the type in another column, or `outside` | one value form for each column |
 
 **In Rust, the receiver of an associated function is its type, and the receiver of a free function is its module.** Example: `TcpStream::connect(addr)` has the receiver `std::net::TcpStream`, and `std::env::var("PAYOUTS_LIMIT")` has the receiver `std::env`. A selection `creation` picks out struct expressions.
 
 **In Rust, a `format!` call is an interpolated text.** Each `{…}` placeholder is a hole, and a placeholder at the start is the base. Example: `format!("{base}/api/payouts/{id}")` in a test of `api` gives the need `api: GET /api/payouts/{id}` when an entry names `base = "base"`.
-| `{ declared_at = column }` | .NET: the file that declares the type in another column, or `outside` | one value form for each column |
 
 `[[resource]]`:
 
