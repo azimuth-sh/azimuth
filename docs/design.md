@@ -1118,7 +1118,21 @@ Example: a test of `ApprovePayout` needs the route `POST /api/payouts/{id}/appro
 
 **Global code and what it uses join every Check whose suite starts its component.** Example: the middleware reads the list of sessions through a shared helper. An edit of the helper owes every Check that starts `api`.
 
+**For reach, a call through an interface counts as a reference to each implementation of the called member.** The graph builder reports each implementation with its members. They are the members of the interface that the implementation implements or overrides, and the members of the interface whose own code calls one of them. A base class counts as an interface here. An implementation with no such member is not listed. Example: `PayoutRuleEvaluator` calls `IPayoutRule.Check`, and five rules implement `Check`. A Check whose code part holds the evaluator holds the five rules too, also when `PayoutsSetup` finds the rules by scanning and names none of them.
+
+**For rules, an implementation is not a reference.** The core rule and the rules of the form `reference` read only the references that the builder reports. Example: the slice `Payouts/ApprovePayout` implements `IEndpoint`, which is shared code. `IEndpoint` does not reference the slice, so the core rule reports nothing.
+
+**A reference that names only an interface reaches no implementation.** Such a reference names the interface as a parameter type, a base type or a registration, and calls no member. Example: `MaxAmountRule` names `IPayoutRule` as its base type. A Check that reaches `MaxAmountRule` reaches `IPayoutRule`, and not the other four rules.
+
+**A call reaches only the implementations that list the called member.** Example: every entity of `api` derives from `Entity`, and the code that saves changes sets `Entity.UpdatedAt`. No entity overrides `UpdatedAt`, so that code does not reach every entity.
+
 **The core does not follow the implementations of a discovery interface.** Example: `Program.cs` finds every slice through `IEndpoint`. The slices do not become part of global code for that.
+
+**The core does not follow an interface to a unit whose kind declares `reached_with`.** That unit is reached through the type argument of its interface. Example: `PayoutEvents` calls `IPayoutEventHandler<T>.Handle` for every event, and the kind `event-handler` declares `reached_with = "T"`. `NotifyFinance` implements `IPayoutEventHandler<PayoutApproved>`, so a Check whose code part holds `PayoutApproved` holds `NotifyFinance`. A Check that holds only `PayoutEvents` does not hold every handler.
+
+**An interface of a code role reaches no implementation of the role test or apparatus.** Example: `FakeBank` in `tests/Api.Tests` implements `IBankClient`. A Check whose code part holds `IBankClient` does not hold `FakeBank` for that. A test reaches `FakeBank` through the harness that registers it.
+
+**A graph builder reports only the implementations that the code declares.** It never matches a type to an interface by its shape. Example: in `website`, a class that declares `implements PayoutSource` is an implementation of `PayoutSource`. An object with the same members and no `implements` is not one. The code that uses it reaches it through the import of the module that creates it.
 
 **The database schema is one unit: all migrations together.** It is an input of every Check that starts the API. Example: a new migration adds a column to the payouts table. It owes every Check that starts `api`, also a Check whose test never reads a payout.
 
@@ -1519,6 +1533,7 @@ Example: `Common/Errors.cs` holds, for example, 9 exception classes, and 200 of 
 | references between units, with the member used | the owed Checks |
 | the needs and offers of units, each with its link `kind` | finding unreached code |
 | what each test calls | the findings of lint |
+| the implementations of interfaces, with their members | |
 | the start roots, where start-up begins | |
 
 Example: the builder reports that a test of `ApprovePayout` needs a route, that the slice `Payouts/ApprovePayout` offers it, and that the slice references the approval policy. The core puts the slice and the policy into the code part of that Check.
@@ -3014,7 +3029,7 @@ Example: `Program.cs` of `api` finds every slice through `IEndpoint`, so the kin
 
 1. **Targeted rules that a team turns on.** Example: a .NET structure profile has the rule "EF configurations are applied explicitly", so `ApplyConfigurationsFromAssembly` is a finding.
 2. **Graph builders that model conventions.** A structure profile declares the file conventions of a framework as references. Example: the Next.js profile of `website` declares `layout`, `error` and `not-found`, so `layout.tsx` is referenced by the pages below its folder.
-3. **Unreached code, a finding of the core.** A unit of the role operation, private or shared that no link or reference reaches and no suite loads is a finding of structure lint. For planning it owes only the floor. Inside a managed folder the finding stops the merge, so the team declares how the code is loaded, or deletes it. Tests, global units and apparatus are never unreached code. Unreached code is found only inside managed folders. Outside them, every unit takes the global fallback. Example: nothing references `Common/PayoutExport`, and no suite loads it. Structure lint names it. An edit of it owes only the floor. The merge stops until the team adds `discovered_through` to its kind, adds a `loads` entry to the suite that runs it, or deletes the file.
+3. **Unreached code, a finding of the core.** A unit of the role operation, private or shared that no link or reference reaches and no suite loads is a finding of structure lint. A call through an interface reaches each implementation of the called member, see The code part. For planning it owes only the floor. Inside a managed folder the finding stops the merge, so the team declares how the code is loaded, or deletes it. Tests, global units and apparatus are never unreached code. Unreached code is found only inside managed folders. Outside them, every unit takes the global fallback. Example: nothing references `Common/PayoutExport`, and no suite loads it. Structure lint names it. An edit of it owes only the floor. The merge stops until code that runs references it, the team adds a `loads` entry to the suite that runs it, or the team deletes the file. A unit of the role operation or setup may also be found through a discovery interface, with `discovered_through` on its kind.
 
 **The global fallback makes a file or a unit an input of every Check of the suites that use its area.** Files that are not units says when a suite uses an area. It serves a file that no kind claims and the units outside managed folders, see Managed folders. So no Check that starts the component is left out because of it.
 
@@ -4027,6 +4042,8 @@ Example: `api-keys-are-never-disclosed` has five roots: four entities and the fi
 **Owned code starts from every unit a root names, except global units.** It takes every unit those units reach by reference within the component, except units whose role is global, shared or operation; an operation joins only when a root names it.
 
 Example: an entry reads `Unit: slice Payouts/ApprovePayout, in api`. The slice references the approval policy, and the policy references the money type. The slice is named, so it is owned. The approval policy is private, so it joins, and it joins the owned code of every Requirement whose roots reach it. The money type is shared, so it stays outside, and owned code takes nothing further through it.
+
+Example: `ApprovePayout` calls `IPayoutStore.Approve`, and `PgPayoutStore` implements it. Both are private, so both join the owned code. An agent that moves a check of the approval into `PgPayoutStore` makes the review stale.
 
 **A reference from one operation to another does not bring the other operation into the review.** Such a reference breaks the core rule and is reported by structure lint. Example: `ApprovePayout` uses a response type that `Payouts/GetPayout.cs` declares, and that file stays outside the review of a Requirement whose roots name only `ApprovePayout`.
 
@@ -5047,9 +5064,9 @@ The cost. A fix the publisher makes reaches no team that does not notice it.
 | A reference to an operation from a unit that is neither a test nor global, reported by structure lint | The references with the structure profile's roles |
 | A file that holds units of a code role and units of the role test or apparatus, reported by structure lint | The structure profile's units with their files |
 | A file in a managed folder that no kind claims, reported by structure lint | The files of the managed folders with the structure profile's kinds |
-| A unit of the role operation, private or shared, in a managed folder, that no link or reference reaches and no suite loads, reported by structure lint | The structure profile's units with the links, the references and each suite's `loads` |
+| A unit of the role operation, private or shared, in a managed folder, that no link or reference reaches and no suite loads, reported by structure lint | The structure profile's units with the links, the references, the implementations and each suite's `loads` |
 | A link that a test reached and that no need finder read, reported by structure lint | The harness log with the needs that the finders read |
-| Apparatus that nothing reaches and no suite loads, reported by structure lint | The structure profile's units with the references and each suite's `loads` |
+| Apparatus that nothing reaches and no suite loads, reported by structure lint | The structure profile's units with the references, the implementations and each suite's `loads` |
 | A `[[reads]]` pattern that matches no file, reported by structure lint | The `[[reads]]` entry with the files |
 | A `[[reads]]` reader that is no unit, reported by structure lint | The `[[reads]]` entry with the structure profile's units |
 | A `loads` path that matches no file | The suite's `loads` with the files |
