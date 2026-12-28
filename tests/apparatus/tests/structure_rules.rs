@@ -575,3 +575,510 @@ fn a_reads_pattern_outside_the_repository_is_a_reading_error() {
         expect_fault(&sound, &entry("reads", &[&files, READS_BY]), &["outside"]);
     }
 }
+
+// Cases that differ from a sound profile in one place
+
+/// The sound profile is read once, and each faulty one in its place is a reading error in the
+/// profile.
+fn expect_faults(sound: &str, faults: &[(String, Vec<&str>)]) {
+    let repo = clean_desk(sound);
+    for (faulty, words) in faults {
+        assert_ne!(sound, faulty);
+        // Shown only when the case fails.
+        eprintln!("the faulty profile:\n{faulty}\nwords: {words:?}");
+        repo.write(PROFILE, faulty);
+        repo.expect_reading_error_naming(PROFILE, words);
+    }
+}
+
+/// The profile with the one place that reads `from` changed to `to`.
+fn swapped(sound: &str, from: &str, to: &str) -> String {
+    assert_eq!(sound.matches(from).count(), 1, "{from}");
+    sound.replace(from, to)
+}
+
+/// A rule that is enforced, with this verdict.
+fn verdict_rule(verdict: &str) -> String {
+    rule(&[ID, SAYS, verdict, "\n"])
+}
+
+fn selecting(select: &str) -> String {
+    entry("fact", &[FACT_NAME, &format!("select = [{select}]\n"), COLUMNS])
+}
+
+const SHELF_MARK: &str = "shelf_mark = \"north\"\n";
+
+const EVERY_SELECTION_KEY: &str = concat!(
+    "select = [\n",
+    "  { call = { receiver = [\"System.Net.Sockets.Socket\"], receiver_not = [\"Desk.Client\"], method = [\"Connect\"] } },\n",
+    "  { creation = { type = [\"System.Net.Sockets.Socket\"] } },\n",
+    "  { declaration = { implements = [\"Desk.IEndpoint\"] } },\n",
+    "  { argument = { type = [\"System.Type\"], callee_outside_repository = true } },\n",
+    "  { statements = { in_method = \"Register\", in_role = \"setup\" } },\n",
+    "  { members = { of_type_named = \"Request\", nested_in_kind = \"desk\" } },\n",
+    "]\n",
+);
+
+// Unknown keys
+
+// behavior-alpha-14-structure: An unknown key in a `[[need]]` entry is a reading error
+#[test]
+fn an_unknown_key_on_a_need_finder_is_a_reading_error() {
+    let sound = entry("need", &[NEED_NAME, RECEIVER]);
+    expect_faults(
+        &sound,
+        &[
+            (entry("need", &[NEED_NAME, RECEIVER, SHELF_MARK]), vec!["shelf_mark"]),
+            (entry("need", &[NEED_NAME, RECEIVER, "guardedby = [\"desk-units-stand-alone\"]\n"]), vec!["guardedby"]),
+        ],
+    );
+}
+
+// behavior-alpha-14-structure: An unknown key in a `[[fact]]` entry is a reading error
+#[test]
+fn an_unknown_key_on_a_fact_is_a_reading_error() {
+    let sound = entry("fact", &[FACT_NAME, SELECT, COLUMNS]);
+    expect_faults(
+        &sound,
+        &[
+            (entry("fact", &[FACT_NAME, SELECT, COLUMNS, SHELF_MARK]), vec!["shelf_mark"]),
+            (entry("fact", &[FACT_NAME, SELECT, COLUMNS, "colums = { api = \"callee\" }\n"]), vec!["colums"]),
+        ],
+    );
+}
+
+// behavior-alpha-14-structure: An unknown key in a `[[resource]]` entry is a reading error
+#[test]
+fn an_unknown_key_on_a_resource_finder_is_a_reading_error() {
+    let over_code: &[&str] = &[RESOURCE_KIND, EDGE, RESOURCE_SELECT, RESOURCE_NAME];
+    let sound = entry("resource", over_code);
+    expect_faults(
+        &sound,
+        &[
+            (format!("{sound}{SHELF_MARK}"), vec!["shelf_mark"]),
+            (entry("resource", &[RESOURCE_KIND, EDGE, RESOURCE_FILES, KEYS, "seperators = [\":\"]\n"]), vec!["seperators"]),
+        ],
+    );
+}
+
+// behavior-alpha-14-structure: An unknown key in a `[[reads]]` entry is a reading error
+#[test]
+fn an_unknown_key_on_a_reads_entry_is_a_reading_error() {
+    let sound = entry("reads", &[READS_FILES, READS_BY]);
+    expect_faults(&sound, &[(format!("{sound}{SHELF_MARK}"), vec!["shelf_mark"])]);
+}
+
+// behavior-alpha-14-structure: An unknown key in a verdict table, such as in `reference`, `from` or `to`, is a reading error
+#[test]
+fn an_unknown_key_in_a_verdict_table_is_a_reading_error() {
+    let sound = verdict_rule(FORBIDDEN);
+    let mut faults = Vec::new();
+    for verdict in [
+        "forbidden = { reference = { from = { role = \"operation\" }, to = { role = \"operation\" } }, shelf_mark = 1 }\n",
+        "forbidden = { reference = { from = { role = \"operation\" }, to = { role = \"operation\" }, shelf_mark = 1 } }\n",
+        "forbidden = { reference = { from = { role = \"operation\", shelf_mark = 1 }, to = { role = \"operation\" } } }\n",
+        "required = { reference = { from = { kind = \"desk\" }, to = { role = \"shared\", shelf_mark = 1 } } }\n",
+        "allowed = { reference = { from = { kind = \"desk\" }, to = [{ role = \"shared\" }, { role = \"private\", shelf_mark = 1 }] } }\n",
+        "forbidden = { fact = \"low_level_http\", shelf_mark = 1 }\n",
+    ] {
+        faults.push((verdict_rule(verdict), vec!["shelf_mark"]));
+    }
+    expect_faults(&sound, &faults);
+}
+
+// behavior-alpha-14-structure: An unknown key in `applies_to` is a reading error
+#[test]
+fn an_unknown_key_in_applies_to_is_a_reading_error() {
+    let applies_to = "applies_to = { kind = \"desk\" }\n";
+    let faulty = "applies_to = { kind = \"desk\", shelf_mark = 1 }\n";
+    let alone = "applies_to = { shelf_mark = \"desk\" }\n";
+    expect_faults(
+        &rule(&[ID, SAYS, WARN, FORBIDDEN, applies_to]),
+        &[
+            (rule(&[ID, SAYS, WARN, FORBIDDEN, faulty]), vec!["shelf_mark"]),
+            (rule(&[ID, SAYS, WARN, FORBIDDEN, alone]), vec!["shelf_mark"]),
+        ],
+    );
+    expect_faults(
+        &rule(&[ID, SAYS, REVIEW, AUTHOR_GUIDE, REVIEWER_GUIDE, applies_to]),
+        &[(rule(&[ID, SAYS, REVIEW, AUTHOR_GUIDE, REVIEWER_GUIDE, faulty]), vec!["shelf_mark"])],
+    );
+}
+
+// behavior-alpha-14-structure: An unknown key in the test of one column in `where` is a reading error
+#[test]
+fn an_unknown_key_in_a_column_test_is_a_reading_error() {
+    let over = |conditions: &str| verdict_rule(&format!("forbidden = {{ fact = \"low_level_http\", where = [{conditions}] }}\n"));
+    let sound = over("{ api = { in = [\"Send\"] } }");
+    let mut faults = Vec::new();
+    for conditions in [
+        "{ api = { shelf_mark = \"Send\" } }",
+        "{ api = { in = [\"Send\"], shelf_mark = 1 } }",
+        "{ api = { not_in = [\"Send\"], shelf_mark = 1 } }",
+        "{ file = { glob = \"**/*.cs\", shelf_mark = 1 } }",
+        "{ units = { above = 1, shelf_mark = 1 } }",
+        "{ api = \"Send\" }, { api = { shelf_mark = true } }",
+    ] {
+        faults.push((over(conditions), vec!["shelf_mark"]));
+    }
+    expect_faults(&sound, &faults);
+}
+
+// behavior-alpha-14-structure: An unknown key inside a selection form, such as in `call` or `creation`, is a reading error
+#[test]
+fn an_unknown_key_inside_a_selection_form_is_a_reading_error() {
+    let sound = entry("fact", &[FACT_NAME, EVERY_SELECTION_KEY, COLUMNS]);
+    let mut faults = Vec::new();
+    for form in ["call", "creation", "declaration", "argument", "statements", "members"] {
+        let opening = format!("{form} = {{ ");
+        let with_mark = format!("{opening}shelf_mark = 1, ");
+        faults.push((swapped(&sound, &opening, &with_mark), vec!["shelf_mark"]));
+    }
+    faults.push((selecting("{ call = { metod = [\"Connect\"] } }"), vec!["metod"]));
+    faults.push((
+        entry("resource", &[RESOURCE_KIND, EDGE, "select = [{ call = { metod = [\"GetValue\"] } }]\n", RESOURCE_NAME]),
+        vec!["metod"],
+    ));
+    expect_faults(&sound, &faults);
+}
+
+// Values of the wrong TOML type
+
+// behavior-alpha-14-structure: A key of a `[[rule]]` with a value of the wrong TOML type is a reading error
+#[test]
+fn a_rule_value_of_the_wrong_type_is_a_reading_error() {
+    let applies_to = "applies_to = { kind = \"desk\", role = \"test\", folder = \"desk\" }\n";
+    let planted = "planted = \"azimuth/structure/planted/stand-alone\"\n";
+    let sound = rule(&[ID, SAYS, WARN, FORBIDDEN, applies_to, AUTHOR_GUIDE, REVIEWER_GUIDE, planted]);
+    let mut faults = Vec::new();
+    for (line, faulty, key) in [
+        (ID, "id = 3\n", "`id`"),
+        (SAYS, "says = [\"A desk unit.\"]\n", "`says`"),
+        (WARN, "level = 1\n", "`level`"),
+        (FORBIDDEN, "forbidden = \"desk\"\n", "`forbidden`"),
+        (FORBIDDEN, "required = 1\n", "`required`"),
+        (FORBIDDEN, "allowed = [\"desk\"]\n", "`allowed`"),
+        (applies_to, "applies_to = \"desk\"\n", "`applies_to`"),
+        (applies_to, "applies_to = { kind = 1 }\n", "`kind`"),
+        (applies_to, "applies_to = { role = true }\n", "`role`"),
+        (applies_to, "applies_to = { folder = 1 }\n", "`folder`"),
+        (AUTHOR_GUIDE, "author_guide = 1\n", "`author_guide`"),
+        (REVIEWER_GUIDE, "reviewer_guide = [\"One operation?\"]\n", "`reviewer_guide`"),
+        (planted, "planted = 1\n", "`planted`"),
+    ] {
+        faults.push((swapped(&sound, line, faulty), vec![key]));
+    }
+    expect_faults(&sound, &faults);
+
+    let review = review_rule();
+    expect_faults(
+        &review,
+        &[
+            (swapped(&review, AUTHOR_GUIDE, "author_guide = 1\n"), vec!["`author_guide`"]),
+            (swapped(&review, REVIEWER_GUIDE, "reviewer_guide = 1\n"), vec!["`reviewer_guide`"]),
+        ],
+    );
+}
+
+// behavior-alpha-14-structure: A key of a `[[rule]]` with a value of the wrong TOML type is a reading error
+#[test]
+fn a_verdict_value_of_the_wrong_type_is_a_reading_error() {
+    let reference = "allowed = { reference = { from = { kind = \"desk\", role = \"operation\", path = \"desk/**\" }, to = [{ role = \"shared\" }] } }\n";
+    let sound = verdict_rule(reference);
+    let mut faults = Vec::new();
+    for (from, to, key) in [
+        ("kind = \"desk\"", "kind = 1", "`kind`"),
+        ("role = \"operation\", path", "role = 1, path", "`role`"),
+        ("path = \"desk/**\"", "path = true", "`path`"),
+        ("to = [{ role = \"shared\" }]", "to = 3", "`to`"),
+        ("to = [{ role = \"shared\" }]", "to = [3]", "`to`"),
+        ("from = { kind = \"desk\", role = \"operation\", path = \"desk/**\" }", "from = \"desk\"", "`from`"),
+    ] {
+        faults.push((swapped(&sound, from, to), vec![key]));
+    }
+    faults.push((verdict_rule("forbidden = { reference = \"desk\" }\n"), vec!["`reference`"]));
+    expect_faults(&sound, &faults);
+
+    let over_facts = "allowed = { fact = \"package\", in_roles = [\"test\"], where = [{ project = \"Desk.Tests\" }], column = \"package\", values = [\"MediatR\"] }\n";
+    let sound = verdict_rule(over_facts);
+    let mut faults = Vec::new();
+    for (from, to, key) in [
+        ("fact = \"package\"", "fact = 1", "`fact`"),
+        ("in_roles = [\"test\"]", "in_roles = 1", "`in_roles`"),
+        ("in_roles = [\"test\"]", "in_roles = [1]", "`in_roles`"),
+        ("where = [{ project = \"Desk.Tests\" }]", "where = \"Desk.Tests\"", "`where`"),
+        ("where = [{ project = \"Desk.Tests\" }]", "where = [1]", "`where`"),
+        ("column = \"package\"", "column = 1", "`column`"),
+        ("values = [\"MediatR\"]", "values = 1", "`values`"),
+        ("values = [\"MediatR\"]", "values = [1]", "`values`"),
+        ("project = \"Desk.Tests\"", "project = { in = 1 }", "`in`"),
+        ("project = \"Desk.Tests\"", "project = { not_in = 1 }", "`not_in`"),
+        ("project = \"Desk.Tests\"", "project = { glob = 1 }", "`glob`"),
+        ("project = \"Desk.Tests\"", "project = { above = \"1\" }", "`above`"),
+        ("project = \"Desk.Tests\"", "project = { below = true }", "`below`"),
+        ("project = \"Desk.Tests\"", "project = { outside_folder_of_file = \"yes\" }", "`outside_folder_of_file`"),
+    ] {
+        faults.push((swapped(&sound, from, to), vec![key]));
+    }
+    expect_faults(&sound, &faults);
+}
+
+// behavior-alpha-14-structure: A key of a `[[need]]` entry with a value of the wrong TOML type is a reading error
+#[test]
+fn a_need_value_of_the_wrong_type_is_a_reading_error() {
+    let keys = [
+        ("name", "\"tests-call-desk\"", "3"),
+        ("kind", "\"grpc\"", "3"),
+        ("guarded_by", "[\"desk-units-stand-alone\"]", "3"),
+        ("receiver", "\"System.Net.Http.HttpClient\"", "3"),
+        ("function", "\"fetch\"", "3"),
+        ("client", "\"bank\"", "3"),
+        ("base", "\"WebsiteUrl\"", "3"),
+        ("host", "\"bank.example\"", "3"),
+        ("methods", "[\"GotoAsync\"]", "3"),
+        ("from_side", "\"browser\"", "1"),
+        ("component", "\"desk\"", "1"),
+        ("verb", "\"GET\"", "1"),
+        ("address", "\"glob\"", "1"),
+        ("route_argument", "1", "\"1\""),
+        ("options_argument", "2", "\"2\""),
+        ("verb_argument", "0", "\"0\""),
+        ("verb_call", "\"method\"", "1"),
+        ("spread_has_no_method", "true", "\"yes\""),
+    ];
+    let lines: String = keys.iter().map(|(key, value, _)| format!("{key} = {value}\n")).collect();
+    let sound = format!("link_kinds = [\"grpc\"]\n{}", entry("need", &[&lines]));
+    let words: Vec<String> = keys.iter().map(|(key, _, _)| format!("`{key}`")).collect();
+    let mut faults = Vec::new();
+    for ((key, value, wrong), word) in keys.iter().zip(&words) {
+        let faulty = swapped(&sound, &format!("\n{key} = {value}\n"), &format!("\n{key} = {wrong}\n"));
+        faults.push((faulty, vec![word.as_str()]));
+    }
+    for (key, value) in [("guarded_by", "[\"desk-units-stand-alone\"]"), ("methods", "[\"GotoAsync\"]")] {
+        let faulty = swapped(&sound, &format!("\n{key} = {value}\n"), &format!("\n{key} = [1]\n"));
+        let word = words.iter().find(|word| **word == format!("`{key}`")).unwrap();
+        faults.push((faulty, vec![word.as_str()]));
+    }
+    expect_faults(&sound, &faults);
+}
+
+// behavior-alpha-14-structure: A key of a `[[fact]]` entry with a value of the wrong TOML type is a reading error
+#[test]
+fn a_fact_value_of_the_wrong_type_is_a_reading_error() {
+    let columns = "columns = { api = \"callee\", sent = { call_on = \"Desk.IServices\", reads = [\"api\"] }, at = { declared_at = \"api\" }, first = { first_of = [\"callee\"] } }\n";
+    let sound = entry("fact", &[FACT_NAME, EVERY_SELECTION_KEY, columns]);
+    let mut faults = vec![
+        (entry("fact", &["name = 3\n", SELECT, COLUMNS]), vec!["`name`"]),
+        (entry("fact", &[FACT_NAME, "select = \"call\"\n", COLUMNS]), vec!["`select`"]),
+        (entry("fact", &[FACT_NAME, "select = [1]\n", COLUMNS]), vec!["`select`"]),
+        (entry("fact", &[FACT_NAME, SELECT, "columns = \"callee\"\n"]), vec!["`columns`"]),
+        (selecting("{ call = \"Connect\" }"), vec!["`call`"]),
+    ];
+    for (from, to, key) in [
+        ("receiver = [\"System.Net.Sockets.Socket\"]", "receiver = 1", "`receiver`"),
+        ("receiver_not = [\"Desk.Client\"]", "receiver_not = 1", "`receiver_not`"),
+        ("method = [\"Connect\"]", "method = [1]", "`method`"),
+        ("creation = { type = [\"System.Net.Sockets.Socket\"] }", "creation = { type = 1 }", "`type`"),
+        ("implements = [\"Desk.IEndpoint\"]", "implements = 1", "`implements`"),
+        ("argument = { type = [\"System.Type\"],", "argument = { type = true,", "`type`"),
+        ("callee_outside_repository = true", "callee_outside_repository = \"yes\"", "`callee_outside_repository`"),
+        ("in_method = \"Register\"", "in_method = 1", "`in_method`"),
+        ("in_role = \"setup\"", "in_role = 1", "`in_role`"),
+        ("of_type_named = \"Request\"", "of_type_named = 1", "`of_type_named`"),
+        ("nested_in_kind = \"desk\"", "nested_in_kind = 1", "`nested_in_kind`"),
+        ("api = \"callee\",", "api = 1,", "`api`"),
+        ("call_on = \"Desk.IServices\"", "call_on = 1", "`call_on`"),
+        ("reads = [\"api\"]", "reads = 1", "`reads`"),
+        ("declared_at = \"api\"", "declared_at = 1", "`declared_at`"),
+        ("first_of = [\"callee\"]", "first_of = \"callee\"", "`first_of`"),
+    ] {
+        faults.push((swapped(&sound, from, to), vec![key]));
+    }
+    expect_faults(&sound, &faults);
+}
+
+// behavior-alpha-14-structure: A key of a `[[resource]]` entry with a value of the wrong TOML type is a reading error
+#[test]
+fn a_resource_value_of_the_wrong_type_is_a_reading_error() {
+    let separators = "separators = [\":\"]\n";
+    let over_code = entry("resource", &[RESOURCE_KIND, EDGE, RESOURCE_SELECT, RESOURCE_NAME, separators]);
+    let mut faults = Vec::new();
+    for (line, faulty, key) in [
+        (RESOURCE_KIND, "kind = 3\n", "`kind`"),
+        (EDGE, "edge = 1\n", "`edge`"),
+        (RESOURCE_SELECT, "select = \"call\"\n", "`select`"),
+        (RESOURCE_SELECT, "select = [{ call = { method = 1 } }]\n", "`method`"),
+        (RESOURCE_NAME, "name = 1\n", "`name`"),
+        (separators, "separators = 3\n", "`separators`"),
+        (separators, "separators = [1]\n", "`separators`"),
+    ] {
+        faults.push((swapped(&over_code, line, faulty), vec![key]));
+    }
+    expect_faults(&over_code, &faults);
+
+    let over_files = entry("resource", &[RESOURCE_KIND, EDGE, RESOURCE_FILES, KEYS]);
+    expect_faults(
+        &over_files,
+        &[
+            (swapped(&over_files, RESOURCE_FILES, "files = 3\n"), vec!["`files`"]),
+            (swapped(&over_files, KEYS, "keys = 1\n"), vec!["`keys`"]),
+        ],
+    );
+}
+
+// behavior-alpha-14-structure: A key of a `[[reads]]` entry with a value of the wrong TOML type is a reading error
+#[test]
+fn a_reads_value_of_the_wrong_type_is_a_reading_error() {
+    let sound = entry("reads", &[READS_FILES, READS_BY]);
+    expect_faults(
+        &sound,
+        &[
+            (entry("reads", &["files = 3\n", READS_BY]), vec!["`files`"]),
+            (entry("reads", &["files = [\"desk/templates/**\"]\n", READS_BY]), vec!["`files`"]),
+            (entry("reads", &[READS_FILES, "by = 1\n"]), vec!["`by`"]),
+        ],
+    );
+}
+
+// Keys that stand or fall together
+
+// behavior-alpha-14-structure: A `[[resource]]` entry with both `select` and `files`, or with neither, is a reading error
+#[test]
+fn a_resource_finder_takes_exactly_one_of_select_and_files() {
+    let words = vec!["`select`", "`files`"];
+    expect_faults(
+        &entry("resource", &[RESOURCE_KIND, EDGE, RESOURCE_SELECT, RESOURCE_NAME]),
+        &[
+            (
+                entry("resource", &[RESOURCE_KIND, EDGE, RESOURCE_SELECT, RESOURCE_NAME, RESOURCE_FILES, KEYS]),
+                words.clone(),
+            ),
+            (entry("resource", &[RESOURCE_KIND, EDGE]), words.clone()),
+        ],
+    );
+}
+
+// behavior-alpha-14-structure: A `reference` verdict with no `from` or no `to` is a reading error
+#[test]
+fn a_reference_verdict_with_no_from_or_no_to_is_a_reading_error() {
+    let mut faults = Vec::new();
+    for key in ["forbidden", "required", "allowed"] {
+        faults.push((verdict_rule(&format!("{key} = {{ reference = {{ to = {{ role = \"shared\" }} }} }}\n")), vec!["`from`"]));
+        faults.push((verdict_rule(&format!("{key} = {{ reference = {{ from = {{ kind = \"desk\" }} }} }}\n")), vec!["`to`"]));
+    }
+    expect_faults(&verdict_rule(REQUIRED), &faults);
+}
+
+// behavior-alpha-14-structure: An `allowed` verdict over a fact with no `column` or no `values` is a reading error
+#[test]
+fn an_allowed_verdict_over_a_fact_with_no_column_or_no_values_is_a_reading_error() {
+    let column = "column = \"package\", ";
+    let values = "values = [\"MediatR\"], ";
+    let over = |keys: &str| verdict_rule(&format!("allowed = {{ fact = \"package\", {keys}where = [{{ project = \"Desk.Tests\" }}] }}\n"));
+    expect_faults(
+        &over(&format!("{column}{values}")),
+        &[(over(values), vec!["`column`"]), (over(column), vec!["`values`"])],
+    );
+}
+
+// behavior-alpha-14-structure: A verdict with both `reference` and `fact` is a reading error
+#[test]
+fn a_verdict_with_both_forms_is_a_reading_error() {
+    let reference = "reference = { from = { kind = \"desk\" }, to = { role = \"shared\" } }";
+    let faults: Vec<(String, Vec<&str>)> = ["forbidden", "required", "allowed"]
+        .iter()
+        .map(|key| {
+            let verdict = format!("{key} = {{ {reference}, fact = \"low_level_http\" }}\n");
+            (verdict_rule(&verdict), vec!["`reference`", "`fact`"])
+        })
+        .collect();
+    expect_faults(&verdict_rule(FORBIDDEN), &faults);
+}
+
+// behavior-alpha-14-structure: A selection form without its required key, such as `creation` or `argument` with no `type`, `declaration` with no `implements`, `statements` with no `in_method` or `members` with no `of_type_named`, is a reading error
+#[test]
+fn a_selection_form_without_its_required_key_is_a_reading_error() {
+    let sound = entry("fact", &[FACT_NAME, EVERY_SELECTION_KEY, COLUMNS]);
+    let mut faults = Vec::new();
+    for (select, key) in [
+        ("{ creation = {} }", "`type`"),
+        ("{ argument = {} }", "`type`"),
+        ("{ argument = { callee_outside_repository = true } }", "`type`"),
+        ("{ declaration = {} }", "`implements`"),
+        ("{ statements = {} }", "`in_method`"),
+        ("{ statements = { in_role = \"setup\" } }", "`in_method`"),
+        ("{ members = {} }", "`of_type_named`"),
+        ("{ members = { nested_in_kind = \"desk\" } }", "`of_type_named`"),
+        ("{ call = {} }, { creation = {} }", "`type`"),
+    ] {
+        faults.push((selecting(select), vec![key]));
+    }
+    faults.push((
+        entry("resource", &[RESOURCE_KIND, EDGE, "select = [{ creation = {} }]\n", RESOURCE_NAME]),
+        vec!["`type`"],
+    ));
+    expect_faults(&sound, &faults);
+}
+
+// behavior-alpha-14-structure: A value form with `reads` and no `call_on` is a reading error
+#[test]
+fn a_value_form_with_reads_and_no_call_on_is_a_reading_error() {
+    let columns = |sent: &str| format!("columns = {{ api = \"callee\", sent = {sent} }}\n");
+    let with = columns("{ call_on = \"Desk.IServices\", reads = [\"api\"] }");
+    let without = columns("{ reads = [\"api\"] }");
+    let in_first_of = columns("{ first_of = [\"callee\", { reads = [\"api\"] }] }");
+    expect_faults(
+        &entry("fact", &[FACT_NAME, SELECT, &with]),
+        &[
+            (entry("fact", &[FACT_NAME, SELECT, &without]), vec!["`call_on`"]),
+            (entry("fact", &[FACT_NAME, SELECT, &in_first_of]), vec!["`call_on`"]),
+        ],
+    );
+}
+
+// Values outside their list
+
+// behavior-alpha-14-structure: An `edge` of a `[[resource]]` entry other than `defines` or `uses` is a reading error
+#[test]
+fn an_edge_other_than_defines_or_uses_is_a_reading_error() {
+    let with = |edge: &str| entry("resource", &[RESOURCE_KIND, &format!("edge = \"{edge}\"\n"), RESOURCE_FILES, KEYS]);
+    clean_desk(&with("defines"));
+    expect_faults(
+        &with("uses"),
+        &[(with("reads"), vec!["`edge`"]), (with("define"), vec!["`edge`"]), (with("Uses"), vec!["`edge`"])],
+    );
+}
+
+// behavior-alpha-14-structure: An `address` of a `[[need]]` entry other than `path`, `glob` or `regex` is a reading error
+#[test]
+fn an_address_other_than_path_glob_or_regex_is_a_reading_error() {
+    let with = |address: &str| entry("need", &[NEED_NAME, RECEIVER, &format!("address = \"{address}\"\n")]);
+    clean_desk(&with("glob"));
+    clean_desk(&with("regex"));
+    expect_faults(
+        &with("path"),
+        &[(with("url"), vec!["`address`"]), (with("Path"), vec!["`address`"]), (with("regexp"), vec!["`address`"])],
+    );
+}
+
+// Fact names across the files of a structure profile
+
+// behavior-alpha-14-structure: Two `[[fact]]` entries with one name in one structure profile, in one file or in two, are a reading error
+#[test]
+fn a_fact_name_twice_in_one_structure_profile_is_a_reading_error() {
+    let first: &[&str] = &[FACT_NAME, SELECT, COLUMNS];
+    let other: &[&str] = &["name = \"raw_sockets\"\n", SELECT, COLUMNS];
+    expect_fault(&entries("fact", &[first, other]), &entries("fact", &[first, first]), &["`low_level_http`"]);
+
+    let own = format!("include = [\"{CONCERN}\"]\n{}", entry("fact", first));
+    let concern = |lines: &[&str]| format!("[[fact]]\n{}", lines.concat());
+    let repo = desk_with_files(&own, &[(CONCERN, concern(other).as_str())]);
+    read_clean(&repo);
+    repo.write(CONCERN, &concern(first));
+    expect_error_in_one_of(&repo, [PROFILE, CONCERN], "`low_level_http`");
+
+    // Each area has its own structure profile, so both may declare the fact.
+    let area = |rule_id: &str| format!("{}{}", entry("fact", first), warn_table(rule_id));
+    let workspace = two_profiles(&area("api-slices-stand-alone"), &area("worker-slices-stand-alone"), &[]);
+    read_clean(&workspace.model);
+}
