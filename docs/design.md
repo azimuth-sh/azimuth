@@ -3255,6 +3255,17 @@ An agent is about to plan refunds. It runs `azimuth structure guide api` before 
 
 **The core rules about code are six.** Only tests, apparatus and global units reference an operation. A file holds no units of a code role together with units of the role test or apparatus. A kind claims every file that the graph builder reads in a managed folder. Unreached code is a finding. Apparatus that nothing reaches and no suite loads is a finding. A marked test stands in a unit of the role test. `azimuth structure guide` prints each of them in the group of every role it judges, the rule on markers in the group of the role test, and the rule on unclaimed files in the group of the whole area. Example: the rule on unreached code stands in the groups of the roles operation, private and shared.
 
+The texts and groups of the core rules, where `says` is the rule itself:
+
+| `says` | Groups | `author_guide` |
+| --- | --- | --- |
+| Only tests, apparatus and global units reference an operation. | operation, setup, shared, private | Do not call another operation. Move what both need into shared code. |
+| A file holds no units of a code role together with units of the role test or apparatus. | operation, shared, private, global, setup, test, apparatus | Write tests and test helpers in files of their own. In Rust, write `#[cfg(test)] mod tests;` and put the tests in `tests.rs` in the folder of the module. |
+| A kind claims every file that the graph builder reads in a managed folder. | the whole area | Put a new file where a kind of this area matches it. When no kind fits, ask for a new kind before you write the file. |
+| Unreached code is a finding. | operation, shared, private | Reference new code from the code that uses it, or delete it. Code that a suite loads by path needs a `loads` entry on that suite. |
+| Apparatus that nothing reaches and no suite loads is a finding. | apparatus | Delete test helpers that no test uses. A helper that a runner loads by path needs a `loads` entry on its suite. |
+| A marked test stands in a unit of the role test. | test | Put a marker only on a test, in a file that a kind of the role test claims. |
+
 **Structure lint reports a marker that stands in a unit of a role other than test.** The finding stands at the marker's file and line. A marker that stands in no unit, in a file that no kind claims or outside every unit of its file, is a finding too. A marker in a file that the graph builder does not read gives no such finding. Example: a suite that runs through the command adapter keeps its marker in a shell script, which the .NET graph builder never reads. Example: `src/payouts/approve_payout.rs` of a Rust service keeps its tests in `#[cfg(test)] mod tests { … }`, and no test kind matches the module. The marked tests sit inside the operation unit, and structure lint reports each marker. Where a test kind matches the module, the file holds an operation and a test, and structure lint reports the file. The fix is the line `#[cfg(test)] mod tests;` in the slice, with the tests in `src/payouts/approve_payout/tests.rs`, where a test kind matches them.
 
 **Every path in a structure profile starts at the root of the repository,** as in a discovery. Example: in `payouts` the code of `api` stands at the root, so the slice that approves a payout is the path `Payouts/ApprovePayout.cs`, and its tests stand under `tests/Api.Tests`.
