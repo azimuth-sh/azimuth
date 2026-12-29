@@ -2,7 +2,7 @@
 
 A row is of one of two kinds. A row of behavior is one observable fact, and a test shows it. A row of prose says what a text tells its reader; its section begins with the words "Rows of prose", and no test reads the words of the text for it. The second cell is copied exactly from `docs/design.md`. A plain test fails when a quoted sentence is no longer in that file. A behavior with no sentence to quote is not built and has no row. This list covers steps 12 to 20 of the alpha.14 build order, one section for each step. Before the steps, one section lists the field names and values that this list proposes. Each section of a step has three tables: the behaviors the step adds or changes, the older rows that the changed ones replace, and the older rows that the step removes. A table with no rows is left out. A row that is replaced or removed stands in its older list no longer.
 
-Status of this list: a draft, not read yet.
+Status of this list: read and accepted by a person on 2026-12-28. On 2026-12-29 the person agreed to added and changed rows for design parts 6v to 6x, the warnings in text output, SIGHUP, source paths, the step 18 skill text and step 20b.
 
 ## Field names and values this list proposes
 
