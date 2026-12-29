@@ -131,6 +131,7 @@ The design leaves these to the step that builds them. Each is a proposal for the
 | Two tests of one test class that call different members have different `references` in their entries of `tests` | what each test calls |
 | A call that a test makes through a method of its own unit is among the `references` of its entry of `tests` | what each test calls |
 | A reference of a test into another area carries `to_file` and `to_line` in its entry of `tests` | the graph builder reports the place where that code is declared, with `to_file` and `to_line` in place of `to` |
+| The `first_line` of a test's entry of `tests` is the line of the first attribute or doc comment of the test method, such as `[Fact]` | A marker belongs to the test whose lines in the graph hold it, from its first attribute or doc comment to its end. |
 | With `follow`, a reference that stands in a property of the context names that property under `in_property` | `PayoutsDbContext` has a DbSet for payouts and one for payout limits, and its kind counts them by use. |
 | An implementation of an interface outside the repository that a kind's `discovered_through` names is listed with `interface_type` and no `interface` | A unit of the role operation or setup may also be found through a discovery interface, with `discovered_through` on its kind. |
 

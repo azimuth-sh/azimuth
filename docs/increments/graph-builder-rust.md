@@ -74,6 +74,7 @@ The design leaves these to the step that builds them. Each is a proposal for the
 | `azimuth structure facts` lists under `tests` each test function of the Rust sample with its unit, its file and its first and last line | what each test calls |
 | A call that a Rust test makes through a function of its own unit is among the `references` of its entry of `tests` | what each test calls |
 | A reference of a Rust test into another area carries `to_file` and `to_line` in its entry of `tests` | the graph builder reports the place where that code is declared, with `to_file` and `to_line` in place of `to` |
+| The `first_line` of a Rust test's entry of `tests` is the line of the first attribute or doc comment of the test function, such as `#[test]` or `/// Check:` | A marker belongs to the test whose lines in the graph hold it, from its first attribute or doc comment to its end. |
 
 ## Step R2. Offers, registering references and needs in the Rust builder
 
