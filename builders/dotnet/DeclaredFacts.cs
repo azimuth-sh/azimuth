@@ -23,7 +23,7 @@ static class FactReading
     {
         var found = new List<FactSite>();
         if (specs.Count == 0) return [];
-        foreach (var node in root.DescendantNodes())
+        foreach (var node in root.DescendantNodesAndSelf())
         {
             var site = SiteOf(model, node);
             foreach (var spec in specs)

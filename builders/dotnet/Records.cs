@@ -53,7 +53,7 @@ sealed record FactSite(string Fact, string? InRole, string? NestedInKind, int Li
 sealed record Piece(string? Text, Variable? Var);
 
 /// <summary>`Name` is shown in an address and a `base` picks out `Base`. `Bound` is what a local was given.</summary>
-sealed record Variable(string? Name, string? Base, int? Parameter, Piece[]? Bound);
+sealed record Variable(string? Name, string? Base, int? Parameter, Piece[]? Bound, BaseValue? Holds = null);
 
 sealed record Argument(Piece[]? Template, string? Word);
 
@@ -62,7 +62,7 @@ sealed record ChainCall(string Name, string? Word);
 /// <summary>A call. `Entries` are the positions of the `[[need]]` entries that may pick it out.</summary>
 sealed record CallSite(
     int Start, int Length, int Line, string? Holder, string? Function, string? Called, int Shift, bool InLoop, string Name, int[] Entries,
-    Argument?[] Arguments, ChainCall[] Chain);
+    Argument?[] Arguments, ChainCall[] Chain, ClientBase? Client);
 
 /// <summary>What a declaration says to other files. A body is no part of it.</summary>
 sealed record Signature(string Kind, string Name, string Text);

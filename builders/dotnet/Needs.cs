@@ -19,6 +19,7 @@ sealed class Needs
     sealed record Placed<T>(string File, int Start, T Entry);
 
     readonly Units units;
+    readonly WiredBases wired;
     /// <summary>The calls of the area by the function they call.</summary>
     readonly ILookup<string, (FileRecord File, CallSite Site)> callers;
     readonly List<Placed<Need>> needs = [];
@@ -27,9 +28,10 @@ sealed class Needs
     public IEnumerable<Need> All => needs.Select(each => each.Entry);
     public IEnumerable<Unread> NotRead => unread.Select(each => each.Entry);
 
-    public Needs(Profile profile, Units units, List<FileRecord> area)
+    public Needs(Profile profile, Units units, List<FileRecord> area, WiredBases wired)
     {
         this.units = units;
+        this.wired = wired;
         callers = area.SelectMany(file => file.Calls.Where(site => site.Called is not null).Select(site => (File: file, Site: site)))
             .ToLookup(each => each.Site.Called!);
         foreach (var file in area)
@@ -65,7 +67,7 @@ sealed class Needs
 
     static bool Picks(NeedSpec entry, CallSite site) =>
         At(site, entry.RouteArgument) is { } argument
-        && (ByCall(entry) || argument.Template is { } template && Addresses.Read(template) is { } read && (read.Parameter is not null || ByAddress(entry, read)));
+        && (ByCall(entry) || argument.Template is { } template && Addresses.Read(template, site.Client) is { } read && (read.Parameter is not null || ByAddress(entry, read)));
 
     static int Order(string file, int start, string otherFile, int otherStart) =>
         string.CompareOrdinal(file, otherFile) is var byFile && byFile != 0 ? byFile : start.CompareTo(otherStart);
@@ -81,7 +83,7 @@ sealed class Needs
     /// <summary>Reads the path that `stating` passes, which is the call itself or a caller of the helper that holds it.</summary>
     void State(Sent sent, FileRecord file, CallSite stating, Piece[]? template, bool inLoop, HashSet<(string, int)> visited)
     {
-        var read = template is null ? null : Addresses.Read(template);
+        var read = template is null ? null : Addresses.Read(template, sent.Site.Client);
         // An entry that picks calls out by their address cannot pick out one that is not read.
         var byCall = sent.Entries.FirstOrDefault(ByCall);
         if (read is null)
@@ -128,14 +130,14 @@ sealed class Needs
             return;
         }
 
-        if (entry.Component is null)
+        if ((entry.Component ?? wired.Component(file.Path, read.Holds)) is not { } component)
         {
             Leave(sent, file, stating, entry, "neither the entry nor the wiring gives the component");
             return;
         }
 
         if (units.Holding(file.Path, stating.Holder) is { } unit)
-            needs.Add(new Placed<Need>(file.Path, stating.Start, new Need(unit, entry.Kind, $"{entry.Component}: {verb} {path}", entry.Name, file.Path, stating.Line)));
+            needs.Add(new Placed<Need>(file.Path, stating.Start, new Need(unit, entry.Kind, $"{component}: {verb} {path}", entry.Name, file.Path, stating.Line)));
     }
 
     void Leave(Sent sent, FileRecord file, CallSite stating, NeedSpec entry, string reason)
@@ -175,7 +177,7 @@ sealed class Needs
 static class Addresses
 {
     /// <summary>A path, or with `Parameter` a path that starts with a parameter of the function that holds the call.</summary>
-    public sealed record Stated(string? Base, string? Host, Piece[] Path, int? Parameter);
+    public sealed record Stated(string? Base, string? Host, Piece[] Path, int? Parameter, BaseValue? Holds = null);
 
     static List<Piece> Joined(IEnumerable<Piece> pieces)
     {
@@ -194,11 +196,20 @@ static class Addresses
         _ => false,
     };
 
-    /// <summary>Null for an address that cannot be read.</summary>
-    public static Stated? Read(Piece[] template)
+    /// <summary>Null for an address that cannot be read. A path of its own is joined to the base of the client.</summary>
+    public static Stated? Read(Piece[] template, ClientBase? client)
+    {
+        var read = Read(template);
+        return read is { Base: null, Host: null, Parameter: null } && client is not null
+            ? read with { Base = client.Name, Host = client.Value?.Host, Holds = client.Value }
+            : read;
+    }
+
+    static Stated? Read(Piece[] template)
     {
         var pieces = Joined(template);
         string? @base = null, host = null;
+        BaseValue? holds = null;
         // Each round replaces a leading local with its value, which cannot refer to itself.
         while (pieces is [{ Var: { } variable }, ..])
         {
@@ -211,6 +222,7 @@ static class Addresses
 
             if (alone) return variable.Parameter is { } parameter ? new Stated(null, null, template, parameter) : null;
             @base = variable.Base;
+            holds = variable.Holds;
             pieces.RemoveAt(0);
             break;
         }
@@ -223,6 +235,7 @@ static class Addresses
                 if (pieces.Count > 1 && pieces[1].Var is { } authority)
                 {
                     @base = authority.Base;
+                    holds = authority.Holds;
                     pieces.RemoveRange(0, 2);
                 }
             }
@@ -230,6 +243,7 @@ static class Addresses
             {
                 var end = rest.IndexOf('/') is var slash and >= 0 ? slash : rest.Length;
                 host = rest[..end];
+                holds = new BaseValue([], host);
                 pieces[0] = new Piece(end == rest.Length ? "/" : rest[end..], null);
             }
         }
@@ -242,7 +256,7 @@ static class Addresses
             pieces = Joined(bound.Concat(pieces.Skip(1)));
         }
 
-        return new Stated(@base, host, pieces.ToArray(), null);
+        return new Stated(@base, host, pieces.ToArray(), null, holds);
     }
 
     /// <summary>The template with the text that a caller passes in place of the parameter.</summary>

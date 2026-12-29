@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
 using Microsoft.Build.Construction;
 using Microsoft.Build.Evaluation;
 using Microsoft.CodeAnalysis;
@@ -37,23 +38,27 @@ sealed record OtherProject(string FilePath, string[] Outside, string[] Scan);
 /// The compile inputs from MSBuild. `Written` holds the digests of the files that a build wrote, and `Configs` those of the analyzer config files.
 /// </summary>
 sealed record CompileInputs(
-    ProjectInput[] Projects, OtherProject[] Others, PackageUse[] Packages, Dictionary<string, string> Written, Dictionary<string, string> Configs);
+    ProjectInput[] Projects, OtherProject[] Others, PackageUse[] Packages, Dictionary<string, string> Written, Dictionary<string, string> Configs,
+    Wiring Wiring);
 
 /// <summary>A compile input read from the projects, with the compilation that MSBuild's workspace made of each.</summary>
 sealed record Loaded(CompileInputs Inputs, List<Compilation> Compilations);
 
 static class Projects
 {
-    sealed record Evaluated(string Path, List<string> Compile, List<string> References, string AssetsFile, List<string> Packages, string[] Outside);
+    sealed record Evaluated(
+        string Path, List<string> Compile, List<string> References, string AssetsFile, List<string> Packages, string[] Outside, AppHostProject? AppHost);
 
     static Evaluated Read(ProjectCollection collection, string project)
     {
         var loaded = collection.LoadProject(project);
         var folder = Path.GetDirectoryName(project)!;
         string Full(string include) => Path.GetFullPath(include.Replace('\\', '/'), folder);
-        return new Evaluated(project,
-            loaded.GetItems("Compile").Select(item => Full(item.EvaluatedInclude)).ToList(),
-            loaded.GetItems("ProjectReference").Select(item => Full(item.EvaluatedInclude)).ToList(),
+        var compile = loaded.GetItems("Compile").Select(item => Full(item.EvaluatedInclude)).ToList();
+        var references = loaded.GetItems("ProjectReference").ToList();
+        var evaluated = new Evaluated(project,
+            compile,
+            references.Select(item => Full(item.EvaluatedInclude)).ToList(),
             loaded.GetPropertyValue("ProjectAssetsFile"),
             loaded.GetItems("PackageReference").Where(item => item.GetMetadataValue("IsImplicitlyDefined") != "true")
                 .Select(item => item.EvaluatedInclude).Distinct(StringComparer.Ordinal).ToList(),
@@ -64,7 +69,21 @@ static class Projects
                 .Select(glob => Full(glob[..(glob.LastIndexOf('/', glob.IndexOfAny(['*', '?'])) + 1)] is { Length: > 0 } start ? start : "."))
                 .Select(Path.TrimEndingDirectorySeparator)
                 .Where(start => start != folder && !start.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.Ordinal))
-                .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray());
+                .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray(),
+            null);
+        if (!string.Equals(loaded.GetPropertyValue("IsAspireHost"), "true", StringComparison.OrdinalIgnoreCase)) return evaluated;
+
+        var types = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var item in references)
+        {
+            var path = Full(item.EvaluatedInclude);
+            // The name that the Aspire SDK gives the type of a referenced project.
+            var type = item.GetMetadataValue("AspireProjectMetadataTypeName") is { Length: > 0 } written ? written
+                : Regex.Replace(Path.GetFileNameWithoutExtension(path), @"\W", "_");
+            types[type] = path;
+        }
+
+        return evaluated with { AppHost = new AppHostProject(project, compile, types, evaluated.Outside) };
     }
 
     /// <summary>The files that a project compiles, by its evaluation alone: no target runs.</summary>
@@ -78,7 +97,8 @@ static class Projects
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    static (List<string> Compiled, List<string> Others, List<PackageUse> Packages, Dictionary<string, string[]> Outside) Evaluate(Repository repository, string solution)
+    static (List<string> Compiled, List<string> Others, List<PackageUse> Packages, Dictionary<string, string[]> Outside, Wiring Wiring) Evaluate(
+        Repository repository, string solution)
     {
         var path = Path.GetFullPath(solution, repository.Root);
         if (!File.Exists(path)) throw new BuilderFailure($"the solution `{solution}` does not exist");
@@ -101,6 +121,8 @@ static class Projects
             if (read.Compile.Any(file => repository.Relative(file) is { } source && repository.InArea(source))) queue.Enqueue(project);
         }
 
+        var wiring = WiringReading.Read(
+            repository, listed.Select(project => Known(project).AppHost).OfType<AppHostProject>().ToList(), project => Known(project).References);
         var compiled = new Dictionary<string, Evaluated>(StringComparer.Ordinal);
         while (queue.TryDequeue(out var project))
         {
@@ -113,7 +135,7 @@ static class Projects
             if (project.AssetsFile != "" && !File.Exists(project.AssetsFile))
                 throw new BuilderFailure($"the project `{Path.GetRelativePath(repository.Root, project.Path)}` is not restored. Run `dotnet restore {solution}`");
         return (compiled.Keys.Order(StringComparer.Ordinal).ToList(), listed.Where(project => !compiled.ContainsKey(project)).ToList(), packages,
-            evaluated.ToDictionary(pair => pair.Key, pair => pair.Value.Outside, StringComparer.Ordinal));
+            evaluated.ToDictionary(pair => pair.Key, pair => pair.Value.Outside, StringComparer.Ordinal), wiring);
     }
 
     /// <summary>The `.cs` files below a project's folder and the other folders its globs reach, as the folders hold them now.</summary>
@@ -154,7 +176,7 @@ static class Projects
 
     public static async Task<Loaded> Load(Repository repository, string solution)
     {
-        var (compiled, others, packages, outside) = Evaluate(repository, solution);
+        var (compiled, others, packages, outside, wiring) = Evaluate(repository, solution);
         using var workspace = MSBuildWorkspace.Create();
         using var failures = workspace.RegisterWorkspaceFailedHandler(failed => Console.Error.WriteLine(failed.Diagnostic.Message));
         foreach (var project in compiled)
@@ -180,7 +202,7 @@ static class Projects
         return new Loaded(
             new CompileInputs(
                 inputs.ToArray(), others.Select(project => new OtherProject(project, outside[project], Scan(project, outside[project]))).ToArray(),
-                packages.ToArray(), written, Configs(inputs.ToArray())),
+                packages.ToArray(), written, Configs(inputs.ToArray()), wiring),
             compilations);
     }
 

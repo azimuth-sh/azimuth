@@ -14,7 +14,7 @@ sealed record Stored(CacheMeta Meta, Dictionary<string, string> Data);
 static class Cache
 {
     // Another number makes every cache written before it a full pass.
-    public const int Format = 2;
+    public const int Format = 3;
 
     public static string Digest(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
 
@@ -52,7 +52,7 @@ static class Cache
 
     /// <summary>The parts of the profile that decide what is read from a file. Kinds are matched again on every pass.</summary>
     public static string DigestOfProfile(Repository repository, Profile profile) =>
-        Digest(Encoding.UTF8.GetBytes(string.Join('\n', profile.Extracting.Concat(repository.Mounts).Append(profile.Solution))));
+        Digest(Encoding.UTF8.GetBytes(string.Join('\n', profile.Extracting.Concat(repository.Mounts).Concat(repository.Components).Append(profile.Solution))));
 
     /// <summary>Null with the reason when the folder holds no cache that this pass can start from.</summary>
     public static Cached? Load(string folder, CacheMeta current, out string reason)
@@ -75,7 +75,7 @@ static class Cache
                 : meta.Sdk != current.Sdk ? $"the .NET SDK changed from {meta.Sdk} to {current.Sdk}"
                 : meta.Root != current.Root ? $"the cache was written for {meta.Root}"
                 : changed is not null ? $"the project setup changed: {changed}"
-                : meta.Profile != current.Profile ? "a [[fact]], [[need]] or [[resource]] entry, the solution or the mounts changed"
+                : meta.Profile != current.Profile ? "a [[fact]], [[need]] or [[resource]] entry, the solution, the mounts or the components changed"
                 : "";
             if (reason != "") return null;
 

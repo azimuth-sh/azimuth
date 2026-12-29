@@ -104,6 +104,10 @@ sealed class Pass(Repository repository, Profile profile)
         foreach (var (path, digest) in compile.Written)
             if (!File.Exists(path) || Cache.DigestOfFile(path) != digest)
                 throw new NeedsFullPass($"a file that a build wrote changed: {path}");
+        foreach (var appHost in compile.Wiring.AppHosts)
+            if (appHost.Files.Any(file => !File.Exists(file.Key) || Cache.DigestOfFile(file.Key) != file.Value)
+                || Projects.Scan(appHost.Project, appHost.Outside).Any(file => !appHost.Files.ContainsKey(file)))
+                throw new NeedsFullPass($"the AppHost changed: {Path.GetRelativePath(repository.Root, appHost.Project)}");
         foreach (var reference in compile.Projects.SelectMany(project => project.References))
             if (!File.Exists(reference.Path))
                 throw new NeedsFullPass($"an assembly is gone: {reference.Path}");

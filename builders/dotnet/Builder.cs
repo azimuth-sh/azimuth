@@ -42,7 +42,7 @@ static class Builder
             .Select(file => new JsonObject { ["file"] = file.Path, ["reason"] = file.Reason }));
         document["references"] = Array(ReferenceEntries(references, units, routes, area));
         document["implementations"] = Array(new Implementations(repository, profile, units, members).Read(area).Select(ImplementationJson));
-        var needs = new Needs(profile, units, area);
+        var needs = new Needs(profile, units, area, new WiredBases(repository, profile, compile));
         document["needs"] = Array(needs.All.Select(need => new JsonObject
         {
             ["unit"] = need.Unit.Name,

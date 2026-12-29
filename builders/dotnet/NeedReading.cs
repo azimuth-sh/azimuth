@@ -7,9 +7,11 @@ namespace Azimuth.Graph.DotNet;
 /// <summary>The calls of one file that a `[[need]]` entry may pick out, and those that may pass a path to a helper.</summary>
 static class NeedReading
 {
-    public static CallSite[] Read(List<NeedSpec> entries, SemanticModel model, SyntaxNode root)
+    public static CallSite[] Read(Repository repository, Profile profile, SemanticModel model, SyntaxNode root)
     {
+        var entries = profile.Needs;
         if (entries.Count == 0) return [];
+        var bases = new BaseValues(repository, profile, model);
         var chains = entries.Any(entry => entry.VerbCall is not null);
         var found = new List<CallSite>();
         foreach (var call in root.DescendantNodes().OfType<InvocationExpressionSyntax>())
@@ -22,7 +24,7 @@ static class NeedReading
 
             var enclosing = call.Ancestors().FirstOrDefault(node => node is BaseMethodDeclarationSyntax or LocalFunctionStatementSyntax);
             var function = enclosing is null ? null : model.GetDeclaredSymbol(enclosing) as IMethodSymbol;
-            var arguments = Arguments(model, call, method, function);
+            var arguments = Arguments(bases, model, call, method, function);
             if (picked.Length == 0 && arguments.All(argument => argument?.Template is null)) continue;
 
             var name = call.Expression switch
@@ -34,7 +36,8 @@ static class NeedReading
             found.Add(new CallSite(
                 call.SpanStart, call.Span.Length, Symbols.LineOf(name), Symbols.HolderOf(model, call),
                 function is null ? null : FunctionId(function.OriginalDefinition), called, method.ReducedFrom is null ? 0 : 1,
-                InLoop(call), method.Name, picked, arguments, chains && picked.Length > 0 ? Chain(model, call) : []));
+                InLoop(call), method.Name, picked, arguments, chains && picked.Length > 0 ? Chain(model, call) : [],
+                picked.Length > 0 ? bases.Client(receiver) : null));
         }
 
         return found.ToArray();
@@ -82,7 +85,7 @@ static class NeedReading
             : null;
 
     /// <summary>The arguments by the position of the parameter that each fills.</summary>
-    static Argument?[] Arguments(SemanticModel model, InvocationExpressionSyntax call, IMethodSymbol method, IMethodSymbol? function)
+    static Argument?[] Arguments(BaseValues bases, SemanticModel model, InvocationExpressionSyntax call, IMethodSymbol method, IMethodSymbol? function)
     {
         var written = call.ArgumentList.Arguments;
         var placed = written.Select((argument, position) => (
@@ -91,7 +94,7 @@ static class NeedReading
             argument.Expression)).ToList();
         var arguments = new Argument?[placed.Count == 0 ? 0 : placed.Max(each => each.At) + 1];
         foreach (var (at, expression) in placed)
-            arguments[at] = new Argument(Template(model, expression, function, []), Word(model, expression));
+            arguments[at] = new Argument(Template(bases, model, expression, function, []), Word(model, expression));
         return arguments;
     }
 
@@ -108,48 +111,48 @@ static class NeedReading
     static bool IsText(ITypeSymbol? type) => type?.SpecialType == SpecialType.System_String || type is { Name: "Uri", ContainingNamespace.Name: "System" };
 
     /// <summary>The text that an expression states, or null where it cannot be read.</summary>
-    static Piece[]? Template(SemanticModel model, ExpressionSyntax expression, IMethodSymbol? function, HashSet<ISymbol> visited)
+    static Piece[]? Template(BaseValues bases, SemanticModel model, ExpressionSyntax expression, IMethodSymbol? function, HashSet<ISymbol> visited)
     {
         if (model.GetConstantValue(expression).Value is string constant) return [new Piece(constant, null)];
         switch (expression)
         {
             case ParenthesizedExpressionSyntax parenthesized:
-                return Template(model, parenthesized.Expression, function, visited);
+                return Template(bases, model, parenthesized.Expression, function, visited);
             case PostfixUnaryExpressionSyntax suppressed when suppressed.IsKind(SyntaxKind.SuppressNullableWarningExpression):
-                return Template(model, suppressed.Operand, function, visited);
+                return Template(bases, model, suppressed.Operand, function, visited);
             case InterpolatedStringExpressionSyntax interpolated:
                 return interpolated.Contents.SelectMany(part => part is InterpolatedStringTextSyntax text
                     ? [new Piece(text.TextToken.ValueText, null)]
-                    : Hole(model, ((InterpolationSyntax)part).Expression, function, visited)).ToArray();
+                    : Hole(bases, model, ((InterpolationSyntax)part).Expression, function, visited)).ToArray();
             case BinaryExpressionSyntax sum when sum.IsKind(SyntaxKind.AddExpression) && IsText(model.GetTypeInfo(sum).Type):
-                return [.. Hole(model, sum.Left, function, visited), .. Hole(model, sum.Right, function, visited)];
+                return [.. Hole(bases, model, sum.Left, function, visited), .. Hole(bases, model, sum.Right, function, visited)];
             case BaseObjectCreationExpressionSyntax { ArgumentList.Arguments: { Count: > 0 } arguments } creation
                 when model.GetTypeInfo(creation).Type?.Name is "Uri" or "Regex":
                 var first = arguments[0].Expression;
-                if (arguments.Count < 2 || model.GetTypeInfo(first).Type?.Name != "Uri") return Template(model, first, function, visited);
+                if (arguments.Count < 2 || model.GetTypeInfo(first).Type?.Name != "Uri") return Template(bases, model, first, function, visited);
                 var @base = model.GetSymbolInfo(first).Symbol?.Name;
-                return Template(model, arguments[1].Expression, function, visited) is { } relative
-                    ? [new Piece(null, new Variable(null, @base, null, null)), .. relative]
+                return Template(bases, model, arguments[1].Expression, function, visited) is { } relative
+                    ? [new Piece(null, new Variable(null, @base, null, null, bases.Of(first))), .. relative]
                     : null;
             case InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "ToString" } access, ArgumentList.Arguments.Count: 0 }:
-                return Template(model, access.Expression, function, visited);
+                return Template(bases, model, access.Expression, function, visited);
             case IdentifierNameSyntax or MemberAccessExpressionSyntax when IsText(model.GetTypeInfo(expression).Type):
-                return Named(model, expression, function, visited) is { } variable ? [new Piece(null, variable)] : null;
+                return Named(bases, model, expression, function, visited) is { } variable ? [new Piece(null, variable)] : null;
             default:
                 return null;
         }
     }
 
     /// <summary>A part of a longer text: what cannot be read there is filled at run time.</summary>
-    static Piece[] Hole(SemanticModel model, ExpressionSyntax expression, IMethodSymbol? function, HashSet<ISymbol> visited)
+    static Piece[] Hole(BaseValues bases, SemanticModel model, ExpressionSyntax expression, IMethodSymbol? function, HashSet<ISymbol> visited)
     {
         if (model.GetConstantValue(expression) is { HasValue: true, Value: { } constant })
             return [new Piece(Convert.ToString(constant, System.Globalization.CultureInfo.InvariantCulture), null)];
-        if (expression is IdentifierNameSyntax && Named(model, expression, function, visited) is { } variable) return [new Piece(null, variable)];
-        return Template(model, expression, function, visited) ?? [new Piece(null, new Variable(null, null, null, null))];
+        if (expression is IdentifierNameSyntax && Named(bases, model, expression, function, visited) is { } variable) return [new Piece(null, variable)];
+        return Template(bases, model, expression, function, visited) ?? [new Piece(null, new Variable(null, null, null, null))];
     }
 
-    static Variable? Named(SemanticModel model, ExpressionSyntax expression, IMethodSymbol? function, HashSet<ISymbol> visited)
+    static Variable? Named(BaseValues bases, SemanticModel model, ExpressionSyntax expression, IMethodSymbol? function, HashSet<ISymbol> visited)
     {
         var symbol = model.GetSymbolInfo(expression).Symbol;
         // Only a name that stands alone is shown in the address.
@@ -161,12 +164,12 @@ static class NeedReading
                 return new Variable(name, parameter.Name, own ? parameter.Ordinal : null, null);
             case ILocalSymbol local:
                 var bound = visited.Add(local) && Initializer(local, expression.SyntaxTree) is { } value && !Assigned(model, local, value)
-                    ? Template(model, value, function, visited)
+                    ? Template(bases, model, value, function, visited)
                     : null;
                 visited.Remove(local);
-                return new Variable(name, local.Name, null, bound);
+                return new Variable(name, local.Name, null, bound, bases.Of(local));
             case IFieldSymbol or IPropertySymbol:
-                return new Variable(name, symbol.Name, null, null);
+                return new Variable(name, symbol.Name, null, null, bases.Of(symbol));
             default:
                 return null;
         }

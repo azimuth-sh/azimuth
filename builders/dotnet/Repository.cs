@@ -8,6 +8,7 @@ namespace Azimuth.Graph.DotNet;
 sealed class Repository
 {
     readonly List<(string Area, string Mount)> mounts = [];
+    readonly List<(string Name, string[] Areas)> components = [];
 
     public string Root { get; }
     public string Area { get; }
@@ -21,7 +22,10 @@ sealed class Repository
         foreach (var area in Toml.Tables(repository, "area"))
             foreach (var mount in Toml.Strings(area.GetValueOrDefault("mounts")))
                 mounts.Add(((string)area["name"], mount.Trim('/')));
-        foreach (var suite in Toml.Tables(Toml.Read(options.ProjectFile), "suite"))
+        var project = Toml.Read(options.ProjectFile);
+        foreach (var component in Toml.Tables(project, "component"))
+            components.Add(((string)component["name"], Toml.Strings(component.GetValueOrDefault("areas"))));
+        foreach (var suite in Toml.Tables(project, "suite"))
             if (suite.GetValueOrDefault("path") is string path)
                 SuitePaths.Add(path.Trim('/'));
     }
@@ -39,6 +43,15 @@ sealed class Repository
 
     public IEnumerable<string> Mounts => mounts.Select(mount => mount.Area + " " + mount.Mount);
 
+    public IEnumerable<string> Components => components.Select(component => component.Name + " " + string.Join(' ', component.Areas));
+
+    /// <summary>The one component whose area holds the file, or null.</summary>
+    public string? ComponentAt(string file)
+    {
+        var holding = components.Where(component => component.Areas.Contains(AreaOf(file))).Select(component => component.Name).ToList();
+        return holding.Count == 1 ? holding[0] : null;
+    }
+
     /// <summary>The first of the locations that is in a file of the repository.</summary>
     public Place? PlaceOf(IEnumerable<Location> locations) => locations.Where(location => location.IsInSource)
         .Select(location => Relative(location.SourceTree!.FilePath) is { } file ? new Place(file, location.GetLineSpan().StartLinePosition.Line + 1) : null)
@@ -47,11 +60,10 @@ sealed class Repository
     public static bool IsUnder(string file, string folder) =>
         folder is "." or "" || file == folder || file.StartsWith(folder + "/", StringComparison.Ordinal);
 
-    public bool InArea(string file)
-    {
-        var owner = mounts.Where(mount => IsUnder(file, mount.Mount)).OrderByDescending(mount => mount.Mount == "." ? 0 : mount.Mount.Length).FirstOrDefault();
-        return owner.Area == Area;
-    }
+    public bool InArea(string file) => AreaOf(file) == Area;
+
+    string? AreaOf(string file) =>
+        mounts.Where(mount => IsUnder(file, mount.Mount)).OrderByDescending(mount => mount.Mount == "." ? 0 : mount.Mount.Length).FirstOrDefault().Area;
 }
 
 static class Toml

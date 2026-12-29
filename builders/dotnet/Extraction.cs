@@ -41,7 +41,7 @@ static class Extraction
             Groups = routes.Groups,
             Prefixes = routes.Prefixes,
             Tests = TestReading.Read(model, root),
-            Calls = NeedReading.Read(profile.Needs, model, root),
+            Calls = NeedReading.Read(repository, profile, model, root),
             Facts = FactReading.Read(repository, profile.Facts, model, root),
             Resources = FactReading.Read(repository, profile.ResourceSelections, model, root),
             Signatures = SignatureReading.Read(root),
