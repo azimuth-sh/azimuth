@@ -1437,3 +1437,212 @@ fn the_builder_prints_its_version_and_nothing_else() {
     );
     assert_eq!(String::from_utf8_lossy(&output.stderr), "");
 }
+
+// Resource finders
+
+const APP_SETTINGS: &str = "api/appsettings.json";
+const DEVELOPMENT_SETTINGS: &str = "api/appsettings.Development.json";
+const TOOL_SETTINGS: &str = "tools/appsettings.json";
+
+/// The sample with a `[[resource]]` entry for the environment, one for the settings files, and
+/// settings files in two areas, of which a kind claims one.
+fn with_resources(repo: &Repo) {
+    repo.append(
+        API_PROFILE,
+        r#"
+[[kind]]
+name = "app-settings"
+role = "shared"
+match = { path = "api/appsettings.json" }
+unit_name = "app-settings"
+
+[[resource]]
+kind = "setting"
+edge = "uses"
+select = [{ call = { receiver = ["std::env"], method = ["var"] } }]
+name = "argument_text:0"
+separators = [":", "__"]
+
+[[resource]]
+kind = "setting"
+edge = "defines"
+files = "**/appsettings*.json"
+keys = "json"
+separators = [":", "__"]
+"#,
+    );
+    repo.write(
+        APP_SETTINGS,
+        "{\n  \"AllowedHosts\": \"*\",\n  \"Payouts\": {\n    \"Limits\": 5,\n    \"Export\": {\n      \"Folder\": \"exports\"\n    }\n  }\n}\n",
+    );
+    repo.write(
+        DEVELOPMENT_SETTINGS,
+        "{\n  \"Ledger\": {\n    \"Verbose\": true\n  }\n}\n",
+    );
+    repo.write(
+        TOOL_SETTINGS,
+        "{\n  \"Tools\": {\n    \"Currency\": \"EUR\"\n  }\n}\n",
+    );
+}
+
+/// What `structure facts` prints over the sample with its resource entries, read once.
+fn resource_facts() -> &'static Value {
+    static FACTS: OnceLock<Value> = OnceLock::new();
+    FACTS.get_or_init(|| read_json(&sample_with(with_resources), "facts"))
+}
+
+fn resource_names_at<'a>(document: &'a Value, file: &str) -> BTreeSet<&'a str> {
+    rows(document, "resource")
+        .iter()
+        .filter(|row| row["file"] == file)
+        .map(|row| text(&row["columns"], "name"))
+        .collect()
+}
+
+fn resource_row<'a>(document: &'a Value, file: &str, name: &str) -> &'a Value {
+    let found: Vec<&Value> = rows(document, "resource")
+        .iter()
+        .filter(|row| row["file"] == file && row["columns"]["name"] == name)
+        .collect();
+    assert_eq!(found.len(), 1, "rows of `{name}` at {file}: {document:#}");
+    found[0]
+}
+
+// behavior-graph-builder-rust: `std::env::var("PAYOUTS_LIMIT")` under a `[[resource]]` entry with the receiver `std::env` is a `setting` that its unit uses
+#[test]
+fn a_read_of_the_environment_is_a_setting_that_the_slice_uses() {
+    let row = resource_row(resource_facts(), SLICE, "PAYOUTS_LIMIT");
+
+    assert_eq!(
+        (
+            row["line"].as_u64(),
+            text(&row["columns"], "kind"),
+            text(&row["columns"], "edge"),
+            text(row, "unit"),
+        ),
+        (
+            Some(line_of(source(), SLICE, "std::env::var")),
+            "setting",
+            "uses",
+            SLICE_UNIT,
+        )
+    );
+}
+
+// behavior-graph-builder-rust: A `[[resource]]` entry with `files` and `keys` over the Rust sample gives a row for each key
+#[test]
+fn a_files_entry_gives_a_row_for_each_key_that_holds_a_value() {
+    assert_eq!(
+        resource_names_at(resource_facts(), APP_SETTINGS),
+        BTreeSet::from(["AllowedHosts", "Payouts:Limits", "Payouts:Export:Folder"])
+    );
+    assert_eq!(
+        resource_names_at(resource_facts(), DEVELOPMENT_SETTINGS),
+        BTreeSet::from(["Ledger:Verbose"])
+    );
+}
+
+// behavior-graph-builder-rust: A `[[resource]]` entry with `files` and `keys` over the Rust sample gives a row for each key
+#[test]
+fn a_row_from_a_claimed_file_names_its_unit() {
+    let row = resource_row(resource_facts(), APP_SETTINGS, "Payouts:Limits");
+
+    assert_eq!(row["unit"], "app-settings", "{row:#}");
+}
+
+// behavior-graph-builder-rust: A `[[resource]]` entry with `files` and `keys` over the Rust sample gives a row for each key
+#[test]
+fn a_row_from_an_unclaimed_file_has_no_unit() {
+    let row = resource_row(resource_facts(), DEVELOPMENT_SETTINGS, "Ledger:Verbose");
+
+    assert_eq!(row.get("unit"), None, "{row:#}");
+}
+
+// behavior-graph-builder-rust: A `[[resource]]` entry with `files` and `keys` over the Rust sample gives a row for each key
+#[test]
+fn a_files_entry_reads_no_file_of_another_area() {
+    let settings: BTreeSet<&str> = rows(resource_facts(), "resource")
+        .iter()
+        .map(|row| text(row, "file"))
+        .filter(|file| file.ends_with(".json"))
+        .collect();
+
+    assert_eq!(
+        settings,
+        BTreeSet::from([APP_SETTINGS, DEVELOPMENT_SETTINGS])
+    );
+}
+
+/// The sample where `POLICY` reads one setting by a written name and one by a name that the code
+/// builds with `expression`.
+fn with_a_built_name(expression: &str) -> Repo {
+    sample_with(|repo| {
+        with_resources(repo);
+        repo.append(
+            POLICY,
+            &format!("\npub fn configured(currency: &str) -> bool {{\n    let fallback = std::env::var(\"PAYOUTS_FALLBACK\").is_ok();\n    fallback || std::env::var({expression}).is_ok()\n}}\n"),
+        );
+    })
+}
+
+fn expect_only_the_written_name(expression: &str) {
+    let document = read_json(&with_a_built_name(expression), "facts");
+
+    assert_eq!(
+        resource_names_at(&document, POLICY),
+        BTreeSet::from(["PAYOUTS_FALLBACK"])
+    );
+}
+
+// behavior-graph-builder-rust: A setting name that the code builds at run time gives no row
+#[test]
+fn a_formatted_setting_name_gives_no_row() {
+    expect_only_the_written_name("format!(\"PAYOUTS_LIMIT_{currency}\")");
+}
+
+// behavior-graph-builder-rust: A setting name that the code builds at run time gives no row
+#[test]
+fn a_setting_name_from_a_variable_gives_no_row() {
+    expect_only_the_written_name("currency");
+}
+
+// behavior-graph-builder-rust: A setting name that the code builds at run time gives no row
+#[test]
+fn a_call_with_a_built_setting_name_is_listed_as_unread() {
+    let repo = with_a_built_name("currency");
+    let line = line_of(&repo, POLICY, "std::env::var(currency)");
+
+    let document = read_json(&repo, "facts");
+
+    let unread: Vec<Option<u64>> = entries(&document, "unread")
+        .iter()
+        .filter(|call| call["file"] == POLICY)
+        .map(|call| call["line"].as_u64())
+        .collect();
+    assert_eq!(unread, [Some(line)], "{document:#}");
+}
+
+// behavior-graph-builder-rust: The stored document equals the document of a cold pass over the same tree
+#[test]
+fn an_edit_of_a_settings_file_takes_a_full_pass() {
+    let repo = sample_with(with_resources);
+    api_pass(&repo);
+
+    repo.replace(APP_SETTINGS, "\"Limits\": 5", "\"Ceiling\": 5");
+
+    expect_full_pass(&api_pass(&repo));
+}
+
+// behavior-graph-builder-rust: The stored document equals the document of a cold pass over the same tree
+#[test]
+fn an_added_settings_file_takes_a_full_pass() {
+    let repo = sample_with(with_resources);
+    api_pass(&repo);
+
+    repo.write(
+        "api/appsettings.Production.json",
+        "{\n  \"Payouts\": {\n    \"Limits\": 9\n  }\n}\n",
+    );
+
+    expect_full_pass(&api_pass(&repo));
+}
