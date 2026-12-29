@@ -112,32 +112,33 @@ fn facts() -> &'static Value {
 /// The document of the builder itself, which holds what `structure facts` does not print.
 fn document() -> &'static Value {
     static DOCUMENT: OnceLock<Value> = OnceLock::new();
-    DOCUMENT.get_or_init(|| {
-        let repo = sample();
-        let mut command = Command::new(binaries_dir().join("azimuth-graph-rust"));
-        command
-            .current_dir(repo.root())
-            .arg("--root")
-            .arg(repo.root())
-            .args([
-                "--profile",
-                PROFILE,
-                "--area",
-                "api",
-                "--project-file",
-                PROJECT_FILE,
-                "--cache",
-                ".azimuth/graph/api/",
-            ])
-            .envs(toolchain_env());
-        let output = command.output().expect("the builder starts");
-        assert!(
-            output.status.success(),
-            "{}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        azimuth_tests::serde_json::from_slice(&output.stdout).expect("a document")
-    })
+    DOCUMENT.get_or_init(|| document_of(&sample()))
+}
+
+fn document_of(repo: &Repo) -> Value {
+    let mut command = Command::new(binaries_dir().join("azimuth-graph-rust"));
+    command
+        .current_dir(repo.root())
+        .arg("--root")
+        .arg(repo.root())
+        .args([
+            "--profile",
+            PROFILE,
+            "--area",
+            "api",
+            "--project-file",
+            PROJECT_FILE,
+            "--cache",
+            ".azimuth/graph/api/",
+        ])
+        .envs(toolchain_env());
+    let output = command.output().expect("the builder starts");
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    azimuth_tests::serde_json::from_slice(&output.stdout).expect("a document")
 }
 
 /// The sample repository whose lines the tests look up, kept as long as the tests run.
@@ -597,4 +598,83 @@ fn an_unread_call_of_a_test_is_in_its_entry() {
             Some(line_of(UNREAD, "Client.get(computed_route())"))
         )]
     );
+}
+
+const SHORT_TEST: &str = "api/tests/uploads.rs";
+
+/// Adds a test whose call passes no argument where its entry states the path. The profile's
+/// `tests-call-by-base` entry names no receiver, stands before the added one and states its path at
+/// an earlier position.
+fn write_short_call(repo: &Repo) {
+    repo.append(
+        "api/src/testing.rs",
+        "\npub struct Uploader;\n\nimpl Uploader {\n    pub fn send(&self, _tag: &str) {}\n}\n",
+    );
+    repo.write(
+        SHORT_TEST,
+        "use api::testing::Uploader;\n\n#[test]\nfn a_receipt_is_uploaded() {\n    Uploader.send(\"/receipt\");\n}\n",
+    );
+    repo.append(
+        PROFILE,
+        "\n[[need]]\nname = \"tests-upload\"\nreceiver = \"api::testing::Uploader\"\nroute_argument = 1\nverb = \"POST\"\ncomponent = \"api\"\n",
+    );
+}
+
+fn short_call_document() -> &'static Value {
+    static DOCUMENT: OnceLock<Value> = OnceLock::new();
+    DOCUMENT.get_or_init(|| document_of(&sample_with(write_short_call)))
+}
+
+/// The finder and line of each entry of `unread` in the file of the short call.
+fn unread_short_calls(document: &Value) -> Vec<(&str, Option<u64>)> {
+    entries(document, "unread")
+        .iter()
+        .filter(|entry| entry["file"] == SHORT_TEST)
+        .map(|entry| (text(entry, "finder"), entry["line"].as_u64()))
+        .collect()
+}
+
+// behavior-graph-builder-rust: A Rust call that an entry picks out and whose route the builder cannot read is listed under `unread`, and also in the test's entry of `tests`
+#[test]
+fn a_call_with_no_argument_for_the_route_is_unread() {
+    let repo = sample_with(|repo| {
+        write_short_call(repo);
+        repo.replace(
+            PROFILE,
+            "[[need]]\nname = \"tests-call-by-base\"\nbase = \"base\"\ncomponent = \"api\"\n",
+            "",
+        );
+    });
+    let found = document_of(&repo);
+    assert_eq!(
+        unread_short_calls(&found),
+        vec![("tests-upload", Some(5))],
+        "{:#}",
+        found["unread"]
+    );
+}
+
+// behavior-graph-builder-rust: A Rust call that an entry picks out and whose route the builder cannot read is listed under `unread`, and also in the test's entry of `tests`
+#[test]
+fn an_address_entry_with_no_receiver_leaves_the_short_call_unread() {
+    assert_eq!(
+        unread_short_calls(short_call_document()),
+        vec![("tests-upload", Some(5))],
+        "{:#}",
+        short_call_document()["unread"]
+    );
+}
+
+// behavior-graph-builder-rust: A Rust call that an entry picks out and whose route the builder cannot read is listed under `unread`, and also in the test's entry of `tests`
+#[test]
+fn an_address_entry_with_no_receiver_leaves_the_short_call_in_the_test_entry() {
+    let test = entries(short_call_document(), "tests")
+        .iter()
+        .find(|test| test["file"] == SHORT_TEST)
+        .unwrap_or_else(|| panic!("no test in {SHORT_TEST}: {:#}", short_call_document()));
+    let found: Vec<(&str, Option<u64>)> = entries(test, "unread")
+        .iter()
+        .map(|entry| (text(entry, "file"), entry["line"].as_u64()))
+        .collect();
+    assert_eq!(found, vec![(SHORT_TEST, Some(5))], "{test:#}");
 }
