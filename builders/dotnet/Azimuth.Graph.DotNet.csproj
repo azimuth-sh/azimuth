@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Azimuth.Graph.DotNet</RootNamespace>
+    <AssemblyName>azimuth-graph-dotnet</AssemblyName>
+    <PackAsTool>true</PackAsTool>
+    <PackageId>Azimuth.Graph.DotNet</PackageId>
+    <ToolCommandName>azimuth-graph-dotnet</ToolCommandName>
+    <Description>The Azimuth graph builder for .NET: it reads the code of one area and reports its units, references, offers and facts.</Description>
+    <!-- The builder reports this version with every document, so it must be the package version alone. -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <!-- A published version cannot be changed, so the package names where it comes from. -->
+    <Authors>Azimuth</Authors>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageProjectUrl>https://azimuth.sh</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/azimuth-sh/azimuth</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The MSBuild of the SDK that MSBuildLocator finds is loaded at run time, so these give no assembly to the tool. The last version with a net10.0 build. -->
+    <PackageReference Include="Microsoft.Build" Version="18.7.1" ExcludeAssets="runtime" />
+    <PackageReference Include="Microsoft.Build.Framework" Version="18.7.1" ExcludeAssets="runtime" />
+    <PackageReference Include="Microsoft.Build.Locator" Version="1.11.2" />
+    <PackageReference Include="Microsoft.NET.StringTools" Version="18.7.1" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.13.0" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Workspaces.MSBuild" Version="5.13.0" />
+    <PackageReference Include="Tomlyn" Version="2.11.6" />
+  </ItemGroup>
+
+</Project>

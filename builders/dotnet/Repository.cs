@@ -1,0 +1,77 @@
+using Tomlyn;
+using Tomlyn.Model;
+
+namespace Azimuth.Graph.DotNet;
+
+/// <summary>Paths of the repository, the mounts of the areas and the paths of the suites.</summary>
+sealed class Repository
+{
+    readonly List<(string Area, string Mount)> mounts = [];
+
+    public string Root { get; }
+    public string Area { get; }
+    public List<string> SuitePaths { get; } = [];
+
+    public Repository(Options options)
+    {
+        Root = options.Root;
+        Area = options.Area;
+        var repository = Toml.Read(Path.Combine(Root, "azimuth", "repository.toml"));
+        foreach (var area in Toml.Tables(repository, "area"))
+            foreach (var mount in Toml.Strings(area.GetValueOrDefault("mounts")))
+                mounts.Add(((string)area["name"], mount.Trim('/')));
+        foreach (var suite in Toml.Tables(Toml.Read(options.ProjectFile), "suite"))
+            if (suite.GetValueOrDefault("path") is string path)
+                SuitePaths.Add(path.Trim('/'));
+    }
+
+    /// <summary>The path from the root, or null for a file outside the repository or among build output.</summary>
+    public string? Relative(string? path)
+    {
+        if (string.IsNullOrEmpty(path)) return null;
+        var full = Path.GetFullPath(path);
+        if (!full.StartsWith(Root + Path.DirectorySeparatorChar, StringComparison.Ordinal)) return null;
+        var relative = full[(Root.Length + 1)..].Replace('\\', '/');
+        var folders = relative.Split('/');
+        return folders.SkipLast(1).Any(folder => folder is "bin" or "obj") ? null : relative;
+    }
+
+    public static bool IsUnder(string file, string folder) =>
+        folder is "." or "" || file == folder || file.StartsWith(folder + "/", StringComparison.Ordinal);
+
+    public bool InArea(string file)
+    {
+        var owner = mounts.Where(mount => IsUnder(file, mount.Mount)).OrderByDescending(mount => mount.Mount == "." ? 0 : mount.Mount.Length).FirstOrDefault();
+        return owner.Area == Area;
+    }
+}
+
+static class Toml
+{
+    public static TomlTable Read(string path)
+    {
+        if (!File.Exists(path)) throw new BuilderFailure($"the file `{path}` does not exist");
+        try
+        {
+            return TomlSerializer.Deserialize<TomlTable>(File.ReadAllText(path))!;
+        }
+        catch (TomlException fault)
+        {
+            throw new BuilderFailure($"the file `{path}` is no TOML: {fault.Message}");
+        }
+    }
+
+    public static IEnumerable<TomlTable> Tables(TomlTable table, string key) =>
+        table.GetValueOrDefault(key) is System.Collections.IEnumerable items and not string ? items.Cast<object?>().OfType<TomlTable>() : [];
+
+    public static string[] Strings(object? value) => value switch
+    {
+        string one => [one],
+        System.Collections.IEnumerable many => many.Cast<object>().Select(item => item.ToString()!).ToArray(),
+        _ => [],
+    };
+
+    public static object? GetValueOrDefault(this TomlTable table, string key) => table.TryGetValue(key, out var value) ? value : null;
+
+    public static string? Text(this TomlTable table, string key) => table.GetValueOrDefault(key) as string;
+}

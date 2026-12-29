@@ -308,6 +308,7 @@ pub fn facts(json: bool) -> i32 {
             "implementations": printed(&graphs, "implementations", &["unit", "interface", "interface_file", "interface_line", "interface_type", "members", "file", "line"]),
             "needs": printed(&graphs, "needs", &["unit", "kind", "address", "file", "line"]),
             "offers": printed(&graphs, "offers", &["unit", "kind", "address", "file", "line"]),
+            "tests": printed(&graphs, "tests", &["unit", "file", "first_line", "last_line", "references", "needs", "unread"]),
             "facts": fact_rows(&graphs),
             "unreadable": printed(&graphs, "unreadable", &["file", "reason"]),
         }));
@@ -781,7 +782,16 @@ fn references(graphs: &[Graph]) -> Vec<Value> {
             let mut reference = entry_of(
                 &graph.area,
                 entry,
-                &["from", "to", "to_file", "to_line", "member", "file", "line"],
+                &[
+                    "from",
+                    "to",
+                    "to_file",
+                    "to_line",
+                    "member",
+                    "in_property",
+                    "file",
+                    "line",
+                ],
             );
             if registers(entry) {
                 reference["registers"] = json!(true);
@@ -855,18 +865,12 @@ fn print_units(graph: &Graph) {
 
 fn print_facts(graph: &Graph) {
     print_section("references", graph.entries("references"), |reference| {
-        let to = match reference["to_file"].as_str() {
-            Some(file) if reference["to"].is_null() => {
-                format!("{file}:{}", shown(&reference["to_line"]))
-            }
-            _ => shown(&reference["to"]),
-        };
-        let mut line = format!("{} -> {to}", shown(&reference["from"]));
-        if let Some(member) = reference["member"].as_str() {
-            line.push_str(&format!(", member {member}"));
-        }
+        let mut line = format!("{} -> {}", shown(&reference["from"]), referred(reference));
         if registers(reference) {
             line.push_str(", registers an offer");
+        }
+        if let Some(property) = reference["in_property"].as_str() {
+            line.push_str(&format!(", in property {property}"));
         }
         format!("{line}, at {}", written_at(reference))
     });
@@ -880,16 +884,19 @@ fn print_facts(graph: &Graph) {
                 .flatten()
                 .map(shown)
                 .collect();
+            let interface_type = shown(&implementation["interface_type"]);
             let interface = match implementation["interface_file"].as_str() {
                 Some(file) if implementation["interface"].is_null() => {
-                    format!("{file}:{}", shown(&implementation["interface_line"]))
+                    let line = shown(&implementation["interface_line"]);
+                    format!("{file}:{line} ({interface_type})")
                 }
-                _ => shown(&implementation["interface"]),
+                // An interface outside the repository is known by its type alone.
+                _ if implementation["interface"].is_null() => interface_type,
+                _ => format!("{} ({interface_type})", shown(&implementation["interface"])),
             };
             format!(
-                "{} implements {interface} ({}): {}, at {}",
+                "{} implements {interface}: {}, at {}",
                 shown(&implementation["unit"]),
-                shown(&implementation["interface_type"]),
                 members.join(", "),
                 written_at(implementation)
             )
@@ -921,9 +928,36 @@ fn print_facts(graph: &Graph) {
             format!("{}{unit}, at {}", columns.join(", "), written_at(row))
         });
     }
+    print_section("tests", graph.entries("tests"), |test| {
+        let mut lines = format!(
+            "{}: {}:{}-{}",
+            shown(&test["unit"]),
+            shown(&test["file"]),
+            shown(&test["first_line"]),
+            shown(&test["last_line"])
+        );
+        for reference in test["references"].as_array().into_iter().flatten() {
+            lines.push_str(&format!("\n  {}", referred(reference)));
+        }
+        lines
+    });
     print_section("unreadable", graph.entries("unreadable"), |file| {
         format!("{}: {}", shown(&file["file"]), shown(&file["reason"]))
     });
+}
+
+/// The unit or the place that a reference leads to, with its member.
+fn referred(reference: &Value) -> String {
+    let to = match reference["to_file"].as_str() {
+        Some(file) if reference["to"].is_null() => {
+            format!("{file}:{}", shown(&reference["to_line"]))
+        }
+        _ => shown(&reference["to"]),
+    };
+    match reference["member"].as_str() {
+        Some(member) => format!("{to}, member {member}"),
+        None => to,
+    }
 }
 
 /// A section with nothing to list is left out of the text.
