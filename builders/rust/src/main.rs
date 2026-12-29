@@ -1,6 +1,7 @@
 //! The Rust graph builder. It reads the code of one area through `rust-analyzer scip` of the
 //! repository's toolchain and prints one `graph-1` document.
 
+mod cache;
 mod cargo;
 mod facts;
 mod graph;

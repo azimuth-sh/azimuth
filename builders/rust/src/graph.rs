@@ -1,9 +1,11 @@
 //! One pass over the code of an area, as one `graph-1` document.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::path::Path;
 
 use serde_json::{json, Map, Value};
 
+use crate::cache::{self, Inputs};
 use crate::cargo::{self, Cfg, Mounts};
 use crate::index::{self, Part, Position};
 use crate::profile::Profile;
@@ -19,13 +21,34 @@ pub fn document(options: &Options) -> Result<Value, String> {
         }
         builder
     };
+    let reason = match cache::stored(options) {
+        Ok(document) => {
+            eprintln!("stored document");
+            return Ok(document);
+        }
+        Err(reason) => reason,
+    };
+    eprintln!("full pass: {reason}");
+    let root = &options.root;
+    let mut inputs = Inputs::default();
+    for file in [
+        "azimuth/repository.toml",
+        "rust-toolchain.toml",
+        "rust-toolchain",
+        ".cargo/config.toml",
+        ".cargo/config",
+    ] {
+        inputs.add(root, file);
+    }
+    for profile in &options.profiles {
+        inputs.add(root, profile);
+    }
     let profile = Profile::read(options)?;
     if !profile.errors.is_empty() {
         return Ok(
             json!({ "format": "graph-1", "builder": builder(None), "errors": profile.errors }),
         );
     }
-    let root = &options.root;
     let manifest = root
         .join(&profile.workspace)
         .canonicalize()
@@ -38,9 +61,27 @@ pub fn document(options: &Options) -> Result<Value, String> {
             .map(|text| text.lines().map(str::to_string).collect())
             .unwrap_or_default()
     };
-    let index = index::read(root, folder, &scratch, &mut lines)?;
     let packages = cargo::packages(root, &manifest)?;
+    // After cargo has written the lock file, and before anything reads the code.
+    let folders = std::iter::once(folder)
+        .filter_map(|folder| cargo::relative(root, folder))
+        .chain(packages.iter().map(|package| {
+            let folder = Path::new(&package.manifest).parent();
+            folder.map_or_else(String::new, |folder| folder.to_string_lossy().into_owned())
+        }))
+        .collect();
+    inputs.add_folders(root, folders);
     let sources = source::read(root, &packages, &Cfg::read(root)?);
+    for (file, source) in &sources.files {
+        inputs.add(root, file);
+        for (_, included, _) in &source.includes {
+            inputs.add(root, included);
+        }
+        for absent in &source.absent_includes {
+            inputs.add(root, absent);
+        }
+    }
+    let index = index::read(root, folder, &scratch, &mut lines)?;
     let mounts = Mounts::read(options)?;
     let code = Code {
         kinds: &profile.kinds,
@@ -79,7 +120,7 @@ pub fn document(options: &Options) -> Result<Value, String> {
     let references = graph.references(&mut unreadable);
     let facts = facts::read(&code, &units, &profile.facts);
 
-    Ok(json!({
+    let document = json!({
         "format": "graph-1",
         "builder": builder(Some(version)),
         "units": graph.units(),
@@ -94,7 +135,9 @@ pub fn document(options: &Options) -> Result<Value, String> {
         "offers": [],
         "tests": graph.tests(),
         "facts": facts,
-    }))
+    });
+    cache::store(options, &inputs, &document)?;
+    Ok(document)
 }
 
 /// Where a name leads.

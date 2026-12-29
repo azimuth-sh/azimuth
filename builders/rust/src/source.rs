@@ -117,6 +117,8 @@ pub struct File {
     /// The files that `include_str!`, `include_bytes!` or `include!` names, with the place of the
     /// macro and the number of their lines.
     pub includes: Vec<(Position, String, usize)>,
+    /// The named files that do not exist, from the root of the repository.
+    pub absent_includes: Vec<String>,
     /// The constants whose value is a text literal, by the place of their name.
     pub constants: BTreeMap<Position, String>,
     pub inactive: Vec<Range>,
@@ -585,13 +587,14 @@ impl Reader<'_, '_> {
         });
         if matches!(name.as_str(), "include" | "include_str" | "include_bytes") {
             let named = syn::parse2::<syn::LitStr>(used.tokens.clone()).ok();
-            if let Some((file, lines)) = named.and_then(|named| {
-                let path = self
-                    .path
-                    .parent()?
-                    .join(named.value())
-                    .canonicalize()
-                    .ok()?;
+            let given = named.and_then(|named| Some(self.path.parent()?.join(named.value())));
+            if let Some(absent) = given.as_ref().filter(|path| !path.exists()) {
+                self.file
+                    .absent_includes
+                    .extend(relative(self.walk.root, absent));
+            }
+            if let Some((file, lines)) = given.and_then(|path| {
+                let path = path.canonicalize().ok()?;
                 let content = std::fs::read(&path).ok()?;
                 let lines = String::from_utf8_lossy(&content).lines().count().max(1);
                 Some((relative(self.walk.root, &path)?, lines))
