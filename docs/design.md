@@ -992,6 +992,8 @@ Example: `website-tests` starts `website` and uses a stand-in for `api`. For `pa
 
 **A suite joins only the components its `starts` names.** A need on another component reaches a stand-in. Example: a page of `website` calls `GET /api/payouts/{id}`. In `website-tests` that need reaches the stand-in, so an edit of `Payouts/GetPayout` owes no Check of `website-tests`.
 
+**A need on a component that another repository builds reaches no unit, and the Check stays narrowed.** The code of another repository is no input until a build record names it, see Across repositories. Example: a test of `payouts-cli` calls `POST /api/payouts/import` of a started `api`, which `payouts` builds. The need meets no offer in `payouts-cli`, and an edit there that the test does not reach keeps the Check.
+
 **A suite that no graph builder reads is not narrowed among its Checks.** An edit inside its build closure owes every Check of it, with the reason "no builder reads this suite". Where it has no build closure, any edit in its repository does, because an area never narrows an input by itself. Example: the project's graph builders read .NET and TypeScript, and a new suite holds its tests in Python and has no build closure. An edit anywhere in its repository owes every Check of that suite.
 
 **A suite names under `loads` the files its runner loads.** Some files of a suite have no reference from any test: the runner loads them before the tests start. For example, `playwright.config.ts`, a script that starts the website, and a stand-in that answers in place of the API.
@@ -1121,11 +1123,19 @@ An input is anything that can change a Check's result.
 - the database schema;
 - other files, see Files that are not units.
 
-A setup and what it uses join as the roles table says.
+A setup joins as the roles table says.
+
+**A start task is a unit of the role setup that another setup references.** Example: `PayoutsSetup` registers `PayoutLimitSeeder`, a unit of the role setup, as `ISeeder`, so the seeder is a start task of `PayoutsSetup`.
+
+**A setup that joins a Check brings itself and its start tasks, and not the rest of what they use.** What they use directly decides which Checks they join. Example: a Check of `ApprovePayout` holds a service that `PayoutsSetup` registers, so it holds `PayoutsSetup`. It does not hold `Payouts/RefundPayout`, whose services `PayoutsSetup` registers too.
 
 Example: a test of `ApprovePayout` needs the route `POST /api/payouts/{id}/approve`. The slice `Payouts/ApprovePayout` and the approval policy that it references join the code part. So does the middleware that reads who sent each request, which is global. The slice `Payouts/RefundPayout` does not join.
 
+**The core finds the tests of a Check by the lines of its markers.** A marker belongs to the test whose lines in the graph hold it, from its first attribute or doc comment to its end. A marker that no test holds, such as one on a test class or on a Rust module, belongs to every test of the unit that holds it. What a test unit references outside its tests, such as a class fixture, belongs to every test of the unit. Example: the marker of a Check of `ApprovePayout` stands on the method `ApprovesAPendingPayout`, so only what that method reaches joins the code part of the Check. A class fixture of its test class that starts the stand-in for the bank joins the Checks of every test of the class.
+
 **Global code and what it uses join every Check whose suite starts its component.** Example: the middleware reads the list of sessions through a shared helper. An edit of the helper owes every Check that starts `api`.
+
+**The closure from global code stops at a unit of the role setup.** A setup joins a Check by its own rule, see the roles table. Without the stop, a setup that start-up calls would bring everything it registers into every Check. Example: `Program.cs` calls `PayoutsSetup.AddPayouts`, and `PayoutsSetup` registers the services of every payout slice. An edit of `PayoutsSetup` owes the Checks whose code part holds a unit that it uses directly, and not every Check that starts `api`.
 
 **A reference reaches into another area.** Where code of one area references code in a file of another area, the graph builder reports the place where that code is declared, with `to_file` and `to_line` in place of `to`. The core reaches each unit of the other area whose lines in `to_file` hold `to_line`. The components of the two areas do not matter. A plain reference exists only where both pieces of code are built into one program, and a call between programs is a link. Example: `api` and `worker` both reference the library `Payouts.Domain`, whose area belongs to `api`. Only `worker` calls `PayoutSchedule.Next`. A Check of `worker-tests` whose code part holds the caller holds `PayoutSchedule` too, and structure lint does not report `PayoutSchedule` as unreached code.
 
@@ -1165,7 +1175,17 @@ Example: a test of `ApprovePayout` needs the route `POST /api/payouts/{id}/appro
 
 **The database schema is one unit: all migrations together.** It is an input of every Check that starts the API. Example: a new migration adds a column to the payouts table. It owes every Check that starts `api`, also a Check whose test never reads a payout.
 
-**A Check is not narrowed when the core cannot tell what its tests reach.** That happens when a test has a route that the builder could not read, when a test needs a route that no unit offers, when the harness log holds a link that no need finder read from a test, or when the builder failed. Such a Check is owed by every edit, and the reason says which of the four it is. Example: a test of `ApprovePayout` builds its URL from a variable that the builder cannot read. An edit of `RefundPayout` then owes that Check too.
+**A kind of the role global may declare `schema = true`.** Its units together are the database schema of their component. An edit of one of them gives the reason schema. `schema = true` on a kind of another role is a reading error. Example: the kind `migration` of the payouts `api` matches the files under `Migrations/`, has the role global and declares `schema = true`.
+
+**A suite that does not start the component of the schema owes it only through its code part or its `loads`.** Example: `worker-tests` starts `worker`, which uses the database of `api`. A new migration owes its Checks only when the suite names the migrations under `loads`.
+
+**A Check is not narrowed when the core cannot tell what its tests reach.** That happens when a test has a route that the builder could not read, when a test needs a route that no unit offers, when the harness log holds a link that no need finder read from a test, or when the builder failed. Such a Check is owed by every edit, and the reason says which case it is. Example: a test of `ApprovePayout` builds its URL from a variable that the builder cannot read. An edit of `RefundPayout` then owes that Check too.
+
+**A Check is not narrowed either when one of its markers enrolls no test that the graph holds.** That happens when the builder could not read the file of the marker, or when the builder does not read files of its language. Such a Check is owed by every edit, with the reason `unnarrowed, unread test`. Example: a test module of `payouts-cli` calls a macro that rust-analyzer did not expand, so the builder names the file as unreadable. The Checks marked in that file are owed by every edit, and the other Checks of the suite stay narrowed.
+
+**A need with no offer, or an unread call, in code that a test reaches leaves the Check unnarrowed too.** The core cannot tell what such a call reaches, as for a call in the test itself, and the reason is the same. A need on a component that the suite does not start still reaches a stand-in. Example: a browser test of `website-e2e` opens the page of one payout, and the page calls `GET /api/payouts/{id}/history`, which no unit of `api` offers. Every edit owes the Checks of that test.
+
+**A graph builder reads a suite when its graph holds a test under the suite's `path`.** When the builder of the area that holds the suite fails, the Checks of the suite take the reason `unnarrowed, builder failed`. Example: the graph of `api` holds the tests under `tests/Api.Tests`, so the builder of `api` reads `api-tests`.
 
 ### Addresses and needs
 
@@ -1218,6 +1238,8 @@ Here `low_level_http` is a declared fact, one row for each call that sends a req
 
 **A finder names its guarding rules, because a stopped merge is not enough.** A stopped merge does not say which rules make a finder complete. It does not act in a worktree before the merge, or outside the managed folders. It does not remove violations that are already on the target branch. Example: an old helper on the target branch opens a `Socket`, and `tests-call-api` does not narrow until the helper is changed.
 
+**A guarding rule passes only when it reports nothing, also outside managed folders.** Planning does not run its planted cases. Structure lint reports a rule that has none. Example: an old helper outside the managed folders opens a `Socket`, so `tests-call-api` does not narrow.
+
 **A link through an address joins a unit that calls a route and the unit that offers it; they share no code.** For example, the page `website/app/payouts/[id]/page.tsx` calls `GET /api/payouts/{id}`, which the slice `Payouts/GetPayout` offers.
 
 **A link through an address counts for planning and not for owned code.** Planning follows the link, so an edit of `Payouts/GetPayout.cs` owes the Checks whose browser tests open that page. Owned code does not follow the link, so the page is not a referrer of the slice, and the slice stays in the owned code of the Requirement that owns it. Owned code therefore stays within one component.
@@ -1260,6 +1282,10 @@ Example: the text of the email that asks for an approval is in no unit. Its area
 
 **An area that no suite uses owes every Check of its repository.** Example: an agent edits a file of an area `payouts-scripts` that no suite uses. Every Check of the repository is owed.
 
+**A file in no area owes every Check of its repository,** as a file of an area that no suite uses does. Lint reports such a file, see Project topology. Example: an agent creates `website/services/` and runs `azimuth status` before it places the folder. Every Check of `payouts` is owed.
+
+**Until a graph builder reports the areas that a suite's wiring runs, every suite uses an area that builds no component.** Example: an area `apphost` of `payouts` holds the AppHost and builds no component. An edit of its settings file owes every Check of `payouts`.
+
 **The area `model`, which holds the model files, owes no Check by the code part.** Example: an edit of a claim in a `verification.md` changes the claim part of its Check and no code part.
 
 ### Files that code reads by path
@@ -1288,6 +1314,10 @@ The files a suite counts are the files of the areas it uses. The suite's floor C
 
 When a Check is added or removed, the floor part changes, so the floor Check is owed once.
 
+**The floor part also holds the ids of the Checks of the suite, sorted.** So adding or removing a Check changes it, also when no file moves in or out of it. When another Check becomes the floor Check, the part moves to that Check, and both are owed once. Example: a new Check joins `api-tests`. The floor part of `payouts-are-listed-newest-first` changes, and that Check is owed once.
+
+**The core counts the tests of a Check in the graph,** so the count needs no result. Example: a Check whose marker stands on a test class with three tests has three tests.
+
 Example: an agent edits `Common/PayoutExport`, which nothing references and no suite loads. No Check of `api-tests` has it among its inputs. The floor Check of `api-tests` is `payouts-are-listed-newest-first`, which has one test. The digest of `Common/PayoutExport` sits in the floor part of that Check, so the edit makes it owed. `website-tests` starts `website` and uses a stand-in for `api`. The edit does not touch it, so it owes nothing.
 
 ### Fingerprint
@@ -1312,6 +1342,8 @@ A fingerprint answers one question for one Check: is everything that could chang
 
 Example: an edit of the approval policy changes the helpers part of a Check of `ApprovePayout`. An edit of the slice `Payouts/ApprovePayout` changes its operation part.
 
+**What a Check owes and its code part does not reach stands in its part other.** That covers a unit outside managed folders, a file that no graph covers, and every file that an unnarrowed Check owes. A unit stands in the part of its role only when the code part reaches it. The floor part keeps its own files. Example: `Approvals/` of the payouts `api` is not managed, and a Check of `ApprovePayout` does not reach the slice `Approvals/GrantApproval`. An edit of that slice changes the other part of the Check, and not its operation part.
+
 **The method part says how the measuring was done.** A result obtained in another way is not comparable. The part holds the provider stack with its versions, the structure profile digest and the digests of the packages used.
 
 **The digest of each part is stored with the result.** Explaining why a Check is owed then costs one comparison.
@@ -1334,6 +1366,8 @@ The cost. A person who wants the names runs one more command.
 Example: a change edits 33 files while the fingerprint is coarse, so all 11 Checks of the project are owed with the same 33 files. `azimuth status` prints 11 lines that end with "33 files changed". Naming the files under each Check would print 363 lines that say one thing.
 
 **The adapter's version is recorded with each result and is not part of the fingerprint.** The core learns it only from a report, so only after a launch, and a fingerprint must be computable with nothing started. An upgrade is seen through the pin, which is a tracked file and so an input. The limit is the one below: an adapter installed outside the tree can change with no fingerprint moving, and CI restores the pinned version and runs everything. When a provider narrows the list of files, it keeps the pin an input of every Check of the suite.
+
+**The core keeps the file that pins a suite's adapter an input of every Check of the suite.** It stands in the part other. The core knows where its own adapters are pinned: the `.config/dotnet-tools.json` nearest above the suite's folder for the xUnit adapter, the `package.json` that lists the Playwright adapter, and the project file for the adapter for `cargo test` and the command adapter, which take the CLI's pin. A suite whose adapter is pinned elsewhere names that file under `loads`. Example: an agent raises `azimuth-xunit` in the `.config/dotnet-tools.json` of `payouts`, and every Check of `api-tests` is owed.
 
 The version is the one the adapter reports. The core compares it with nothing, also not with the version of the adapter's package.
 
@@ -1402,6 +1436,7 @@ Example: the test project of the payouts `api` lists no files to compile, so .NE
 | `text-1` | how model text is normalized and hashed. The hash is SHA-256, written as lowercase hex | every claim digest different, and with a server every approval and review |
 | `file-1` | the digest of one file's content, which is the object id git gives it | every file digest different |
 | `parts-1` | which parts a fingerprint has, which files go into each, and how they combine | every fingerprint different |
+| `parts-2` | the same for a Check that no graph builder reads, and the split of the files part for one that a builder reads | every fingerprint different |
 | `record-1` | the canonical form of a record and the digest of its bytes, which names its file | every stored record unreadable |
 
 A digest is written with its scheme, as in `text-1:9f3a`, and two digests of different schemes are never equal. The hash algorithm is part of the scheme and is written nowhere else, with one exception: `file-1` uses the algorithm of the repository. One CLI version computes exactly one number of each scheme and never an older one. A result under another number is not comparable, so its Check is owed. The scheme is not a setting: it comes with the CLI version, which the project file pins, so every machine of a project uses the same numbers. The owed reason names the scheme that changed, for example "method changed: `parts-1` became `parts-2`".
@@ -1414,6 +1449,17 @@ A digest is written with its scheme, as in `text-1:9f3a`, and two digests of dif
 | The environment part | the line `environment`, then the name of the environment. On a developer's machine the name is `this machine` |
 | The method part | the line `method`, then `schemes` with the scheme names sorted and separated by one space, then `object_format` with the format of the repository |
 | The fingerprint | four lines in the order `claim`, `files`, `environment`, `method`. Each holds the name, one space and the digest of that part |
+
+**The layout of `parts-2` is fixed, byte for byte, in the same way.** A Check that no graph builder reads keeps the four parts, laid out as in `parts-1`. For a Check that a graph builder reads, every digest of the scheme is SHA-256 over these bytes:
+
+| Digest | The bytes |
+| --- | --- |
+| The parts tests, operation, helpers, global, other and floor | the line with the name of the part, then one entry for every file of the part, as in the files part. A part with no file holds only its name line |
+| The environment part | as in `parts-1` |
+| The method part | the bytes of the method part of `parts-1`, then one line for each graph builder of the repository, sorted: `provider`, its name and its version, and the version of rust-analyzer where its graph names one. Then one line for each area with a structure profile, sorted by area: `profile`, the area, and the object ids of the structure profile and of its concern files in the order of `include` |
+| The fingerprint | one line for each part, in the order `claim`, `tests`, `operation`, `helpers`, `global`, `other`, `floor`, `environment`, `method`. Each holds the name, one space and the digest of that part. Only the floor Check has the line `floor` |
+
+A file stands in the part of each unit that holds it. Example: `Payouts/ApprovePayout.cs` holds one unit of the role operation, so it stands in the operation part of a Check that reaches the slice.
 
 **The claim part is the `text-1` digest of the claim text followed by its effective condition.** Normalize the claim text as model text. When the condition is nonempty, append LF and then one line `Context: <key>=<normalized value>` per key, sorted by key, with no last LF. One-of values use the JSON string spelling of RFC 8785. Inherited and repeated lines contribute each key once. A Check with no condition keeps the digest of its claim text alone. Lines are separated by LF, and only the four lines of the fingerprint each end with one.
 
@@ -1463,10 +1509,13 @@ The Check id in this example is invented.
 | unnarrowed, no offer | a test needs a route that no unit offers |
 | unnarrowed, unseen call | the harness log holds a link that no need finder read from a test of the Check |
 | unnarrowed, builder failed | the builder failed |
+| unnarrowed, unread test | a marker of the Check enrolls no test that the graph holds |
 | no builder reads this suite | no graph builder reads the suite, and the edit is inside its build closure, or anywhere in its repository where it has no build closure |
 | would owe if managed | what planning would owe if the units outside managed folders were in managed folders, see Layers |
 
 Example: `azimuth check show` for a Check of `ApprovePayout` says "schema" and names the new migration.
+
+**"Would owe if managed" is no entry of `owed_by` of its own.** It stands as `would_owe_if_managed` on the entry whose reason is `fallback`. Example: an edit of a slice in `Approvals/` gives a Check of `ApprovePayout` one entry, `fallback`, with `would_owe_if_managed` `false`.
 
 ### Two roles for methods
 
@@ -1487,6 +1536,8 @@ Example: `azimuth check show` for a Check of `ApprovePayout` says "schema" and n
 4. Checks touched only through global or shared units.
 
 Inside a group, Checks that never ran come first, then the cheapest.
+
+**A Check takes the first group that fits the parts that changed.** The parts claim, tests and operation are its own operation or test, and a Check with no result counts there too. The part helpers is a referenced helper. Any other part puts the Check in the last group. The cheapest Check is the one whose tests took the least time in its latest result, and between two equal ones the id that sorts first comes first. Example: an edit of the approval policy and of the global middleware puts a Check of `ApprovePayout` in the third group.
 
 ### Layers
 
@@ -1551,6 +1602,8 @@ Two holes stay. A provider may miss a file that the build takes from outside its
 Open until the list of increment 5: the request and the report of a provider as formats, the name of a stored report's file, the reason shown for an unknown list, and the way a suite with no structure profile lists files that its tests read at run time.
 
 **The reading commands and lint run the graph builder, starting from its cache.** `azimuth status`, the other reading commands, `azimuth lint` and `azimuth structure lint` run it, because the code part and the lines held against the graph need it. The builder reads code and starts no test. While it runs, a command prints one line on standard error, such as "reading the code of area api", and its document on standard output stays the same. When the builder fails, every file of its area takes the global fallback, and the command names the fault. Example: an agent runs `azimuth status` in a new worktree of `payouts`; the builder makes a cold pass, and status prints one line about it before the list.
+
+**A reading command and `azimuth lint` answer when a graph builder fails, and a `structure` command stops.** A builder fails when it is missing, ends with a failure or prints no document. `azimuth status`, the other reading commands and `azimuth lint` then give every file of its area the global fallback, name the fault on standard error, and end as they would without the fault. A `structure` command ends with status 2, because it has no facts to show or judge. A document of another format, and a key that the builder refuses, stop every command with status 2. Example: the builder of `api` crashes during `azimuth status`. Status names the fault, shows the Checks of `api-tests` owed with the reason `unnarrowed, builder failed`, and ends with 0. `azimuth structure lint` in the same tree ends with 2.
 
 Example: four files of `payouts` show the cases. `src/Payouts/ApprovePayout.cs` is an input and no source: editing it can break a test and cannot change what the build includes. `Api.csproj` is both, because a new project reference there puts a whole folder on the list. `global.json` is both, because it chooses the SDK. `Directory.Build.props` does not exist in `payouts`, so it is a source and no input. If an agent creates it at the root and sets one compiler option, the stored reports are no longer valid, and every Check of the .NET suites is owed.
 
@@ -2052,8 +2105,10 @@ The cost. Each crate is code in the judge that nobody on the team has read, and 
 | `outcome` | `passed` or `failed`. Nothing else is stored, because a crash or a skipped test gives no result |
 | `fingerprint` | one digest, written with its scheme |
 | `parts` | the digests of `claim`, `files`, `environment` and `method` |
+| `parts` under `parts-2` | for a Check that a graph builder reads, the digests of `claim`, `tests`, `operation`, `helpers`, `global`, `other`, `environment` and `method`, and of `floor` for the floor Check |
 | `tree` | `base`, the tree id of the commit, and `edits`, one line per path that is edited, new or deleted. A line holds `path`, and either `mode` and `id` or `"deleted": true` |
 | `method` | `schemes`, `object_format`, and `adapter` with `name` and `version`. `schemes` holds the schemes that produce the fingerprint, `file-1`, `parts-1` and `text-1`, sorted by name. `record-1` is not among them, because it says how a record is stored |
+| `method` with a graph builder | also `providers`, each with `name` and `version`, and `rust_analyzer` where its graph names it, and `profiles`, each with `area` and the object ids of its files |
 | `tests` | every enrolled test with `name`, `outcome` and `duration_ms` |
 | `where`, `commit` | this machine or the reference environment, and the commit |
 
@@ -2083,14 +2138,18 @@ Example: a pass in `payouts` with one edited file. The test name is invented, an
                   "digest": "text-1:9f3a…" } ],
   "body": {
     "outcome": "passed",
-    "fingerprint": "parts-1:5c1e…",
-    "parts": { "claim": "text-1:9f3a…", "files": "parts-1:77b0…",
-               "environment": "parts-1:0d42…", "method": "parts-1:e8a1…" },
+    "fingerprint": "parts-2:5c1e…",
+    "parts": { "claim": "text-1:9f3a…", "tests": "parts-2:2b9c…",
+               "operation": "parts-2:77b0…", "helpers": "parts-2:c41d…",
+               "global": "parts-2:06e5…", "other": "parts-2:a8f2…",
+               "environment": "parts-2:0d42…", "method": "parts-2:e8a1…" },
     "tree": { "base": "c21a…",
               "edits": [ { "path": "src/Auth/CallerAuthentication.cs",
                            "mode": "100644", "id": "file-1:a3f9…" } ] },
-    "method": { "schemes": ["file-1", "parts-1", "text-1"], "object_format": "sha1",
-                "adapter": { "name": "azimuth-xunit", "version": "0.2.0-alpha.1" } },
+    "method": { "schemes": ["file-1", "parts-2", "text-1"], "object_format": "sha1",
+                "adapter": { "name": "azimuth-xunit", "version": "0.2.0-alpha.1" },
+                "providers": [ { "name": "azimuth-graph-dotnet", "version": "0.2.0-alpha.1" } ],
+                "profiles": [ { "area": "api", "files": ["file-1:6d17…", "file-1:f20b…"] } ] },
     "tests": [ { "name": "CallerAccessTests.Refuses_another_service",
                  "outcome": "passed", "duration_ms": 412 } ],
     "where": "this machine", "commit": "3e1f…" } }
@@ -2504,6 +2563,8 @@ rules over changed units
 
 They run nothing and need no network. They read the tree and the local store. Each has a form for agents with the same content as structured output, so an agent never parses text meant for a person.
 
+Running nothing means starting no test and no adapter. With a structure profile, a reading command starts its graph builder, which only reads code, see What a graph builder gives the core.
+
 **With patterns, the four commands read each use as its assembled Requirement, and they show a pattern as an entry of its own.**
 
 | Command | For a pattern and its uses |
@@ -2633,6 +2694,7 @@ Names are lowercase with underscores. Ids and states are this document's own wor
 | --- | --- |
 | `reason` of a Check | exactly one of the reasons for owed, as written in this document. Anything more is in the text field `detail` |
 | `owed_by` in `check-1` | one entry for each reason of the table in Why a Check is owed, with `reason`, `files` and `units`. An entry whose reason is `fallback` also holds `would_owe_if_managed`, `true` when the Check would still be owed if the units were in managed folders |
+| `owed_by` in `status-2` and `requirement-2` | on each owed Check, the same entries as in `check-1` |
 | A Check whose launch gave no result | in `run-1` the state is `owed`, the reason is `context not applied` for that case and `no result` for other launch faults, and `detail` names the cause |
 | `contradicted` | a reason. The state is `owed` |
 | A Check with `Reuse: never` on a developer's machine | the state is `owed` and the reason is `runs in CI` |
@@ -2958,6 +3020,8 @@ Example: `azimuth run --all --json` in `payouts` prints the Cargo suite with `"r
 
 **Under `--all` the command reads one model, and goes one step.** The model is this repository's own, or the model checkout that this repository's `.azimuth/checkouts.toml` names. The markers of every repository it reads are checked against that model, and every suite runs under its pin. `--all` reads only the repositories that this repository's `.azimuth/checkouts.toml` names, and not the `.azimuth/checkouts.toml` of another repository.
 
+**Status and `azimuth run --all` compute a Check of another repository as that repository would, with its graph builders.** Each builder starts in that checkout, with the cache of that worktree. Example: status in `payouts` shows the Cargo suite of `payouts-cli`, and starts the Rust graph builder of the area `cli` in `../payouts-cli`.
+
 Example: `payouts-cli` names `payouts = "../payouts"` and `payouts-deploy = "../payouts-deploy"`. `payouts-deploy` names a different model checkout, `payouts = "../../main/payouts"`. `azimuth lint --all` in `payouts-cli` checks the markers of all three against `../payouts`, and never reads `../../main/payouts`.
 
 Example: in `payouts-cli` on the branch `instant-payouts`, lint prints "payouts: ../payouts, branch main, while a branch instant-payouts exists there". The marker of a new Check then names a Check that this model does not have, and the line explains why.
@@ -3191,6 +3255,8 @@ forbidden = { fact = "file_units", where = [{ file = { glob = "**/*.cs" }, units
 
 **A rule over a fact that the structure profile does not declare and the core does not build in is a reading error.** Example: `forbidden = { fact = "low_level_htp" }` is refused, because no fact has that name.
 
+**A `guarded_by` that names no rule of the structure profile is a reading error.** A wrong id would leave the finder unguarded, and it would never narrow. Example: `guarded_by = ["tests-use-no-lower-level-htp"]` is refused, because no rule has that id.
+
 **A shape that only some languages have is a declared fact of the builder that knows the language, and never a form of the core.** Example: the .NET graph builder records whether a class that implements `IEndpoint` is nested in a static class, and a rule over that fact requires it.
 
 ### Three kinds of enforcer
@@ -3232,6 +3298,12 @@ With the guard, another slice's file is not an input of a slice's Check. Adding 
 **The harness log covers the tests whose host runs in the test process.** Such a test may reach several routes, so a journey there needs no exception. A test against a running stack needs its identity in each request, and that comes later. End-to-end tests are journeys against a running stack, so the log does not cover them yet. Example: the log covers a test of `api` that creates a payout and then approves it, and not a browser journey of `website`.
 
 **The harness log travels with the results and is kept in them.** `Azimuth.Context` records each link that an in-process host serves during a test, with the name of the test, and writes the records into the subfolder `links/` of the folder that `AZIMUTH_READS` names. It records routes, and the links of a published kind that the host's route table shows, such as a gRPC method. The adapter puts them into its report as `links`, one entry for each test, with `test` and `links`. Each link has `kind` and `address`, and the address is in the kind's own form, as in a `Link:` line. `result-1` keeps `links` in its body, so the log lives in the store beside the result. Structure lint and the planner read the links of the latest result of each Check. Example: the result of a Check of `ApprovePayout` holds the test `ApprovesAPendingPayout` with the links `{ "kind": "route", "address": "api: POST /api/payouts/{id}/approve" }` and `{ "kind": "route", "address": "api: GET /api/payouts/{id}" }`.
+
+**A link counts as read when a need that a finder read from the test, or from apparatus it reaches, meets the link as it would meet an offer.** The link holds the route as the host's route table shows it, without the constraints of its parameters. Example: the link `api: POST /api/payouts/{id}/approve` is read by the need `api: POST /api/payouts/42/approve` and by the need `api: POST /api/payouts/{}/approve`.
+
+**The finding of an unread link stands at the file and the first line of the test.** It stops the merge inside a managed folder, as every finding of structure lint does. Example: the test `ApprovesAPendingPayout` lies in a managed folder, so its unread link stops the merge.
+
+**A link of a published kind that no need finder declares leaves the Checks of its test unnarrowed.** The finding names the test, the link and the kind that no `[[need]]` entry declares. Example: the host of `api` serves the gRPC method `payouts.v1.Payouts/Approve` during a test, and no `[[need]]` entry declares `kind = "grpc"`. Structure lint names the test, the link and the missing finder of `grpc`.
 
 **Messages join the harness log with the message link kind.** A consumer often handles a message outside the flow of the test that published it. So the library puts the test's name into a header of each message it publishes, and the consumer reads it back. A test against a running stack needs the same identity. Example: a test of `ApprovePayout` publishes `PayoutApproved`, and the consumer in the same process records that link under the test's name.
 
@@ -3367,6 +3439,7 @@ The top level:
 | `unit_name` | the name of a unit, with `{file}`, `{type}`, `{T}`, `{module}` or a part that `path` captures, such as `{Domain}/{Name}`; in Rust `{type}` is the crate, the module path and the item, such as `api::payouts::Approval`, and `{module}` is the module path, such as `api::payouts::approve_payout::tests` | required |
 | `side` | the component side of the units, such as `"browser"` | default: no side |
 | `measuring` | `true` for apparatus that decides what a test observes; only the role apparatus | default: `false` |
+| `schema` | `true` for the units that together are the database schema of their component; only the role global | default: `false` |
 | `discovered_through` | an interface or a list of interfaces through which start-up finds the units; only the roles operation and setup | default: none |
 | `units` | TypeScript: `"file"` for one unit per file, or `"exports"` for one unit per exported function | default: `"file"` |
 | `follow` | .NET: `"used properties"`, so that members are counted by use | default: every reference is followed |
