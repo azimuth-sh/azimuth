@@ -4,7 +4,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 
 use serde_json::{json, Value};
 
-use crate::address::{self, Read, Template};
+use crate::address::{self, Address, Read, Template};
 use crate::calls::{function_key, Calls, Site};
 use crate::facts::names;
 use crate::index::{Part, Position};
@@ -68,10 +68,18 @@ pub fn read(code: &Code, units: &Units, calls: &Calls, entries: &[Need]) -> Need
         found: Needs::default(),
     };
     for site in &sites {
-        let Some(sent) = reading.sent(site, entries) else {
+        let Some(mut sent) = reading.sent(site, entries) else {
             continue;
         };
-        let at = sent.entries[0].route_argument;
+        // Entries may name other positions, and one that picks by address matches only what its
+        // own position states.
+        let at = sent
+            .entries
+            .iter()
+            .find(|entry| picks(entry, site))
+            .unwrap_or(&sent.entries[0])
+            .route_argument;
+        sent.entries.retain(|entry| entry.route_argument == at);
         let template = site
             .arguments
             .get(at)
@@ -173,16 +181,8 @@ impl<'a> Reading<'a> {
                 }
             }
             Read::Path(stated) => {
-                let Some(entry) = sent.entries.iter().find(|entry| {
-                    entry
-                        .base
-                        .as_ref()
-                        .is_none_or(|wanted| stated.base.as_ref() == Some(wanted))
-                        && entry
-                            .host
-                            .as_ref()
-                            .is_none_or(|wanted| stated.host.as_ref() == Some(wanted))
-                }) else {
+                let Some(entry) = sent.entries.iter().find(|entry| by_address(entry, &stated))
+                else {
                     return;
                 };
                 if in_loop {
@@ -220,11 +220,7 @@ impl<'a> Reading<'a> {
             Read::Unread => {
                 // An entry that picks calls out by their address cannot pick out one that is not
                 // read.
-                let Some(entry) = sent
-                    .entries
-                    .iter()
-                    .find(|entry| entry.base.is_none() && entry.host.is_none())
-                else {
+                let Some(entry) = sent.entries.iter().find(|entry| by_call(entry)) else {
                     return;
                 };
                 self.unread(sent, stating, Some(entry), "the path cannot be read");
@@ -292,6 +288,35 @@ impl<'a> Reading<'a> {
             json,
         });
     }
+}
+
+fn by_call(entry: &Need) -> bool {
+    entry.base.is_none() && entry.host.is_none()
+}
+
+fn by_address(entry: &Need, stated: &Address) -> bool {
+    entry
+        .base
+        .as_ref()
+        .is_none_or(|wanted| stated.base.as_ref() == Some(wanted))
+        && entry
+            .host
+            .as_ref()
+            .is_none_or(|wanted| stated.host.as_ref() == Some(wanted))
+}
+
+/// Whether the entry can pick the call out by what stands at the entry's own route position. A
+/// path that the callers state is not yet known to miss the entry's address.
+fn picks(entry: &Need, site: &Site) -> bool {
+    let Some(argument) = site.arguments.get(entry.route_argument) else {
+        return false;
+    };
+    by_call(entry)
+        || match argument.template.as_ref().map(address::read) {
+            Some(Read::Path(stated)) => by_address(entry, &stated),
+            Some(Read::Passed(..)) => true,
+            _ => false,
+        }
 }
 
 /// The word that a name starts with, in snake or camel case.
