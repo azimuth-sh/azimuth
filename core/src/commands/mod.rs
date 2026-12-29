@@ -1,6 +1,7 @@
 //! One module per command. Each returns the status the command ends with.
 
 pub mod change;
+pub mod command_adapter;
 pub mod init;
 pub mod lint;
 pub mod page;

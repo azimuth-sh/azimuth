@@ -59,6 +59,7 @@ fn main() {
 
 fn dispatch(command: Command) -> i32 {
     match command {
+        Command::ServeAdapter => commands::command_adapter::run(),
         Command::Run { lane, json, all } => commands::run::run(Selection::Lane(lane), json, all),
         Command::CheckRun { id, json } => commands::run::run(Selection::One(id), json, false),
         Command::CheckShow { id, json } => commands::show::check(&id, json),

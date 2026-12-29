@@ -18,6 +18,10 @@ pub struct Runner {
     pub released_with_cli: bool,
 }
 
+/// How a suite names the adapter that is built into this CLI. It belongs to no stack, so `init`
+/// never offers it and it has no install line.
+pub const COMMAND_ADAPTER: [&str; 2] = ["azimuth", "command-adapter"];
+
 pub const RUNNERS: [Runner; 3] = [
     Runner {
         stack: ".NET with xUnit",

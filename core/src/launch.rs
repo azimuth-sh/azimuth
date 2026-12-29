@@ -39,8 +39,12 @@ pub fn install_stop_handlers() -> std::io::Result<()> {
     Ok(())
 }
 
+pub fn stop_requested() -> bool {
+    STOP_REQUESTED.load(Ordering::Relaxed)
+}
+
 pub fn exit_if_stopped() {
-    if STOP_REQUESTED.load(Ordering::Relaxed) {
+    if stop_requested() {
         std::process::exit(1);
     }
 }
@@ -257,6 +261,8 @@ pub struct ReportedTest {
     pub checks: Vec<String>,
     pub outcome: String,
     pub duration_ms: u64,
+    /// What the adapter says about why the test was not run.
+    pub reason: Option<String>,
 }
 
 /// One read of a component's report: the document as read, or the cause it could not be read.
@@ -355,6 +361,7 @@ pub fn run_suite(root: &Path, project: &Project, suite: &Suite, condition: &Cond
         "verb": "run",
         "suite": suite.path,
         "marker_key": suite.marker_key(),
+        "marker": suite.marker,
         "checks": checks,
         "condition": condition,
         "components": components,
@@ -580,6 +587,11 @@ fn resolve_program(program: &str) -> Result<String, Started> {
     Ok(program)
 }
 
+fn own_program() -> Result<String, Started> {
+    let program = std::env::current_exe().map_err(|error| Started::No(format!("this CLI's own program could not be found: {error}")))?;
+    Ok(program.to_string_lossy().to_string())
+}
+
 fn program_name(program: &str) -> String {
     program.rsplit('/').next().unwrap_or(program).to_string()
 }
@@ -616,7 +628,8 @@ fn spawn_adapter<'a>(
     let Some((program, args)) = words.split_first() else {
         return Err(Started::No("the command is empty".to_string()));
     };
-    let program = resolve_program(program)?;
+    // The CLI itself and no other copy of it, so this adapter always has the CLI's version.
+    let program = if words == runners::COMMAND_ADAPTER { own_program()? } else { resolve_program(program)? };
     let started = Instant::now();
     let mut command = Command::new(&program);
     command.args(args).current_dir(dir).process_group(0).stdin(Stdio::piped()).stdout(Stdio::from(stdout)).stderr(stderr);
@@ -674,6 +687,7 @@ fn parse_report(stdout: &str) -> Launch {
                 checks: item["checks"].as_array()?.iter().map(|check| check.as_str().map(str::to_string)).collect::<Option<_>>()?,
                 outcome: item["outcome"].as_str()?.to_string(),
                 duration_ms: item["duration_ms"].as_u64()?,
+                reason: item["reason"].as_str().map(str::to_string),
             })
         })();
         match test {
@@ -759,9 +773,18 @@ pub fn judge<'r>(
         } else if tests.iter().all(|test| test.outcome == "passed") {
             Verdict::Passed(tests)
         } else {
-            Verdict::NoResult("a marked test was skipped or not run".to_string())
+            Verdict::NoResult(not_run_detail(&tests))
         };
         verdicts.insert(check.clone(), verdict);
     }
     verdicts
+}
+
+fn not_run_detail(tests: &[&ReportedTest]) -> String {
+    let mut detail = "a marked test was skipped or not run".to_string();
+    let reasons: Vec<String> = tests.iter().filter_map(|test| test.reason.as_ref().map(|reason| format!("{}: {reason}", test.name))).collect();
+    if !reasons.is_empty() {
+        detail.push_str(&format!(". {}", reasons.join("; ")));
+    }
+    detail
 }

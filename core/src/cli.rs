@@ -18,6 +18,7 @@ pub enum Command {
     SkillsInstall { harness: String },
     Init { model: Option<String> },
     Sync,
+    ServeAdapter,
     Version,
 }
 
@@ -52,11 +53,15 @@ const USAGE: &str = "usage: azimuth <command>\n\
   skills install <claude|codex>   write the default process for an agent harness\n\
   init [--model <folder>]         start a project here, or join the project whose model is in <folder>\n\
   sync                            move records from the outbox into the store\n\
+  command-adapter                 the adapter of marked executable files, which the core starts\n\
   --version                       print the version";
 
 pub fn parse(args: &[String]) -> Result<Command, String> {
     if args == ["--version"] {
         return Ok(Command::Version);
+    }
+    if args == ["command-adapter"] {
+        return Ok(Command::ServeAdapter);
     }
     let mut words: Vec<&str> = Vec::new();
     let mut json = false;

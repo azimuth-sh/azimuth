@@ -1,7 +1,7 @@
 //! Everything the core asks git. Git is the authority on content: a file's digest is its object
 //! id, and the tree is what git would commit if everything were staged now.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
@@ -10,6 +10,21 @@ fn git_command() -> Command {
     let mut command = Command::new("git");
     command.env("GIT_NO_LAZY_FETCH", "1");
     command
+}
+
+/// The files below a folder that git would commit, tracked or new and not ignored, as paths from
+/// that folder.
+pub fn files_of_folder(folder: &Path) -> Result<BTreeSet<String>, String> {
+    let output = git_command()
+        .args(["--no-optional-locks", "ls-files", "-z", "--cached", "--others", "--exclude-standard"])
+        .current_dir(folder)
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|error| format!("git could not be started: {error}"))?;
+    if !output.status.success() {
+        return Err(format!("git ls-files failed: {}", String::from_utf8_lossy(&output.stderr).trim()));
+    }
+    Ok(output.stdout.split(|byte| *byte == 0).filter(|path| !path.is_empty()).map(|path| String::from_utf8_lossy(path).to_string()).collect())
 }
 
 pub struct Git {

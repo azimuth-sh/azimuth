@@ -50,6 +50,11 @@ impl<'a> MarkerForm<'a> {
     }
 }
 
+/// The Check ids that the marker form `pattern` names in a text, in the order of its lines.
+pub fn ids_in(pattern: &str, text: &str) -> Vec<String> {
+    MarkerForm::new(pattern).map_or_else(Vec::new, |form| text.lines().flat_map(|line| form.ids_in(line)).collect())
+}
+
 /// Every marker in the files of the tree that lie inside the folder of a suite of the
 /// repository. Only the files of the tree are read, so build output that git ignores holds no
 /// marker.
