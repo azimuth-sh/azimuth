@@ -18,7 +18,7 @@ The design leaves these to the step that builds them. Each is a proposal for the
 | `units` | `name`, `kind`, `role`, `files`, where each entry holds the `file` and the `first_line` and `last_line` of the unit in it, and, only where the kind declares `reached_with`, `reached_with`: the names of the units of the type argument that the builder resolved |
 | `unclaimed` | the files that the builder reads and no kind claims |
 | `unreadable` | `file`, `reason` |
-| `references` | `from`, `to` (unit names), `member`, which is absent where the reference names only a type, `registers`, which is `true` on a registering reference and absent otherwise, and the `file` and `line` of the place in the `from` unit |
+| `references` | `from`, `to` (unit names), or, for a reference into another area, `to_file` and `to_line` in place of `to`, `member`, which is absent where the reference names only a type, `registers`, which is `true` on a registering reference and absent otherwise, and the `file` and `line` of the place in the `from` unit |
 | `implementations` | `unit` (the unit that implements), `interface` (the unit of the interface or base class), `interface_type` (its full type name, which is compared with `discovered_through`), `members` (the member names, as in `references`), and the `file` and `line` of the declaration in `unit` that names the interface |
 | `needs` | `unit`, `kind`, `address` with the component in front, `file`, `line` |
 | `offers` | `unit`, `kind`, `address` without the component, `file`, `line`. The core adds the component of the area |
@@ -437,6 +437,14 @@ Paths start at the root of the repository. The core reads an absent list as empt
 | The finding for a marker in a unit of a role other than test has `rule` `a-marked-test-stands-in-a-test-unit` | A marker that stands in a unit of a role other than test, reported by structure lint |
 | The finding for a `[[reads]]` pattern with no file has `rule` `a-reads-pattern-matches-a-file` | **Structure lint reports a pattern that matches no file, and a reader that is no unit.** |
 | The finding for a `[[reads]]` reader that is no unit has `rule` `a-reader-is-a-unit` | **Structure lint reports a pattern that matches no file, and a reader that is no unit.** |
+| A unit that only a reference from a reached unit of another area reaches gives no unreached finding | The core reaches each unit of the other area whose lines in `to_file` hold `to_line`. |
+| A reference into another area reaches a unit there whose area belongs to another component | The components of the two areas do not matter. |
+| A reference into another area whose `to_line` two units of that area hold reaches both | The core reaches each unit of the other area whose lines in `to_file` hold `to_line`. |
+| A unit of another area is reported as unreached code when the `to_line` of the only reference into it lies outside its lines | The core reaches each unit of the other area whose lines in `to_file` hold `to_line`. |
+| A reference into a file of an area that no structure profile reads gives no finding | **A reference into a file that no graph covers reaches no unit.** |
+| The core rule reports a unit that references an operation of another area | The core rules read the references across areas too. |
+| A rule of the form `reference` does not report a reference into another area | **A rule of the form `reference` reads only the references between units of its own area.** |
+| `azimuth structure facts --json` shows `to_file` and `to_line` of a reference into another area | with `to_file` and `to_line` in place of `to` |
 
 ## Step 18. The `azimuth-change` skill text
 
