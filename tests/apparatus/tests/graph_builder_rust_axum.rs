@@ -448,6 +448,43 @@ fn the_first_declared_entry_decides() {
     expect_needs(&found, "tests/first_match", &["DELETE /api/payouts/7"]);
 }
 
+/// The sample with a `[[need]]` entry declared before all others that picks calls out by their
+/// address alone, so no call of the method-argument test matches it.
+fn with_an_earlier_entry(picks: &str) -> Value {
+    let repo = sample_with(|repo| {
+        repo.replace(
+            PROFILE,
+            "[[need]]\nname = \"tests-build-requests\"",
+            &format!(
+                "[[need]]\nname = \"tests-call-elsewhere\"\n{picks}\ncomponent = \"domain\"\n\n[[need]]\nname = \"tests-build-requests\""
+            ),
+        )
+    });
+    read_facts(&repo)
+}
+
+// behavior-graph-builder-rust: Where two entries match one Rust call, the first declared one decides
+#[test]
+fn an_earlier_base_that_does_not_match_leaves_the_route_argument_of_a_later_entry() {
+    let found = with_an_earlier_entry("base = \"gateway\"");
+    expect_needs(
+        &found,
+        "tests/method_argument",
+        &["POST /api/payouts/8/approve"],
+    );
+}
+
+// behavior-graph-builder-rust: Where two entries match one Rust call, the first declared one decides
+#[test]
+fn an_earlier_host_that_does_not_match_leaves_the_route_argument_of_a_later_entry() {
+    let found = with_an_earlier_entry("host = \"bank.example\"");
+    expect_needs(
+        &found,
+        "tests/method_argument",
+        &["POST /api/payouts/8/approve"],
+    );
+}
+
 // behavior-graph-builder-rust: A Rust call that no entry matches gives no need
 #[test]
 fn a_call_that_no_entry_matches_gives_no_need() {
