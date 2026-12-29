@@ -1,5 +1,5 @@
-//! Steps 21 and 22 of docs/increments/graph-builder-dotnet.md: the .NET graph builder, its cold pass
-//! and its disk cache. These
+//! Steps 21 to 23 of docs/increments/graph-builder-dotnet.md: the .NET graph builder, its cold pass,
+//! its disk cache, and the needs and landing addresses it reads. These
 //! tests start the real builder of `builders/dotnet/` against the payouts sample of
 //! `tests/fixtures/graph-dotnet/`, so they need the .NET SDK and run only with
 //! `cargo test --features dotnet`.
@@ -2629,4 +2629,554 @@ fn a_warm_pass_gives_the_to_line_of_a_cold_pass() {
         ".azimuth/graph/worker",
         move_the_schedule_down,
     );
+}
+
+// Needs and landing addresses
+
+/// Code and tests that the needs read, laid over the sample.
+const NEEDS_SAMPLE: &str = "tests/fixtures/graph-dotnet-needs";
+
+const CALLS: &str = "Client/Calls.cs";
+const SERVER_CALLS: &str = "Backend/ServerCalls.cs";
+const NEEDS_TESTS: &str = "tests/Api.Tests/NeedsTests.cs";
+
+/// The entries in the order of the profile, because the first that matches a call decides.
+const NEEDS: &str = r#"
+[[need]]
+name = "bank"
+client = "bank"
+component = "worker"
+
+[[need]]
+name = "sitemap"
+base = "WebsiteUrl"
+component = "worker"
+
+[[need]]
+name = "ledger-host"
+host = "ledger.internal"
+component = "worker"
+
+[[need]]
+name = "twin-first"
+receiver = "Payouts.Api.Client.Twin"
+component = "worker"
+
+[[need]]
+name = "twin-second"
+receiver = "Payouts.Api.Client.Twin"
+component = "api"
+
+[[need]]
+name = "fetch"
+function = "Fetch"
+verb = "GET"
+component = "api"
+
+[[need]]
+name = "http"
+receiver = "System.Net.Http.HttpClient"
+component = "api"
+
+[[need]]
+name = "wire"
+receiver = "Payouts.Api.Client.Wire"
+methods = ["Get"]
+component = "api"
+
+[[need]]
+name = "browser-beacon"
+receiver = "Payouts.Api.Client.Beacon"
+from_side = "browser"
+component = "api"
+
+[[need]]
+name = "grpc"
+kind = "grpc"
+receiver = "Payouts.Api.Client.Grpc"
+component = "api"
+
+[[need]]
+name = "dispatch"
+receiver = "Payouts.Api.Client.Dispatcher"
+methods = ["Dispatch"]
+verb = "POST"
+component = "api"
+
+[[need]]
+name = "forward"
+receiver = "Payouts.Api.Client.Dispatcher"
+methods = ["Forward"]
+component = "api"
+
+[[need]]
+name = "routed"
+receiver = "Payouts.Api.Client.Routed"
+route_argument = 1
+component = "api"
+
+[[need]]
+name = "custom"
+receiver = "Payouts.Api.Client.Custom"
+verb_argument = 0
+route_argument = 1
+component = "api"
+
+[[need]]
+name = "chain"
+receiver = "Payouts.Api.Client.Chain"
+methods = ["Uri"]
+verb_call = "Method"
+component = "api"
+
+[[need]]
+name = "page-opens"
+receiver = "Payouts.Api.Client.Page"
+methods = ["GotoAsync"]
+verb = "GET"
+component = "worker"
+
+[[need]]
+name = "page-path"
+receiver = "Payouts.Api.Client.Page"
+methods = ["WaitForPathAsync"]
+verb = "GET"
+component = "worker"
+
+[[need]]
+name = "page-glob"
+receiver = "Payouts.Api.Client.Page"
+methods = ["WaitForURLAsync"]
+verb = "GET"
+address = "glob"
+component = "worker"
+
+[[need]]
+name = "page-regex"
+receiver = "Payouts.Api.Client.Page"
+methods = ["ToHaveURLAsync"]
+verb = "GET"
+address = "regex"
+component = "worker"
+"#;
+
+/// The sample of `api` with the calls of `NEEDS_SAMPLE` and the `[[need]]` entries that read them.
+/// The client code has two kinds, one of each side.
+fn needs_sample() -> Repo {
+    let repo = sample_of_api();
+    copy_tree(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join(NEEDS_SAMPLE),
+        repo.root(),
+    );
+    repo.replace(
+        REPOSITORY_FILE,
+        "\"Harnesses\", ",
+        "\"Harnesses\", \"Client\", \"Backend\", ",
+    );
+    repo.replace(
+        API_PROFILE,
+        "[builder]",
+        "link_kinds = [\"grpc\"]\n\n[builder]",
+    );
+    let sided: String = [("Client", "browser"), ("Backend", "server")]
+        .iter()
+        .map(|(folder, side)| {
+            format!(
+                "[[kind]]\nname = \"{side}-code\"\nrole = \"shared\"\nside = \"{side}\"\nmatch = {{ path = \"{folder}/{{Name}}.cs\" }}\nunit_name = \"{side}/{{type}}\"\n\n"
+            )
+        })
+        .collect();
+    repo.replace(
+        API_PROFILE,
+        "[[kind]]\nname = \"start-up\"",
+        &format!("{sided}[[kind]]\nname = \"start-up\""),
+    );
+    repo.append(API_PROFILE, NEEDS);
+    repo
+}
+
+/// The facts of the unchanged needs sample.
+fn needs_facts() -> &'static Value {
+    static DOCUMENT: OnceLock<Value> = OnceLock::new();
+    DOCUMENT.get_or_init(|| document(&needs_sample(), &FACTS))
+}
+
+fn line_in_needs_sample(file: &str, needle: &str) -> u64 {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join(NEEDS_SAMPLE)
+        .join(file);
+    let text = std::fs::read_to_string(&path).unwrap();
+    let at = text.lines().position(|line| line.contains(needle));
+    at.unwrap_or_else(|| panic!("{file} has no line with {needle:?}")) as u64 + 1
+}
+
+/// The entries of a list that stand at the line with the text.
+fn at_line<'a>(list: &str, file: &str, needle: &str) -> Vec<&'a Value> {
+    let line = line_in_needs_sample(file, needle);
+    of_area(needs_facts(), list, "api")
+        .into_iter()
+        .filter(|entry| entry["file"] == file && entry["line"] == line)
+        .collect()
+}
+
+fn needs_at(file: &str, needle: &str) -> Vec<&'static str> {
+    at_line("needs", file, needle)
+        .into_iter()
+        .map(|need| text(need, "address"))
+        .collect()
+}
+
+fn expect_need(needle: &str, address: &str) {
+    assert_eq!(
+        needs_at(CALLS, needle),
+        [address],
+        "the needs at {needle:?}: {:#}",
+        needs_facts()["needs"]
+    );
+}
+
+fn expect_no_need(file: &str, needle: &str) {
+    assert!(
+        needs_at(file, needle).is_empty(),
+        "needs at {needle:?}: {:?}",
+        needs_at(file, needle)
+    );
+}
+
+/// The one unread call at the line, which names the entry that picked it out.
+fn expect_unread(file: &str, needle: &str, finder: &str) {
+    let found = at_line("unread", file, needle);
+    assert_eq!(
+        found.len(),
+        1,
+        "unread calls at {needle:?}: {:#}",
+        needs_facts()["unread"]
+    );
+    assert_eq!(found[0]["finder"], finder, "{found:#?}");
+}
+
+/// The entry of `tests` whose lines hold the line with the text.
+fn needs_test(needle: &str) -> &'static Value {
+    let line = line_in_needs_sample(NEEDS_TESTS, needle);
+    let found: Vec<&Value> = of_area(needs_facts(), "tests", "api")
+        .into_iter()
+        .filter(|test| {
+            test["file"] == NEEDS_TESTS
+                && test["first_line"].as_u64() <= Some(line)
+                && test["last_line"].as_u64() >= Some(line)
+        })
+        .collect();
+    assert_eq!(found.len(), 1, "tests that hold line {line}: {found:#?}");
+    found[0]
+}
+
+fn needs_of_test(needle: &str) -> BTreeSet<&'static str> {
+    entries(needs_test(needle), "needs")
+        .iter()
+        .map(|address| address.as_str().unwrap())
+        .collect()
+}
+
+fn expect_needs_of_test(needle: &str, expected: &[&str]) {
+    assert_eq!(
+        needs_of_test(needle),
+        expected.iter().copied().collect(),
+        "{:#}",
+        needs_test(needle)
+    );
+}
+
+// behavior-graph-builder-dotnet: A `GetAsync` call of `HttpClient` that a `[[need]]` entry picks out gives a need with the component, the method and the path
+#[test]
+fn a_get_of_an_http_client_is_a_need() {
+    expect_need("\"/api/read\"", "api: GET /api/read");
+    let need = at_line("needs", CALLS, "\"/api/read\"")[0];
+    assert_eq!(need["unit"], "browser/Calls", "{need:#}");
+}
+
+// behavior-graph-builder-dotnet: An entry with `receiver` picks out calls on that type
+#[test]
+fn an_entry_picks_calls_by_their_receiver() {
+    expect_need("\"/api/wired\"", "api: GET /api/wired");
+}
+
+// behavior-graph-builder-dotnet: An entry with `function` picks out calls of that function
+#[test]
+fn an_entry_picks_calls_by_the_function() {
+    expect_need("\"/api/function\"", "api: GET /api/function");
+}
+
+// behavior-graph-builder-dotnet: An entry with `client`, such as `bank`, picks out calls on `factory.CreateClient("bank")`
+#[test]
+fn an_entry_picks_calls_by_the_client_name() {
+    expect_need("\"/api/transfers\"", "worker: GET /api/transfers");
+}
+
+// behavior-graph-builder-dotnet: An entry with `client`, such as `bank`, picks out calls on `factory.CreateClient("bank")`
+#[test]
+fn a_client_kept_in_a_variable_keeps_its_name() {
+    expect_need("\"/api/held-transfers\"", "worker: GET /api/held-transfers");
+}
+
+// behavior-graph-builder-dotnet: An entry with `base` picks out calls whose path is joined to that base, as in `new Uri(WebsiteUrl, "sitemap.xml")`
+#[test]
+fn an_entry_picks_calls_by_the_base() {
+    expect_need("sitemap.xml", "worker: GET /sitemap.xml");
+}
+
+// behavior-graph-builder-dotnet: An entry with `host` picks out calls to that host
+#[test]
+fn an_entry_picks_calls_by_the_host() {
+    expect_need("ledger.internal", "worker: GET /api/entries");
+}
+
+// behavior-graph-builder-dotnet: With `methods` an entry picks out only those methods of the receiver
+#[test]
+fn methods_limits_what_an_entry_picks() {
+    expect_need("\"/api/wired\"", "api: GET /api/wired");
+    expect_no_need(CALLS, "\"/api/wired-post\"");
+}
+
+// behavior-graph-builder-dotnet: With `from_side` an entry picks out only calls in units of that side
+#[test]
+fn from_side_limits_the_calls_to_units_of_the_side() {
+    expect_need("\"/api/beacon\"", "api: GET /api/beacon");
+    expect_no_need(SERVER_CALLS, "server-beacon");
+}
+
+// behavior-graph-builder-dotnet: A need carries the `kind` of its entry, and `route` where the entry declares none
+#[test]
+fn a_need_has_the_kind_of_its_entry() {
+    let found = at_line("needs", CALLS, "payouts.v1.Payouts/Approve");
+    assert_eq!(found.len(), 1, "{:#}", needs_facts()["needs"]);
+    assert_eq!(found[0]["kind"], "grpc", "{found:#?}");
+}
+
+// behavior-graph-builder-dotnet: A need carries the `kind` of its entry, and `route` where the entry declares none
+#[test]
+fn a_need_of_an_entry_without_a_kind_is_a_route() {
+    let found = at_line("needs", CALLS, "\"/api/read\"");
+    assert_eq!(found.len(), 1, "{:#}", needs_facts()["needs"]);
+    assert_eq!(found[0]["kind"], "route", "{found:#?}");
+}
+
+// behavior-graph-builder-dotnet: A call that names no method takes the `verb` of the entry
+#[test]
+fn a_call_that_names_no_method_takes_the_verb() {
+    expect_need("\"/api/dispatched\"", "api: POST /api/dispatched");
+}
+
+// behavior-graph-builder-dotnet: A call that names no method, under an entry with no `verb`, gives no need
+#[test]
+fn a_call_with_no_method_and_no_verb_gives_no_need() {
+    expect_need("\"/api/dispatched\"", "api: POST /api/dispatched");
+    expect_no_need(CALLS, "\"/api/forwarded\"");
+}
+
+// behavior-graph-builder-dotnet: With `route_argument` the path is read from the argument at that position
+#[test]
+fn route_argument_names_the_argument_of_the_path() {
+    expect_need("\"/api/routed\"", "api: GET /api/routed");
+}
+
+// behavior-graph-builder-dotnet: With `verb_argument` the method is read from the argument at that position
+#[test]
+fn verb_argument_reads_an_http_method() {
+    expect_need("\"/api/custom\"", "api: POST /api/custom");
+}
+
+// behavior-graph-builder-dotnet: With `verb_argument` the method is read from the argument at that position
+#[test]
+fn verb_argument_reads_a_text() {
+    expect_need("/api/custom-removed", "api: DELETE /api/custom-removed");
+}
+
+// behavior-graph-builder-dotnet: With `verb_call` the method is read from the named call in the same chain
+#[test]
+fn verb_call_reads_the_method_of_the_chain() {
+    expect_need("\"/api/chained\"", "api: PUT /api/chained");
+}
+
+// behavior-graph-builder-dotnet: Where two entries match one call, the need has the component of the first declared one
+#[test]
+fn the_first_declared_entry_decides() {
+    expect_need("\"/api/twin\"", "worker: GET /api/twin");
+}
+
+// behavior-graph-builder-dotnet: A call that no entry matches gives no need
+#[test]
+fn a_call_that_no_entry_matches_gives_no_need() {
+    expect_need("\"/api/wired\"", "api: GET /api/wired");
+    expect_no_need(CALLS, "\"/api/unlisted\"");
+}
+
+// behavior-graph-builder-dotnet: A segment of an interpolated path that holds a hole keeps its fixed text in the need's address
+#[test]
+fn a_segment_with_a_hole_keeps_its_fixed_text() {
+    expect_need("export-{month}", "api: GET /api/payouts/export-{month}.csv");
+}
+
+// behavior-graph-builder-dotnet: `$"/api/payouts/{id}"` gives a need with the hole `{id}`
+#[test]
+fn a_hole_of_one_variable_has_its_name() {
+    expect_need("\"/api/payouts/{id}\"", "api: GET /api/payouts/{id}");
+}
+
+// behavior-graph-builder-dotnet: A hole that an expression other than one variable fills is written `{}`
+#[test]
+fn a_hole_of_another_expression_has_no_name() {
+    expect_need("{holder.Id}", "api: GET /api/payouts/{}/history");
+}
+
+// behavior-graph-builder-dotnet: A helper whose path parameter goes straight into the call gives the need of the path that its caller passes
+#[test]
+fn a_helper_gives_the_need_of_its_caller() {
+    expect_needs_of_test("await Open(", &["api: GET /api/helped"]);
+}
+
+// behavior-graph-builder-dotnet: A call inside a loop gives no need
+#[test]
+fn a_call_in_a_loop_gives_no_need() {
+    expect_need("\"/api/read\"", "api: GET /api/read");
+    expect_no_need(CALLS, "/api/looped/");
+}
+
+// behavior-graph-builder-dotnet: A call inside a loop gives no need
+#[test]
+fn a_call_in_a_loop_is_unread() {
+    expect_unread(CALLS, "/api/looped/", "http");
+}
+
+// behavior-graph-builder-dotnet: A landing call of an entry gives a need, as a page that the test opens does
+#[test]
+fn a_landing_call_is_a_need_as_an_opened_page_is() {
+    expect_needs_of_test(
+        "\"**/payouts/42\"",
+        &["worker: GET /payouts", "worker: GET /payouts/42"],
+    );
+}
+
+// behavior-graph-builder-dotnet: A click whose test states no landing address gives no need
+#[test]
+fn a_click_with_no_stated_address_adds_no_need() {
+    expect_needs_of_test("\"text=Raise\"", &["worker: GET /limits"]);
+}
+
+// behavior-graph-builder-dotnet: With `address = "path"`, the default, the builder reads the argument as a path
+#[test]
+fn a_landing_path_is_read_as_it_is() {
+    expect_needs_of_test("\"/payouts/44\"", &["worker: GET /payouts/44"]);
+}
+
+// behavior-graph-builder-dotnet: With `address = "glob"` it reads the path without a leading `**`, the query and the fragment
+#[test]
+fn a_glob_loses_its_stars_query_and_fragment() {
+    expect_needs_of_test("\"**/payouts/45", &["worker: GET /payouts/45"]);
+}
+
+// behavior-graph-builder-dotnet: With `address = "regex"` it reads a pattern that is a plain path
+#[test]
+fn a_regex_that_is_a_plain_path_is_read() {
+    expect_needs_of_test("\"/payouts/43\"", &["worker: GET /payouts/43"]);
+}
+
+// behavior-graph-builder-dotnet: With `address = "regex"` it reads a pattern that is a plain path
+#[test]
+fn a_regex_that_is_no_plain_path_is_unread() {
+    expect_needs_of_test(r#"@"/batches/"#, &["worker: GET /batches"]);
+    expect_unread(NEEDS_TESTS, r#"@"/batches/"#, "page-regex");
+}
+
+// behavior-graph-builder-dotnet: A landing call whose pattern names only part of a path gives no need
+#[test]
+fn a_part_of_a_path_gives_no_need() {
+    expect_needs_of_test("\"**/refunds/**\"", &["worker: GET /refunds"]);
+}
+
+// behavior-graph-builder-dotnet: A landing call whose pattern names only part of a path gives no need
+#[test]
+fn a_part_of_a_path_is_unread() {
+    expect_unread(NEEDS_TESTS, "\"**/refunds/**\"", "page-glob");
+}
+
+// behavior-graph-builder-dotnet: The builder reads a landing call of a test library only through a `[[need]]` entry of the profile
+#[test]
+fn a_landing_call_with_no_entry_is_not_read() {
+    expect_needs_of_test("/other-library", &["worker: GET /reports"]);
+}
+
+// behavior-graph-builder-dotnet: An assertion on the text of the page's address in the test's own code gives no need
+#[test]
+fn an_assertion_on_the_address_gives_no_need() {
+    expect_needs_of_test("Assert.EndsWith", &["worker: GET /archive"]);
+}
+
+// behavior-graph-builder-dotnet: `azimuth structure facts` prints each call that the builder could not read, with the reason
+#[test]
+fn facts_print_an_unread_call_with_its_reason() {
+    let found = at_line("unread", CALLS, "PAYOUTS_ROUTE");
+    assert_eq!(found.len(), 1, "{:#}", needs_facts()["unread"]);
+    assert_eq!(found[0]["unit"], "browser/Calls", "{found:#?}");
+    assert!(!text(found[0], "reason").is_empty(), "{found:#?}");
+}
+
+// behavior-graph-builder-dotnet: A call that an entry picks out and whose route the builder cannot read is listed under `unread`, with the entry's name
+#[test]
+fn an_unread_route_names_its_entry() {
+    expect_unread(CALLS, "PAYOUTS_ROUTE", "http");
+}
+
+// behavior-graph-builder-dotnet: A request that no entry picks out, such as one through a `Socket`, is not listed under `unread`
+#[test]
+fn a_socket_call_is_not_listed_as_unread() {
+    expect_unread(CALLS, "PAYOUTS_ROUTE", "http");
+    let found = at_line("unread", CALLS, "socket.Send");
+    assert!(found.is_empty(), "{found:#?}");
+}
+
+// behavior-graph-builder-dotnet: `PostAsJsonAsync` gives a need with POST, by the name of the called method
+#[test]
+fn post_as_json_names_post() {
+    expect_need("\"/api/posted\"", "api: POST /api/posted");
+}
+
+// behavior-graph-builder-dotnet: `GetFromJsonAsync` gives a need with GET
+#[test]
+fn get_from_json_names_get() {
+    expect_need("\"/api/fetched-json\"", "api: GET /api/fetched-json");
+}
+
+// behavior-graph-builder-dotnet: A call of `SendAsync` under an entry with no `verb` is unread
+#[test]
+fn send_async_with_no_verb_is_unread() {
+    expect_unread(CALLS, "SendAsync(message)", "http");
+}
+
+// behavior-graph-builder-dotnet: A need names under `finder` the `[[need]]` entry that picked out its call
+#[test]
+fn a_need_names_its_finder() {
+    let found = at_line("needs", CALLS, "\"/api/transfers\"");
+    assert_eq!(found.len(), 1, "{:#}", needs_facts()["needs"]);
+    assert_eq!(found[0]["finder"], "bank", "{found:#?}");
+}
+
+// behavior-graph-builder-dotnet: The need of a call that a test makes is also in the test's entry of `tests`
+#[test]
+fn a_need_of_a_test_is_in_its_entry() {
+    expect_needs_of_test("\"/api/tested\"", &["api: GET /api/tested"]);
+    assert_eq!(
+        needs_at(NEEDS_TESTS, "\"/api/tested\""),
+        ["api: GET /api/tested"]
+    );
+}
+
+// behavior-graph-builder-dotnet: A call of a test whose route the builder cannot read is also in the `unread` of the test's entry of `tests`
+#[test]
+fn an_unread_call_of_a_test_is_in_its_entry() {
+    let found = entries(needs_test("TESTED_ROUTE"), "unread");
+    let expected = json!({
+        "file": NEEDS_TESTS,
+        "line": line_in_needs_sample(NEEDS_TESTS, "TESTED_ROUTE"),
+    });
+    assert_eq!(found, [expected]);
 }

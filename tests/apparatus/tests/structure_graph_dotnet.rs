@@ -1,5 +1,5 @@
-//! What the core reads and prints of the `graph-1` fields that step 21 of
-//! docs/increments/graph-builder-dotnet.md adds. The builder is `test-graph-builder`, which prints
+//! What the core reads and prints of the `graph-1` fields that steps 21 and 23 of
+//! docs/increments/graph-builder-dotnet.md add. The builder is `test-graph-builder`, which prints
 //! the document a test wrote.
 
 use azimuth_tests::*;
@@ -126,5 +126,79 @@ fn facts_text_names_an_outside_interface_by_its_type_alone() {
     assert!(
         line.contains("Desk.IStartTask") && !line.contains("null"),
         "{line}"
+    );
+}
+
+fn calls_of_the_desk() -> Value {
+    json!({
+        "needs": [
+            { "unit": "Loans/Lend", "kind": "route", "address": "desk: GET /loans", "finder": "desk-client",
+              "file": "desk/Lend.txt", "line": 4 }
+        ],
+        "unread": [
+            { "unit": "Loans/Lend", "finder": "desk-client", "file": "desk/Lend.txt", "line": 7,
+              "reason": "the route is no text the builder can read" },
+            { "unit": "Loans/Reminder", "file": "desk/Reminder.txt", "line": 2,
+              "reason": "the address of the offer is computed" }
+        ]
+    })
+}
+
+fn printed_unread() -> Vec<Value> {
+    let document = printed(calls_of_the_desk());
+    document["unread"]
+        .as_array()
+        .unwrap_or_else(|| panic!("no `unread`: {document:#}"))
+        .clone()
+}
+
+// behavior-graph-builder-dotnet: `azimuth structure facts` prints each call that the builder could not read, with the reason
+#[test]
+fn facts_json_lists_each_unread_call_with_its_area_and_reason() {
+    let unread = printed_unread();
+    assert_eq!(unread.len(), 2, "{unread:#?}");
+    let call = unread
+        .iter()
+        .find(|call| call["line"] == 7)
+        .unwrap_or_else(|| panic!("{unread:#?}"));
+    assert_eq!(call["area"], "all", "{call:#}");
+    assert_eq!(call["unit"], "Loans/Lend", "{call:#}");
+    assert_eq!(call["finder"], "desk-client", "{call:#}");
+    assert_eq!(call["file"], "desk/Lend.txt", "{call:#}");
+    assert_eq!(
+        call["reason"], "the route is no text the builder can read",
+        "{call:#}"
+    );
+    let other = unread.iter().find(|call| call["line"] == 2).unwrap();
+    assert_eq!(other.get("finder"), None, "{other:#}");
+}
+
+// behavior-graph-builder-dotnet: `azimuth structure facts` prints each call that the builder could not read, with the reason
+#[test]
+fn facts_json_holds_an_empty_list_of_unread_calls() {
+    let document = printed(json!({}));
+    assert_eq!(document["unread"], json!([]), "{document:#}");
+}
+
+// behavior-graph-builder-dotnet: `azimuth structure facts` prints each call that the builder could not read, with the reason
+#[test]
+fn facts_text_lists_each_unread_call_with_its_reason() {
+    let text = text_of(calls_of_the_desk());
+    for words in [
+        "desk/Lend.txt:7",
+        "the route is no text the builder can read",
+        "desk/Reminder.txt:2",
+    ] {
+        assert!(text.contains(words), "no {words:?}:\n{text}");
+    }
+}
+
+// behavior-graph-builder-dotnet: A need names under `finder` the `[[need]]` entry that picked out its call
+#[test]
+fn facts_json_keeps_the_finder_of_a_need() {
+    let document = printed(calls_of_the_desk());
+    assert_eq!(
+        document["needs"][0]["finder"], "desk-client",
+        "{document:#}"
     );
 }

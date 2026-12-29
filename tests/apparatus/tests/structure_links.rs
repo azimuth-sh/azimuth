@@ -600,3 +600,67 @@ fn the_finding_about_a_reader_has_its_id() {
     assert_eq!(findings.len(), 1, "{findings:#?}");
     assert_eq!(findings[0]["rule"], READER_ID, "{findings:#?}");
 }
+
+// Holes in the path of a need, step 23 of docs/increments/graph-builder-dotnet.md
+
+// behavior-graph-builder-dotnet: A need segment that is only a hole meets an offer segment of fixed text (core)
+#[test]
+fn a_hole_of_a_need_meets_a_fixed_segment() {
+    links_of_the_desk(
+        "",
+        &[desk_need("desk: GET /loans/{}", 5), desk_need("desk: GET /books/{}", 6)],
+        &[desk_offer("GET /loans/summary")],
+        &[5],
+    );
+}
+
+// behavior-graph-builder-dotnet: A need segment `export-{}.csv` meets an offer parameter `{name}` (core)
+#[test]
+fn a_segment_with_a_hole_meets_a_parameter() {
+    links_of_the_desk(
+        "",
+        &[desk_need("desk: GET /loans/export-{}.csv", 5)],
+        &[desk_offer("GET /loans/{name}")],
+        &[5],
+    );
+}
+
+// behavior-graph-builder-dotnet: A need segment `{id}` meets the offer segment `summary`, because the name of a need's hole counts for nothing (core)
+#[test]
+fn the_name_of_a_hole_counts_for_nothing() {
+    links_of_the_desk(
+        "",
+        &[desk_need("desk: GET /loans/{id}", 5)],
+        &[desk_offer("GET /loans/summary")],
+        &[5],
+    );
+}
+
+// behavior-graph-builder-dotnet: A need segment `export-{}.csv` meets an offer segment of fixed text that fills its hole, such as `export-june.csv` (core)
+#[test]
+fn a_segment_with_a_hole_meets_the_text_that_fills_it() {
+    links_of_the_desk(
+        "",
+        &[
+            desk_need("desk: GET /loans/export-{}.csv", 5),
+            desk_need("desk: GET /loans/report-{}.csv", 6),
+            desk_need("desk: GET /loans/export-{month}.pdf", 7),
+        ],
+        &[desk_offer("GET /loans/export-june.csv")],
+        &[5],
+    );
+}
+
+// behavior-graph-builder-dotnet: A need for `/api/payouts/export-{}.csv` does not meet the offer `GET /api/payouts/summary`
+#[test]
+fn the_fixed_text_of_a_segment_keeps_it_from_another_segment() {
+    links_of_the_desk(
+        "",
+        &[
+            desk_need("desk: GET /api/payouts/export-{}.csv", 5),
+            desk_need("desk: GET /api/payouts/{}", 6),
+        ],
+        &[desk_offer("GET /api/payouts/summary")],
+        &[6],
+    );
+}
