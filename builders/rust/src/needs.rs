@@ -72,11 +72,13 @@ pub fn read(code: &Code, units: &Units, calls: &Calls, entries: &[Need]) -> Need
             continue;
         };
         // Entries may name other positions, and one that picks by address matches only what its
-        // own position states.
+        // own position states. Where no position gives a match, an entry that picks by call still
+        // picks this one out, and reports it as unread.
         let at = sent
             .entries
             .iter()
             .find(|entry| picks(entry, site))
+            .or_else(|| sent.entries.iter().find(|entry| by_call(entry)))
             .unwrap_or(&sent.entries[0])
             .route_argument;
         sent.entries.retain(|entry| entry.route_argument == at);
