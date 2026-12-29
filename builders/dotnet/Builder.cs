@@ -1,13 +1,12 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Microsoft.CodeAnalysis;
 
 namespace Azimuth.Graph.DotNet;
 
 /// <summary>One pass over the code of an area, printed as one `graph-1` document.</summary>
 static class Builder
 {
-    public static async Task<int> Run(Options options, string version)
+    public static async Task<int> Run(Options options, string version, string sdk)
     {
         var document = new JsonObject
         {
@@ -23,32 +22,39 @@ static class Builder
         }
 
         var repository = new Repository(options);
-        var (files, packages) = await Projects.Load(repository, profile.Solution);
-        var units = new Units(repository, profile, files, new StartUp(profile, files));
+        var folder = options.Cache is null ? null : Path.GetFullPath(options.Cache, repository.Root);
+        var meta = new CacheMeta(Cache.Format, version, typeof(Builder).Module.ModuleVersionId.ToString(), sdk, repository.Root,
+            Cache.Setup(repository.Root, profile.Solution), Cache.DigestOfProfile(repository, profile));
+        var (compile, files) = await new Pass(repository, profile).Run(folder, meta);
+        var all = files.ToList();
+        var area = all.Where(file => repository.InArea(file.Path)).ToList();
+        var members = new Members(all);
+        var units = new Units(profile, area, new Matching(repository, all, new StartUp(profile, repository, all, members)));
         var references = new References(repository, units);
-        var routes = new Routes(repository, units, files);
+        var routes = new Routes(repository, units, area);
 
         document["units"] = Array(units.All.OrderBy(unit => profile.Kinds.IndexOf(unit.Kind)).ThenBy(unit => unit.Name, StringComparer.Ordinal)
             .Select(unit => UnitJson(repository, units, unit)));
         document["unclaimed"] = Array(units.Unclaimed.Select(file => JsonValue.Create(file)!));
-        document["unreadable"] = Array(Unreadable(files));
-        document["references"] = Array(ReferenceEntries(references, units, routes, files));
-        document["implementations"] = Array(new Implementations(repository, profile, units, files).Read().Select(ImplementationJson));
+        document["unreadable"] = Array(area.Where(file => file.Error is not null).Select(file => new JsonObject { ["file"] = file.Path, ["reason"] = file.Error }));
+        document["references"] = Array(ReferenceEntries(references, units, routes, area));
+        document["implementations"] = Array(new Implementations(repository, profile, units, members).Read(area).Select(ImplementationJson));
         document["needs"] = new JsonArray();
         document["offers"] = Array(routes.Offers.Distinct().OrderBy(offer => offer.File, StringComparer.Ordinal).ThenBy(offer => offer.Line).ThenBy(offer => offer.Route, StringComparer.Ordinal)
             .Select(offer => new JsonObject { ["unit"] = offer.Unit.Name, ["kind"] = "route", ["address"] = offer.Route, ["file"] = offer.File, ["line"] = offer.Line }));
-        document["tests"] = Array(new Tests(units, references, files).Read().Select(TestJson));
+        document["tests"] = Array(new Tests(units, references, members).Read(area).Select(TestJson));
 
         var facts = new JsonObject();
-        foreach (var (name, rows) in new DeclaredFacts(repository, units).Read(profile.Facts, files))
+        foreach (var (name, rows) in new DeclaredFacts(units, all).Read(profile.Facts, area))
             facts[name] = Array(rows.Select(RowJson));
-        facts["package"] = Array(packages.OrderBy(use => use.Project, StringComparer.Ordinal).ThenBy(use => use.Package, StringComparer.Ordinal).Select(use => new JsonObject
+        facts["package"] = Array(compile.Packages.OrderBy(use => use.Project, StringComparer.Ordinal).ThenBy(use => use.Package, StringComparer.Ordinal).Select(use => new JsonObject
         {
             ["file"] = use.File,
             ["line"] = 1,
             ["columns"] = new JsonObject { ["project"] = use.Project, ["package"] = use.Package },
         }));
         document["facts"] = facts;
+        if (folder is not null) Cache.Save(folder, new Cached(meta, compile, files, []));
         Print(document);
         return 0;
     }
@@ -66,44 +72,24 @@ static class Builder
             ["role"] = unit.Kind.Role,
             ["files"] = Array(unit.Files.Select(file => new JsonObject { ["file"] = file.Key, ["first_line"] = file.Value.First, ["last_line"] = file.Value.Last })),
         };
-        if (unit.ReachedWithType is not { } argument) return json;
-        var place = argument.OriginalDefinition.Locations.Where(location => location.IsInSource)
-            .Select(location => (File: repository.Relative(location.SourceTree!.FilePath), Line: location.GetLineSpan().StartLinePosition.Line + 1))
-            .FirstOrDefault(found => found.File is not null);
-        if (place.File is null) return json;
+        if (unit.ReachedWithType is not { Place: { } place } argument) return json;
         if (!repository.InArea(place.File))
             json["reached_with"] = new JsonArray(new JsonObject { ["file"] = place.File, ["line"] = place.Line });
-        else if (argument is INamedTypeSymbol type && units.OfType(type, place.File) is { } reached)
+        else if (argument.Key is { } key && units.OfType(key, place.File) is { } reached)
             json["reached_with"] = new JsonArray(reached.Name);
         return json;
     }
 
-    static IEnumerable<JsonObject> Unreadable(List<CodeFile> files)
-    {
-        foreach (var file in files.Where(file => file.InArea))
-        {
-            var error = file.Model.GetDiagnostics().Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
-                .OrderBy(diagnostic => diagnostic.Location.SourceSpan.Start).FirstOrDefault();
-            if (error is null) continue;
-            var line = error.Location.GetLineSpan().StartLinePosition.Line + 1;
-            yield return new JsonObject
-            {
-                ["file"] = file.Path,
-                ["reason"] = $"error {error.Id} at line {line}: {error.GetMessage(System.Globalization.CultureInfo.InvariantCulture)}",
-            };
-        }
-    }
-
-    static IEnumerable<JsonObject> ReferenceEntries(References references, Units units, Routes routes, List<CodeFile> files)
+    static IEnumerable<JsonObject> ReferenceEntries(References references, Units units, Routes routes, List<FileRecord> area)
     {
         var found = new Dictionary<(string From, (string?, string?, int, string?) To, bool Registers, string? Property), JsonObject>();
-        foreach (var file in files.Where(file => file.InArea))
-            foreach (var (node, symbol) in References.Names(file.Model, file.Tree.GetRoot()))
+        foreach (var file in area)
+            foreach (var reference in file.References)
             {
-                if (references.Resolve(symbol) is not { } target) continue;
-                if (units.Holding(file, node) is not { } from || from == target.Unit) continue;
-                var registers = routes.Registering.Contains(node);
-                var property = from.Kind.Follow is null ? null : PropertyHolding(node);
+                if (references.Resolve(reference.To) is not { } target) continue;
+                if (units.Holding(file.Path, reference.Holder) is not { } from || from == target.Unit) continue;
+                var registers = routes.Registering.Contains((file.Path, new Span(reference.Start, reference.Length)));
+                var property = from.Kind.Follow is null ? null : reference.Property;
                 var key = (from.Name, target.Identity, registers, property);
                 if (found.ContainsKey(key)) continue;
                 var json = TargetJson(target);
@@ -111,16 +97,12 @@ static class Builder
                 if (registers) json["registers"] = true;
                 if (property is not null) json["in_property"] = property;
                 json["file"] = file.Path;
-                json["line"] = Symbols.LineOf(node);
+                json["line"] = reference.Line;
                 found[key] = json;
             }
 
         return found.Values;
     }
-
-    static string? PropertyHolding(SyntaxNode node) =>
-        node.Ancestors().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.MemberDeclarationSyntax>().FirstOrDefault()
-            is Microsoft.CodeAnalysis.CSharp.Syntax.PropertyDeclarationSyntax property ? property.Identifier.Text : null;
 
     static JsonObject TargetJson(Target target)
     {

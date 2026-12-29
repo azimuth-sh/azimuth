@@ -4,16 +4,17 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace Azimuth.Graph.DotNet;
 
 /// <summary>Where a name leads: a unit of the area, or a place in a file of the repository outside the area.</summary>
-sealed record Target(Unit? Unit, string? ToFile, int ToLine, string? Member, ISymbol Symbol)
+sealed record Target(Unit? Unit, string? ToFile, int ToLine, string? Member, string Symbol, bool IsMethod)
 {
     public (string?, string?, int, string?) Identity => (Unit?.Name, ToFile, ToLine, Member);
 }
 
 sealed class References(Repository repository, Units units)
 {
-    /// <summary>Each name below a node that binds to a symbol, with the node that writes it.</summary>
-    public static IEnumerable<(SyntaxNode Node, ISymbol Symbol)> Names(SemanticModel model, SyntaxNode root)
+    /// <summary>Each name of a file that binds to a symbol.</summary>
+    public static Reference[] Read(Repository repository, SemanticModel model, SyntaxNode root)
     {
+        var found = new List<Reference>();
         foreach (var node in root.DescendantNodesAndSelf(node => node is not UsingDirectiveSyntax))
         {
             ISymbol? symbol = node switch
@@ -25,8 +26,13 @@ sealed class References(Repository repository, Units units)
                     Bound(model, node) is IMethodSymbol { MethodKind: MethodKind.UserDefinedOperator } used ? used : null,
                 _ => null,
             };
-            if (symbol is not null) yield return (node, symbol);
+            if (symbol is null) continue;
+            var definition = Symbols.Id((symbol is IMethodSymbol { ReducedFrom: { } reduced } ? reduced : symbol).OriginalDefinition);
+            var property = node.Ancestors().OfType<MemberDeclarationSyntax>().FirstOrDefault() is PropertyDeclarationSyntax holding ? holding.Identifier.Text : null;
+            found.Add(new Reference(node.SpanStart, node.Span.Length, Symbols.LineOf(node), Symbols.HolderOf(model, node), property, definition, Resolve(repository, symbol)));
         }
+
+        return found.ToArray();
     }
 
     static ISymbol? Bound(SemanticModel model, SyntaxNode node)
@@ -35,8 +41,8 @@ sealed class References(Repository repository, Units units)
         return info.Symbol ?? info.CandidateSymbols.FirstOrDefault();
     }
 
-    /// <summary>Null for code outside the repository and for code that no unit holds.</summary>
-    public Target? Resolve(ISymbol symbol)
+    /// <summary>Null for code outside the repository.</summary>
+    static Destination? Resolve(Repository repository, ISymbol symbol)
     {
         if (symbol is IMethodSymbol { ReducedFrom: { } reduced }) symbol = reduced;
         symbol = symbol.OriginalDefinition;
@@ -52,16 +58,18 @@ sealed class References(Repository repository, Units units)
         };
         if (type is null || type.IsAnonymousType || type.IsTupleType) return null;
         var declared = member is null ? type : symbol;
-        var place = declared.Locations.Concat(type.Locations)
-            .Where(location => location.IsInSource)
-            .Select(location => (File: repository.Relative(location.SourceTree!.FilePath), Line: location.GetLineSpan().StartLinePosition.Line + 1))
-            .FirstOrDefault(found => found.File is not null);
-        if (place.File is null) return null;
-        if (!repository.InArea(place.File)) return new Target(null, place.File, place.Line, member, symbol);
+        if (repository.PlaceOf(declared.Locations.Concat(type.Locations)) is not { } place) return null;
+        var top = Symbols.Top(type);
+        var topLevelStatements = top.DeclaringSyntaxReferences.Any(reference => reference.GetSyntax() is CompilationUnitSyntax);
+        return new Destination(Symbols.Id(symbol) ?? "", Symbols.Key(top), topLevelStatements, member, symbol is IMethodSymbol, place.File, place.Line);
+    }
 
-        var unit = Symbols.Top(type).DeclaringSyntaxReferences.Any(reference => reference.GetSyntax() is CompilationUnitSyntax)
-            ? units.OfFile(place.File)
-            : units.OfType(type, place.File);
-        return unit is null ? null : new Target(unit, null, 0, member, symbol);
+    /// <summary>Null for code that no unit holds.</summary>
+    public Target? Resolve(Destination? to)
+    {
+        if (to is null) return null;
+        if (!repository.InArea(to.File)) return new Target(null, to.File, to.Line, to.Member, to.Symbol, to.IsMethod);
+        var unit = to.TopLevelStatements ? units.OfFile(to.File) : units.OfType(to.TypeKey, to.File);
+        return unit is null ? null : new Target(unit, null, 0, to.Member, to.Symbol, to.IsMethod);
     }
 }

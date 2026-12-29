@@ -93,6 +93,8 @@ sealed class Profile
     public List<Kind> Kinds { get; } = [];
     public List<FactSpec> Facts { get; } = [];
     public List<ProfileError> Errors { get; } = [];
+    /// <summary>The entries that decide what is read from a file, as texts.</summary>
+    public List<string> Extracting { get; } = [];
     public string Solution { get; private set; } = "";
 
     public static Profile Read(Options options)
@@ -107,6 +109,9 @@ sealed class Profile
             if (first) profile.ReadBuilder(table, source);
             first = false;
             foreach (var kind in Toml.Tables(table, "kind")) profile.ReadKind(kind, source);
+            foreach (var key in new[] { "fact", "need", "resource" })
+                foreach (var entry in Toml.Tables(table, key))
+                    profile.Extracting.Add(key + " " + System.Text.Json.JsonSerializer.Serialize(entry));
             foreach (var need in Toml.Tables(table, "need")) profile.Refuse(need, NeedKeys, "[[need]]", source);
             foreach (var fact in Toml.Tables(table, "fact")) profile.ReadFact(fact);
         }

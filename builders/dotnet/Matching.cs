@@ -1,19 +1,17 @@
-using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
-
 namespace Azimuth.Graph.DotNet;
 
 /// <summary>Whether a type meets the keys of a kind's `match` that read code.</summary>
-sealed class Matching(Repository repository, List<CodeFile> files, StartUp startUp)
+sealed class Matching(Repository repository, List<FileRecord> files, StartUp startUp)
 {
+    readonly ILookup<string, TypeShape> shapes = files.SelectMany(file => file.Shapes).ToLookup(shape => shape.FullName);
     readonly Dictionary<string, HashSet<string>> entities = [];
 
     /// <param name="argument">The type argument of the implemented interface, for `{T}` and `reached_with`.</param>
-    public bool Code(Kind kind, DeclaredType declared, List<(CodeFile File, SyntaxNode Node)> parts, out ITypeSymbol? typeArgument)
+    public bool Code(Kind kind, DeclaredType declared, List<(FileRecord File, TopType Type)> parts, out TypeArgument? argument)
     {
-        var type = declared.Symbol;
-        typeArgument = null;
-        ITypeSymbol? implemented = null;
+        var type = declared.Parts[0].Type;
+        argument = null;
+        TypeArgument? implemented = null;
         foreach (var (key, value) in kind.Match)
         {
             var names = Toml.Strings(value);
@@ -21,41 +19,41 @@ sealed class Matching(Repository repository, List<CodeFile> files, StartUp start
             {
                 "path" => true,
                 "any_type" => value is true,
-                "implements" => (implemented = type.AllInterfaces.FirstOrDefault(face => names.Contains(Symbols.FullName(face)))?.TypeArguments.FirstOrDefault()) is not null
-                    || type.AllInterfaces.Any(face => names.Contains(Symbols.FullName(face))),
-                "nested_implements" => Symbols.AllNested(type).Any(nested => nested.AllInterfaces.Any(face => names.Contains(Symbols.FullName(face)))),
-                "derives_from" => Symbols.Bases(type).Any(each => names.Contains(Symbols.FullName(each))),
-                "method_attribute" => Symbols.AllNested(type).Prepend(type).SelectMany(each => each.GetMembers().OfType<IMethodSymbol>())
-                    .SelectMany(method => method.GetAttributes())
-                    .Any(attribute => attribute.AttributeClass is { } used && Symbols.IsOrDerivesFrom(used, names)),
-                "dbset_of" => names.Any(context => Entities(context).Contains(Symbols.Key(type))),
-                "run_by_start_up" => value is true && startUp.Runs(type),
-                "bound_as_options" => value is true && startUp.BindsAsOptions(type),
+                "implements" => (implemented = type.Interfaces.FirstOrDefault(face => names.Contains(face.Name))?.Argument) is not null
+                    || type.Interfaces.Any(face => names.Contains(face.Name)),
+                "nested_implements" => type.NestedInterfaces.Any(names.Contains),
+                "derives_from" => type.Bases.Any(names.Contains),
+                "method_attribute" => type.MethodAttributes.Any(names.Contains),
+                "dbset_of" => names.Any(context => Entities(context).Contains(declared.Key)),
+                "run_by_start_up" => value is true && startUp.Runs(declared.Key),
+                "bound_as_options" => value is true && startUp.BindsAsOptions(declared.Key),
                 "under_suite_path" => value is true && parts.Any(part => repository.SuitePaths.Any(suite => Repository.IsUnder(part.File.Path, suite))),
                 _ => false,
             };
             if (!holds) return false;
         }
 
-        typeArgument = implemented
-            ?? (kind.Match.ContainsKey("implements") ? null : type.AllInterfaces.FirstOrDefault(face => face.TypeArguments.Length > 0)?.TypeArguments[0]);
+        argument = implemented
+            ?? (kind.Match.ContainsKey("implements") ? null : type.Interfaces.FirstOrDefault(face => face.Argument is not null)?.Argument);
         return true;
     }
 
-    /// <summary>The types that a `DbSet` of the context holds.</summary>
+    /// <summary>The types that a `DbSet` of the context holds, its own or of a base of it.</summary>
     HashSet<string> Entities(string context)
     {
         if (entities.TryGetValue(context, out var known)) return known;
         var found = entities[context] = [];
-        foreach (var file in files)
-            foreach (var declaration in file.Tree.GetRoot().DescendantNodes().OfType<TypeDeclarationSyntax>())
+        var visited = new HashSet<string>();
+        var queue = new Queue<string>([context]);
+        while (queue.TryDequeue(out var name))
+        {
+            if (!visited.Add(name)) continue;
+            foreach (var shape in shapes[name])
             {
-                if (file.Model.GetDeclaredSymbol(declaration) is not INamedTypeSymbol symbol || Symbols.FullName(symbol) != context) continue;
-                foreach (var property in Symbols.Bases(symbol).Prepend(symbol).SelectMany(each => each.GetMembers().OfType<IPropertySymbol>()))
-                    if (property.Type is INamedTypeSymbol { TypeArguments: [INamedTypeSymbol entity] } set
-                        && Symbols.FullName(set) == "Microsoft.EntityFrameworkCore.DbSet<>")
-                        found.Add(Symbols.Key(entity));
+                found.UnionWith(shape.DbSets);
+                foreach (var above in shape.Bases) queue.Enqueue(above);
             }
+        }
 
         return found;
     }

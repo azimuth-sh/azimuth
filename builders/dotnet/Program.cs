@@ -17,10 +17,12 @@ if (options is null)
 }
 
 // Registered before any MSBuild type is loaded, so the builder uses the MSBuild of the SDK that builds the code.
-MSBuildLocator.RegisterDefaults();
+var instance = MSBuildLocator.RegisterDefaults();
+// The folder of the SDK is named by its whole version, with the label of a preview.
+var sdk = Path.GetFileName(Path.TrimEndingDirectorySeparator(instance.MSBuildPath));
 try
 {
-    return await Builder.Run(options, version);
+    return await Builder.Run(options, version, sdk);
 }
 catch (BuilderFailure failure)
 {

@@ -20,6 +20,13 @@ static class Symbols
     /// <summary>One type is one key in every compilation that sees it.</summary>
     public static string Key(INamedTypeSymbol type) => type.ContainingAssembly?.Name + "|" + FullName(type);
 
+    /// <summary>One symbol is one text in every compilation that sees it. Null for a symbol that no other file can name.</summary>
+    public static string? Id(ISymbol symbol) => symbol.GetDocumentationCommentId() is { } id ? symbol.ContainingAssembly?.Name + "|" + id : null;
+
+    /// <summary>The key of the top-level type whose declaration holds a node, or null for a node outside every type.</summary>
+    public static string? HolderOf(SemanticModel model, SyntaxNode node) =>
+        node.AncestorsAndSelf().FirstOrDefault(IsTopLevelType) is { } top && model.GetDeclaredSymbol(top) is INamedTypeSymbol type ? Key(type) : null;
+
     public static INamedTypeSymbol Top(INamedTypeSymbol type)
     {
         while (type.ContainingType is not null) type = type.ContainingType;

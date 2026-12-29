@@ -1,3 +1,4 @@
+using Microsoft.CodeAnalysis;
 using Tomlyn;
 using Tomlyn.Model;
 
@@ -35,6 +36,13 @@ sealed class Repository
         var folders = relative.Split('/');
         return folders.SkipLast(1).Any(folder => folder is "bin" or "obj") ? null : relative;
     }
+
+    public IEnumerable<string> Mounts => mounts.Select(mount => mount.Area + " " + mount.Mount);
+
+    /// <summary>The first of the locations that is in a file of the repository.</summary>
+    public Place? PlaceOf(IEnumerable<Location> locations) => locations.Where(location => location.IsInSource)
+        .Select(location => Relative(location.SourceTree!.FilePath) is { } file ? new Place(file, location.GetLineSpan().StartLinePosition.Line + 1) : null)
+        .FirstOrDefault(place => place is not null);
 
     public static bool IsUnder(string file, string folder) =>
         folder is "." or "" || file == folder || file.StartsWith(folder + "/", StringComparison.Ordinal);

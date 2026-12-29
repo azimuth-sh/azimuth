@@ -4,10 +4,8 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Azimuth.Graph.DotNet;
 
-sealed record Row(Unit? Unit, string File, int Line, SortedDictionary<string, string> Columns);
-
-/// <summary>The rows of the `[[fact]]` entries of the profile.</summary>
-sealed class DeclaredFacts(Repository repository, Units units)
+/// <summary>The places of one file that the `[[fact]]` entries of the profile pick out.</summary>
+static class FactReading
 {
     /// <summary>A call, a creation, a declaration, a member or a statement as the columns describe it.</summary>
     sealed class Site
@@ -21,36 +19,20 @@ sealed class DeclaredFacts(Repository repository, Units units)
         public INamedTypeSymbol? Declared;
     }
 
-    readonly Dictionary<string, string> declaringFiles = [];
-
-    public Dictionary<string, List<Row>> Read(List<FactSpec> specs, List<CodeFile> files)
+    public static FactSite[] Read(Repository repository, List<FactSpec> specs, SemanticModel model, SyntaxNode root)
     {
-        foreach (var file in files)
-            foreach (var declaration in file.Tree.GetRoot().DescendantNodes().OfType<BaseTypeDeclarationSyntax>())
-                if (file.Model.GetDeclaredSymbol(declaration) is { } type)
-                    declaringFiles.TryAdd(Symbols.FullName(type), file.Path);
+        var found = new List<FactSite>();
+        if (specs.Count == 0) return [];
+        foreach (var node in root.DescendantNodes())
+        {
+            var site = SiteOf(model, node);
+            foreach (var spec in specs)
+                foreach (var selection in spec.Select)
+                    foreach (var (at, picked) in Selected(repository, model, selection, node, site))
+                        found.Add(new FactSite(spec.Name, selection.InRole, selection.NestedInKind, LineOf(at), Symbols.HolderOf(model, at), Columns(spec, picked, model)));
+        }
 
-        var rows = new Dictionary<string, List<Row>>();
-        foreach (var spec in specs) rows[spec.Name] = [];
-        if (specs.Count == 0) return rows;
-        foreach (var file in files.Where(file => file.InArea))
-            foreach (var node in file.Tree.GetRoot().DescendantNodes())
-            {
-                var site = SiteOf(file.Model, node);
-                foreach (var spec in specs)
-                    foreach (var selection in spec.Select)
-                        foreach (var (at, found) in Selected(file, selection, node, site))
-                        {
-                            var unit = units.Holding(file, at);
-                            if (selection.InRole is { } role && unit?.Kind.Role != role) continue;
-                            if (selection.NestedInKind is { } kind && unit?.Kind.Name != kind) continue;
-                            var row = new Row(unit, file.Path, LineOf(at), Columns(spec, found, file.Model));
-                            if (!rows[spec.Name].Any(known => known.File == row.File && known.Line == row.Line && known.Columns.SequenceEqual(row.Columns)))
-                                rows[spec.Name].Add(row);
-                        }
-            }
-
-        return rows;
+        return found.ToArray();
     }
 
     static int LineOf(SyntaxNode node) =>
@@ -78,9 +60,8 @@ sealed class DeclaredFacts(Repository repository, Units units)
         return new Site { Method = method, Arguments = call.ArgumentList, Receiver = receiver, ReceiverExpression = expression };
     }
 
-    IEnumerable<(SyntaxNode At, Site Site)> Selected(CodeFile file, Selection selection, SyntaxNode node, Site? site)
+    static IEnumerable<(SyntaxNode At, Site Site)> Selected(Repository repository, SemanticModel model, Selection selection, SyntaxNode node, Site? site)
     {
-        var model = file.Model;
         switch (selection.Form)
         {
             case "call" when node is InvocationExpressionSyntax && site is not null:
@@ -93,7 +74,7 @@ sealed class DeclaredFacts(Repository repository, Units units)
                 if (Symbols.IsOrDerivesFrom(site.CreatedType, selection.Type)) yield return (node, site);
                 break;
             case "argument" when site is { Arguments: { } list }:
-                if (selection.CalleeOutsideRepository && IsOfRepository(site.Method!)) break;
+                if (selection.CalleeOutsideRepository && IsOfRepository(repository, site.Method!)) break;
                 foreach (var argument in list.Arguments)
                     if (Symbols.IsOrDerivesFrom(model.GetTypeInfo(argument.Expression).Type, selection.Type))
                         yield return (argument, site);
@@ -118,15 +99,15 @@ sealed class DeclaredFacts(Repository repository, Units units)
         }
     }
 
-    bool IsOfRepository(IMethodSymbol method) =>
+    static bool IsOfRepository(Repository repository, IMethodSymbol method) =>
         (method.ReducedFrom ?? method).OriginalDefinition.DeclaringSyntaxReferences.Any(reference => repository.Relative(reference.SyntaxTree.FilePath) is not null);
 
     static string TypeText(SemanticModel model, TypeSyntax syntax) =>
         model.GetTypeInfo(syntax).Type?.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat) ?? syntax.ToString();
 
-    SortedDictionary<string, string> Columns(FactSpec spec, Site site, SemanticModel model)
+    static Dictionary<string, string> Columns(FactSpec spec, Site site, SemanticModel model)
     {
-        var values = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        var values = new Dictionary<string, string>(StringComparer.Ordinal);
         void Set(string name, string? value)
         {
             if (value is not null) values[name] = value;
@@ -137,9 +118,6 @@ sealed class DeclaredFacts(Repository repository, Units units)
         foreach (var column in spec.Columns.Where(column => column.CallOn is not null))
             Set(column.Name, site.ReceiverExpression is IdentifierNameSyntax or MemberAccessExpressionSyntax
                 && Symbols.IsOrDerivesFrom(site.Receiver, [column.CallOn!]) && column.Reads.All(values.ContainsKey) ? "true" : "false");
-        foreach (var column in spec.Columns.Where(column => column.DeclaredAt is not null))
-            if (values.TryGetValue(column.DeclaredAt!, out var type))
-                values[column.Name] = declaringFiles.GetValueOrDefault(type) ?? "outside";
         return values;
     }
 
@@ -203,4 +181,37 @@ sealed class DeclaredFacts(Repository repository, Units units)
             string.Concat(interpolated.Contents.Select(part => part is InterpolatedStringTextSyntax text ? text.TextToken.ValueText : "{}")),
         var other => model.GetConstantValue(other).Value as string,
     };
+}
+
+sealed record Row(Unit? Unit, string File, int Line, SortedDictionary<string, string> Columns);
+
+/// <summary>The rows of the `[[fact]]` entries of the profile.</summary>
+sealed class DeclaredFacts(Units units, List<FileRecord> files)
+{
+    public Dictionary<string, List<Row>> Read(List<FactSpec> specs, List<FileRecord> area)
+    {
+        var declaringFiles = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var file in files)
+            foreach (var shape in file.Shapes.Where(shape => shape.Declared))
+                declaringFiles.TryAdd(shape.FullName, file.Path);
+
+        var rows = new Dictionary<string, List<Row>>();
+        foreach (var spec in specs) rows[spec.Name] = [];
+        foreach (var file in area)
+            foreach (var site in file.Facts)
+            {
+                var unit = units.Holding(file.Path, site.Holder);
+                if (site.InRole is { } role && unit?.Kind.Role != role) continue;
+                if (site.NestedInKind is { } kind && unit?.Kind.Name != kind) continue;
+                var columns = new SortedDictionary<string, string>(site.Columns, StringComparer.Ordinal);
+                foreach (var column in specs.First(spec => spec.Name == site.Fact).Columns.Where(column => column.DeclaredAt is not null))
+                    if (columns.TryGetValue(column.DeclaredAt!, out var type))
+                        columns[column.Name] = declaringFiles.GetValueOrDefault(type) ?? "outside";
+                var row = new Row(unit, file.Path, site.Line, columns);
+                if (!rows[site.Fact].Any(known => known.File == row.File && known.Line == row.Line && known.Columns.SequenceEqual(row.Columns)))
+                    rows[site.Fact].Add(row);
+            }
+
+        return rows;
+    }
 }
