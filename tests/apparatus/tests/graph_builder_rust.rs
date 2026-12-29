@@ -370,7 +370,8 @@ fn a_source_file_that_no_kind_claims_is_unclaimed() {
 // behavior-graph-builder-rust: With `reached_with = "T"` a unit that implements `Handler<T>` holds the unit of `T` under `reached_with`
 #[test]
 fn a_handler_holds_the_unit_of_its_type_argument() {
-    let handler = unit(units(), "notify_finance");
+    let document = cold_document(&sample());
+    let handler = unit(&document, "notify_finance");
     let reached = handler["reached_with"]
         .as_array()
         .cloned()
