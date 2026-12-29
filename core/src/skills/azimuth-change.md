@@ -70,7 +70,7 @@ Put a source that only this change needs in its `sources/` and nowhere else.
 A copy is not touched when a later source replaces it, including in this change's folder
 after its proposal was approved.
 
-Write `azimuth/changes/<name>/proposal.md`. It is one page with five parts:
+Write `azimuth/changes/<name>/proposal.md`. It is one page with five parts. Each part stands under a heading of its own, with the part's name:
 
 - Outcome: what somebody can do or observe after the change that they cannot now, in their words.
 - Sources: the sources and decision notes the proposal relies on, each named by its path from the
@@ -109,12 +109,23 @@ If the person asks for a change to the proposal, make it and stop again.
 
 ## 2. Intent
 
-A module is a group of Requirements, each a statement of what must hold, about one part of the product, and a folder in `azimuth/model/`.
-Use the module whose Requirements the change adds or changes.
-In `azimuth/model/<module>/`, write the Requirement and its Scenarios, each one concrete case of a Requirement, in `specification.md`,
-then the Checks in `verification.md`. A Requirement and its Scenarios speak about the system
-as somebody outside it meets it.
+A capability is a group of Requirements, each a statement of what must hold, about one part of the product.
+A capability is a folder under `azimuth/capabilities/`, at any depth.
+A mechanism is a folder `azimuth/mechanisms/<name>/`, with the same files as a capability.
+A Requirement stands in a capability when it is product intent: it speaks for somebody outside the
+system, as they meet it. It stands in a mechanism when it is engineering intent: it speaks for the
+components of the system, or for other intent that names the mechanism.
+Use the capability or the mechanism whose Requirements the change adds or changes.
+In its folder, write the Requirement and its Scenarios, each one concrete case of a Requirement, in `intent.md`,
+then the Checks in `verification.md`. A Requirement of a capability and its Scenarios speak about
+the system as somebody outside it meets it.
 Run `azimuth lint` after each edit of the model.
+
+When a pattern in `azimuth/patterns/` already holds the promise of a Requirement, that Requirement
+is a use of the pattern. Under its heading, name the pattern with `Pattern: <name>`. Fill each term
+of the pattern with a line `Fill: <term>. <what it is here>`. Add only the prose, the declarations
+and the Scenarios that are its own. In `verification.md`, give each Scenario of the pattern a Check
+of the use's own, with its own id and its own `Suite:`. A Check with no prose takes the pattern's claim.
 
 A Check states one claim about its Scenario. Write the Check under that Scenario in
 `verification.md`. A Check belongs to one suite, a declared group of tests, normally one test project,
@@ -133,13 +144,18 @@ the stretch of the journey it relies on. Where an operation can be tested alone,
 also has a test of that operation alone, still through its door. That is different from testing
 a part of the system in isolation.
 
+Every session that writes a plan or code runs `azimuth structure guide <area>...` for the areas
+that the change touches, before it starts. In this step, run it before you write the plan.
+
 After the Scenarios and Checks, write `azimuth/changes/<name>/plan.md` when a Requirement the
-change adds or changes declares `Realization:`. A change with no such Requirement needs no plan.
-`Realization: reviewed` asks for a review of three things: whether the roots are complete, whether
-the code follows each decision, and whether the code at the roots does something the Requirement
-does not ask for.
-The plan covers the whole change, also what it builds for a Requirement that declares no `Realization:`.
-The plan holds proposed decisions, units to add, change or delete, and migration steps.
+change adds or changes has a required review. A change with no such Requirement needs no plan.
+The declaration `Review: required` in `verification.md` asks for a review. It may stand under the
+Requirement, at the top of its capability or of a capability above, or come from its pattern.
+The code part of the review asks four questions: whether the roots are complete, whether the code
+follows each choice, whether the code does something the Requirement does not ask for, and whether
+the code does what each Scenario says.
+The plan covers the whole change, also what it builds for a Requirement whose review is not required.
+The plan holds proposed choices, units to add, change or delete, and migration steps.
 What somebody outside the system can observe belongs in a Scenario, not in the plan. The addresses and
 answers between the team's own components are in the plan. Ask:
 
@@ -150,7 +166,7 @@ How does a refusal reach the caller?
 What happens when two requests meet?
 What can no longer be deleted?
 
-A question with an answer becomes a proposed decision in the plan. A question with no answer
+A question with an answer becomes a proposed choice in the plan. A question with no answer
 leaves no line.
 
 When a change finds that a decision holds for several changes, the exploration opens again
@@ -174,7 +190,7 @@ Print `azimuth change diff` beside the model files and the plan when there is on
 It prints ids and classes, not the prose, and does not replace reading the files.
 
 Before any code exists, show `azimuth change diff`, the Scenarios in
-`specification.md`, the Checks in `verification.md` and, where needed,
+`intent.md`, the Checks in `verification.md` and, where needed,
 `azimuth/changes/<name>/plan.md`. For a change of an initiative, include the proposal
 beside the Scenarios in what the person reads at this stop.
 A change that joins an initiative after its proposal stop keeps the approval it got there.
@@ -183,6 +199,10 @@ Stop. The person reads and approves. If the person asks for a change, make it,
 bring the plan in step when there is one, and stop again.
 
 ## 3. Build
+
+At the start of the Build, run `azimuth structure guide <area>...` for the areas that the change
+touches. A session that took over the change after the Intent stop has not read the guide, so it
+runs the command again.
 
 A marker enrolls a test in a Check. Put the marker on a test or on a test class, where it enrolls
 all tests of the class. In Playwright, put it on a test or on a `describe` group.
@@ -203,11 +223,14 @@ does it make a Scenario of this change untrue?
 
 The person may choose otherwise at any stop. Follow the person.
 
-For a Requirement that declares `Realization:`, move a proposed decision into `realization.md`
-only if the finished code follows it. Write `azimuth/model/<module>/realization.md` beside
-`specification.md` for such Requirements once the code works, and before the last run of the Build.
-Repeat the Requirement heading and list its roots and decisions with their reasons.
+For a Requirement whose review is required, move a proposed choice into `realization.md`
+only if the finished code follows it. Write `realization.md` in the folder of the capability, beside
+`intent.md`, for such Requirements once the code works, and before the last run of the Build.
+For a Requirement of a mechanism, the folder is that of the mechanism.
+Repeat the Requirement heading and list its roots and choices with their reasons.
 A root marks where the realization of a Requirement starts.
+A choice is written `- Choice:` followed by what was chosen, with its reason in the lines under it.
+When the code relies on a mechanism, name it in the entry with `Mechanism: <name>`.
 
 Run `azimuth run`, the local lane, until it succeeds and `azimuth status` names nothing that a run
 could settle.
@@ -240,8 +263,8 @@ say that the commit lane of CI decides, and go on to the hand over.
 Never edit a test or remove a marker to make the lane pass.
 Then print `azimuth change diff` and `azimuth status` for the person.
 
-Name every proposed decision the finished code does not follow, and say why.
-Name every proposed decision for a Requirement with no `Realization:`; these stay archived with the plan.
+Name every proposed choice the finished code does not follow, and say why.
+Name every proposed choice for a Requirement whose review is not required; these stay archived with the plan.
 Name what `azimuth status` still names.
 Tell the person that a declared review is still owed and is done outside Azimuth.
 

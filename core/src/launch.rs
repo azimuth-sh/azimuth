@@ -31,7 +31,8 @@ extern "C" fn request_stop(_: i32) {
 }
 
 pub fn install_stop_handlers() -> std::io::Result<()> {
-    for number in [2, 15] {
+    // SIGHUP, SIGINT and SIGTERM.
+    for number in [1, 2, 15] {
         if unsafe { signal(number, request_stop) } == usize::MAX {
             return Err(std::io::Error::last_os_error());
         }

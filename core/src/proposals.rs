@@ -61,7 +61,8 @@ fn row_name(line: &str) -> Option<&str> {
     Some(first.trim().trim_matches('`'))
 }
 
-/// Every text in backticks that holds a `/` under the heading `Sources`.
+/// Every text in backticks that starts with `sources/` under the heading `Sources`. A route or an
+/// address also holds a `/` and is no path.
 pub fn named_paths(proposal: &str) -> Vec<NamedPath> {
     let mut paths = Vec::new();
     // The level of the `Sources` heading while the lines below it are read.
@@ -109,7 +110,7 @@ fn read_spans(paragraph: &str, first_line: u64, paths: &mut Vec<NamedPath>) {
     let mut line = first_line;
     for (index, part) in parts.iter().enumerate() {
         // An odd part with no part after it follows a backtick that nothing closes.
-        if index % 2 == 1 && index + 1 < parts.len() && part.contains('/') {
+        if index % 2 == 1 && index + 1 < parts.len() && part.starts_with("sources/") {
             paths.push(NamedPath {
                 path: part.to_string(),
                 line,

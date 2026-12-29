@@ -91,17 +91,79 @@ fn references<'u, 'g>(graph: &'g Graph, units: &'u [Unit<'g>]) -> Vec<Reference<
         .collect()
 }
 
-/// What breaks the core rules about code, but for the rule on markers.
+/// The references into other areas, one for each unit that holds the named place. `others` are the
+/// units of each of `areas`.
+fn references_across<'u, 'g>(
+    graph: &'g Graph,
+    units: &'u [Unit<'g>],
+    areas: &[Area<'g>],
+    others: &'u [Vec<Unit<'g>>],
+) -> Vec<Reference<'u, 'g>> {
+    let named = by_name(units);
+    let mut found = Vec::new();
+    for reference in graph.entries("references") {
+        let (Some(&from), Some((to_file, to_line))) = (
+            reference["from"].as_str().and_then(|from| named.get(from)),
+            place_in_another_area(reference),
+        ) else {
+            continue;
+        };
+        for (&(_, other), units) in areas.iter().zip(others) {
+            let holding = other
+                .entries("units")
+                .iter()
+                .zip(units)
+                .filter(|(unit, _)| holds(unit, to_file, to_line));
+            found.extend(holding.map(|(_, to)| Reference {
+                from,
+                to,
+                file: reference["file"].as_str().unwrap_or_default(),
+                line: reference["line"].as_u64(),
+                registers: reference["registers"] == true,
+            }));
+        }
+    }
+    found
+}
+
+/// The place where code of another area is declared. A reference into another area names it in
+/// place of `to`, because its builder cannot name the units there.
+fn place_in_another_area(reference: &Json) -> Option<(&str, u64)> {
+    if !reference["to"].is_null() {
+        return None;
+    }
+    reference["to_file"]
+        .as_str()
+        .zip(reference["to_line"].as_u64())
+}
+
+/// Whether the line of the file is one of the lines of the unit.
+fn holds(unit: &Json, file: &str, line: u64) -> bool {
+    unit["files"].as_array().into_iter().flatten().any(|held| {
+        held["file"] == file
+            && held["first_line"]
+                .as_u64()
+                .zip(held["last_line"].as_u64())
+                .is_some_and(|(first, last)| (first..=last).contains(&line))
+    })
+}
+
+/// What breaks the core rules about code, but for the rule on markers. `areas` are all areas,
+/// because a reference may reach from this one into another.
 pub fn core_rules(
     profile: &StructureProfile,
     graph: &Graph,
     reached: &Reached,
+    areas: &[Area],
 ) -> Vec<(&'static CoreRule, Broken)> {
     let [operations, mixed, unclaimed, unreached, apparatus, _] = &CORE_RULES;
     let units = units(graph);
     let mut found = Vec::new();
 
-    for reference in references(graph, &units) {
+    let mut all_references = references(graph, &units);
+    let others: Vec<Vec<Unit>> = areas.iter().map(|&(_, other)| self::units(other)).collect();
+    all_references.extend(references_across(graph, &units, areas, &others));
+    for reference in all_references {
         if !reference.registers
             && reference.to.role == OPERATION_ROLE
             && !ROLES_THAT_REFERENCE_OPERATIONS.contains(&reference.from.role)
@@ -177,14 +239,7 @@ pub fn markers_outside_tests(
             .entries("units")
             .iter()
             .filter(|unit| unit["role"] == TEST_ROLE)
-            .flat_map(|unit| unit["files"].as_array().into_iter().flatten())
-            .any(|held| {
-                held["file"] == marker.file.as_str()
-                    && held["first_line"]
-                        .as_u64()
-                        .zip(held["last_line"].as_u64())
-                        .is_some_and(|(first, last)| (first..=last).contains(&marker.line))
-            })
+            .any(|unit| holds(unit, &marker.file, marker.line))
     };
     markers
         .iter()

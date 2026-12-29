@@ -6,7 +6,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value as Json;
 
-use super::{units, Area, Unit, CODE_ROLES, TEST_CODE_ROLES, TEST_ROLE};
+use super::{
+    holds, place_in_another_area, units, Area, Unit, CODE_ROLES, TEST_CODE_ROLES, TEST_ROLE,
+};
 use crate::graph::Graph;
 use crate::links::Link;
 use crate::project::Suite;
@@ -14,6 +16,9 @@ use crate::structure::StructureProfile;
 
 /// The positions of two units: the one a step leaves and the one it reaches.
 type Step = (usize, usize);
+
+/// The implementations that a call of one member of one interface may reach.
+type Implementations<'g> = BTreeMap<(&'g str, &'g str), Vec<usize>>;
 
 /// Whether each unit of one area is reached, in the order of the units of its graph.
 pub struct Reached {
@@ -31,15 +36,18 @@ pub fn of_areas(areas: &[Area], links: &[Link], suites: &[&Suite]) -> Vec<Reache
     // A unit name is unique only within its area.
     let mut positions = Vec::new();
     let mut firsts = Vec::new();
+    let mut implementations = Vec::new();
     for &(profile, graph) in areas {
         let units = units(graph);
         let first = code_starts.len();
         let named = positions_of(&units);
+        let implemented = implementations_of(profile, graph, &units, &named);
         steps.extend(
-            steps_within(profile, graph, &units, &named)
+            steps_within(graph, &named, &implemented)
                 .into_iter()
                 .map(|(from, to)| (first + from, first + to)),
         );
+        implementations.push(implemented);
         for unit in &units {
             let loaded = unit
                 .files
@@ -60,6 +68,32 @@ pub fn of_areas(areas: &[Area], links: &[Link], suites: &[&Suite]) -> Vec<Reache
         let position = positions[area].get(unit.as_str()?)?;
         Some(firsts[area] + position)
     };
+    for (from_area, &(_, graph)) in areas.iter().enumerate() {
+        for reference in graph.entries("references") {
+            let (Some(from), Some((to_file, to_line))) = (
+                position(from_area, &reference["from"]),
+                place_in_another_area(reference),
+            ) else {
+                continue;
+            };
+            for (to_area, &(_, other)) in areas.iter().enumerate() {
+                for unit in other.entries("units") {
+                    if !holds(unit, to_file, to_line) {
+                        continue;
+                    }
+                    steps.extend(position(to_area, &unit["name"]).map(|to| (from, to)));
+                    let called = unit["name"].as_str().zip(reference["member"].as_str());
+                    let targets = called.and_then(|called| implementations[to_area].get(&called));
+                    steps.extend(
+                        targets
+                            .into_iter()
+                            .flatten()
+                            .map(|&target| (from, firsts[to_area] + target)),
+                    );
+                }
+            }
+        }
+    }
     steps.extend(links.iter().filter_map(|link| {
         Some((
             position(link.from, &link.need["unit"])?,
@@ -88,26 +122,23 @@ fn positions_of<'g>(units: &[Unit<'g>]) -> BTreeMap<&'g str, usize> {
         .collect()
 }
 
-/// The steps that the graph of one area holds, which lead to units of that area only.
+/// The steps between units of one area that its graph holds.
 fn steps_within(
-    profile: &StructureProfile,
     graph: &Graph,
-    units: &[Unit],
     positions: &BTreeMap<&str, usize>,
+    implementations: &Implementations,
 ) -> Vec<Step> {
-    let mut steps = references(profile, graph, units, positions);
+    let mut steps = references(graph, positions, implementations);
     steps.extend(type_arguments(graph, positions));
     steps
 }
 
-/// Every reference reaches what it names, and one that calls a member also reaches the
-/// implementations of that member.
-fn references(
+fn implementations_of<'g>(
     profile: &StructureProfile,
-    graph: &Graph,
+    graph: &'g Graph,
     units: &[Unit],
     positions: &BTreeMap<&str, usize>,
-) -> Vec<Step> {
+) -> Implementations<'g> {
     let discovery: BTreeSet<&str> = profile
         .kinds
         .iter()
@@ -120,8 +151,7 @@ fn references(
         .map(|kind| kind.name.as_str())
         .collect();
 
-    // The implementations that a call of one member of one interface may reach.
-    let mut implementations: BTreeMap<(&str, &str), Vec<usize>> = BTreeMap::new();
+    let mut implementations = Implementations::new();
     for implementation in graph.entries("implementations") {
         let (Some(interface), Some(&target)) = (
             implementation["interface"].as_str(),
@@ -153,7 +183,16 @@ fn references(
             }
         }
     }
+    implementations
+}
 
+/// Every reference reaches what it names, and one that calls a member also reaches the
+/// implementations of that member.
+fn references(
+    graph: &Graph,
+    positions: &BTreeMap<&str, usize>,
+    implementations: &Implementations,
+) -> Vec<Step> {
     let mut steps = Vec::new();
     for reference in graph.entries("references") {
         let (Some(&from), Some(to)) = (

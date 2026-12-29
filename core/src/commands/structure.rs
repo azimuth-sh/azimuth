@@ -351,9 +351,14 @@ impl Finding {
     }
 
     pub fn to_text(&self) -> String {
+        let warns = if self.stops_merge {
+            ""
+        } else {
+            " (warns only)"
+        };
         match self.line {
-            Some(line) => format!("{}:{line}: {}", self.file, self.message),
-            None => format!("{}: {}", self.file, self.message),
+            Some(line) => format!("{}:{line}: {}{warns}", self.file, self.message),
+            None => format!("{}: {}{warns}", self.file, self.message),
         }
     }
 
@@ -369,13 +374,19 @@ impl Finding {
     }
 }
 
-/// How many findings structure lint has, as one line.
+/// How many findings structure lint has, and how many of them stop the merge, as one line.
 pub fn summary(findings: &[Finding]) -> String {
-    match findings.len() {
-        0 => "structure lint: no finding".to_string(),
-        1 => "structure lint: 1 finding".to_string(),
-        count => format!("structure lint: {count} findings"),
+    let count = findings.len();
+    if count == 0 {
+        return "structure lint: no finding".to_string();
     }
+    let noun = if count == 1 { "finding" } else { "findings" };
+    let stopping = findings
+        .iter()
+        .filter(|finding| finding.stops_merge)
+        .count();
+    let verb = if stopping == 1 { "stops" } else { "stop" };
+    format!("structure lint: {count} {noun}, {stopping} {verb} the merge")
 }
 
 pub fn lint(json: bool) -> i32 {
@@ -441,7 +452,7 @@ fn judge(workspace: &Workspace, graphs: &[Graph]) -> Result<Vec<Finding>, Fault>
     let reached = verdicts::reach_of_areas(&areas, &links, &suites);
     for (position, (&(profile, graph), reached)) in areas.iter().zip(&reached).enumerate() {
         findings.extend(
-            verdicts::core_rules(profile, graph, reached)
+            verdicts::core_rules(profile, graph, reached, &areas)
                 .into_iter()
                 .chain(verdicts::markers_outside_tests(graph, &markers))
                 .map(|(rule, broken)| in_code(profile, rule.id, Level::Enforced, broken)),
@@ -770,7 +781,7 @@ fn references(graphs: &[Graph]) -> Vec<Value> {
             let mut reference = entry_of(
                 &graph.area,
                 entry,
-                &["from", "to", "member", "file", "line"],
+                &["from", "to", "to_file", "to_line", "member", "file", "line"],
             );
             if registers(entry) {
                 reference["registers"] = json!(true);
@@ -844,11 +855,13 @@ fn print_units(graph: &Graph) {
 
 fn print_facts(graph: &Graph) {
     print_section("references", graph.entries("references"), |reference| {
-        let mut line = format!(
-            "{} -> {}",
-            shown(&reference["from"]),
-            shown(&reference["to"])
-        );
+        let to = match reference["to_file"].as_str() {
+            Some(file) if reference["to"].is_null() => {
+                format!("{file}:{}", shown(&reference["to_line"]))
+            }
+            _ => shown(&reference["to"]),
+        };
+        let mut line = format!("{} -> {to}", shown(&reference["from"]));
         if let Some(member) = reference["member"].as_str() {
             line.push_str(&format!(", member {member}"));
         }
