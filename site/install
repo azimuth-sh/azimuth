@@ -1,13 +1,14 @@
 #!/bin/sh
-# Installs the Azimuth CLI and the adapter for `cargo test`: curl -fsSL https://azimuth.sh/install | sh
+# Installs the Azimuth CLI, the adapter for `cargo test` and the graph builder for Rust: curl -fsSL https://azimuth.sh/install | sh
 #
 # The version is the `cli` pin in azimuth/project.toml at the root of the git repository this
 # runs in. A repository that is not the model repository has no project file, and its
 # azimuth/repository.toml names the model repository, whose checkout the line of .azimuth/checkouts.toml
 # gives: the pin is read at the root of that checkout. With neither file, the latest release. Versions are kept side by side
-# in ~/.azimuth/versions/<version>/, the CLI as azimuth and the adapter as azimuth-cargo beside
-# it, and ~/.azimuth/bin/azimuth links to the CLI of the one asked for. The adapter takes the
-# CLI's pin and has none of its own. Both files are verified before either is placed. Nothing
+# in ~/.azimuth/versions/<version>/, the CLI as azimuth, and beside it the adapter as
+# azimuth-cargo and the builder as azimuth-graph-rust, and ~/.azimuth/bin/azimuth links to the
+# CLI of the one asked for. The adapter and the builder take the CLI's pin and have none of their
+# own. All three files are verified before any is placed. Nothing
 # else on the machine changes, and a failed install changes nothing at all.
 #
 # The script runs as standard input of `sh`, so no command in it may read standard input. Every
@@ -153,22 +154,26 @@ place() {
 download() {
   cli_file="azimuth-$version-$target"
   adapter_file="azimuth-cargo-$version-$target"
+  builder_file="azimuth-graph-rust-$version-$target"
   fetch_release_file "$cli_file"
   fetch_release_file "$adapter_file"
+  fetch_release_file "$builder_file"
   fetch "$releases/download/v$version/SHA256SUMS" "$work/SHA256SUMS" || fail "the release of azimuth $version has no SHA256SUMS"
   verify "$cli_file"
   verify "$adapter_file"
+  verify "$builder_file"
 
   fresh=""
   [ -d "$home/versions/$version" ] || fresh="yes"
   mkdir -p "$home/versions/$version" || fail "could not create $home/versions/$version"
-  if ! place "$cli_file" "$binary" || ! place "$adapter_file" "$adapter"; then
-    rm -f "$binary.download" "$adapter.download"
+  if ! place "$cli_file" "$binary" || ! place "$adapter_file" "$adapter" || ! place "$builder_file" "$builder"; then
+    rm -f "$binary.download" "$adapter.download" "$builder.download"
     if [ -n "$fresh" ]; then rm -rf "$home/versions/$version"; fi
     fail "could not place the binaries of azimuth $version in $home/versions/$version"
   fi
   echo "azimuth install: installed azimuth $version at $binary"
   echo "azimuth install: installed the adapter for cargo test at $adapter"
+  echo "azimuth install: installed the graph builder for Rust at $builder"
 }
 
 main() {
@@ -198,7 +203,8 @@ main() {
   choose_version
   binary="$home/versions/$version/azimuth"
   adapter="$home/versions/$version/azimuth-cargo"
-  if [ -x "$binary" ] && [ -x "$adapter" ]; then
+  builder="$home/versions/$version/azimuth-graph-rust"
+  if [ -x "$binary" ] && [ -x "$adapter" ] && [ -x "$builder" ]; then
     echo "azimuth install: azimuth $version is already installed"
   else
     download

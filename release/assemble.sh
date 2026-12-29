@@ -1,6 +1,6 @@
 #!/bin/sh
-# Writes VERSION and SHA256SUMS beside the binaries of a release, the CLI's and the adapter's for
-# each target, so the folder holds every file the install script reads. A missing binary stops the
+# Writes VERSION and SHA256SUMS beside the binaries of a release, the CLI's, the adapter's and the
+# Rust graph builder's for each target, so the folder holds every file the install script reads. A missing binary stops the
 # script before it writes anything, so nothing is published without it.
 
 version="${1:-}"
@@ -12,7 +12,7 @@ fi
 
 files=""
 for target in aarch64-apple-darwin x86_64-unknown-linux-musl; do
-  for name in azimuth azimuth-cargo; do
+  for name in azimuth azimuth-cargo azimuth-graph-rust; do
     file="$name-$version-$target"
     if [ ! -f "$folder/$file" ]; then
       echo "assemble: $folder holds no $file" >&2

@@ -573,8 +573,8 @@ pub fn start_builder(root: &Path, command: &str, added: &[OsString], before_stop
 }
 
 /// A command named with no folder is found first in the folder of this CLI's own version, which is
-/// where the install script puts an adapter that is released with the CLI, so a copy of another
-/// version on the `PATH` is never taken. Such an adapter must also report this CLI's version.
+/// where the install script puts the programs that are released with the CLI, so a copy of another
+/// version on the `PATH` is never taken. Such a program must also report this CLI's version.
 fn resolve_program(program: &str) -> Result<String, Started> {
     if program.contains('/') {
         return Ok(program.to_string());
@@ -582,7 +582,7 @@ fn resolve_program(program: &str) -> Result<String, Started> {
     let beside = std::env::current_exe().and_then(|exe| exe.canonicalize()).ok().and_then(|exe| exe.parent().map(|folder| folder.join(program)));
     let found = beside.filter(|path| path.is_file());
     let program = found.as_ref().map_or_else(|| program.to_string(), |path| path.to_string_lossy().to_string());
-    if runners::known(&program_name(&program)).is_some_and(|runner| runner.released_with_cli) {
+    if runners::released_with_cli(&program_name(&program)) {
         check_version(&program)?;
     }
     Ok(program)

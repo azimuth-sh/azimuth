@@ -44,12 +44,14 @@ jobs:
         run: cargo build --release --locked --target "$TARGET" -p azimuth
       - name: Build the adapter for cargo test
         run: cargo build --release --locked --target "$TARGET" -p azimuth-cargo
+      - name: Build the graph builder for Rust
+        run: cargo build --release --locked --target "$TARGET" -p azimuth-graph-rust
       # The binary is proven here, on the machine that built it, before anything is handed on.
       - name: Prove the binaries
         run: |
           version="${GITHUB_REF_NAME#v}"
           mkdir dist
-          for name in azimuth azimuth-cargo; do
+          for name in azimuth azimuth-cargo azimuth-graph-rust; do
             binary="target/$TARGET/release/$name"
             printed="$("$binary" --version)"
             if [ "$printed" != "$version" ]; then
@@ -174,6 +176,8 @@ jobs:
               "dist/azimuth-$version-x86_64-unknown-linux-musl" \
               "dist/azimuth-cargo-$version-aarch64-apple-darwin" \
               "dist/azimuth-cargo-$version-x86_64-unknown-linux-musl" \
+              "dist/azimuth-graph-rust-$version-aarch64-apple-darwin" \
+              "dist/azimuth-graph-rust-$version-x86_64-unknown-linux-musl" \
               dist/SHA256SUMS dist/VERSION
           else
             gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "azimuth $version" --notes "" \
@@ -181,6 +185,8 @@ jobs:
               "dist/azimuth-$version-x86_64-unknown-linux-musl" \
               "dist/azimuth-cargo-$version-aarch64-apple-darwin" \
               "dist/azimuth-cargo-$version-x86_64-unknown-linux-musl" \
+              "dist/azimuth-graph-rust-$version-aarch64-apple-darwin" \
+              "dist/azimuth-graph-rust-$version-x86_64-unknown-linux-musl" \
               dist/SHA256SUMS dist/VERSION
           fi
 

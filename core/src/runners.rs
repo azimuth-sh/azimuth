@@ -22,6 +22,8 @@ pub struct Runner {
 /// never offers it and it has no install line.
 pub const COMMAND_ADAPTER: [&str; 2] = ["azimuth", "command-adapter"];
 
+const RUST_BUILDER: &str = "azimuth-graph-rust";
+
 pub const RUNNERS: [Runner; 3] = [
     Runner {
         stack: ".NET with xUnit",
@@ -127,6 +129,12 @@ pub fn install_line(adapter: &str) -> Option<String> {
     known(adapter).map(Runner::install_line)
 }
 
+/// Whether a program is a binary of the CLI's own release, an adapter or a graph builder, so its
+/// version must be the CLI's.
+pub fn released_with_cli(program: &str) -> bool {
+    program == RUST_BUILDER || known(program).is_some_and(|runner| runner.released_with_cli)
+}
+
 /// The install line of a graph builder of the CLI's own.
 pub fn builder_install_line(command: &str) -> Option<String> {
     let words: Vec<&str> = command.split(' ').filter(|word| !word.is_empty()).collect();
@@ -135,7 +143,7 @@ pub fn builder_install_line(command: &str) -> Option<String> {
         ["dotnet", "azimuth-graph-dotnet", ..] => Some(format!("dotnet tool install --local --create-manifest-if-needed Azimuth.Graph.DotNet --version {version}")),
         ["npx", "--no", "@azimuth-sh/graph-typescript", ..] => Some(format!("npm install --save-dev --save-exact @azimuth-sh/graph-typescript@{version}")),
         // It comes with the CLI, so the CLI's own script installs it.
-        ["azimuth-graph-rust", ..] => Some(crate::output::INSTALL_COMMAND.to_string()),
+        [RUST_BUILDER, ..] => Some(crate::output::INSTALL_COMMAND.to_string()),
         _ => None,
     }
 }

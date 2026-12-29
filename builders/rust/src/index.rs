@@ -246,7 +246,23 @@ pub fn read(
     Ok(index)
 }
 
-/// The version of the rust-analyzer of the repository's toolchain.
+/// The lowest and the highest rust-analyzer the builder was tested with. A version outside them
+/// may write an index that means something else, so it is refused and never read.
+const TESTED: [(&str, [u64; 3]); 2] = [("1.99.1", [1, 99, 1]), ("1.99.1", [1, 99, 1])];
+
+fn check_tested(version: &str) -> Result<(), String> {
+    let number = version.split_whitespace().next().unwrap_or_default();
+    let parts: Option<Vec<u64>> = number.split('.').map(|part| part.parse().ok()).collect();
+    let [(low, lowest), (high, highest)] = TESTED;
+    match parts.as_deref() {
+        Some(parts) if parts >= &lowest[..] && parts <= &highest[..] => Ok(()),
+        _ => Err(format!(
+            "rust-analyzer {number} is outside the range this builder was tested with, {low} to {high}"
+        )),
+    }
+}
+
+/// The version of the rust-analyzer of the repository's toolchain, when it is one of the tested.
 pub fn version(root: &Path) -> Result<String, String> {
     let output = Command::new("rust-analyzer")
         .current_dir(root)
@@ -260,9 +276,10 @@ pub fn version(root: &Path) -> Result<String, String> {
         ));
     }
     let text = String::from_utf8_lossy(&output.stdout);
-    Ok(text
+    let version = text
         .trim()
         .strip_prefix("rust-analyzer ")
-        .unwrap_or(text.trim())
-        .to_string())
+        .unwrap_or(text.trim());
+    check_tested(version)?;
+    Ok(version.to_string())
 }
