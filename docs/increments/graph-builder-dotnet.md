@@ -13,17 +13,20 @@ The design leaves these to the step that builds them. Each is a proposal for the
 | Field | Holds |
 | --- | --- |
 | `unread` (proposed) | each call that a `[[need]]`, `[[resource]]` or offer finder picked out and could not read: `unit`, `finder` (the `name` of the `[[need]]` entry, absent for another finder), `file`, `line`, `reason`. `structure-facts-1` prints it with `area`, and the core adds it to the lists that it reads |
+| `tests` (proposed) | one entry for each test: `unit`, `file`, `first_line`, `last_line`, `references` (each with `to`, or `to_file` and `to_line` for a reference into another area, and `member`), `needs` (addresses) and `unread` (each with `file` and `line`). Each list holds what the test's own method reaches, also through the methods of its own unit that it calls. `structure-facts-1` prints it with `area` |
+| `needs[].finder` (proposed) | the `name` of the `[[need]]` entry that picked out the call. An entry of `unread` carries the same field |
+| `implementations[].interface` (proposed) | absent for an interface outside the repository, which is reported with `interface_type` only where a kind's `discovered_through` names it |
 | `references[].in_property` (proposed) | the property that holds the reference, only where the kind of the `from` unit declares `follow` |
 | `facts.resource` (proposed) | one row for each edge, with `unit`, `file`, `line` and `columns` `kind`, `name` and `edge`. The core adds the columns `area` and `unit`. The `name` of a setting is written with the first separator of its finder |
 | `facts.package` | rows with no `unit`, `file` the project file, `columns` `project` (the project's name, such as `Payouts.Api.Tests`) and `package` |
-| a hole in an `address` (proposed) | `{}` in place of the part that the code fills, as in `api: GET /api/payouts/export-{}.csv` |
+| a hole in an `address` (proposed) | `{name}` where one variable fills it, and `{}` otherwise, in place of the part that the code fills, as in `api: GET /api/payouts/{id}` and `api: GET /api/payouts/export-{}.csv` |
 | `builder` | `name` is `azimuth-graph-dotnet`, `version` is the version of the package |
 
-**The builder's options.** It takes `--root`, `--profile` (repeated), `--project-file` and `--cache`, and `--version`, which prints the version and nothing else (proposed).
+**The builder's options.** It takes `--root`, `--profile` (repeated), `--project-file`, `--cache` and `--area`, the name of the area, and `--version`, which prints the version and nothing else (proposed).
 
-**What the builder reads** (proposed): the `.cs` files of the projects of the solution, also files that git does not track yet, and no file under `bin` or `obj`. A file with a syntax error is `unreadable`, and the `reason` is the first error with its line. A project that was not restored is a failure of the builder, with a message that names the project and `dotnet restore`.
+**What the builder reads** (proposed): the `.cs` files under the mounts of its area, in the projects of the solution, also files that git does not track yet, and no file under `bin` or `obj`. A file with a compile error is `unreadable`, and the `reason` is the first error with its line. A project that it compiles and that was not restored is a failure of the builder, with a message that names the project and `dotnet restore`.
 
-**The cache layout** (proposed), under `--cache`: `meta.json` (the format of the cache, the builder, the SDK and the digests of the project setup and of the profile's files), `compile.json`, `files.json` and `names.json`. A cache that cannot be read takes a full pass.
+**The cache layout** (proposed), under `--cache`: `meta.json` (the format of the cache, the builder, the SDK and the digests of the project setup and of the profile's files), `compile.json`, `files.json` and `names.json`. `files.json` also holds, for each file, the digests of the files of other areas that it references. A cache that cannot be read takes a full pass.
 
 **The lines on standard error** (proposed): `full pass: <reason>`, or `warm pass: <n> of <m> files bound`, and `MSBuild ran` in a pass that evaluated a project.
 
@@ -52,7 +55,7 @@ The design leaves these to the step that builds them. Each is a proposal for the
 | Two classes of one file that two units claim are two units, each with its own `first_line` and `last_line` | one class in a file that holds several is a part of a file |
 | The endpoint, the request and the handler nested in one operation are parts of one unit and no units of their own | They are parts of the unit `slice Payouts/ApprovePayout` and have no kind of their own. |
 | The .NET builder reads the profile and its concern files as one profile, so a concern file's kind claims code | Each concern file of the profile gets its own `--profile` after it, in the order of `include`, and the builder reads them as one profile. |
-| The .NET builder names under `unclaimed` a `.cs` file of the solution that no kind claims | **The graph builder names the files that no kind claims, among the files it reads.** |
+| The .NET builder names under `unclaimed` a `.cs` file of its area that no kind claims | **The graph builder names the files that no kind claims, among the files it reads.** |
 | A `README.md` beside the code is not among the unclaimed files of the .NET builder | `Payouts/README.md` is none. |
 | `azimuth structure facts` shows a reference from the slice to the approval policy with the member that the slice calls | the slice references the approval policy |
 | A reference of the .NET builder that names a type only, such as a base type or a parameter type, has no `member` | Such a reference names the interface as a parameter type, a base type or a registration, and calls no member. |
@@ -93,12 +96,43 @@ The design leaves these to the step that builds them. Each is a proposal for the
 | A `call_on` column is `true` when a statement is a call on a name of the type and every column in `reads` was read | .NET: `true` when a statement is a call on a name of the type `T` and every column in `reads` was read |
 | A `declared_at` column holds the file that declares the type of another column, or `outside` | .NET: the file that declares the type in another column, or `outside` |
 | A rule that requires every class implementing `IEndpoint` to be nested in a static class reports one that is not | the .NET graph builder records whether a class that implements `IEndpoint` is nested in a static class, and a rule over that fact requires it |
-| `azimuth structure facts` lists under `package` each package of each project of the solution | package of a project |
+| `azimuth structure facts` lists under `package` each package of each project whose project file lies in its area | package of a project |
 | A half-written `.cs` file is listed under `unreadable` with a reason, and the facts of the other files are still reported | Where it could not read some files, it returns those facts plus the files it could not read, with the reason. |
 | After an edit of a file the next run reports the facts of the edited text | **The builder returns facts of exactly the files as they are now.** |
-| With `follow = "used properties"` a reference from a DbSet member of the context to its entity carries the property | **A kind may count its members by use,** |
+| With `follow = "used properties"` a reference from a DbSet member of the context to its entity carries the property | `PayoutsDbContext` has a DbSet for payouts and one for payout limits, and its kind counts them by use. |
 | A `[builder]` key that neither the core nor the .NET builder reads stops the command as a reading error, with status 2 | The graph builder that the structure profile names reports an unknown key that only it reads, and that is a reading error too. |
 | A profile of the .NET builder without `solution` under `[builder]` is a reading error | required by the .NET graph builder |
+| A `MapGet`, `MapPost`, `MapPut`, `MapPatch` or `MapDelete` call gives one offer, with the method of its name | `MapGet`, `MapPost`, `MapPut`, `MapPatch` and `MapDelete` give one offer each |
+| A `MapMethods` call gives one offer for each method that it lists | and `MapMethods` gives one for each method that it lists |
+| Routes mapped on a `MapGroup` group carry its prefix | `MapGroup` puts its prefix before the routes that are mapped on the group |
+| A group passed into a method of its own area gives the offers of that method with the prefix, and the reference to that unit registers | also in a method of its own area that the group is passed to |
+| The offer of `{id:guid}` has the parameter `{id}` | A constraint on a parameter, such as `:guid` in `{id:guid}`, is not part of the address. |
+| A controller action, `MapFallback` and a catch-all parameter give no offer | Controllers, `MapFallback` and catch-all parameters give no offer |
+| `app.MapPost("/api/payouts/{id:guid}/approve", Handle)` in the slice gives the offer `POST /api/payouts/{id}/approve` at the slice | and the slice offers `POST /api/payouts/{id}/approve` |
+| A `.cs` file with a compile error is listed under `unreadable` | **The .NET graph builder reports a file as unreadable where the compiler reports an error in it.** |
+| The reason of an unreadable file is its first compile error, with its line | The reason is the first error, with its line. |
+| With a project that it compiles not restored, the builder ends with a failure | **The .NET graph builder ends with a failure when a project that it compiles is not restored.** |
+| The builder's message names the project that is not restored and `dotnet restore` | Its message names the project and `dotnet restore`. |
+| A Rust match key such as `fn_attribute` on a kind of a .NET profile is a reading error | Example: the .NET graph builder refuses `fn_attribute` on a kind of `api` |
+| A TypeScript `[[need]]` key such as `options_argument` in a .NET profile is a reading error | **A graph builder also refuses a key, a selection or a value form that the tables mark for another language.** |
+| The .NET builder takes the mounts of its own area and of the other areas from `azimuth/repository.toml` at the root | The graph builder reads the mounts of the areas from `azimuth/repository.toml` at the root. |
+| A call from `worker` of the .NET sample into `Payouts.Domain`, which lies in an area of `api`, gives a reference with `to_file` and `to_line` in place of `to` | the graph builder reports the place where that code is declared, with `to_file` and `to_line` in place of `to` |
+| The `to_line` of such a reference is the line of the name of the called member in its declaration | `to_line` is the line of the name in the declaration that the reference names. |
+| A reference into another area keeps its `member`, and `registers` where it registers | The reference keeps its `member` and `registers` as any reference does. |
+| The builder of `worker` lists no unit, no unclaimed file, no unreadable file and no fact row of `Payouts.Domain` | The profile reads the files under the area's mounts |
+| A reference into a file of the repository that lies in no area carries `to_file` and `to_line` | A reference into any other file of the repository names that file with `to_file` and `to_line`. |
+| Over the .NET sample, structure lint reports no unreached code for `PayoutSchedule`, which only `worker` calls | structure lint does not report `PayoutSchedule` as unreached code |
+| A handler in another area that `MapPost` names gives no offer | **A handler in another area gives no offer.** |
+| The reference to such a handler carries `registers` with `to_file` and `to_line` | The reference to the handler still registers it, with `to_file` and `to_line`. |
+| A class of `worker` that implements an interface of `Payouts.Domain` is listed with `interface_file` and `interface_line` in place of `interface` | The builder writes `interface_file` and `interface_line` in place of `interface`. |
+| With `reached_with`, a type argument of another area is written as a file and a line | A type argument of another area under `reached_with` is written the same way, as a file and a line. |
+| A project of another area that no project of its area references does not stop the builder when it is not restored | The projects that it compiles are those that hold a file of its area, and the projects that they reference. |
+| `azimuth structure facts` lists under `tests` each test of the sample with its unit, its file and its first and last line | what each test calls |
+| Two tests of one test class that call different members have different `references` in their entries of `tests` | what each test calls |
+| A call that a test makes through a method of its own unit is among the `references` of its entry of `tests` | what each test calls |
+| A reference of a test into another area carries `to_file` and `to_line` in its entry of `tests` | the graph builder reports the place where that code is declared, with `to_file` and `to_line` in place of `to` |
+| With `follow`, a reference that stands in a property of the context names that property under `in_property` | `PayoutsDbContext` has a DbSet for payouts and one for payout limits, and its kind counts them by use. |
+| An implementation of an interface outside the repository that a kind's `discovered_through` names is listed with `interface_type` and no `interface` | A unit of the role operation or setup may also be found through a discovery interface, with `discovered_through` on its kind. |
 
 ## Step 22. The disk cache of the .NET builder
 
@@ -120,6 +154,13 @@ The design leaves these to the step that builds them. Each is a proposal for the
 | A change of a global using takes a full pass | **Some changes take a full pass:** a change of the project setup, of an implicit conversion, of an operator or of a global using. |
 | An edit of a kind's `match` changes the units of the next warm pass | Kinds are matched again on every pass. |
 | A warm pass after each of these edits prints the same `graph-1` document as a cold pass over the same tree | **A warm pass is checked against a cold pass.** Both must give the same facts. |
+| A change of `obj/project.assets.json` after a restore takes a full pass | Example: `dotnet restore` after a package upgrade changes `obj/project.assets.json` of `Payouts.Api`, and the next pass is a full pass. |
+| A change of `Directory.Build.props` takes a full pass | the `Directory.Build.props` and `Directory.Build.targets` files |
+| An edit of a `[[fact]]`, `[[need]]` or `[[resource]]` entry takes a full pass | or of a `[[fact]]`, `[[need]]` or `[[resource]]` entry also takes a full pass |
+| A change of the builder's version or of the .NET SDK takes a full pass | A change of the .NET SDK, of the builder's version |
+| A cache that the builder cannot read takes a full pass | So does a cache that the builder cannot read. |
+| After an edit that moves the lines of a file of another area, a warm pass binds again the files of its area that reference code in that file | the files of its area that reference code in that file |
+| After such an edit, a warm pass gives the same `to_line` as a cold pass | **A warm pass is checked against a cold pass.** Both must give the same facts. |
 
 ## Step 23. Needs and landing addresses in the .NET builder
 
@@ -153,6 +194,21 @@ The design leaves these to the step that builds them. Each is a proposal for the
 | A landing call whose pattern names only part of a path gives no need | **A form that names only part of a path gives no need, and the call stays unread.** |
 | The builder reads a landing call of a test library only through a `[[need]]` entry of the profile | **The builder knows no test library by name.** |
 | An assertion on the text of the page's address in the test's own code gives no need | **An assertion that takes the page's address and checks it in the test's own code is counted, not read.** |
+| `azimuth structure facts` prints each call that the builder could not read, with the reason | the calls it could not read, with the reason |
+| A call that an entry picks out and whose route the builder cannot read is listed under `unread`, with the entry's name | **The builder names only the unread calls that an entry picks out.** |
+| A request that no entry picks out, such as one through a `Socket`, is not listed under `unread` | It cannot tell which other calls send a request. |
+| `PostAsJsonAsync` gives a need with POST, by the name of the called method | **A call names its method when the name of the called function starts with it as a word.** |
+| `GetFromJsonAsync` gives a need with GET | and `GetFromJsonAsync` names GET |
+| A call of `SendAsync` under an entry with no `verb` is unread | `SendAsync` and `GotoAsync` name no method, so such a call takes the `verb` of its entry or is unread. |
+| `$"/api/payouts/{id}"` gives a need with the hole `{id}` | **A need writes a hole as `{name}` where one variable fills it, and as `{}` otherwise.** |
+| A hole that an expression other than one variable fills is written `{}` | and `$"/api/payouts/{payout.Id}"` gives `api: GET /api/payouts/{}` |
+| A need segment that is only a hole meets an offer segment of fixed text (core) | although a hole alone would stand for any segment |
+| A need segment `export-{}.csv` meets an offer parameter `{name}` (core) | A parameter in the offer's path, such as `{id}`, stands for any one segment of the need's path. |
+| A need names under `finder` the `[[need]]` entry that picked out its call | every unit of the far component counts for every Check whose tests use that finder |
+| The need of a call that a test makes is also in the test's entry of `tests` | That happens when a test has a route that the builder could not read, when a test needs a route that no unit offers |
+| A call of a test whose route the builder cannot read is also in the `unread` of the test's entry of `tests` | That happens when a test has a route that the builder could not read, when a test needs a route that no unit offers |
+| A need segment `{id}` meets the offer segment `summary`, because the name of a need's hole counts for nothing (core) | The name counts for nothing when routes are matched. |
+| A need segment `export-{}.csv` meets an offer segment of fixed text that fills its hole, such as `export-june.csv` (core) | **A segment with a hole keeps its fixed text when routes are matched.** |
 
 ## Step 24. The Aspire wiring reader
 
@@ -164,6 +220,15 @@ The examples use a `worker` that calls `api` through a client that joins each pa
 | The component is that of the project whose address the AppHost puts into the setting that holds the base | The component that those calls reach comes from the wiring: the setting that holds the base and the code that starts the components and fills that setting. |
 | An entry that names a component keeps it, also with an AppHost that fills the setting | the component that the calls reach |
 | Where the AppHost is not in the solution, an entry's own component is the need's component | Where the wiring lies outside the repository, or no graph builder reads it, the entry names the component itself. |
+| A project that the AppHost starts with `AddProject` is the component whose area holds its folder | Each project that `AddProject` starts is the component whose area holds the project's folder. |
+| `WithEnvironment` on a started project fills its setting with the address of another project | `WithEnvironment` fills a setting of a started project with the address of another. |
+| A base whose value is read from a setting that a `[[resource]]` setting entry picks out holds that setting | A base holds a setting when the code that sets the base reads the setting |
+| A call by a base, under an entry with no component and with no wiring for the base, is unread | **A call whose component neither its entry nor the wiring gives is unread.** |
+| An edit of the AppHost takes a full pass | An edit of the AppHost takes a full pass, because the needs of other files depend on it. |
+| The wiring reader takes the wiring from an AppHost that lies in another area | The AppHost may lie in another area. |
+| `WithReference(api)` on a started project gives it the address of the project that the resource `api` starts | **`WithReference` gives a started project the address of another under the name of its resource.** |
+| A call by a base whose host is the name of a referenced resource gets the component of that resource | A base whose host is that name reaches the component of the resource. |
+| In the sample, a call of `/api/payouts/42` on the client of `worker` with the base `https+http://api` gives the need `api: GET /api/payouts/42` | A call of `/api/payouts/42` on that client gives the need `api: GET /api/payouts/42`. |
 
 ## Step 25. Resource finders in the .NET builder
 
@@ -179,6 +244,10 @@ The examples use a `worker` that calls `api` through a client that joins each pa
 | A name that the builder cannot read gives no row | A name that the builder cannot read is unread, as for a route. |
 | The `area` of a row is the area that the structure profile reads | The area of a resource is the area that the structure profile reads. |
 | A rule over the fact `resource` judges the rows that the builder reports | `kind`, `name`, `area`, `unit` and `edge`, which is `defines` or `uses` |
+| A setting read as `Payouts__Limits` is written `Payouts:Limits` when the finder's first separator is `:` | **The builder writes the name of a resource with the first separator of its finder.** |
+| With `keys = "json"`, a nested key gives the path of its names joined with the first separator | each key that holds a value is the path of its names from the top of the file, joined with that separator |
+| A row from `files` names the unit that claims the file, and has no unit where no kind claims it | A row from `files` names the unit that claims the file, and a file in no unit gives a row with no unit. |
+| A `[[resource]]` entry with `files` gives no row for a file of another area | The profile reads the files under the area's mounts |
 
 ## Step 26. The .NET builder in the release
 
@@ -187,6 +256,6 @@ The examples use a `worker` that calls `api` through a client that joins each pa
 | The builder packs as the dotnet tool `Azimuth.Graph.DotNet` with the command `azimuth-graph-dotnet` | The .NET builder is the dotnet tool `Azimuth.Graph.DotNet` with the command `azimuth-graph-dotnet` |
 | The sample pins the packed tool in `.config/dotnet-tools.json`, and `azimuth structure units` starts it from there | pinned in `.config/dotnet-tools.json` |
 | With the tool not restored, `azimuth structure units` names the structure profile with the message of dotnet and ends with status 2 | `dotnet azimuth-graph-dotnet` ends with a failure, and `azimuth structure units` names `azimuth/structure/api.toml` with the message of dotnet and ends with 2 |
-| The release workflow packs the builder with the version of the release | The CLI and its adapters are released together under one version |
+| The release workflow packs the builder with the version of the release | `Azimuth.Graph.DotNet` is packed with the release's version and pushed to NuGet in step 3, beside `Azimuth.Xunit`. |
 | The release workflow pushes the builder's package to NuGet after the approval, before the draft is published | Every NuGet package is pushed in step 3, before the draft is published. |
-| The package names its license, the project's site and the source repository, and carries a readme | **A package says where it comes from.** |
+| The package names its license, the project's site and the source repository, and carries a readme | Like each adapter package, it names its license, the project's site and the source repository, and carries a short readme. |
