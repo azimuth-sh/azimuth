@@ -3417,8 +3417,10 @@ fn a_repeated_push_skips_what_is_present() {
             );
         }
     }
-    // A feed that holds both: the run again succeeds and pushes nothing.
-    let again = release_replay::replay_nuget(&root, version, &[context.as_str(), adapter.as_str()]);
+    // A feed that holds every package: the run again succeeds and pushes nothing.
+    let builder = builder_nupkg(version);
+    let held = [context.as_str(), adapter.as_str(), builder.as_str()];
+    let again = release_replay::replay_nuget(&root, version, &held);
     assert_eq!(again.status, 0, "{}", again.diagnostic);
     assert!(again.outcomes.iter().all(|o| o.starts_with("skipped ")), "{:?}", again.outcomes);
 }

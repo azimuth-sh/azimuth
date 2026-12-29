@@ -58,6 +58,7 @@ fn source_files(destination: &Path) {
             "-z",
             "--",
             "adapters",
+            "builders",
             "libraries",
             "release",
             "*.npmrc",
