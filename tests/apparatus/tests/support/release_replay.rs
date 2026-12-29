@@ -656,6 +656,15 @@ fn job_depends_on(root: &Node, job: &Node, before: &Node) -> bool {
 }
 
 pub fn create_draft(root: &Node, version: &str) -> (Vec<Value>, BTreeMap<String, Vec<u8>>) {
+    create_draft_with(root, version, &[])
+}
+
+/// Replays the draft job when each build job uploads the binaries named in `more` as well.
+pub fn create_draft_with(
+    root: &Node,
+    version: &str,
+    more: &[&str],
+) -> (Vec<Value>, BTreeMap<String, Vec<u8>>) {
     assert_default_conditions(root);
     let candidates: Vec<_> = jobs(root)
         .into_iter()
@@ -687,10 +696,17 @@ pub fn create_draft(root: &Node, version: &str) -> (Vec<Value>, BTreeMap<String,
         let adapter = format!("azimuth-cargo-{version}-{target}");
         let adapter_bytes = format!("adapter binary of {version} for {target}\n").into_bytes();
         built.insert(adapter.clone(), adapter_bytes.clone());
-        artifacts.insert(
-            format!("binary-{target}"),
-            vec![(PathBuf::from(name), bytes), (PathBuf::from(adapter), adapter_bytes)],
-        );
+        let mut uploaded = vec![
+            (PathBuf::from(name), bytes),
+            (PathBuf::from(adapter), adapter_bytes),
+        ];
+        for program in more {
+            let name = format!("{program}-{version}-{target}");
+            let bytes = format!("{program} binary of {version} for {target}\n").into_bytes();
+            built.insert(name.clone(), bytes.clone());
+            uploaded.push((PathBuf::from(name), bytes));
+        }
+        artifacts.insert(format!("binary-{target}"), uploaded);
     }
     replay_job(
         root,

@@ -3947,3 +3947,65 @@ fn its_linux_binary_is_linked_statically_as_the_clis_is() {
     assert!(steps.iter().any(|text| text.contains("azimuth-cargo")), "no static check names azimuth-cargo:\n{}", steps.join("\n"));
     assert!(steps.iter().all(|text| text.contains("musl")));
 }
+
+// behavior-graph-builder-rust: The publish workflow builds the builder for each target, and its crate is not for publishing
+#[test]
+fn the_release_workflow_builds_the_rust_builder_for_the_same_targets_as_the_cli() {
+    let root = release_workflow();
+    let job = build_job(&root);
+    let builds: Vec<Vec<String>> = job
+        .descendants()
+        .into_iter()
+        .filter(|node| node.key == "run")
+        .flat_map(|node| expanded_commands(node.value.as_deref().unwrap_or_default()))
+        .filter(|words| {
+            shell::invokes(words, &["cargo", "build"])
+                && words.windows(2).any(|pair| (pair[0] == "-p" || pair[0] == "--package") && pair[1] == "azimuth-graph-rust")
+        })
+        .collect();
+    assert_eq!(builds.len(), 1, "the job that builds the CLI does not build azimuth-graph-rust once");
+    let words = &builds[0];
+    assert!(words.iter().any(|word| word == "--release") && words.iter().any(|word| word == "--locked"), "{words:?}");
+    assert!(words.windows(2).any(|pair| pair[0] == "--target" && (pair[1] == "$TARGET" || pair[1] == "${TARGET}")), "{words:?}");
+    let matrix = job.descendants().into_iter().filter(|node| node.key == "target").filter_map(|node| node.value.clone()).collect::<Vec<_>>();
+    for target in TARGETS {
+        assert!(matrix.iter().any(|entry| entry == target), "the matrix of the build has no {target}: {matrix:?}");
+    }
+}
+
+// behavior-graph-builder-rust: The publish workflow builds the builder for each target, and its crate is not for publishing
+#[test]
+fn the_rust_builders_crate_is_marked_as_not_for_publishing() {
+    let package = workspace_package("azimuth-graph-rust");
+    assert_eq!(package["publish"], serde_json::json!([]), "azimuth-graph-rust may be published; it needs `publish = false`");
+}
+
+// behavior-graph-builder-rust: A release holds `azimuth-graph-rust` for each target of the CLI, with its sum in `SHA256SUMS`
+#[test]
+fn the_draft_release_holds_the_rust_builder_with_its_sum() {
+    let version = "0.2.0-alpha.73";
+    let (calls, assembled) = release_replay::create_draft_with(&release_workflow(), version, &["azimuth-graph-rust"]);
+    let create = calls.iter().find(|call| call["verb"] == "create").unwrap();
+    let attached: Vec<&str> = create["attachments"].as_array().unwrap().iter().map(|file| file["name"].as_str().unwrap()).collect();
+    let sums = sums_of(&assembled);
+    for target in TARGETS {
+        let name = format!("azimuth-graph-rust-{version}-{target}");
+        assert!(attached.contains(&name.as_str()), "{name} is not attached to the release: {attached:?}");
+        assert_eq!(sums.get(&name), Some(&azimuth_tests::sha256_hex(&assembled[&name])), "SHA256SUMS holds no right sum for {name}: {sums:?}");
+    }
+}
+
+// behavior-graph-builder-rust: The Linux binary of the builder is linked statically
+#[test]
+fn the_rust_builders_linux_binary_is_proved_static() {
+    let root = release_workflow();
+    let proofs: Vec<&str> = build_job(&root)
+        .descendants()
+        .into_iter()
+        .filter(|node| node.key == "run")
+        .filter_map(|node| node.value.as_deref())
+        .filter(|text| text.contains("dynamically linked"))
+        .collect();
+    assert!(proofs.iter().any(|text| text.contains("azimuth-graph-rust")), "no static check names azimuth-graph-rust:\n{}", proofs.join("\n"));
+    assert!(proofs.iter().all(|text| text.contains("musl")));
+}

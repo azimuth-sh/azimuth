@@ -1159,3 +1159,136 @@ fn a_missing_binary_stops_the_release_script() {
         }
     }
 }
+
+/// The bytes of a stand-in Rust graph builder, with a file of its own for each version and target.
+fn builder(version: &str, target: &str) -> String {
+    format!("#!/bin/sh\n# stand-in azimuth-graph-rust for {target}\nif [ \"$1\" = \"--version\" ]; then echo {version}; fi\n")
+}
+
+impl Machine {
+    /// A release that holds the Rust graph builder beside the CLI and the adapter.
+    fn publish_with_builder(&self, version: &str) {
+        self.publish(version);
+        let dir = self.release_dir(version);
+        let mut sums = fs::read_to_string(dir.join("SHA256SUMS")).unwrap();
+        for target in [MAC_TARGET, LINUX_TARGET] {
+            let name = format!("azimuth-graph-rust-{version}-{target}");
+            let bytes = builder(version, target);
+            fs::write(dir.join(&name), &bytes).unwrap();
+            if !sums.contains(&name) {
+                sums.push_str(&format!("{}  {name}\n", sha256_hex(bytes.as_bytes())));
+            }
+        }
+        fs::write(dir.join("SHA256SUMS"), sums).unwrap();
+    }
+
+    fn installed_builder(&self, version: &str) -> PathBuf {
+        self.home.join(".azimuth/versions").join(version).join("azimuth-graph-rust")
+    }
+}
+
+/// A repository that pins `FIRST`, with two releases that hold the builder.
+fn releases_with_the_builder() -> Machine {
+    let machine = Machine::new();
+    machine.publish_with_builder(FIRST);
+    machine.publish_with_builder(SECOND);
+    machine.set_latest(SECOND);
+    machine.git_repository();
+    machine.pin(FIRST);
+    machine
+}
+
+/// Puts the binaries of a release into a folder, without the file `left_out`, and runs the
+/// release script on it.
+fn assemble_with_the_builder(machine: &Machine, version: &str, left_out: Option<&str>) -> (Output, PathBuf) {
+    let folder = machine.root.join("to-assemble-with-the-builder");
+    fs::create_dir_all(&folder).unwrap();
+    for target in [MAC_TARGET, LINUX_TARGET] {
+        for (name, bytes) in [
+            (format!("azimuth-{version}-{target}"), binary(version, target)),
+            (format!("azimuth-cargo-{version}-{target}"), adapter(version, target)),
+            (format!("azimuth-graph-rust-{version}-{target}"), builder(version, target)),
+        ] {
+            if left_out != Some(name.as_str()) {
+                fs::write(folder.join(name), bytes).unwrap();
+            }
+        }
+    }
+    let mut command = Command::new(repository_root().join("release/assemble.sh"));
+    command.args([version, folder.to_str().unwrap()]).current_dir(repository_root());
+    (run_with_time_limit(command, Duration::from_secs(60), None), folder)
+}
+
+// behavior-graph-builder-rust: A release holds `azimuth-graph-rust` for each target of the CLI, with its sum in `SHA256SUMS`
+#[test]
+fn the_sums_file_of_a_release_holds_the_rust_builder_of_each_target() {
+    let machine = Machine::new();
+    let (output, folder) = assemble_with_the_builder(&machine, FIRST, None);
+    assert_eq!(output.status, 0, "{}", output.text());
+    let sums = fs::read_to_string(folder.join("SHA256SUMS")).unwrap();
+    for target in [MAC_TARGET, LINUX_TARGET] {
+        let name = format!("azimuth-graph-rust-{FIRST}-{target}");
+        let line = format!("{}  {name}", sha256_hex(builder(FIRST, target).as_bytes()));
+        assert!(sums.lines().any(|found| found == line), "SHA256SUMS holds no line {line:?}:\n{sums}");
+    }
+}
+
+// behavior-graph-builder-rust: When the Rust builder's binary is missing for a target, the release script stops, names the file, and publishes nothing
+#[test]
+fn a_missing_rust_builder_stops_the_release_script() {
+    for target in [MAC_TARGET, LINUX_TARGET] {
+        let machine = Machine::new();
+        let missing = format!("azimuth-graph-rust-{FIRST}-{target}");
+        let (output, folder) = assemble_with_the_builder(&machine, FIRST, Some(&missing));
+        assert_ne!(output.status, 0, "the script went on without {missing}:\n{}", output.text());
+        assert!(output.text().contains(&missing), "the script does not name {missing}:\n{}", output.text());
+        assert!(!folder.join("SHA256SUMS").exists() && !folder.join("VERSION").exists(), "the script wrote release files without {missing}");
+    }
+}
+
+// behavior-graph-builder-rust: The install script puts the builder in the folder of the CLI's version, beside the CLI
+#[test]
+fn the_script_puts_the_rust_builder_beside_the_cli() {
+    for (system, target) in [(MAC, MAC_TARGET), (LINUX, LINUX_TARGET)] {
+        let machine = releases_with_the_builder();
+        machine.set_system(system);
+        succeeds(&machine.install());
+        let installed = machine.installed_builder(FIRST);
+        let bytes = fs::read_to_string(&installed).unwrap_or_else(|_| panic!("{} is not installed", installed.display()));
+        assert_eq!(bytes, builder(FIRST, target));
+        let mode = fs::metadata(&installed).unwrap().permissions().mode();
+        assert_eq!(mode & 0o111, 0o111, "the builder is not executable: {mode:o}");
+    }
+}
+
+// behavior-graph-builder-rust: The install script verifies every download before it moves the link, also that of the Rust builder
+#[test]
+fn a_wrong_sum_of_the_rust_builder_leaves_the_link_where_it_was() {
+    let machine = releases_with_the_builder();
+    succeeds(&machine.install());
+    let sums = machine.release_dir(SECOND).join("SHA256SUMS");
+    let name = format!("azimuth-graph-rust-{SECOND}-{MAC_TARGET}");
+    let broken: String = fs::read_to_string(&sums)
+        .unwrap()
+        .lines()
+        .map(|line| if line.ends_with(&name) { format!("{}  {name}\n", sha256_hex(b"another file")) } else { format!("{line}\n") })
+        .collect();
+    fs::write(sums, broken).unwrap();
+    machine.pin(SECOND);
+    fails(&machine.install());
+    links_to(&machine, FIRST);
+    assert!(!machine.home.join(".azimuth/versions").join(SECOND).exists(), "something of {SECOND} is installed");
+}
+
+// behavior-graph-builder-rust: When any of the downloads fails, also that of the Rust builder, the install changes nothing
+#[test]
+fn a_failed_download_of_the_rust_builder_changes_nothing() {
+    let machine = releases_with_the_builder();
+    succeeds(&machine.install());
+    let before = machine.azimuth_folder();
+    machine.remove_from_release(SECOND, &format!("azimuth-graph-rust-{SECOND}-{MAC_TARGET}"));
+    machine.pin(SECOND);
+    fails(&machine.install());
+    assert_eq!(machine.azimuth_folder(), before, "a failed download of the builder changed ~/.azimuth");
+    links_to(&machine, FIRST);
+}

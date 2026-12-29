@@ -1326,3 +1326,114 @@ fn a_moved_line_of_another_area_is_named_anew() {
         "{reference:#}"
     );
 }
+
+// The builder in the release
+
+/// A `PATH` whose first folder holds a `rust-analyzer` of this script.
+fn path_with_rust_analyzer(repo: &Repo, script: &str) -> String {
+    use std::os::unix::fs::PermissionsExt;
+    let folder = repo.beside("other-rust-analyzer");
+    std::fs::create_dir_all(&folder).expect("a folder");
+    let program = folder.join("rust-analyzer");
+    std::fs::write(&program, script).expect("a script");
+    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755))
+        .expect("an executable script");
+    let mut folders = vec![folder, binaries_dir()];
+    folders.extend(std::env::split_paths(
+        &std::env::var_os("PATH").expect("a PATH"),
+    ));
+    std::env::join_paths(folders)
+        .expect("a PATH")
+        .into_string()
+        .expect("a PATH in UTF-8")
+}
+
+/// The refusal of a rust-analyzer that names itself `version` and can do nothing else.
+fn expect_outside_the_range(version: &str) {
+    let repo = sample();
+    let script = format!(
+        "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo 'rust-analyzer {version} (0000000 2020-01-01)'; exit 0; fi\nexit 1\n"
+    );
+    let path = path_with_rust_analyzer(&repo, &script);
+    let output = azimuth(&repo, &["structure", "units"], &[("PATH", &path)]);
+    output.expect_status(2);
+    let named = format!("rust-analyzer {version}");
+    let message = output
+        .stderr
+        .lines()
+        .find(|line| line.contains("outside the range this builder was tested with, "))
+        .unwrap_or_else(|| panic!("no refusal of the range:\n{}", output.stderr));
+    assert!(message.contains(&named), "the version is not named: {message}");
+    let range = message
+        .split_once("tested with, ")
+        .map(|(_, range)| range)
+        .unwrap_or_default();
+    let (low, high) = range
+        .split_once(" to ")
+        .unwrap_or_else(|| panic!("no range: {message}"));
+    for bound in [low, high] {
+        assert!(
+            bound.starts_with(|c: char| c.is_ascii_digit()),
+            "a bound of the range is no version: {message}"
+        );
+    }
+}
+
+// behavior-graph-builder-rust: With a rust-analyzer outside the tested range the builder refuses it, naming the version and the range
+#[test]
+fn a_rust_analyzer_older_than_the_tested_range_is_refused() {
+    expect_outside_the_range("1.0.0");
+}
+
+// behavior-graph-builder-rust: With a rust-analyzer outside the tested range the builder refuses it, naming the version and the range
+#[test]
+fn a_rust_analyzer_newer_than_the_tested_range_is_refused() {
+    expect_outside_the_range("999.0.0");
+}
+
+fn expect_how_to_install_rust_analyzer(output: &Output) {
+    output.expect_status(2);
+    assert!(
+        output
+            .stderr
+            .contains("rustup component add rust-analyzer rust-src"),
+        "{}",
+        output.stderr
+    );
+}
+
+// behavior-graph-builder-rust: Without rust-analyzer the message names the missing program and how to install it
+#[test]
+fn a_missing_rust_analyzer_is_named_with_the_rustup_command() {
+    let repo = sample();
+    let path = repo.path_without("rust-analyzer");
+    let output = azimuth(&repo, &["structure", "units"], &[("PATH", &path)]);
+    expect_how_to_install_rust_analyzer(&output);
+}
+
+// behavior-graph-builder-rust: Without rust-analyzer the message names the missing program and how to install it
+#[test]
+fn a_toolchain_without_the_component_is_named_with_the_rustup_command() {
+    let repo = sample();
+    // What the proxy of rustup does for a toolchain that lacks the component.
+    let script = "#!/bin/sh\necho \"error: 'rust-analyzer' is not installed for the toolchain\" >&2\nexit 1\n";
+    let path = path_with_rust_analyzer(&repo, script);
+    let output = azimuth(&repo, &["structure", "units"], &[("PATH", &path)]);
+    expect_how_to_install_rust_analyzer(&output);
+}
+
+// behavior-graph-builder-rust: `azimuth-graph-rust --version` prints the version and nothing else
+#[test]
+fn the_builder_prints_its_version_and_nothing_else() {
+    build_the_builder();
+    let output = Command::new(binaries_dir().join("azimuth-graph-rust"))
+        .arg("--version")
+        .output()
+        .expect("the builder starts");
+    assert!(output.status.success());
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        format!("{}\n", cli_version())
+    );
+    assert_eq!(String::from_utf8_lossy(&output.stderr), "");
+}
