@@ -15,7 +15,8 @@ static class TestReading
             .ToArray();
 }
 
-sealed record Test(Unit Unit, string File, int FirstLine, int LastLine, List<Target> References);
+/// <summary>`Spans` are the code that the test reaches within its own unit, the test's method first.</summary>
+sealed record Test(Unit Unit, string File, int FirstLine, int LastLine, List<Target> References, HashSet<(string File, int Start, int Length)> Spans);
 
 /// <summary>Each test of the area with what its own method reaches, also through the methods of its unit that it calls.</summary>
 sealed class Tests(Units units, References references, Members members)
@@ -25,10 +26,13 @@ sealed class Tests(Units units, References references, Members members)
         foreach (var file in area)
             foreach (var method in file.Tests)
                 if (units.Holding(file.Path, method.Holder) is { } unit)
-                    yield return new Test(unit, file.Path, method.FirstLine, method.LastLine, Reached(file, method, unit));
+                {
+                    var (reached, spans) = Reached(file, method, unit);
+                    yield return new Test(unit, file.Path, method.FirstLine, method.LastLine, reached, spans);
+                }
     }
 
-    List<Target> Reached(FileRecord file, TestMethod method, Unit own)
+    (List<Target>, HashSet<(string, int, int)>) Reached(FileRecord file, TestMethod method, Unit own)
     {
         var found = new Dictionary<(string?, string?, int, string?), Target>();
         var queue = new Queue<(FileRecord File, int Start, int Length)>([(file, method.Start, method.Length)]);
@@ -50,7 +54,7 @@ sealed class Tests(Units units, References references, Members members)
             }
 
         // The members of a unit or file stand before the bare type, which says less.
-        return found.Values.OrderBy(target => target.Unit?.Name ?? target.ToFile, StringComparer.Ordinal).ThenBy(target => target.Member is null)
-            .ThenBy(target => target.Member, StringComparer.Ordinal).ToList();
+        return (found.Values.OrderBy(target => target.Unit?.Name ?? target.ToFile, StringComparer.Ordinal).ThenBy(target => target.Member is null)
+            .ThenBy(target => target.Member, StringComparer.Ordinal).ToList(), visited);
     }
 }

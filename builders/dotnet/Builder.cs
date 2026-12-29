@@ -39,10 +39,27 @@ static class Builder
         document["unreadable"] = Array(area.Where(file => file.Error is not null).Select(file => new JsonObject { ["file"] = file.Path, ["reason"] = file.Error }));
         document["references"] = Array(ReferenceEntries(references, units, routes, area));
         document["implementations"] = Array(new Implementations(repository, profile, units, members).Read(area).Select(ImplementationJson));
-        document["needs"] = new JsonArray();
+        var needs = new Needs(profile, units, area);
+        document["needs"] = Array(needs.All.Select(need => new JsonObject
+        {
+            ["unit"] = need.Unit.Name,
+            ["kind"] = need.Kind,
+            ["address"] = need.Address,
+            ["finder"] = need.Finder,
+            ["file"] = need.File,
+            ["line"] = need.Line,
+        }));
+        document["unread"] = Array(needs.NotRead.Select(call => new JsonObject
+        {
+            ["unit"] = call.Unit.Name,
+            ["finder"] = call.Finder,
+            ["file"] = call.File,
+            ["line"] = call.Line,
+            ["reason"] = call.Reason,
+        }));
         document["offers"] = Array(routes.Offers.Distinct().OrderBy(offer => offer.File, StringComparer.Ordinal).ThenBy(offer => offer.Line).ThenBy(offer => offer.Route, StringComparer.Ordinal)
             .Select(offer => new JsonObject { ["unit"] = offer.Unit.Name, ["kind"] = "route", ["address"] = offer.Route, ["file"] = offer.File, ["line"] = offer.Line }));
-        document["tests"] = Array(new Tests(units, references, members).Read(area).Select(TestJson));
+        document["tests"] = Array(new Tests(units, references, members).Read(area).Select(test => TestJson(test, needs)));
 
         var facts = new JsonObject();
         foreach (var (name, rows) in new DeclaredFacts(units, all).Read(profile.Facts, area))
@@ -135,16 +152,20 @@ static class Builder
         return json;
     }
 
-    static JsonObject TestJson(Test test) => new()
+    static JsonObject TestJson(Test test, Needs needs)
     {
-        ["unit"] = test.Unit.Name,
-        ["file"] = test.File,
-        ["first_line"] = test.FirstLine,
-        ["last_line"] = test.LastLine,
-        ["references"] = Array(test.References.Select(TargetJson)),
-        ["needs"] = new JsonArray(),
-        ["unread"] = new JsonArray(),
-    };
+        var (addresses, notRead) = needs.Within(test.Spans);
+        return new JsonObject
+        {
+            ["unit"] = test.Unit.Name,
+            ["file"] = test.File,
+            ["first_line"] = test.FirstLine,
+            ["last_line"] = test.LastLine,
+            ["references"] = Array(test.References.Select(TargetJson)),
+            ["needs"] = Array(addresses.Select(address => JsonValue.Create(address)!)),
+            ["unread"] = Array(notRead.Select(call => new JsonObject { ["file"] = call.File, ["line"] = call.Line })),
+        };
+    }
 
     static JsonObject RowJson(Row row)
     {

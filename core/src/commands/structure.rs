@@ -306,11 +306,12 @@ pub fn facts(json: bool) -> i32 {
             "format": "structure-facts-1",
             "references": references(&graphs),
             "implementations": printed(&graphs, "implementations", &["unit", "interface", "interface_file", "interface_line", "interface_type", "members", "file", "line"]),
-            "needs": printed(&graphs, "needs", &["unit", "kind", "address", "file", "line"]),
+            "needs": printed(&graphs, "needs", &["unit", "kind", "address", "finder", "file", "line"]),
             "offers": printed(&graphs, "offers", &["unit", "kind", "address", "file", "line"]),
             "tests": printed(&graphs, "tests", &["unit", "file", "first_line", "last_line", "references", "needs", "unread"]),
             "facts": fact_rows(&graphs),
             "unreadable": printed(&graphs, "unreadable", &["file", "reason"]),
+            "unread": printed(&graphs, "unread", &["unit", "finder", "file", "line", "reason"]),
         }));
     } else {
         print_areas(&workspace, &graphs, print_facts);
@@ -943,6 +944,18 @@ fn print_facts(graph: &Graph) {
     });
     print_section("unreadable", graph.entries("unreadable"), |file| {
         format!("{}: {}", shown(&file["file"]), shown(&file["reason"]))
+    });
+    print_section("unread", graph.entries("unread"), |call| {
+        let finder = call["finder"]
+            .as_str()
+            .map(|finder| format!(", picked out by {finder}"))
+            .unwrap_or_default();
+        format!(
+            "{}: {}, in {}{finder}",
+            written_at(call),
+            shown(&call["reason"]),
+            shown(&call["unit"])
+        )
     });
 }
 

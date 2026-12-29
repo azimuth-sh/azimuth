@@ -13,6 +13,10 @@ sealed record Selection(
 
 sealed record FactSpec(string Name, Selection[] Select, ColumnSpec[] Columns);
 
+sealed record NeedSpec(
+    string Name, string Kind, string? Receiver, string? Function, string? Client, string? Base, string? Host, string[] Methods, string? FromSide,
+    string? Component, string? Verb, string Address, int RouteArgument, int? VerbArgument, string? VerbCall);
+
 sealed class Kind
 {
     public required string Name { get; init; }
@@ -21,6 +25,7 @@ sealed class Kind
     public required Dictionary<string, object> Match { get; init; }
     public required PathPattern[] Paths { get; init; }
     public string? Follow { get; init; }
+    public string? Side { get; init; }
     public bool ReachedWith { get; init; }
     public string[] DiscoveredThrough { get; init; } = [];
 
@@ -92,6 +97,7 @@ sealed class Profile
 
     public List<Kind> Kinds { get; } = [];
     public List<FactSpec> Facts { get; } = [];
+    public List<NeedSpec> Needs { get; } = [];
     public List<ProfileError> Errors { get; } = [];
     /// <summary>The entries that decide what is read from a file, as texts.</summary>
     public List<string> Extracting { get; } = [];
@@ -112,7 +118,7 @@ sealed class Profile
             foreach (var key in new[] { "fact", "need", "resource" })
                 foreach (var entry in Toml.Tables(table, key))
                     profile.Extracting.Add(key + " " + System.Text.Json.JsonSerializer.Serialize(entry));
-            foreach (var need in Toml.Tables(table, "need")) profile.Refuse(need, NeedKeys, "[[need]]", source);
+            foreach (var need in Toml.Tables(table, "need")) profile.ReadNeed(need, source);
             foreach (var fact in Toml.Tables(table, "fact")) profile.ReadFact(fact);
         }
 
@@ -156,9 +162,21 @@ sealed class Profile
             Match = match.ToDictionary(pair => pair.Key, pair => pair.Value),
             Paths = Toml.Strings(match.GetValueOrDefault("path")).Select(path => new PathPattern(path)).ToArray(),
             Follow = entry.Text("follow"),
+            Side = entry.Text("side"),
             ReachedWith = entry.ContainsKey("reached_with"),
             DiscoveredThrough = Toml.Strings(entry.GetValueOrDefault("discovered_through")),
         });
+    }
+
+    void ReadNeed(TomlTable entry, SourceFile source)
+    {
+        Refuse(entry, NeedKeys, "[[need]]", source);
+        int? Position(string key) => entry.GetValueOrDefault(key) is long at ? (int)at : null;
+        Needs.Add(new NeedSpec(
+            entry.Text("name") ?? "", entry.Text("kind") ?? "route", entry.Text("receiver"), entry.Text("function"), entry.Text("client"),
+            entry.Text("base"), entry.Text("host"), Toml.Strings(entry.GetValueOrDefault("methods")), entry.Text("from_side"),
+            entry.Text("component"), entry.Text("verb"), entry.Text("address") ?? "path", Position("route_argument") ?? 0, Position("verb_argument"),
+            entry.Text("verb_call")));
     }
 
     void ReadFact(TomlTable entry)

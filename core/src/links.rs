@@ -52,8 +52,41 @@ fn meets(need: &Value, offer: &Value) -> bool {
             .split('/')
             .zip(offered.split('/'))
             .all(|(needed, offered)| {
-                needed == offered || (is_parameter(offered) && !needed.is_empty())
+                needed == offered
+                    || (is_parameter(offered) && !needed.is_empty())
+                    || fills(offered, needed)
             })
+}
+
+/// Whether the offer's text is one that the holes of the need can give, as `export-june.csv` for
+/// `export-{}.csv`. The name of a hole counts for nothing.
+fn fills(offered: &str, needed: &str) -> bool {
+    let Some((before, rest)) = needed.split_once('{') else {
+        return false;
+    };
+    let Some((_, after)) = rest.split_once('}') else {
+        return false;
+    };
+    let Some(mut left) = offered.strip_prefix(before) else {
+        return false;
+    };
+    let mut after = after;
+    // Each fixed part between two holes is taken where it first stands.
+    while let Some((part, rest)) = after.split_once('{') {
+        let Some((_, rest)) = rest.split_once('}') else {
+            return false;
+        };
+        let mut characters = left.chars();
+        if characters.next().is_none() {
+            return false;
+        }
+        let Some((_, found)) = characters.as_str().split_once(part) else {
+            return false;
+        };
+        left = found;
+        after = rest;
+    }
+    left.len() > after.len() && left.ends_with(after)
 }
 
 /// A segment such as `{id}`.

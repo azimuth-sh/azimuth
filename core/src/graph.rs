@@ -14,7 +14,7 @@ use crate::structure::StructureProfile;
 use crate::workspace::Workspace;
 
 const FORMAT: &str = "graph-1";
-const LISTS: [&str; 9] = [
+const LISTS: [&str; 10] = [
     "errors",
     "units",
     "unclaimed",
@@ -24,6 +24,7 @@ const LISTS: [&str; 9] = [
     "needs",
     "offers",
     "tests",
+    "unread",
 ];
 
 /// The document of the builder of one area, with the component in front of every address.
