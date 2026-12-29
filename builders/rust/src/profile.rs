@@ -109,11 +109,40 @@ pub struct Fact {
     pub columns: Vec<(String, Vec<String>)>,
 }
 
+const RESOURCE_KEYS: [&str; 7] = [
+    "kind",
+    "edge",
+    "select",
+    "name",
+    "files",
+    "keys",
+    "separators",
+];
+
+pub struct Resource {
+    pub kind: String,
+    pub edge: String,
+    pub found_in: FoundIn,
+    /// The separators that make two spellings one name. The first one writes it.
+    pub separators: Vec<String>,
+}
+
+pub enum FoundIn {
+    /// The calls, creations or declarations whose value forms give the name.
+    Code {
+        select: Vec<Selection>,
+        name: Vec<String>,
+    },
+    /// The keys of the files that a pattern matches.
+    Files(String),
+}
+
 #[derive(Default)]
 pub struct Profile {
     pub kinds: Vec<Kind>,
     pub facts: Vec<Fact>,
     pub needs: Vec<Need>,
+    pub resources: Vec<Resource>,
     /// Whether the routes of axum are read as offers.
     pub axum: bool,
     pub workspace: String,
@@ -140,6 +169,9 @@ impl Profile {
             }
             for fact in tables(&table, "fact") {
                 profile.read_fact(fact, &source);
+            }
+            for resource in tables(&table, "resource") {
+                profile.read_resource(resource, &source);
             }
         }
         Ok(profile)
@@ -237,6 +269,58 @@ impl Profile {
     }
 
     fn read_fact(&mut self, entry: &Table, source: &Source) {
+        let select = self.read_selections(entry, source);
+        let mut columns = Vec::new();
+        let mut unread = BTreeSet::new();
+        for (name, value) in entry
+            .get("columns")
+            .and_then(Toml::as_table)
+            .into_iter()
+            .flatten()
+        {
+            columns.push((name.clone(), value_forms(value, &mut unread)));
+        }
+        self.refuse_value_forms(unread, source);
+        self.facts.push(Fact {
+            name: text(entry, "name"),
+            select,
+            columns,
+        });
+    }
+
+    fn read_resource(&mut self, entry: &Table, source: &Source) {
+        self.refuse(entry, &RESOURCE_KEYS, "[[resource]]", source);
+        if let Some(keys) = optional(entry, "keys").filter(|keys| keys != "json") {
+            self.error(
+                source,
+                &keys,
+                format!("unknown value `{keys}` of `keys` in `[[resource]]`. The Rust graph builder reads `json`"),
+            );
+        }
+        let found_in = match optional(entry, "files") {
+            Some(files) => FoundIn::Files(files),
+            None => {
+                let mut unread = BTreeSet::new();
+                let name = entry
+                    .get("name")
+                    .map(|value| value_forms(value, &mut unread))
+                    .unwrap_or_default();
+                self.refuse_value_forms(unread, source);
+                FoundIn::Code {
+                    select: self.read_selections(entry, source),
+                    name,
+                }
+            }
+        };
+        self.resources.push(Resource {
+            kind: text(entry, "kind"),
+            edge: text(entry, "edge"),
+            found_in,
+            separators: texts(entry.get("separators")),
+        });
+    }
+
+    fn read_selections(&mut self, entry: &Table, source: &Source) -> Vec<Selection> {
         let mut select = Vec::new();
         let empty = Table::new();
         for selection in entry
@@ -272,30 +356,10 @@ impl Profile {
                 });
             }
         }
-        let mut columns = Vec::new();
-        let mut unread = BTreeSet::new();
-        for (name, value) in entry
-            .get("columns")
-            .and_then(Toml::as_table)
-            .into_iter()
-            .flatten()
-        {
-            let forms = match value.as_table() {
-                Some(table) => {
-                    unread.extend(table.keys().filter(|key| *key != "first_of").cloned());
-                    texts(table.get("first_of"))
-                }
-                None => texts(Some(value)),
-            };
-            unread.extend(
-                forms
-                    .iter()
-                    .map(|form| form.split(':').next().unwrap_or(form))
-                    .filter(|form| !VALUE_FORMS.contains(form))
-                    .map(str::to_string),
-            );
-            columns.push((name.clone(), forms));
-        }
+        select
+    }
+
+    fn refuse_value_forms(&mut self, unread: BTreeSet<String>, source: &Source) {
         for form in unread {
             self.error(
                 source,
@@ -303,12 +367,26 @@ impl Profile {
                 format!("the value form `{form}` is not read by the Rust graph builder"),
             );
         }
-        self.facts.push(Fact {
-            name: text(entry, "name"),
-            select,
-            columns,
-        });
     }
+}
+
+/// The value forms of a column or a name, and into `unread` what of them the builder does not read.
+fn value_forms(value: &Toml, unread: &mut BTreeSet<String>) -> Vec<String> {
+    let forms = match value.as_table() {
+        Some(table) => {
+            unread.extend(table.keys().filter(|key| *key != "first_of").cloned());
+            texts(table.get("first_of"))
+        }
+        None => texts(Some(value)),
+    };
+    unread.extend(
+        forms
+            .iter()
+            .map(|form| form.split(':').next().unwrap_or(form))
+            .filter(|form| !VALUE_FORMS.contains(form))
+            .map(str::to_string),
+    );
+    forms
 }
 
 struct Source<'a> {

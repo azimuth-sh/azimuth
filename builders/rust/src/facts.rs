@@ -11,7 +11,7 @@ use crate::units::{Code, Units};
 
 /// A call, a creation or a declaration as the columns describe it.
 #[derive(Default)]
-struct Site<'a> {
+pub struct Site<'a> {
     callee_name: Option<String>,
     callee: Option<String>,
     call: Option<&'a Call>,
@@ -125,7 +125,7 @@ pub fn names(
     names
 }
 
-fn selected<'a>(
+pub fn selected<'a>(
     code: &Code,
     file: &str,
     source: &'a File,
@@ -215,6 +215,26 @@ fn selected<'a>(
         }
     }
     found
+}
+
+/// The resource name that the first value form to give one reads. A template is no name, because
+/// the code builds the text at run time.
+pub fn resource_name(
+    code: &Code,
+    file: &str,
+    source: &File,
+    site: &Site,
+    forms: &[String],
+) -> Option<String> {
+    forms.iter().find_map(|form| {
+        let built = form
+            .strip_prefix("argument_text:")
+            .and_then(|at| site.call?.arguments.get(at.parse::<usize>().ok()?))
+            .is_some_and(|argument| matches!(argument, Argument::Interpolated(_)));
+        (!built)
+            .then(|| value(code, file, source, site, form))
+            .flatten()
+    })
 }
 
 fn value(code: &Code, file: &str, source: &File, site: &Site, form: &str) -> Option<String> {

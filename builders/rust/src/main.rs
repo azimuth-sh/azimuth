@@ -11,6 +11,7 @@ mod index;
 mod needs;
 mod paths;
 mod profile;
+mod resources;
 mod routes;
 mod source;
 mod units;

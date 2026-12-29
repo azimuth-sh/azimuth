@@ -13,6 +13,8 @@ use crate::Options;
 
 /// The mounts of the areas, from the root.
 pub struct Mounts {
+    /// The root of the repository, at which every mount starts.
+    pub root: PathBuf,
     mounts: Vec<(String, String)>,
     area: String,
 }
@@ -34,6 +36,7 @@ impl Mounts {
             }
         }
         Ok(Mounts {
+            root: options.root.clone(),
             mounts,
             area: options.area.clone(),
         })

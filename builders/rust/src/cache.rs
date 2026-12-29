@@ -7,7 +7,8 @@ use std::path::Path;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
-use crate::cargo::relative;
+use crate::cargo::{relative, Mounts};
+use crate::paths;
 use crate::{Options, VERSION};
 
 const DOCUMENT: &str = "document.json";
@@ -17,6 +18,8 @@ const INPUTS: &str = "inputs.json";
 pub struct Inputs {
     /// The folders whose Rust files and manifests are inputs, from the root of the repository.
     folders: Vec<String>,
+    /// The patterns of the files of the area that are inputs, whatever their names.
+    patterns: Vec<String>,
     /// Each file with its digest, or none where no file stands, so that adding one counts too.
     files: BTreeMap<String, Option<String>>,
 }
@@ -34,11 +37,26 @@ impl Inputs {
     /// module's file with no edit of a file that was read before.
     pub fn add_folders(&mut self, root: &Path, folders: Vec<String>) {
         for folder in &folders {
-            for file in listing(root, folder) {
+            for file in sources_below(root, folder) {
                 self.add(root, &file);
             }
         }
         self.folders = folders;
+    }
+
+    /// Returns the files of the area that the patterns match, which are inputs from now on.
+    pub fn add_matching(
+        &mut self,
+        root: &Path,
+        mounts: &Mounts,
+        patterns: Vec<String>,
+    ) -> Vec<String> {
+        let files = matching(root, mounts, &patterns);
+        for file in &files {
+            self.add(root, file);
+        }
+        self.patterns = patterns;
+        files
     }
 }
 
@@ -48,7 +66,29 @@ fn digest(file: &Path) -> Option<String> {
 }
 
 /// The Rust files, manifests and lock files below a folder of the repository.
-fn listing(root: &Path, folder: &str) -> Vec<String> {
+fn sources_below(root: &Path, folder: &str) -> Vec<String> {
+    listing(root, folder, |file| {
+        let name = file.rsplit('/').next().unwrap_or(file);
+        name.ends_with(".rs") || name == "Cargo.toml" || name == "Cargo.lock"
+    })
+}
+
+fn matching(root: &Path, mounts: &Mounts, patterns: &[String]) -> Vec<String> {
+    if patterns.is_empty() {
+        return Vec::new();
+    }
+    let mut files = listing(root, "", |file| {
+        mounts.in_area(file)
+            && patterns
+                .iter()
+                .any(|pattern| paths::matches(pattern, file).is_some())
+    });
+    files.sort();
+    files
+}
+
+/// The files below a folder of the repository that are kept, from the root of the repository.
+fn listing(root: &Path, folder: &str, keep: impl Fn(&str) -> bool) -> Vec<String> {
     let mut found = Vec::new();
     let mut folders = vec![root.join(folder)];
     while let Some(folder) = folders.pop() {
@@ -67,10 +107,8 @@ fn listing(root: &Path, folder: &str) -> Vec<String> {
                 if !skipped {
                     folders.push(path);
                 }
-            } else if (name.ends_with(".rs") || name == "Cargo.toml" || name == "Cargo.lock")
-                && path.is_file()
-            {
-                found.extend(relative(root, &path));
+            } else if path.is_file() {
+                found.extend(relative(root, &path).filter(|file| keep(file)));
             }
         }
     }
@@ -99,7 +137,18 @@ pub fn stored(options: &Options) -> Result<Value, String> {
     let files = inputs["files"].as_object().ok_or_else(unreadable)?;
     for folder in inputs["folders"].as_array().ok_or_else(unreadable)? {
         let folder = folder.as_str().ok_or_else(unreadable)?;
-        if let Some(added) = listing(&options.root, folder)
+        if let Some(added) = sources_below(&options.root, folder)
+            .into_iter()
+            .find(|file| !files.contains_key(file))
+        {
+            return Err(format!("`{added}` was added"));
+        }
+    }
+    let patterns: Vec<String> =
+        serde_json::from_value(inputs["patterns"].clone()).map_err(|_| unreadable())?;
+    if !patterns.is_empty() {
+        let mounts = Mounts::read(options)?;
+        if let Some(added) = matching(&options.root, &mounts, &patterns)
             .into_iter()
             .find(|file| !files.contains_key(file))
         {
@@ -135,7 +184,11 @@ pub fn store(options: &Options, inputs: &Inputs, document: &Value) -> Result<(),
     let failed = |error: std::io::Error| {
         format!("the cache `{}` cannot be written: {error}", cache.display())
     };
-    let mut stored = json!({ "folders": inputs.folders, "files": inputs.files });
+    let mut stored = json!({
+        "folders": inputs.folders,
+        "patterns": inputs.patterns,
+        "files": inputs.files,
+    });
     for (name, value) in key(options) {
         stored[name] = value;
     }

@@ -13,7 +13,7 @@ use crate::needs::{self, Needs};
 use crate::profile::Profile;
 use crate::source::{self, holds, Range};
 use crate::units::{Code, Unit, Units};
-use crate::{facts, routes, Options, VERSION};
+use crate::{facts, resources, routes, Options, VERSION};
 
 pub fn document(options: &Options) -> Result<Value, String> {
     let builder = |rust_analyzer: Option<String>| {
@@ -92,7 +92,8 @@ pub fn document(options: &Options) -> Result<Value, String> {
         index: &index,
         mounts: &mounts,
     };
-    let units = code.claim();
+    let mut units = code.claim();
+    let settings = resources::read_files(&code, &mut units, &profile.resources, &mut inputs);
     let graph = Graph::new(&code, &units);
 
     let mut unreadable: BTreeMap<String, String> = sources
@@ -139,6 +140,8 @@ pub fn document(options: &Options) -> Result<Value, String> {
     let routes = routes::read(&graph, &calls);
     let needs = needs::read(&code, &units, &calls, &profile.needs);
     let references = graph.references(&routes.registering, &mut unreadable);
+    let resources = resources::read(&code, &units, &profile.resources, settings.rows);
+    unreadable.extend(settings.unreadable);
     let unread: Vec<Value> = needs
         .unread
         .iter()
@@ -147,8 +150,12 @@ pub fn document(options: &Options) -> Result<Value, String> {
             let unit = graph.holding(file, *at)?;
             Some(json!({ "unit": unit, "file": file, "line": at.0, "reason": reason }))
         }))
+        .chain(resources.unread)
         .collect();
-    let facts = facts::read(&code, &units, &profile.facts);
+    let mut facts = facts::read(&code, &units, &profile.facts);
+    if !profile.resources.is_empty() {
+        facts["resource"] = Value::Array(resources.rows);
+    }
 
     let document = json!({
         "format": "graph-1",

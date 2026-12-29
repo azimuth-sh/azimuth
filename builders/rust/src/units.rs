@@ -33,6 +33,15 @@ pub struct Units {
 }
 
 impl Units {
+    /// The unit whose files hold a file that the parser does not read.
+    pub fn of_file(&self, file: &str) -> Option<usize> {
+        self.files.get(file).copied().or_else(|| {
+            self.all
+                .iter()
+                .position(|unit| unit.files.contains_key(file))
+        })
+    }
+
     /// The unit that holds the code at a place of a file of the area.
     pub fn holding(&self, file: &str, at: Position) -> Option<usize> {
         let inside = |claimed: &BTreeMap<String, Vec<(Range, usize)>>| {
@@ -287,6 +296,24 @@ impl Code<'_> {
             .cloned()
             .collect();
         units
+    }
+
+    /// A file that no target compiles, which only a kind that matches by path alone can claim.
+    pub fn claim_file(&self, units: &mut Units, file: &str, lines: usize) {
+        let claimed = self.kinds.iter().enumerate().find_map(|(at, kind)| {
+            let by_path = !kind.of_modules() && !kind.of_types();
+            by_path
+                .then(|| Some((at, Self::matches_path(kind, file)?)))
+                .flatten()
+        });
+        if let Some((kind, captures)) = claimed {
+            let name = name(&self.kinds[kind], file, &captures, "", "");
+            let unit = units.unit(kind, name);
+            units.all[unit].add(file, 1, lines);
+            units.files.insert(file.to_string(), unit);
+        } else if !units.all.iter().any(|unit| unit.files.contains_key(file)) {
+            units.unclaimed.insert(file.to_string());
+        }
     }
 
     /// The name of the type argument of the first of the traits that the type implements.
