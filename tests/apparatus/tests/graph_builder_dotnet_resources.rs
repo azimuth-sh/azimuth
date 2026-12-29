@@ -19,6 +19,7 @@ use serde_json::Value;
 const COMMAND: &str = "azimuth-graph-dotnet";
 /// The package id as `dotnet tool` writes it into a tool manifest.
 const MANIFEST_ID: &str = "azimuth.graph.dotnet";
+const BUILDER: &str = "builders/dotnet/Azimuth.Graph.DotNet.csproj";
 
 const API_PROFILE: &str = "azimuth/structure/api.toml";
 const FACTS: [&str; 3] = ["structure", "facts", "--json"];
@@ -75,34 +76,15 @@ fn dotnet_folders(shared: &Path) -> Vec<(&'static str, String)> {
 fn feed() -> &'static Feed {
     static FEED: OnceLock<Feed> = OnceLock::new();
     FEED.get_or_init(|| {
-        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../builders/dotnet");
-        assert!(
-            source.is_dir(),
-            "the builder's code is not in {} yet",
-            source.display()
-        );
+        let version = format!("0.0.0-test.h{}", &pack_source_digest(BUILDER)[..16]);
+        let folder = packed_project(BUILDER, &version, PackPackages::Machine);
         let stamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let folder = binaries_dir().join(format!("azimuth-graph-dotnet-resources-feed-{stamp}"));
-        std::fs::create_dir_all(&folder).unwrap();
-        let version = format!("0.0.0-test.{stamp}");
-        dotnet(
-            &source,
-            &[
-                "pack",
-                "--configuration",
-                "Release",
-                "--output",
-                folder.to_str().unwrap(),
-                "-maxcpucount:4",
-                &format!("-p:Version={version}"),
-            ],
-            &[],
-        )
-        .expect_status(0);
-        let shared = folder.join("shared");
+        let shared = binaries_dir().join(format!(
+            "azimuth-graph-dotnet-resources-feed-{stamp}/shared"
+        ));
         let feed = Feed {
             folder,
             version,

@@ -17,10 +17,12 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 use tempfile::TempDir;
 
+pub mod pack;
 pub mod process;
 pub mod terms;
 pub mod workspace;
 
+pub use pack::*;
 pub use serde_json;
 pub use serde_json::json;
 pub use workspace::*;

@@ -21,6 +21,7 @@ use serde_json::Value;
 const COMMAND: &str = "azimuth-graph-dotnet";
 /// The package id as `dotnet tool` writes it into a tool manifest.
 const MANIFEST_ID: &str = "azimuth.graph.dotnet";
+const BUILDER: &str = "builders/dotnet/Azimuth.Graph.DotNet.csproj";
 
 const API_PROFILE: &str = "azimuth/structure/api.toml";
 const API_TEST_KINDS: &str = "azimuth/structure/api-tests.toml";
@@ -74,34 +75,13 @@ fn dotnet_folders(shared: &Path) -> Vec<(&'static str, String)> {
 fn feed() -> &'static Feed {
     static FEED: OnceLock<Feed> = OnceLock::new();
     FEED.get_or_init(|| {
-        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../builders/dotnet");
-        assert!(
-            source.is_dir(),
-            "the builder's code is not in {} yet",
-            source.display()
-        );
+        let version = format!("0.0.0-test.h{}", &pack_source_digest(BUILDER)[..16]);
+        let folder = packed_project(BUILDER, &version, PackPackages::Machine);
         let stamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let folder = binaries_dir().join(format!("azimuth-graph-dotnet-feed-{stamp}"));
-        std::fs::create_dir_all(&folder).unwrap();
-        let version = format!("0.0.0-test.{stamp}");
-        dotnet(
-            &source,
-            &[
-                "pack",
-                "--configuration",
-                "Release",
-                "--output",
-                folder.to_str().unwrap(),
-                "-maxcpucount:4",
-                &format!("-p:Version={version}"),
-            ],
-            &[],
-        )
-        .expect_status(0);
-        let shared = folder.join("shared");
+        let shared = binaries_dir().join(format!("azimuth-graph-dotnet-feed-{stamp}/shared"));
         let feed = Feed {
             folder,
             version,
@@ -130,6 +110,19 @@ fn copy_of_sample() -> Repo {
     repo
 }
 
+fn tool_feed_config(repo: &Repo, folder: &Path) -> PathBuf {
+    let config = repo.beside("tool-feed.config");
+    std::fs::write(
+        &config,
+        format!(
+            "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<configuration>\n  <packageSources>\n    <clear />\n    <add key=\"local\" value=\"{}\" />\n  </packageSources>\n</configuration>\n",
+            folder.display()
+        ),
+    )
+    .unwrap();
+    config
+}
+
 fn pin_and_restore(repo: &Repo, feed: &Feed) {
     let manifest = json!({
         "version": 1,
@@ -137,15 +130,7 @@ fn pin_and_restore(repo: &Repo, feed: &Feed) {
         "tools": { MANIFEST_ID: { "version": feed.version, "commands": [COMMAND], "rollForward": false } }
     });
     repo.write(".config/dotnet-tools.json", &format!("{manifest:#}\n"));
-    let config = repo.beside("tool-feed.config");
-    std::fs::write(
-        &config,
-        format!(
-            "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<configuration>\n  <packageSources>\n    <clear />\n    <add key=\"local\" value=\"{}\" />\n  </packageSources>\n</configuration>\n",
-            feed.folder.display()
-        ),
-    )
-    .unwrap();
+    let config = tool_feed_config(repo, &feed.folder);
     let env = dotnet_folders(&feed.shared);
     dotnet(
         repo.root(),
@@ -2552,22 +2537,9 @@ fn another_version_of_the_builder_takes_a_full_pass() {
     let repo = sample();
     api_pass(&repo);
     let version = format!("{}.1", feed.version);
-    dotnet(
-        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../builders/dotnet"),
-        &[
-            "pack",
-            "--configuration",
-            "Release",
-            "--output",
-            feed.folder.to_str().unwrap(),
-            "-maxcpucount:4",
-            &format!("-p:Version={version}"),
-        ],
-        &[],
-    )
-    .expect_status(0);
+    let folder = packed_project(BUILDER, &version, PackPackages::Machine);
     repo.replace(".config/dotnet-tools.json", &feed.version, &version);
-    let config = repo.beside("tool-feed.config");
+    let config = tool_feed_config(&repo, &folder);
     dotnet(
         repo.root(),
         &["tool", "restore", "--configfile", config.to_str().unwrap()],

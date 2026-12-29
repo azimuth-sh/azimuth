@@ -7,7 +7,6 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::OnceLock;
-use std::time::Duration;
 
 use azimuth_tests::*;
 
@@ -19,26 +18,10 @@ struct Packed {
     version: String,
 }
 
-fn repo_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap()
-}
-
-fn pack(project: &str, label: &str) -> Packed {
-    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let folder = binaries_dir().join(format!("library-package-{label}-{stamp}"));
-    std::fs::create_dir_all(&folder).unwrap();
+fn pack(project: &str) -> Packed {
     let version = cli_version();
-    let mut command = Command::new("dotnet");
-    command
-        .args(["pack", project, "--configuration", "Release", "--output"])
-        .arg(folder.join("feed"))
-        .arg(format!("-p:Version={version}"))
-        .current_dir(repo_root())
-        .env("NUGET_PACKAGES", folder.join("nuget-packages"))
-        .env("DOTNET_CLI_HOME", folder.join("dotnet-home"))
-        .env("DOTNET_NOLOGO", "1");
-    run_with_time_limit(command, Duration::from_secs(900), None).expect_status(0);
-    let packages: Vec<PathBuf> = std::fs::read_dir(folder.join("feed"))
+    let feed = packed_project(project, &version, PackPackages::Empty);
+    let packages: Vec<PathBuf> = std::fs::read_dir(feed)
         .unwrap()
         .flatten()
         .map(|entry| entry.path())
@@ -50,12 +33,12 @@ fn pack(project: &str, label: &str) -> Packed {
 
 fn library() -> &'static Packed {
     static PACKED: OnceLock<Packed> = OnceLock::new();
-    PACKED.get_or_init(|| pack(LIBRARY, "library"))
+    PACKED.get_or_init(|| pack(LIBRARY))
 }
 
 fn adapter() -> &'static Packed {
     static PACKED: OnceLock<Packed> = OnceLock::new();
-    PACKED.get_or_init(|| pack(ADAPTER, "adapter"))
+    PACKED.get_or_init(|| pack(ADAPTER))
 }
 
 fn package_file(package: &Path, name: &str) -> String {
