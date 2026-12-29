@@ -13,6 +13,13 @@ sealed record Selection(
 
 sealed record FactSpec(string Name, Selection[] Select, ColumnSpec[] Columns);
 
+/// <summary>A `[[resource]]` entry with `select`, whose `Files` is null, or with `files`.</summary>
+sealed record ResourceSpec(string Kind, string Edge, PathPattern? Files, string[] Separators)
+{
+    /// <summary>The name with its parts joined by the first separator, so that two spellings are one name.</summary>
+    public string Written(string name) => Separators.Length == 0 ? name : string.Join(Separators[0], name.Split(Separators, StringSplitOptions.None));
+}
+
 sealed record NeedSpec(
     string Name, string Kind, string? Receiver, string? Function, string? Client, string? Base, string? Host, string[] Methods, string? FromSide,
     string? Component, string? Verb, string Address, int RouteArgument, int? VerbArgument, string? VerbCall);
@@ -94,10 +101,14 @@ sealed class Profile
         "name", "kind", "guarded_by", "receiver", "function", "client", "base", "host", "methods", "from_side", "component", "verb", "address",
         "route_argument", "verb_argument", "verb_call",
     ];
+    static readonly string[] ResourceKeys = ["kind", "edge", "select", "name", "files", "keys", "separators"];
 
     public List<Kind> Kinds { get; } = [];
     public List<FactSpec> Facts { get; } = [];
     public List<NeedSpec> Needs { get; } = [];
+    public List<ResourceSpec> Resources { get; } = [];
+    /// <summary>The `[[resource]]` entries that read code, as facts named by their position in `Resources` with the column `name`.</summary>
+    public List<FactSpec> ResourceSelections { get; } = [];
     public List<ProfileError> Errors { get; } = [];
     /// <summary>The entries that decide what is read from a file, as texts.</summary>
     public List<string> Extracting { get; } = [];
@@ -120,6 +131,7 @@ sealed class Profile
                     profile.Extracting.Add(key + " " + System.Text.Json.JsonSerializer.Serialize(entry));
             foreach (var need in Toml.Tables(table, "need")) profile.ReadNeed(need, source);
             foreach (var fact in Toml.Tables(table, "fact")) profile.ReadFact(fact);
+            foreach (var resource in Toml.Tables(table, "resource")) profile.ReadResource(resource, source);
         }
 
         return profile;
@@ -179,7 +191,20 @@ sealed class Profile
             entry.Text("verb_call")));
     }
 
-    void ReadFact(TomlTable entry)
+    void ReadResource(TomlTable entry, SourceFile source)
+    {
+        Refuse(entry, ResourceKeys, "[[resource]]", source);
+        if (entry.Text("keys") is { } keys && keys != "json")
+            Errors.Add(new ProfileError(source.Name, source.LineOf($@"^\s*keys\s*=\s*[""']{Regex.Escape(keys)}[""']"),
+                $"unknown value `{keys}` of `keys` in `[[resource]]`. The .NET graph builder reads `json`"));
+        if (entry.Text("files") is null)
+            ResourceSelections.Add(new FactSpec(Resources.Count.ToString(), Selections(entry), [new ColumnSpec("name", entry.Text("name"), [], null, [], null)]));
+        Resources.Add(new ResourceSpec(
+            entry.Text("kind") ?? "", entry.Text("edge") ?? "", entry.Text("files") is { } files ? new PathPattern(files) : null,
+            Toml.Strings(entry.GetValueOrDefault("separators"))));
+    }
+
+    static Selection[] Selections(TomlTable entry)
     {
         var selections = new List<Selection>();
         foreach (var selection in Toml.Tables(entry, "select"))
@@ -192,6 +217,11 @@ sealed class Profile
                     body.Text("of_type_named"), body.Text("nested_in_kind")));
             }
 
+        return selections.ToArray();
+    }
+
+    void ReadFact(TomlTable entry)
+    {
         var columns = new List<ColumnSpec>();
         if (entry.GetValueOrDefault("columns") is TomlTable described)
             foreach (var (name, value) in described)
@@ -199,6 +229,6 @@ sealed class Profile
                     ? new ColumnSpec(name, null, Toml.Strings(form.GetValueOrDefault("first_of")), form.Text("call_on"),
                         Toml.Strings(form.GetValueOrDefault("reads")), form.Text("declared_at"))
                     : new ColumnSpec(name, value as string, [], null, [], null));
-        Facts.Add(new FactSpec(entry.Text("name") ?? "", selections.ToArray(), columns.ToArray()));
+        Facts.Add(new FactSpec(entry.Text("name") ?? "", Selections(entry), columns.ToArray()));
     }
 }

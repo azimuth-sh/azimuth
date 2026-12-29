@@ -89,6 +89,7 @@ sealed record FileRecord
     public TestMethod[] Tests { get; init; } = [];
     public CallSite[] Calls { get; init; } = [];
     public FactSite[] Facts { get; init; } = [];
+    public FactSite[] Resources { get; init; } = [];
     public Signature[] Signatures { get; init; } = [];
     public string[] Mentions { get; init; } = [];
     /// <summary>The digests of the files of other areas that this file references.</summary>

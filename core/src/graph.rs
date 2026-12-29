@@ -173,6 +173,20 @@ fn read_one(
             offer["address"] = Value::String(format!("{}: {address}", component.name));
         }
     }
+    // A rule tests the area and the unit of an edge as columns, and no builder writes them.
+    let rows = document
+        .get_mut("facts")
+        .and_then(|facts| facts.get_mut("resource"))
+        .and_then(Value::as_array_mut);
+    for row in rows.into_iter().flatten() {
+        let unit = row["unit"].clone();
+        if let Some(columns) = row["columns"].as_object_mut() {
+            columns.insert("area".to_string(), Value::String(profile.area.clone()));
+            if unit.is_string() {
+                columns.insert("unit".to_string(), unit);
+            }
+        }
+    }
     Ok(Graph {
         area: profile.area.clone(),
         component: component.name.clone(),

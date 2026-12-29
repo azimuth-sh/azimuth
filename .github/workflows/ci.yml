@@ -28,6 +28,10 @@ jobs:
         run: cargo test --features azimuth-tests/dotnet --test dotnet_adapter
       - name: Tests of the .NET graph builder
         run: cargo test --features azimuth-tests/dotnet --test graph_builder_dotnet
+      - name: Tests of the .NET graph builder resources
+        run: cargo test --features azimuth-tests/dotnet --test graph_builder_dotnet_resources
+      - name: Tests of the .NET graph builder Aspire wiring
+        run: cargo test --features azimuth-tests/dotnet --test graph_builder_dotnet_aspire
       - name: Tests of the Rust graph builder
         run: cargo test --features azimuth-tests/graph-rust --test graph_builder_rust
       - name: Tests of the Rust graph builder over the axum sample

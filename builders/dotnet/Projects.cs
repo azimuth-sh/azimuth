@@ -118,14 +118,16 @@ static class Projects
 
     /// <summary>The `.cs` files below a project's folder and the other folders its globs reach, as the folders hold them now.</summary>
     public static string[] Scan(string project, string[] outside) =>
-        outside.Prepend(Path.GetDirectoryName(project)!).SelectMany(ScanFolder).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+        outside.Prepend(Path.GetDirectoryName(project)!).SelectMany(folder => ScanFolder(folder)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
 
-    public static string[] ScanFolder(string root)
+    public static string[] ScanFolder(string root) => ScanFolder(root, "*.cs");
+
+    public static string[] ScanFolder(string root, string pattern)
     {
         var found = new List<string>();
         void Walk(string folder)
         {
-            found.AddRange(Directory.EnumerateFiles(folder, "*.cs"));
+            found.AddRange(Directory.EnumerateFiles(folder, pattern));
             foreach (var child in Directory.EnumerateDirectories(folder))
                 if (Path.GetFileName(child) is not ("bin" or "obj" or "node_modules" or ".git" or ".azimuth")) Walk(child);
         }

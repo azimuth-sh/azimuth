@@ -43,7 +43,7 @@ sealed class Units
             }
 
         foreach (var declared in types) Claim(declared, profile.Kinds, matching);
-        foreach (var file in area.Where(file => file.Loose)) ClaimFile(file, profile.Kinds);
+        foreach (var file in area.Where(file => file.Loose)) ClaimFile(file.Path, file.Lines, profile.Kinds);
 
         foreach (var file in area.Where(file => !units.Values.Any(unit => unit.Files.ContainsKey(file.Path))))
             Unclaimed.Add(file.Path);
@@ -74,14 +74,21 @@ sealed class Units
         }
     }
 
-    void ClaimFile(FileRecord file, List<Kind> kinds)
+    /// <summary>A file that the compiler does not read, which only a kind that matches by path alone can claim.</summary>
+    public void ReadFile(string file, int lines, List<Kind> kinds)
+    {
+        ClaimFile(file, lines, kinds);
+        if (!ofFile.ContainsKey(file)) Unclaimed.Add(file);
+    }
+
+    void ClaimFile(string file, int lines, List<Kind> kinds)
     {
         foreach (var kind in kinds.Where(kind => kind.MatchesByPathAlone))
         {
-            if (!kind.TryMatchPath(file.Path, out var path)) continue;
-            var unit = UnitFor(kind, Name(kind, null, file.Path, path, null));
-            unit.Add(file.Path, 1, file.Lines);
-            ofFile[file.Path] = unit;
+            if (!kind.TryMatchPath(file, out var path)) continue;
+            var unit = UnitFor(kind, Name(kind, null, file, path, null));
+            unit.Add(file, 1, lines);
+            ofFile[file] = unit;
             return;
         }
     }

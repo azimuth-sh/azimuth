@@ -30,13 +30,16 @@ static class Builder
         var area = all.Where(file => repository.InArea(file.Path)).ToList();
         var members = new Members(all);
         var units = new Units(profile, area, new Matching(repository, all, new StartUp(profile, repository, all, members)));
+        // Before anything lists the units, because reading the files of the finders can add units.
+        var resources = new Resources(repository, profile, units, area);
         var references = new References(repository, units);
         var routes = new Routes(repository, units, area);
 
         document["units"] = Array(units.All.OrderBy(unit => profile.Kinds.IndexOf(unit.Kind)).ThenBy(unit => unit.Name, StringComparer.Ordinal)
             .Select(unit => UnitJson(repository, units, unit)));
         document["unclaimed"] = Array(units.Unclaimed.Select(file => JsonValue.Create(file)!));
-        document["unreadable"] = Array(area.Where(file => file.Error is not null).Select(file => new JsonObject { ["file"] = file.Path, ["reason"] = file.Error }));
+        document["unreadable"] = Array(area.Where(file => file.Error is not null).Select(file => (file.Path, Reason: file.Error!)).Concat(resources.Unreadable)
+            .Select(file => new JsonObject { ["file"] = file.Path, ["reason"] = file.Reason }));
         document["references"] = Array(ReferenceEntries(references, units, routes, area));
         document["implementations"] = Array(new Implementations(repository, profile, units, members).Read(area).Select(ImplementationJson));
         var needs = new Needs(profile, units, area);
@@ -56,7 +59,13 @@ static class Builder
             ["file"] = call.File,
             ["line"] = call.Line,
             ["reason"] = call.Reason,
-        }));
+        }).Concat(resources.NotRead.Select(call => new JsonObject
+        {
+            ["unit"] = call.Unit.Name,
+            ["file"] = call.File,
+            ["line"] = call.Line,
+            ["reason"] = "the name cannot be read",
+        })));
         document["offers"] = Array(routes.Offers.Distinct().OrderBy(offer => offer.File, StringComparer.Ordinal).ThenBy(offer => offer.Line).ThenBy(offer => offer.Route, StringComparer.Ordinal)
             .Select(offer => new JsonObject { ["unit"] = offer.Unit.Name, ["kind"] = "route", ["address"] = offer.Route, ["file"] = offer.File, ["line"] = offer.Line }));
         document["tests"] = Array(new Tests(units, references, members).Read(area).Select(test => TestJson(test, needs)));
@@ -70,6 +79,7 @@ static class Builder
             ["line"] = 1,
             ["columns"] = new JsonObject { ["project"] = use.Project, ["package"] = use.Package },
         }));
+        if (profile.Resources.Count > 0) facts["resource"] = Array(resources.Rows.Select(RowJson));
         document["facts"] = facts;
         if (folder is not null) Cache.Save(folder, new Cached(meta, compile, files, []));
         Print(document);

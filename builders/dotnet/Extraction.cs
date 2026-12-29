@@ -43,6 +43,7 @@ static class Extraction
             Tests = TestReading.Read(model, root),
             Calls = NeedReading.Read(profile.Needs, model, root),
             Facts = FactReading.Read(repository, profile.Facts, model, root),
+            Resources = FactReading.Read(repository, profile.ResourceSelections, model, root),
             Signatures = SignatureReading.Read(root),
             Mentions = Mentions(model, root),
             Referenced = references.Where(reference => reference.To is not null).Select(reference => reference.To!.File)
