@@ -1,4 +1,5 @@
-//! Step 21 of docs/increments/graph-builder-dotnet.md: the .NET graph builder, cold pass. These
+//! Steps 21 and 22 of docs/increments/graph-builder-dotnet.md: the .NET graph builder, its cold pass
+//! and its disk cache. These
 //! tests start the real builder of `builders/dotnet/` against the payouts sample of
 //! `tests/fixtures/graph-dotnet/`, so they need the .NET SDK and run only with
 //! `cargo test --features dotnet`.
@@ -2022,5 +2023,610 @@ fn a_test_starts_at_its_doc_comment() {
         test["first_line"],
         line_in_sample(APPROVE_TESTS, "/// <summary>"),
         "{test:#}"
+    );
+}
+
+// The disk cache
+
+const API_CACHE: &str = ".azimuth/graph/api";
+const APPROVE_SLICE: &str = "Payouts/ApprovePayout.cs";
+const SCHEDULE: &str = "Payouts.Domain/PayoutSchedule.cs";
+
+/// One pass of the builder over `api`, with what it printed on both streams.
+fn api_pass(repo: &Repo) -> Output {
+    let output = start_builder(repo, "api", &[API_PROFILE, API_TEST_KINDS]);
+    output.expect_status(0);
+    output
+}
+
+fn worker_pass(repo: &Repo) -> Output {
+    let output = start_builder(repo, "worker", &["azimuth/structure/worker.toml"]);
+    output.expect_status(0);
+    output
+}
+
+fn expect_full_pass(output: &Output) {
+    assert!(
+        output
+            .stderr
+            .lines()
+            .any(|line| line.starts_with("full pass: ")),
+        "no full pass:\n{}",
+        output.stderr
+    );
+}
+
+/// The number of files that a warm pass bound, from `warm pass: <n> of <m> files bound`.
+fn bound_in_warm_pass(output: &Output) -> u64 {
+    output
+        .stderr
+        .lines()
+        .find_map(|line| {
+            line.strip_prefix("warm pass: ")?
+                .strip_suffix(" files bound")?
+                .split_once(" of ")?
+                .0
+                .parse()
+                .ok()
+        })
+        .unwrap_or_else(|| panic!("no warm pass:\n{}", output.stderr))
+}
+
+fn msbuild_ran(output: &Output) -> bool {
+    output.stderr.lines().any(|line| line == "MSBuild ran")
+}
+
+/// The sample with these files added to it before any pass.
+fn sample_with_files(files: &[(&str, &str)]) -> Repo {
+    let repo = sample();
+    for (file, text) in files {
+        repo.write(file, text);
+    }
+    repo
+}
+
+/// The count of files bound by the warm pass that follows the edit.
+fn bound_after(repo: &Repo, edit: impl FnOnce(&Repo)) -> u64 {
+    api_pass(repo);
+    edit(repo);
+    bound_in_warm_pass(&api_pass(repo))
+}
+
+fn expect_full_pass_after(repo: &Repo, edit: impl FnOnce(&Repo)) {
+    api_pass(repo);
+    edit(repo);
+    expect_full_pass(&api_pass(repo));
+}
+
+/// The warm pass after the edit prints what a pass with no cache prints over the same tree.
+fn expect_warm_equals_cold(
+    repo: &Repo,
+    pass: fn(&Repo) -> Output,
+    cache: &str,
+    edit: impl FnOnce(&Repo),
+) {
+    let before = pass(repo).json();
+    edit(repo);
+    let warm = pass(repo);
+    bound_in_warm_pass(&warm);
+    std::fs::remove_dir_all(repo.path(cache))
+        .unwrap_or_else(|e| panic!("no cache in {cache}: {e}"));
+    let cold = pass(repo);
+    expect_full_pass(&cold);
+    let cold = cold.json();
+    assert_ne!(before, cold, "the edit changes no fact");
+    assert_eq!(warm.json(), cold);
+}
+
+fn edit_inside_a_body(repo: &Repo) {
+    repo.replace(
+        APPROVE_SLICE,
+        "return policy.Allows(amount);",
+        "_ = policy.Refuses(amount);\n            return policy.Allows(amount);",
+    );
+}
+
+const TALLY: &str = "Common/PayoutTally.cs";
+const TALLY_FILES: [(&str, &str); 2] = [
+    (
+        TALLY,
+        "public static class PayoutTally\n{\n    public static int CountApproved() => 0;\n}\n",
+    ),
+    (
+        "Common/TallyReport.cs",
+        "public static class TallyReport\n{\n    public static int Summarize() => PayoutTally.CountApproved();\n}\n",
+    ),
+];
+
+fn rename_the_tally_method(repo: &Repo) {
+    repo.replace(TALLY, "CountApproved", "CountSettled");
+}
+
+const DAILY_TALLY: &str = "Common/DailyTally.cs";
+/// Two files call a member of each of the two base types, and none of them names `DailyTally`.
+const BASE_TYPE_FILES: [(&str, &str); 6] = [
+    (
+        "Common/Tallies.cs",
+        "public class PaidTally\n{\n    public int SettledTotal() => 0;\n}\n\npublic class HeldTally\n{\n    public int FrozenTotal() => 0;\n}\n\npublic static class Tallies\n{\n    public static PaidTally Paid = new();\n    public static HeldTally Held = new();\n}\n",
+    ),
+    (DAILY_TALLY, "public sealed class DailyTally : PaidTally;\n"),
+    (
+        "Common/PaidReader.cs",
+        "public static class PaidReader\n{\n    public static int Show() => Tallies.Paid.SettledTotal();\n}\n",
+    ),
+    (
+        "Common/PaidPrinter.cs",
+        "public static class PaidPrinter\n{\n    public static int Print() => Tallies.Paid.SettledTotal();\n}\n",
+    ),
+    (
+        "Common/HeldReader.cs",
+        "public static class HeldReader\n{\n    public static int Look() => Tallies.Held.FrozenTotal();\n}\n",
+    ),
+    (
+        "Common/HeldPrinter.cs",
+        "public static class HeldPrinter\n{\n    public static int Write() => Tallies.Held.FrozenTotal();\n}\n",
+    ),
+];
+
+fn change_the_base_type(repo: &Repo) {
+    repo.replace(DAILY_TALLY, ": PaidTally", ": HeldTally");
+}
+
+const ADDED: &str = "Common/PayoutBoard.cs";
+const ADDED_TEXT: &str =
+    "public static class PayoutBoard\n{\n    public static void RefreshBoard() { }\n}\n";
+/// Does not compile until `PayoutBoard` is added.
+const BOARD_USER: (&str, &str) = (
+    "Common/BoardRefresh.cs",
+    "public static class BoardRefresh\n{\n    public static void Start() => PayoutBoard.RefreshBoard();\n}\n",
+);
+
+fn add_the_board(repo: &Repo) {
+    repo.write(ADDED, ADDED_TEXT);
+}
+
+fn delete_the_board(repo: &Repo) {
+    repo.remove(ADDED);
+}
+
+/// Inserts lines above the declaration that `worker` calls, so only its line numbers change.
+fn move_the_schedule_down(repo: &Repo) {
+    repo.replace(
+        SCHEDULE,
+        "public static class PayoutSchedule",
+        "// one\n// two\n// three\npublic static class PayoutSchedule",
+    );
+}
+
+const POLICY_PATH: &str = "path = \"{Domain}/{Name}Policy.cs\"";
+
+fn change_the_match_of_the_policy_kind(repo: &Repo) {
+    repo.replace(
+        API_PROFILE,
+        POLICY_PATH,
+        "path = \"{Domain}/{Name}Rule.cs\"",
+    );
+}
+
+// behavior-graph-builder-dotnet: After a first run the builder has written its cache into `.azimuth/graph/<area>/`
+#[test]
+fn a_first_run_writes_the_cache() {
+    let repo = sample();
+    api_pass(&repo);
+    for file in ["meta.json", "compile.json", "files.json", "names.json"] {
+        let path = repo.path(API_CACHE).join(file);
+        assert!(path.is_file(), "no {}", path.display());
+    }
+}
+
+// behavior-graph-builder-dotnet: A second worktree of the sample keeps its own cache, and its first pass is a cold pass
+#[test]
+fn a_new_worktree_starts_with_a_cold_pass() {
+    let repo = sample();
+    api_pass(&repo);
+    let second = repo.beside("second-worktree");
+    repo.git(&[
+        "worktree",
+        "add",
+        "--quiet",
+        second.to_str().unwrap(),
+        "-b",
+        "second",
+    ]);
+    std::fs::create_dir_all(second.join(".config")).unwrap();
+    std::fs::copy(
+        repo.path(".config/dotnet-tools.json"),
+        second.join(".config/dotnet-tools.json"),
+    )
+    .unwrap();
+    let env = dotnet_folders(&feed().shared);
+    let config = repo.beside("tool-feed.config");
+    dotnet(
+        &second,
+        &["tool", "restore", "--configfile", config.to_str().unwrap()],
+        &env,
+    )
+    .expect_status(0);
+    dotnet(&second, &["restore", "Payouts.sln", "-maxcpucount:4"], &env).expect_status(0);
+
+    let root = second.display().to_string();
+    let cache = format!("{API_CACHE}/");
+    let output = dotnet(
+        &second,
+        &[
+            COMMAND,
+            "--root",
+            &root,
+            "--profile",
+            API_PROFILE,
+            "--profile",
+            API_TEST_KINDS,
+            "--area",
+            "api",
+            "--project-file",
+            PROJECT_FILE,
+            "--cache",
+            &cache,
+        ],
+        &env,
+    );
+    output.expect_status(0);
+    expect_full_pass(&output);
+    assert!(second.join(API_CACHE).join("meta.json").is_file());
+}
+
+// behavior-graph-builder-dotnet: A second run with a cache is a warm pass
+#[test]
+fn a_second_run_is_a_warm_pass() {
+    let repo = sample();
+    api_pass(&repo);
+    bound_in_warm_pass(&api_pass(&repo));
+}
+
+// behavior-graph-builder-dotnet: A run with no cache takes a full pass
+#[test]
+fn a_run_with_no_cache_takes_a_full_pass() {
+    expect_full_pass(&api_pass(&sample()));
+}
+
+// behavior-graph-builder-dotnet: After an edit inside a body a warm pass binds the edited file alone
+#[test]
+fn an_edit_inside_a_body_binds_one_file() {
+    assert_eq!(bound_after(&sample(), edit_inside_a_body), 1);
+}
+
+// behavior-graph-builder-dotnet: After an edit of a declaration it also binds the files that mention a changed name
+#[test]
+fn an_edit_of_a_declaration_binds_the_files_that_mention_the_name() {
+    let repo = sample_with_files(&TALLY_FILES);
+    assert_eq!(bound_after(&repo, rename_the_tally_method), 2);
+}
+
+// behavior-graph-builder-dotnet: After a change of a base type it also binds the files that mention a member name of either base type
+#[test]
+fn a_change_of_a_base_type_binds_the_files_that_mention_a_member_of_either() {
+    let repo = sample_with_files(&BASE_TYPE_FILES);
+    let bound = bound_after(&repo, change_the_base_type);
+    // The edited file and two users of each base type; the file that declares both bases may count.
+    assert!((5..=6).contains(&bound), "{bound} files bound");
+}
+
+// behavior-graph-builder-dotnet: After a file is added it binds the new file and the files that mention its names
+#[test]
+fn an_added_file_binds_itself_and_the_files_that_mention_its_names() {
+    let repo = sample_with_files(&[BOARD_USER]);
+    assert_eq!(bound_after(&repo, add_the_board), 2);
+}
+
+// behavior-graph-builder-dotnet: An added file runs the project evaluation again and nothing else of MSBuild
+#[test]
+fn an_added_file_runs_only_the_project_evaluation() {
+    let repo = sample();
+    let marker = "msbuild-targets-ran.txt";
+    // A design-time build runs these targets, and an evaluation alone runs none.
+    repo.replace(
+        "Api.csproj",
+        "</Project>",
+        &format!(
+            "  <Target Name=\"RecordTargetRun\" BeforeTargets=\"ResolveAssemblyReferences;CoreCompile\">\n    <WriteLinesToFile File=\"$(MSBuildProjectDirectory)/{marker}\" Lines=\"ran\" />\n  </Target>\n\n</Project>"
+        ),
+    );
+    api_pass(&repo);
+    assert!(
+        repo.path(marker).is_file(),
+        "the first pass ran no target, so the marker shows nothing"
+    );
+    repo.remove(marker);
+    add_the_board(&repo);
+    let output = api_pass(&repo);
+    bound_in_warm_pass(&output);
+    assert!(msbuild_ran(&output), "{}", output.stderr);
+    assert!(!repo.path(marker).exists(), "a target of MSBuild ran");
+}
+
+// behavior-graph-builder-dotnet: After a file is deleted it binds the files that mention its names, and MSBuild does not run
+#[test]
+fn a_deleted_file_binds_the_files_that_mention_its_names_without_msbuild() {
+    let repo = sample_with_files(&[(ADDED, ADDED_TEXT), BOARD_USER]);
+    api_pass(&repo);
+    delete_the_board(&repo);
+    let output = api_pass(&repo);
+    assert_eq!(bound_in_warm_pass(&output), 1);
+    assert!(!msbuild_ran(&output), "{}", output.stderr);
+}
+
+// behavior-graph-builder-dotnet: A change of a project file of the solution takes a full pass
+#[test]
+fn a_change_of_a_project_file_takes_a_full_pass() {
+    expect_full_pass_after(&sample(), |repo| {
+        repo.replace(
+            "Api.csproj",
+            "<Nullable>enable</Nullable>",
+            "<Nullable>enable</Nullable>\n    <NoWarn>CS0618</NoWarn>",
+        );
+    });
+}
+
+// behavior-graph-builder-dotnet: A change of an implicit conversion takes a full pass
+#[test]
+fn a_change_of_an_implicit_conversion_takes_a_full_pass() {
+    let repo = sample_with_files(&[(
+        "Common/MinorUnits.cs",
+        "public readonly record struct MinorUnits(long Value)\n{\n    public static implicit operator decimal(MinorUnits units) => units.Value;\n}\n",
+    )]);
+    expect_full_pass_after(&repo, |repo| {
+        repo.replace(
+            "Common/MinorUnits.cs",
+            "operator decimal",
+            "operator double",
+        );
+    });
+}
+
+// behavior-graph-builder-dotnet: A change of an operator takes a full pass
+#[test]
+fn a_change_of_an_operator_takes_a_full_pass() {
+    let repo = sample_with_files(&[(
+        "Common/MinorUnits.cs",
+        "public readonly record struct MinorUnits(long Value)\n{\n    public static MinorUnits operator +(MinorUnits left, int right) => new(left.Value + right);\n}\n",
+    )]);
+    expect_full_pass_after(&repo, |repo| {
+        repo.replace("Common/MinorUnits.cs", "int right", "long right");
+    });
+}
+
+// behavior-graph-builder-dotnet: A change of a global using takes a full pass
+#[test]
+fn a_change_of_a_global_using_takes_a_full_pass() {
+    let repo = sample_with_files(&[("Common/GlobalNames.cs", "global using System.Text;\n")]);
+    expect_full_pass_after(&repo, |repo| {
+        repo.replace(
+            "Common/GlobalNames.cs",
+            "System.Text",
+            "System.Globalization",
+        );
+    });
+}
+
+// behavior-graph-builder-dotnet: An edit of a kind's `match` changes the units of the next warm pass
+#[test]
+fn an_edit_of_a_match_changes_the_units_of_a_warm_pass() {
+    let repo = sample();
+    let kind_of_policy = |output: &Output| {
+        entries(&output.json(), "units")
+            .iter()
+            .find(|unit| unit["name"] == "Payouts/ApprovalPolicy")
+            .map(|unit| text(unit, "kind").to_string())
+    };
+    assert_eq!(kind_of_policy(&api_pass(&repo)).as_deref(), Some("policy"));
+    change_the_match_of_the_policy_kind(&repo);
+    let output = api_pass(&repo);
+    bound_in_warm_pass(&output);
+    assert_eq!(kind_of_policy(&output).as_deref(), Some("slice"));
+}
+
+// behavior-graph-builder-dotnet: A warm pass after each of these edits prints the same `graph-1` document as a cold pass over the same tree
+#[test]
+fn warm_equals_cold_after_an_edit_inside_a_body() {
+    expect_warm_equals_cold(&sample(), api_pass, API_CACHE, edit_inside_a_body);
+}
+
+// behavior-graph-builder-dotnet: A warm pass after each of these edits prints the same `graph-1` document as a cold pass over the same tree
+#[test]
+fn warm_equals_cold_after_an_edit_of_a_declaration() {
+    let repo = sample_with_files(&TALLY_FILES);
+    expect_warm_equals_cold(&repo, api_pass, API_CACHE, rename_the_tally_method);
+}
+
+// behavior-graph-builder-dotnet: A warm pass after each of these edits prints the same `graph-1` document as a cold pass over the same tree
+#[test]
+fn warm_equals_cold_after_a_change_of_a_base_type() {
+    let repo = sample_with_files(&BASE_TYPE_FILES);
+    repo.write(
+        "Common/DailyReader.cs",
+        "public static class DailyReader\n{\n    public static int Read() => new DailyTally().SettledTotal();\n}\n",
+    );
+    expect_warm_equals_cold(&repo, api_pass, API_CACHE, change_the_base_type);
+}
+
+// behavior-graph-builder-dotnet: A warm pass after each of these edits prints the same `graph-1` document as a cold pass over the same tree
+#[test]
+fn warm_equals_cold_after_an_added_file() {
+    let repo = sample_with_files(&[BOARD_USER]);
+    expect_warm_equals_cold(&repo, api_pass, API_CACHE, add_the_board);
+}
+
+// behavior-graph-builder-dotnet: A warm pass after each of these edits prints the same `graph-1` document as a cold pass over the same tree
+#[test]
+fn warm_equals_cold_after_a_deleted_file() {
+    let repo = sample_with_files(&[(ADDED, ADDED_TEXT), BOARD_USER]);
+    expect_warm_equals_cold(&repo, api_pass, API_CACHE, delete_the_board);
+}
+
+// behavior-graph-builder-dotnet: A warm pass after each of these edits prints the same `graph-1` document as a cold pass over the same tree
+#[test]
+fn warm_equals_cold_after_an_edit_of_a_match() {
+    expect_warm_equals_cold(
+        &sample(),
+        api_pass,
+        API_CACHE,
+        change_the_match_of_the_policy_kind,
+    );
+}
+
+// behavior-graph-builder-dotnet: A change of `obj/project.assets.json` after a restore takes a full pass
+#[test]
+fn a_change_of_the_assets_file_takes_a_full_pass() {
+    expect_full_pass_after(&sample(), |repo| {
+        repo.append("obj/project.assets.json", "\n");
+    });
+}
+
+// behavior-graph-builder-dotnet: A change of `Directory.Build.props` takes a full pass
+#[test]
+fn an_edit_of_directory_build_props_takes_a_full_pass() {
+    let repo = sample_with_files(&[("Directory.Build.props", "<Project>\n</Project>\n")]);
+    expect_full_pass_after(&repo, |repo| {
+        repo.replace(
+            "Directory.Build.props",
+            "</Project>",
+            "  <PropertyGroup>\n    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>\n  </PropertyGroup>\n</Project>",
+        );
+    });
+}
+
+// behavior-graph-builder-dotnet: A change of `Directory.Build.props` takes a full pass
+#[test]
+fn a_new_directory_build_props_takes_a_full_pass() {
+    expect_full_pass_after(&sample(), |repo| {
+        repo.write("Directory.Build.props", "<Project>\n</Project>\n");
+    });
+}
+
+// behavior-graph-builder-dotnet: An edit of a `[[fact]]`, `[[need]]` or `[[resource]]` entry takes a full pass
+#[test]
+fn an_edit_of_a_fact_entry_takes_a_full_pass() {
+    expect_full_pass_after(&sample(), |repo| {
+        repo.replace(
+            API_PROFILE,
+            "columns = { api = \"callee\" }",
+            "columns = { called = \"callee\" }",
+        );
+    });
+}
+
+// behavior-graph-builder-dotnet: An edit of a `[[fact]]`, `[[need]]` or `[[resource]]` entry takes a full pass
+#[test]
+fn an_edit_of_a_need_entry_takes_a_full_pass() {
+    let repo = sample();
+    repo.append(
+        API_PROFILE,
+        "\n[[need]]\nname = \"sitemap\"\nreceiver = \"System.Net.Http.HttpClient\"\ncomponent = \"website\"\n",
+    );
+    expect_full_pass_after(&repo, |repo| {
+        repo.replace(
+            API_PROFILE,
+            "component = \"website\"",
+            "component = \"worker\"",
+        );
+    });
+}
+
+// behavior-graph-builder-dotnet: An edit of a `[[fact]]`, `[[need]]` or `[[resource]]` entry takes a full pass
+#[test]
+fn an_edit_of_a_resource_entry_takes_a_full_pass() {
+    let repo = sample();
+    repo.append(
+        API_PROFILE,
+        "\n[[resource]]\nkind = \"setting\"\nedge = \"uses\"\nselect = [{ call = { receiver = [\"Microsoft.Extensions.Configuration.IConfiguration\"], method = [\"GetValue\"] } }]\nname = \"argument_text:0\"\n",
+    );
+    expect_full_pass_after(&repo, |repo| {
+        repo.replace(API_PROFILE, "edge = \"uses\"", "edge = \"defines\"");
+    });
+}
+
+// behavior-graph-builder-dotnet: A change of the builder's version or of the .NET SDK takes a full pass
+#[test]
+fn another_version_of_the_builder_takes_a_full_pass() {
+    let feed = feed();
+    let repo = sample();
+    api_pass(&repo);
+    let version = format!("{}.1", feed.version);
+    dotnet(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../builders/dotnet"),
+        &[
+            "pack",
+            "--configuration",
+            "Release",
+            "--output",
+            feed.folder.to_str().unwrap(),
+            "-maxcpucount:4",
+            &format!("-p:Version={version}"),
+        ],
+        &[],
+    )
+    .expect_status(0);
+    repo.replace(".config/dotnet-tools.json", &feed.version, &version);
+    let config = repo.beside("tool-feed.config");
+    dotnet(
+        repo.root(),
+        &["tool", "restore", "--configfile", config.to_str().unwrap()],
+        &dotnet_folders(&feed.shared),
+    )
+    .expect_status(0);
+    expect_full_pass(&api_pass(&repo));
+}
+
+// behavior-graph-builder-dotnet: A change of the builder's version or of the .NET SDK takes a full pass
+#[test]
+fn another_sdk_takes_a_full_pass() {
+    let repo = sample();
+    api_pass(&repo);
+    let asked = dotnet(repo.root(), &["--version"], &dotnet_folders(&feed().shared));
+    asked.expect_status(0);
+    let sdk = asked.stdout.trim();
+    // A second SDK cannot be counted on, so the cache is made to name one that is not here.
+    let meta = format!("{API_CACHE}/meta.json");
+    repo.replace(&meta, sdk, "0.0.1");
+    expect_full_pass(&api_pass(&repo));
+}
+
+// behavior-graph-builder-dotnet: A cache that the builder cannot read takes a full pass
+#[test]
+fn a_cache_that_is_no_json_takes_a_full_pass() {
+    expect_full_pass_after(&sample(), |repo| {
+        for file in ["meta.json", "compile.json", "files.json", "names.json"] {
+            repo.write(&format!("{API_CACHE}/{file}"), "not a cache");
+        }
+    });
+}
+
+// behavior-graph-builder-dotnet: A cache that the builder cannot read takes a full pass
+#[test]
+fn a_cache_with_one_cut_file_takes_a_full_pass() {
+    expect_full_pass_after(&sample(), |repo| {
+        repo.write(&format!("{API_CACHE}/files.json"), "{\"");
+    });
+}
+
+// behavior-graph-builder-dotnet: After an edit that moves the lines of a file of another area, a warm pass binds again the files of its area that reference code in that file
+#[test]
+fn a_move_of_lines_in_another_area_binds_the_files_that_reference_them() {
+    let repo = sample();
+    worker_pass(&repo);
+    move_the_schedule_down(&repo);
+    // `worker/Program.cs` is the one file of `worker` that references the schedule.
+    assert_eq!(bound_in_warm_pass(&worker_pass(&repo)), 1);
+}
+
+// behavior-graph-builder-dotnet: After such an edit, a warm pass gives the same `to_line` as a cold pass
+#[test]
+fn a_warm_pass_gives_the_to_line_of_a_cold_pass() {
+    let repo = sample();
+    expect_warm_equals_cold(
+        &repo,
+        worker_pass,
+        ".azimuth/graph/worker",
+        move_the_schedule_down,
     );
 }
