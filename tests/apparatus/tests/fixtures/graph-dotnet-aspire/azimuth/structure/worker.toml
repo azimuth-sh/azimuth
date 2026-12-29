@@ -1,0 +1,55 @@
+[builder]
+command = "dotnet azimuth-graph-dotnet"
+solution = "Payouts.sln"
+
+[[kind]]
+name = "start-up"
+role = "global"
+match = { path = "worker/Program.cs" }
+unit_name = "start-up"
+
+[[kind]]
+name = "call"
+role = "private"
+match = { path = "worker/Calls/{Name}.cs" }
+unit_name = "calls/{Name}"
+
+[[resource]]
+kind = "setting"
+edge = "uses"
+select = [{ call = { receiver = ["Microsoft.Extensions.Configuration.IConfiguration"], method = ["GetValue", "GetSection"] } }]
+name = "argument_text:0"
+separators = [":", "__"]
+
+[[need]]
+name = "api-by-base"
+base = "ApiUrl"
+
+[[need]]
+name = "website-by-base"
+base = "WebsiteUrl"
+
+[[need]]
+name = "core-by-base"
+base = "CoreUrl"
+
+[[need]]
+name = "bank-by-base"
+base = "BankUrl"
+
+[[need]]
+name = "reports-by-base"
+base = "ReportsUrl"
+
+[[need]]
+name = "ledger-by-base"
+base = "LedgerUrl"
+
+[[need]]
+name = "archive-by-base"
+base = "ArchiveUrl"
+component = "website"
+
+[[need]]
+name = "by-client"
+receiver = "System.Net.Http.HttpClient"

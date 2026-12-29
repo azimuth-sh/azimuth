@@ -1,0 +1,11 @@
+model_repository = "payouts"
+name = "payouts"
+
+[[area]]
+name = "api"
+mounts = ["Api.csproj", "Program.cs", "Database", "Domain", "Payouts", "appsettings.json", "appsettings.Development.json"]
+profile = "azimuth/structure/api.toml"
+
+[[area]]
+name = "worker"
+mounts = ["worker"]

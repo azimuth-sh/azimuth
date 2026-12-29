@@ -1,0 +1,19 @@
+model_repository = "payouts"
+name = "payouts"
+
+[[area]]
+name = "api"
+mounts = ["api"]
+
+[[area]]
+name = "site"
+mounts = ["site"]
+
+[[area]]
+name = "worker"
+mounts = ["worker"]
+profile = "azimuth/structure/worker.toml"
+
+[[area]]
+name = "apphost"
+mounts = ["apphost"]

@@ -1,0 +1,21 @@
+cli = "0.0.0"
+
+[[repository]]
+name = "payouts"
+target = "main"
+
+[[area]]
+name = "api"
+repository = "payouts"
+
+[[area]]
+name = "worker"
+repository = "payouts"
+
+[[component]]
+name = "api"
+areas = ["api"]
+
+[[component]]
+name = "worker"
+areas = ["worker"]

@@ -1,0 +1,53 @@
+[builder]
+command = "dotnet azimuth-graph-dotnet"
+solution = "Payouts.sln"
+
+[[kind]]
+name = "start-up"
+role = "global"
+match = { path = "Program.cs" }
+unit_name = "start-up"
+
+[[kind]]
+name = "app-settings"
+role = "shared"
+match = { path = "appsettings.json" }
+unit_name = "app-settings"
+
+[[kind]]
+name = "ef-configuration"
+role = "shared"
+match = { path = "Database/{Name}Configuration.cs" }
+unit_name = "configuration/{Name}"
+
+[[kind]]
+name = "entity"
+role = "shared"
+match = { path = "Domain/{Name}.cs" }
+unit_name = "entity/{Name}"
+
+[[kind]]
+name = "slice"
+role = "operation"
+match = { path = "{Domain}/{Name}.cs" }
+unit_name = "{Domain}/{Name}"
+
+[[resource]]
+kind = "setting"
+edge = "uses"
+select = [{ call = { receiver = ["Microsoft.Extensions.Configuration.IConfiguration"], method = ["GetValue", "GetSection"] } }]
+name = "argument_text:0"
+separators = [":", "__"]
+
+[[resource]]
+kind = "setting"
+edge = "defines"
+files = "**/appsettings*.json"
+keys = "json"
+separators = [":", "__"]
+
+[[resource]]
+kind = "table"
+edge = "defines"
+select = [{ call = { method = ["ToTable"] } }]
+name = "argument_text:0"

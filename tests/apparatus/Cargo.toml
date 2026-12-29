@@ -85,6 +85,16 @@ path = "tests/graph_builder_dotnet.rs"
 required-features = ["dotnet"]
 
 [[test]]
+name = "graph_builder_dotnet_resources"
+path = "tests/graph_builder_dotnet_resources.rs"
+required-features = ["dotnet"]
+
+[[test]]
+name = "graph_builder_dotnet_aspire"
+path = "tests/graph_builder_dotnet_aspire.rs"
+required-features = ["dotnet"]
+
+[[test]]
 name = "xunit_reads"
 path = "tests/xunit_reads.rs"
 required-features = ["dotnet"]
