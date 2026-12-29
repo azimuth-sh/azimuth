@@ -1262,3 +1262,54 @@ fn a_document_with_no_finding_holds_an_empty_list() {
     let findings = lint_json(&desk("", &graph_of(&[("slice:Lend", "shared:Money")])), 0);
     assert!(findings.is_empty(), "{findings:#?}");
 }
+
+// The text output
+
+const WARNS_ONLY: &str = "(warns only)";
+
+/// One finding of the core rule at `desk/Return.txt` and one of a rule that warns at
+/// `policy/LoanPolicy.txt`.
+fn lint_two_findings(managed: &str, status: i32) -> Output {
+    let warns = rule("policies-use-no-entity", &format!("level = \"warn\"\n{NEVER_MATCHES}"));
+    let document = graph_of(&[("slice:Return", "slice:Lend"), ("policy:LoanPolicy", "entity:Loan")]);
+    lint(&desk_with(managed, "", &warns, &[], &document), status)
+}
+
+fn line_at<'a>(output: &'a Output, file: &str) -> &'a str {
+    let lines = lines_about(output, file, "");
+    assert_eq!(lines.len(), 1, "not one finding at {file}:\n{}", output.text());
+    lines[0].trim_end()
+}
+
+fn numbers_of_the_last_line(output: &Output) -> Vec<u32> {
+    let last = output.stdout.lines().rfind(|line| !line.trim().is_empty()).expect("the text output has a last line");
+    last.split(|c: char| !c.is_ascii_digit()).filter_map(|word| word.parse().ok()).collect()
+}
+
+// behavior-alpha-14-structure: The text output of `azimuth structure lint` ends the line of a finding that only warns with `(warns only)`
+// behavior-alpha-14-structure: A finding that stops the merge has no such mark in the text output
+#[test]
+fn the_text_output_marks_only_the_finding_that_warns() {
+    let output = lint_two_findings(MANAGED, 1);
+    let warning = line_at(&output, "policy/LoanPolicy.txt");
+    assert!(warning.ends_with(WARNS_ONLY), "{}", output.text());
+    let stopping = line_at(&output, "desk/Return.txt");
+    assert!(!stopping.contains(WARNS_ONLY), "{}", output.text());
+}
+
+// behavior-alpha-14-structure: The last line of the text output counts the findings and those that stop the merge
+#[test]
+fn the_last_line_counts_the_findings_and_those_that_stop_the_merge() {
+    for (managed, status, stop) in [(MANAGED, 1, 1), ("managed = [\"shared\"]\n", 0, 0)] {
+        let output = lint_two_findings(managed, status);
+        let mut numbers = numbers_of_the_last_line(&output);
+        numbers.sort_unstable();
+        assert_eq!(numbers, [stop, 2], "{}", output.text());
+    }
+}
+
+// behavior-alpha-14-structure: SIGHUP during structure lint removes the planted cases
+#[test]
+fn sighup_leaves_no_planted_file() {
+    stop_lint_with("-HUP");
+}

@@ -140,10 +140,10 @@ fn a_path_is_read_from_the_change_folder() {
     assert!(repo.lint_findings(0).is_empty());
 
     // The file is there when the path is read from the root of the repository.
-    repo.read(LENDING_SPEC);
-    add_change(&repo, "api-keys", &format!("- `sources/request.md`, all of it.\n- `{LENDING_SPEC}`, the limit."));
+    repo.write("sources/absent.md", COPY);
+    add_change(&repo, "api-keys", "- `sources/request.md`, all of it.\n- `sources/absent.md`, the limit.");
     let findings = repo.lint_findings(1);
-    expect_one_missing_path(&findings, "api-keys", LENDING_SPEC);
+    expect_one_missing_path(&findings, "api-keys", "sources/absent.md");
 }
 
 // behavior-alpha-14-structure: A path in the Sources part that is not written in backticks is not checked
@@ -177,4 +177,15 @@ fn a_path_outside_the_sources_part_is_not_checked() {
     repo.write("azimuth/changes/api-keys/proposal.md", &text);
     let findings = repo.lint_findings(1);
     expect_one_missing_path(&findings, "api-keys", "sources/quoted.md");
+}
+
+// behavior-alpha-14-structure: A backticked route or address in the Sources part, such as `POST /api/payouts`, is not checked
+#[test]
+fn a_backticked_route_or_address_is_not_checked() {
+    let repo = Repo::sample();
+    repo.write("azimuth/changes/api-keys/sources/request.md", COPY);
+    let sources = "- `sources/request.md`, all of it.\n- The route `POST /api/payouts`.\n- The terms at `https://example.com/terms`.";
+    add_change(&repo, "api-keys", sources);
+    let findings = repo.lint_findings(0);
+    assert!(findings.is_empty(), "{findings:#?}");
 }

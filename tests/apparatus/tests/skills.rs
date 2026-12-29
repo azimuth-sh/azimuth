@@ -66,9 +66,9 @@ fn written(repo: &Repo) -> Vec<String> {
 // text equal to what was read.
 #[test]
 fn installed_skill_matches_the_text_a_person_accepted() {
-    // A person accepted the skill text on 2026-11-20 and its changes on 2026-11-21, 2026-11-22 and 2026-12-01.
+    // A person accepted the skill text on 2026-11-20 and its changes on 2026-11-21, 2026-11-22, 2026-12-01 and 2026-12-29.
     const ACCEPTED_SKILL_SHA256: &str =
-        "89d08283d5ddc1742b701ea75200c04f5efce6e1ef10a4fefaa4fe0edafd2d1e";
+        "9ce201826ae03562063701e9c046d0fc1701efe821741d76a686c424bb3218ce";
 
     let repo = Repo::sample();
     install(&repo, "codex");

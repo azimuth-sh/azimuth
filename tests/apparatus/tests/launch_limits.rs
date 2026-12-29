@@ -711,6 +711,12 @@ fn sigterm_to_the_cli_stops_its_separate_launch_before_exiting() {
     assert_cli_interrupt_stops_launch("-TERM", false);
 }
 
+// behavior-alpha-14-structure: SIGHUP stops a running launch as SIGINT and SIGTERM do, and the CLI ends with a failure
+#[test]
+fn sighup_to_the_cli_stops_its_separate_launch_before_exiting() {
+    assert_cli_interrupt_stops_launch("-HUP", false);
+}
+
 // behavior-2: On SIGINT or SIGTERM the CLI stops its running launch with SIGINT to the group, the grace and the kill, ends with a failure, and stores nothing of that launch
 #[test]
 fn sigint_to_the_cli_escalates_after_the_grace_for_a_resistant_launch() {
