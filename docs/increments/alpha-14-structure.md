@@ -15,11 +15,11 @@ The design leaves these to the step that builds them. Each is a proposal for the
 | `format` | `graph-1` |
 | `builder` | `name` and `version` |
 | `errors` | the keys that only this builder reads and refuses, each with `file`, `line` and `message`. An entry stops the command as a reading error, with status 2 |
-| `units` | `name`, `kind`, `role`, `files`, where each entry holds the `file` and the `first_line` and `last_line` of the unit in it, and, only where the kind declares `reached_with`, `reached_with`: the names of the units of the type argument that the builder resolved |
+| `units` | `name`, `kind`, `role`, `files`, where each entry holds the `file` and the `first_line` and `last_line` of the unit in it, and, only where the kind declares `reached_with`, `reached_with`: the names of the units of the type argument that the builder resolved, or, for a type argument of another area, its place as a `file` and a `line` |
 | `unclaimed` | the files that the builder reads and no kind claims |
 | `unreadable` | `file`, `reason` |
 | `references` | `from`, `to` (unit names), or, for a reference into another area, `to_file` and `to_line` in place of `to`, `member`, which is absent where the reference names only a type, `registers`, which is `true` on a registering reference and absent otherwise, and the `file` and `line` of the place in the `from` unit |
-| `implementations` | `unit` (the unit that implements), `interface` (the unit of the interface or base class), `interface_type` (its full type name, which is compared with `discovered_through`), `members` (the member names, as in `references`), and the `file` and `line` of the declaration in `unit` that names the interface |
+| `implementations` | `unit` (the unit that implements), `interface` (the unit of the interface or base class), or, for an interface in another area, `interface_file` and `interface_line` in place of `interface`, `interface_type` (its full type name, which is compared with `discovered_through`), `members` (the member names, as in `references`), and the `file` and `line` of the declaration in `unit` that names the interface |
 | `needs` | `unit`, `kind`, `address` with the component in front, `file`, `line` |
 | `offers` | `unit`, `kind`, `address` without the component, `file`, `line`. The core adds the component of the area |
 | `facts` | each declared fact and `package` by name, with rows of `unit` (none for a package), `file`, `line`, `columns` |
@@ -245,6 +245,7 @@ Paths start at the root of the repository. The core reads an absent list as empt
 | The builder gets one more `--profile` for each concern file, after the structure profile's, in the order of `include` | Each concern file of the profile gets its own `--profile` after it, in the order of `include` |
 | The builder is started with `--project-file`, the project file | the project file with `--project-file` and the cache folder with `--cache` |
 | The builder is started with `--cache`, the folder `.azimuth/graph/<area>/` of the worktree | **The cache of a graph builder lives in the worktree, in `.azimuth/graph/<area>/`.** |
+| The builder is started with `--area <name>`, the name of the area | **The core also passes the name of the area with `--area`.** |
 | A document whose format is not `graph-1` stops the command with status 2 | A document of another format stops the command with exit status 2. |
 | `azimuth structure units` prints the units that the builder reports | prints the units the graph builder reports |
 | `azimuth structure facts` prints the facts that the builder reports | prints the facts the graph builder reports |
@@ -450,6 +451,10 @@ Paths start at the root of the repository. The core reads an absent list as empt
 | The core rule reports a unit that references an operation of another area | The core rules read the references across areas too. |
 | A rule of the form `reference` does not report a reference into another area | **A rule of the form `reference` reads only the references between units of its own area.** |
 | `azimuth structure facts --json` shows `to_file` and `to_line` of a reference into another area | with `to_file` and `to_line` in place of `to` |
+| A call through an interface member reaches an implementation whose `interface_file` and `interface_line` lie in another area | The core counts the implementation for each unit of the other area whose lines in `interface_file` hold `interface_line`. |
+| A unit is reached through a `reached_with` type argument of another area that is written as a file and a line | A type argument of another area under `reached_with` is written the same way, as a file and a line. |
+| An implementation of an interface of another area that a reached call of that interface reaches is not reported as unreached code | **An implementation of an interface in another area names the place of the interface.** |
+| `azimuth structure facts --json` shows `interface_file` and `interface_line` of an implementation of an interface in another area | The builder writes `interface_file` and `interface_line` in place of `interface`. |
 
 ## Step 18. The `azimuth-change` skill text
 
