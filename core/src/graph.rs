@@ -189,6 +189,8 @@ fn arguments(workspace: &Workspace, profile: &StructureProfile) -> Vec<OsString>
         arguments.extend(["--profile".into(), file.into()]);
     }
     arguments.extend([
+        "--area".into(),
+        profile.area.as_str().into(),
         "--project-file".into(),
         project_file,
         "--cache".into(),

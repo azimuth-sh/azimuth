@@ -305,7 +305,7 @@ pub fn facts(json: bool) -> i32 {
         output::document(&json!({
             "format": "structure-facts-1",
             "references": references(&graphs),
-            "implementations": printed(&graphs, "implementations", &["unit", "interface", "interface_type", "members", "file", "line"]),
+            "implementations": printed(&graphs, "implementations", &["unit", "interface", "interface_file", "interface_line", "interface_type", "members", "file", "line"]),
             "needs": printed(&graphs, "needs", &["unit", "kind", "address", "file", "line"]),
             "offers": printed(&graphs, "offers", &["unit", "kind", "address", "file", "line"]),
             "facts": fact_rows(&graphs),
@@ -880,10 +880,15 @@ fn print_facts(graph: &Graph) {
                 .flatten()
                 .map(shown)
                 .collect();
+            let interface = match implementation["interface_file"].as_str() {
+                Some(file) if implementation["interface"].is_null() => {
+                    format!("{file}:{}", shown(&implementation["interface_line"]))
+                }
+                _ => shown(&implementation["interface"]),
+            };
             format!(
-                "{} implements {} ({}): {}, at {}",
+                "{} implements {interface} ({}): {}, at {}",
                 shown(&implementation["unit"]),
-                shown(&implementation["interface"]),
                 shown(&implementation["interface_type"]),
                 members.join(", "),
                 written_at(implementation)
