@@ -1,0 +1,107 @@
+[builder]
+command = "azimuth-graph-rust"
+workspace = "Cargo.toml"
+routes = "axum"
+
+[[kind]]
+name = "integration-test"
+role = "test"
+match = { path = "api/tests/{Name}.rs" }
+unit_name = "tests/{Name}"
+
+[[kind]]
+name = "api-root"
+role = "global"
+match = { path = "api/src/lib.rs" }
+unit_name = "ApiRoot"
+
+[[kind]]
+name = "client"
+role = "apparatus"
+match = { path = "api/src/testing.rs" }
+unit_name = "Testing"
+
+[[kind]]
+name = "payouts-module"
+role = "shared"
+match = { path = "api/src/payouts.rs" }
+unit_name = "PayoutsModule"
+
+[[kind]]
+name = "refunds-router"
+role = "shared"
+match = { path = "api/src/refunds.rs" }
+unit_name = "Refunds"
+
+[[kind]]
+name = "health-router"
+role = "shared"
+match = { path = "api/src/health.rs" }
+unit_name = "Health"
+
+[[kind]]
+name = "slice"
+role = "operation"
+match = { path = "api/src/payouts/{Name}.rs" }
+unit_name = "Payouts/{Name}"
+
+[[kind]]
+name = "refund-slice"
+role = "operation"
+match = { path = "api/src/refunds/{Name}.rs" }
+unit_name = "Refunds/{Name}"
+
+[[kind]]
+name = "health-slice"
+role = "operation"
+match = { path = "api/src/health/{Name}.rs" }
+unit_name = "Health/{Name}"
+
+[[need]]
+name = "tests-build-requests"
+receiver = "http::request::Builder"
+methods = ["uri"]
+verb_call = "method"
+component = "api"
+
+[[need]]
+name = "tests-send-requests"
+receiver = "api::testing::Client"
+methods = ["request"]
+verb_argument = 0
+route_argument = 1
+component = "api"
+
+[[need]]
+name = "tests-call-by-base"
+base = "base"
+component = "api"
+
+[[need]]
+name = "tests-call-api"
+receiver = "api::testing::Client"
+methods = ["get", "post"]
+component = "api"
+
+[[need]]
+name = "tests-land-on-a-path"
+receiver = "api::testing::Page"
+methods = ["lands_at"]
+verb = "GET"
+component = "api"
+
+[[need]]
+name = "tests-land-on-a-glob"
+receiver = "api::testing::Page"
+methods = ["wait_for_url"]
+verb = "GET"
+address = "glob"
+component = "api"
+
+[[need]]
+name = "tests-land-on-a-regex"
+receiver = "api::testing::Page"
+methods = ["url_matches"]
+verb = "GET"
+address = "regex"
+component = "api"

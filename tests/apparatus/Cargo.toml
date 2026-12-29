@@ -30,12 +30,19 @@ dotnet = []
 playwright = []
 # The Rust graph builder tests run rust-analyzer over a Rust sample, so they run only on request.
 graph-rust = []
+# These also need axum, tokio, tower and http from the package sources of the machine.
+graph-rust-axum = []
 long-timeout = []
 
 [[test]]
 name = "graph_builder_rust"
 path = "tests/graph_builder_rust.rs"
 required-features = ["graph-rust"]
+
+[[test]]
+name = "graph_builder_rust_axum"
+path = "tests/graph_builder_rust_axum.rs"
+required-features = ["graph-rust-axum"]
 
 [[test]]
 name = "playwright_adapter"
