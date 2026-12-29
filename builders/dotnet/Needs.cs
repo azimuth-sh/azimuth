@@ -42,10 +42,10 @@ sealed class Needs
                 var entries = site.Entries.Select(index => profile.Needs[index]).Where(entry => entry.FromSide is null || entry.FromSide == side).ToArray();
                 if (entries.Length == 0) continue;
                 // Entries may name other positions, and one that picks by address matches only what its own position states.
-                var at = (entries.FirstOrDefault(entry => Picks(entry, site)) ?? entries[0]).RouteArgument;
-                if (At(site, at) is not { } argument) continue;
+                // Where no position gives a match, an entry that picks by call still picks this one out, and reports it as unread.
+                var at = (entries.FirstOrDefault(entry => Picks(entry, site)) ?? entries.FirstOrDefault(ByCall) ?? entries[0]).RouteArgument;
                 var sent = new Sent(site, entries.Where(entry => entry.RouteArgument == at).ToArray());
-                State(sent, file, site, argument.Template, site.InLoop, []);
+                State(sent, file, site, At(site, at)?.Template, site.InLoop, []);
             }
 
         // A helper's caller may be picked out by itself too, and then the helper has read it.
