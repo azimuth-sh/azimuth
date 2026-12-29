@@ -21,13 +21,12 @@ const KIND_KEYS: [&str; 9] = [
     "reached_with",
 ];
 const MATCH_KEYS: [&str; 4] = ["path", "implements", "fn_attribute", "cfg_test"];
-const NEED_KEYS: [&str; 16] = [
+const NEED_KEYS: [&str; 15] = [
     "name",
     "kind",
     "guarded_by",
     "receiver",
     "function",
-    "client",
     "base",
     "host",
     "methods",
@@ -58,6 +57,7 @@ pub struct Kind {
     pub cfg_test: bool,
     pub reached_with: bool,
     pub discovered_through: Vec<String>,
+    pub side: Option<String>,
 }
 
 impl Kind {
@@ -69,6 +69,23 @@ impl Kind {
     pub fn of_types(&self) -> bool {
         !self.of_modules() && !self.implements.is_empty()
     }
+}
+
+pub struct Need {
+    pub name: String,
+    pub kind: String,
+    pub receiver: Option<String>,
+    pub function: Option<String>,
+    pub base: Option<String>,
+    pub host: Option<String>,
+    pub methods: Vec<String>,
+    pub from_side: Option<String>,
+    pub component: Option<String>,
+    pub verb: Option<String>,
+    pub address: Option<String>,
+    pub route_argument: usize,
+    pub verb_argument: Option<usize>,
+    pub verb_call: Option<String>,
 }
 
 pub enum Selection {
@@ -96,6 +113,9 @@ pub struct Fact {
 pub struct Profile {
     pub kinds: Vec<Kind>,
     pub facts: Vec<Fact>,
+    pub needs: Vec<Need>,
+    /// Whether the routes of axum are read as offers.
+    pub axum: bool,
     pub workspace: String,
     pub errors: Vec<Value>,
 }
@@ -116,7 +136,7 @@ impl Profile {
                 profile.read_kind(kind, &source);
             }
             for need in tables(&table, "need") {
-                profile.refuse(need, &NEED_KEYS, "[[need]]", &source);
+                profile.read_need(need, &source);
             }
             for fact in tables(&table, "fact") {
                 profile.read_fact(fact, &source);
@@ -159,6 +179,7 @@ impl Profile {
                 "`[builder]` has no `workspace`, which the Rust graph builder needs".to_string(),
             ),
         }
+        self.axum = builder.get("routes").and_then(Toml::as_str) == Some("axum");
         if builder
             .get("routes")
             .is_some_and(|routes| routes.as_str() != Some("axum"))
@@ -185,6 +206,33 @@ impl Profile {
             cfg_test: found.get("cfg_test").and_then(Toml::as_bool) == Some(true),
             reached_with: entry.contains_key("reached_with"),
             discovered_through: texts(entry.get("discovered_through")),
+            side: optional(entry, "side"),
+        });
+    }
+
+    fn read_need(&mut self, entry: &Table, source: &Source) {
+        self.refuse(entry, &NEED_KEYS, "[[need]]", source);
+        let position = |key: &str| {
+            entry
+                .get(key)
+                .and_then(Toml::as_integer)
+                .and_then(|at| usize::try_from(at).ok())
+        };
+        self.needs.push(Need {
+            name: text(entry, "name"),
+            kind: optional(entry, "kind").unwrap_or_else(|| "route".to_string()),
+            receiver: optional(entry, "receiver"),
+            function: optional(entry, "function"),
+            base: optional(entry, "base"),
+            host: optional(entry, "host"),
+            methods: texts(entry.get("methods")),
+            from_side: optional(entry, "from_side"),
+            component: optional(entry, "component"),
+            verb: optional(entry, "verb"),
+            address: optional(entry, "address"),
+            route_argument: position("route_argument").unwrap_or(0),
+            verb_argument: position("verb_argument"),
+            verb_call: optional(entry, "verb_call"),
         });
     }
 
@@ -299,9 +347,9 @@ pub fn texts(value: Option<&Toml>) -> Vec<String> {
 }
 
 fn text(table: &Table, key: &str) -> String {
-    table
-        .get(key)
-        .and_then(Toml::as_str)
-        .unwrap_or_default()
-        .to_string()
+    optional(table, key).unwrap_or_default()
+}
+
+fn optional(table: &Table, key: &str) -> Option<String> {
+    table.get(key).and_then(Toml::as_str).map(str::to_string)
 }

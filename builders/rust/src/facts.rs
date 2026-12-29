@@ -84,7 +84,7 @@ fn packages(code: &Code) -> Vec<Value> {
 /// The names under which a profile may write the type or module that a path of the index holds.
 /// Code outside the repository is named by the path that the code writes or imports, which is the
 /// public one, and by the path of its declaration.
-fn names(
+pub fn names(
     code: &Code,
     source: &File,
     text: &str,

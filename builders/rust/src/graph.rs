@@ -1,17 +1,19 @@
 //! One pass over the code of an area, as one `graph-1` document.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::Path;
 
 use serde_json::{json, Map, Value};
 
 use crate::cache::{self, Inputs};
+use crate::calls::Calls;
 use crate::cargo::{self, Cfg, Mounts};
 use crate::index::{self, Part, Position};
+use crate::needs::{self, Needs};
 use crate::profile::Profile;
 use crate::source::{self, holds, Range};
 use crate::units::{Code, Unit, Units};
-use crate::{facts, Options, VERSION};
+use crate::{facts, routes, Options, VERSION};
 
 pub fn document(options: &Options) -> Result<Value, String> {
     let builder = |rust_analyzer: Option<String>| {
@@ -117,7 +119,35 @@ pub fn document(options: &Options) -> Result<Value, String> {
             });
         }
     }
-    let references = graph.references(&mut unreadable);
+    let mut calls = Calls::default();
+    for file in sources.files.keys() {
+        let parsed = std::fs::read_to_string(root.join(file))
+            .ok()
+            .and_then(|text| syn::parse_file(&text).ok());
+        if let Some(parsed) = parsed {
+            calls.read(&code, file, &parsed, profile.axum);
+        }
+    }
+    let built = |file: &String, at: Position| {
+        let source = sources.files.get(file);
+        source.is_some_and(|source| source.reads(at))
+    };
+    calls.routes.retain(|route| built(&route.file, route.at));
+    calls
+        .includes
+        .retain(|include| built(&include.file, include.at));
+    let routes = routes::read(&graph, &calls);
+    let needs = needs::read(&code, &units, &calls, &profile.needs);
+    let references = graph.references(&routes.registering, &mut unreadable);
+    let unread: Vec<Value> = needs
+        .unread
+        .iter()
+        .map(|unread| unread.json.clone())
+        .chain(routes.unread.iter().filter_map(|(file, at, reason)| {
+            let unit = graph.holding(file, *at)?;
+            Some(json!({ "unit": unit, "file": file, "line": at.0, "reason": reason }))
+        }))
+        .collect();
     let facts = facts::read(&code, &units, &profile.facts);
 
     let document = json!({
@@ -131,9 +161,10 @@ pub fn document(options: &Options) -> Result<Value, String> {
             .collect::<Vec<_>>(),
         "references": references,
         "implementations": graph.implementations(),
-        "needs": [],
-        "offers": [],
-        "tests": graph.tests(),
+        "needs": needs.needs.iter().map(|need| &need.json).collect::<Vec<_>>(),
+        "offers": routes.offers,
+        "unread": unread,
+        "tests": graph.tests(&needs),
         "facts": facts,
     });
     cache::store(options, &inputs, &document)?;
@@ -185,7 +216,7 @@ enum Resolved {
     Unfound(String),
 }
 
-struct Graph<'a> {
+pub struct Graph<'a> {
     code: &'a Code<'a>,
     units: &'a Units,
     /// The definitions of types, by package and path.
@@ -212,6 +243,24 @@ impl<'a> Graph<'a> {
 
     fn name(&self, unit: usize) -> &str {
         &self.units.all[unit].name
+    }
+
+    pub fn in_area(&self, file: &str) -> bool {
+        self.code.mounts.in_area(file)
+    }
+
+    /// The unit that holds the code at a place.
+    pub fn holding(&self, file: &str, at: Position) -> Option<&str> {
+        self.units.holding(file, at).map(|unit| self.name(unit))
+    }
+
+    /// The unit of the area that declares what the name at a place stands for.
+    pub fn declaring(&self, file: &str, at: Position) -> Option<&str> {
+        let symbol = self.code.index.symbol_at(file, at)?;
+        match self.resolve(file, symbol) {
+            Resolved::Found { unit, .. } => unit.map(|unit| self.name(unit)),
+            _ => None,
+        }
     }
 
     /// The definition that the name in `from` means. A library and a binary of one package can
@@ -355,8 +404,12 @@ impl<'a> Graph<'a> {
         json
     }
 
-    fn references(&self, unreadable: &mut BTreeMap<String, String>) -> Vec<Value> {
-        let mut found: BTreeMap<(usize, Target), (String, usize)> = BTreeMap::new();
+    fn references(
+        &self,
+        registering: &HashSet<(String, Position)>,
+        unreadable: &mut BTreeMap<String, String>,
+    ) -> Vec<Value> {
+        let mut found: BTreeMap<(usize, Target, bool), (String, usize)> = BTreeMap::new();
         for (file, occurrences) in &self.code.index.files {
             let Some(source) = self.code.sources.files.get(file) else {
                 continue;
@@ -374,8 +427,9 @@ impl<'a> Graph<'a> {
                             continue;
                         };
                         if unit != Some(from) {
+                            let registers = registering.contains(&(file.clone(), occurrence.at));
                             found
-                                .entry((from, target))
+                                .entry((from, target, registers))
                                 .or_insert((file.clone(), occurrence.at.0));
                         }
                     }
@@ -393,8 +447,11 @@ impl<'a> Graph<'a> {
         }
         found
             .into_iter()
-            .map(|((from, target), (file, line))| {
+            .map(|((from, target, registers), (file, line))| {
                 let mut json = target.json();
+                if registers {
+                    json.insert("registers".into(), json!(true));
+                }
                 json.insert("from".into(), json!(self.name(from)));
                 json.insert("file".into(), json!(file));
                 json.insert("line".into(), json!(line));
@@ -529,7 +586,7 @@ impl<'a> Graph<'a> {
         })
     }
 
-    fn tests(&self) -> Vec<Value> {
+    fn tests(&self, needs: &Needs) -> Vec<Value> {
         let mut tests = Vec::new();
         for (file, source) in &self.code.sources.files {
             if !self.code.mounts.in_area(file) {
@@ -542,22 +599,34 @@ impl<'a> Graph<'a> {
                 let Some(unit) = self.units.holding(file, function.name_at) else {
                     continue;
                 };
+                let (references, visited) = self.reached(file, function.range, unit);
+                let (addresses, unread) = needs::within(needs, |file, at| {
+                    visited
+                        .iter()
+                        .any(|(of, range)| of == file && holds(range, at))
+                });
                 tests.push(json!({
                     "unit": self.name(unit),
                     "file": file,
                     "first_line": function.range.0 .0,
                     "last_line": function.range.1 .0,
-                    "references": self.reached(file, function.range, unit),
-                    "needs": [],
-                    "unread": [],
+                    "references": references,
+                    "needs": addresses,
+                    "unread": unread,
                 }));
             }
         }
         tests
     }
 
-    /// What a test reaches, also through the functions of its unit that it calls.
-    fn reached(&self, file: &str, range: Range, own: usize) -> Vec<Value> {
+    /// What a test reaches, also through the functions of its unit that it calls, and the code
+    /// that was read for it.
+    fn reached(
+        &self,
+        file: &str,
+        range: Range,
+        own: usize,
+    ) -> (Vec<Value>, BTreeSet<(String, Range)>) {
         let mut found = BTreeSet::new();
         let mut queue = vec![(file.to_string(), range)];
         let mut visited = BTreeSet::from([(file.to_string(), range)]);
@@ -600,9 +669,10 @@ impl<'a> Graph<'a> {
                 }
             }
         }
-        found
+        let found = found
             .iter()
             .map(|target| Value::Object(target.json()))
-            .collect()
+            .collect();
+        (found, visited)
     }
 }
