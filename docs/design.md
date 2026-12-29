@@ -334,15 +334,18 @@ The cost. Piping a download into a shell means trusting the host, and the file i
 | The latest release | each release holds a file `VERSION`, and the script reads it at the "latest release" address of the repository. A release is published as a normal release, also while its version says `alpha`, because that address skips a pre-release |
 | The files of a release | `azimuth-<version>-<target>` for the targets `aarch64-apple-darwin` and `x86_64-unknown-linux-musl`, then `SHA256SUMS` and `VERSION` |
 | The files of the adapter for `cargo test` | `azimuth-cargo-<version>-<target>` for the same targets, with its sum in the same `SHA256SUMS` |
+| The files of the Rust graph builder | `azimuth-graph-rust-<version>-<target>` for the same targets, with its sum in the same `SHA256SUMS` |
 | Which binary | by system and processor: macOS on arm64, or Linux on x86-64. On anything else it stops and names what is supported |
 | The Linux binary | linked statically, so it needs no particular system library |
 | The protocol | with the built-in address, only HTTPS, for the request and for redirects. An address from `AZIMUTH_RELEASES` may use any protocol |
 | What it verifies | the SHA-256 of the download against the sums file of the same release. On a mismatch it deletes the download and stops |
 | A failed install | changes nothing. The link stays where it was, and no partial file is left |
 | Two downloads | the script verifies both the CLI and the adapter for `cargo test` before it moves the link. When either fails, the install changes nothing |
+| The download of the Rust graph builder | the script verifies it with the other two before it moves the link. When any of the three fails, the install changes nothing |
 | A download of the script that is cut off | runs nothing. The whole script is one function that is called on its last line |
 | Where it puts the file | `~/.azimuth/versions/<version>/azimuth`, and a link `~/.azimuth/bin/azimuth` that points at the version just asked for |
 | Where it puts the adapter | `~/.azimuth/versions/<version>/azimuth-cargo`, beside the CLI of the same version |
+| Where it puts the Rust graph builder | `~/.azimuth/versions/<version>/azimuth-graph-rust`, beside the CLI of the same version |
 | The PATH | it never edits a shell profile. It prints the line to add |
 | In GitHub Actions | the script adds `~/.azimuth/bin` to the path of the job itself, through the file that `GITHUB_PATH` names. That file is the job's own mechanism and no shell profile |
 | Running it again | when the version is already there, it only moves the link |
@@ -375,6 +378,8 @@ Example: in `payouts-cli`, `curl -fsSL https://azimuth.sh/install | sh` reads `p
 | The adapters | packed with the same version by the same workflow and sent to the registry of their stack, except the adapter for `cargo test`, which is a binary on the release. The workflow stores no registry key: it trades its identity for a short-lived one, which the registry calls trusted publishing |
 | No registry for the CLI | the CLI is published to no package registry, only as binaries on the release. Its crate is marked as not for publishing, so `cargo publish` refuses it |
 | No registry for the adapter for `cargo test` | it is published only as binaries on the release. Its crate is marked as not for publishing, so `cargo publish` refuses it |
+| The Rust graph builder | built for the same targets as the CLI, and attached to the same release, with its sum in the same file. Its crate is marked as not for publishing |
+| A missing builder | the release script stops and names the file when the binary of the Rust graph builder is missing for a target, and nothing is published |
 | Tests | the same repository runs its own tests on every push |
 
 The cost. The sums file sits beside the binaries. It catches a broken download and not somebody who controls the release, because they replace both. GitHub and each registry now hold a part of the judge. With no crate published, `cargo install` is not a way to get the CLI: somebody who wants to build it from source clones the repository. The name `azimuth` on crates.io stays held by the project, with the alphas of the earlier implementation and no new version.
@@ -411,6 +416,8 @@ The cost. The sums file sits beside the binaries. It catches a broken download a
 **A place that cannot stage is pushed last, and its push can be repeated.** That push is the point of no return. When the place refuses it, a person deletes the draft and rejects the staged version, and nothing was published. A push that is run again skips a version that is already there, so a release that failed half way is run again from the failed job and not abandoned.
 
 **The same release path packs and publishes both context libraries with the release's version.** `Azimuth.Context` goes to NuGet beside the .NET adapter and step library. `@azimuth-sh/context` goes to npm beside the Playwright package. Every npm package is staged in step 1 with `latest` and awaits its own approval at npm. Every NuGet package is pushed in step 3, before the draft is published. The workflow keeps its staging-only identity at npm, its one job after GitHub approval, and the rule that a tag is never moved.
+
+**The same release path packs and pushes the .NET graph builder.** `Azimuth.Graph.DotNet` is packed with the release's version and pushed to NuGet in step 3, beside `Azimuth.Xunit`. Like each adapter package, it names its license, the project's site and the source repository, and carries a short readme. Example: the release 0.3.0 pushes `Azimuth.Graph.DotNet` 0.3.0 together with `Azimuth.Xunit` 0.3.0.
 
 **Retries are per package.** At NuGet the retry skips each version already present and pushes each missing package. At npm each package is staged by a job of its own, so a run of the failed jobs stages only the packages that failed. That job reads the package's published version without credentials: one with the packed file's integrity is kept, and a different one stops the release. A version that is not published is staged. The workflow's identity cannot read what is staged, so when npm refuses a version as already staged, the job stops and names it, and a person compares its shasum at npm with the one the job printed, then approves or rejects it. The job does not replace a staged version or publish it itself. A person makes the first publication of `@azimuth-sh/context` at npm, then binds trusted publishing to that existing package, as for every new package under the scope.
 
@@ -478,6 +485,8 @@ Open: a signature on the binaries.
 The cost. Every install carries the adapter, also for a team with no Rust. `cargo install` is not a way to get it.
 
 Open: whether the adapter's own crates are pinned and checked as the core's four are.
+
+**The Rust graph builder reaches a team as the adapter for `cargo test` does.** The install script puts it in the folder of the CLI's version, and the CLI starts it from there. `azimuth-graph-rust --version` prints the version and nothing else. The CLI refuses a builder whose `--version` differs from its own, and prints the install line. Its Linux binary is linked statically as the CLI's is. Example: the CLI 0.3.0 finds no builder in its own folder and refuses a copy of `azimuth-graph-rust` 0.2.0 on the `PATH`, naming the install line.
 
 The pin is exact, not a range, while versions start with 0. Two developers on different versions would write records that the other cannot read.
 
@@ -1126,6 +1135,8 @@ Example: a test of `ApprovePayout` needs the route `POST /api/payouts/{id}/appro
 
 **For reach, a call through an interface counts as a reference to each implementation of the called member.** The graph builder reports each implementation with its members. They are the members of the interface that the implementation implements or overrides, and the members of the interface whose own code calls one of them. A base class counts as an interface here. An implementation with no such member is not listed. Example: `PayoutRuleEvaluator` calls `IPayoutRule.Check`, and five rules implement `Check`. A Check whose code part holds the evaluator holds the five rules too, also when `PayoutsSetup` finds the rules by scanning and names none of them.
 
+**An implementation of an interface in another area names the place of the interface.** The builder writes `interface_file` and `interface_line` in place of `interface`. The core counts the implementation for each unit of the other area whose lines in `interface_file` hold `interface_line`. A type argument of another area under `reached_with` is written the same way, as a file and a line. Example: `worker` holds `NightlyCutoffRule`, which implements `IPayoutRule` of `Payouts.Domain`. A Check whose code part holds `PayoutRuleEvaluator` holds `NightlyCutoffRule` too. That holds also for a Check of `api`, which never runs `NightlyCutoffRule`, so it errs toward owing more.
+
 **For rules, an implementation is not a reference.** The core rule and the rules of the form `reference` read only the references that the builder reports. Example: the slice `Payouts/ApprovePayout` implements `IEndpoint`, which is shared code. `IEndpoint` does not reference the slice, so the core rule reports nothing.
 
 **A reference that names only an interface reaches no implementation.** Such a reference names the interface as a parameter type, a base type or a registration, and calls no member. Example: `MaxAmountRule` names `IPayoutRule` as its base type. A Check that reaches `MaxAmountRule` reaches `IPayoutRule`, and not the other four rules.
@@ -1139,6 +1150,10 @@ Example: a test of `ApprovePayout` needs the route `POST /api/payouts/{id}/appro
 **A call that adds the routes of another unit under a prefix registers that unit too.** Example: `src/lib.rs` calls `.nest("/api/refunds", refunds::routes())`. The router `refunds` offers nothing itself, its handlers offer the routes under `/api/refunds`, and global code does not reach the router through the call.
 
 **With `routes = "axum"`, the Rust graph builder reads the routes of a `Router`.** `.route` with `get`, `post`, `put`, `patch`, `delete` or `on` gives one offer for each handler. `.nest` adds the routes of a function of the workspace under a prefix, and `.merge` adds them with no prefix. `route_service`, `fallback` and `nest_service` give no offer, so a need for their addresses meets no offer. Example: `.route("/api/payouts", get(list).post(create))` gives the offers `GET /api/payouts` at `list` and `POST /api/payouts` at `create`.
+
+**The .NET graph builder reads the routes of minimal APIs.** `MapGet`, `MapPost`, `MapPut`, `MapPatch` and `MapDelete` give one offer each, and `MapMethods` gives one for each method that it lists. `MapGroup` puts its prefix before the routes that are mapped on the group, also in a method of its own area that the group is passed to. A constraint on a parameter, such as `:guid` in `{id:guid}`, is not part of the address. Controllers, `MapFallback` and catch-all parameters give no offer, so a need for their addresses meets no offer. Example: `Payouts/ApprovePayout.cs` calls `app.MapPost("/api/payouts/{id:guid}/approve", Handle)`, and the slice offers `POST /api/payouts/{id}/approve`.
+
+**A handler in another area gives no offer.** The builder cannot name the unit of such a handler, so a need for its address meets no offer and its Check stays unnarrowed. The reference to the handler still registers it, with `to_file` and `to_line`. Example: `api` maps `GET /api/payouts/schedule` to a handler in `Payouts.Domain`, which lies in another area. The builder of `api` gives no offer for that route.
 
 **A registering reference still counts as a use for the role setup.** Example: the router `refunds` is a unit of the role setup. An edit of it owes the Checks whose code part holds one of its handlers.
 
@@ -1158,13 +1173,25 @@ Example: a test of `ApprovePayout` needs the route `POST /api/payouts/{id}/appro
 
 **The graph builder reads the method and the path from the call.** A `[[need]]` entry of the structure profile says which component the call reaches.
 
+**A call names its method when the name of the called function starts with it as a word.** The method is GET, POST, PUT, PATCH, DELETE, HEAD or OPTIONS, in any case, and the word ends where the name ends or the next word starts. Example: `PostAsJsonAsync` and `post` name POST, and `GetFromJsonAsync` names GET. `SendAsync` and `GotoAsync` name no method, so such a call takes the `verb` of its entry or is unread.
+
 **A `[[need]]` entry picks out calls by their receiver type, function name, client name, base or host.** The component that those calls reach comes from the wiring: the setting that holds the base and the code that starts the components and fills that setting. Where the wiring lies outside the repository, or no graph builder reads it, the entry names the component itself. For example, an entry picks out `factory.CreateClient("bank")` by its client name, and another picks out `new Uri(WebsiteUrl, "sitemap.xml")` by its base. An entry has a `name`. It may declare `kind`, the link kind of its needs, and the default is route. For example, an entry for the gRPC calls of `website` declares `kind = "grpc"`.
 
 **The first wiring reader is for .NET Aspire orchestration.** Alpha.14 builds it. Example: `website` calls `api` through a client that joins each path to a base, and the base comes from the setting `API_URL`. The AppHost starts `api` and `website` and fills `API_URL` with the address of `api`. A `[[need]]` entry picks out the calls by that base and names no component. The wiring reader reads the AppHost, so a call of `/api/payouts/{id}` with GET gives the need `api: GET /api/payouts/{id}`.
 
+**The Aspire wiring reader reads an AppHost project of the solution.** The AppHost may lie in another area. Each project that `AddProject` starts is the component whose area holds the project's folder. `WithEnvironment` fills a setting of a started project with the address of another. A base holds a setting when the code that sets the base reads the setting, as a `[[resource]]` entry of the kind `setting` with `edge = "uses"` picks it out. An edit of the AppHost takes a full pass, because the needs of other files depend on it. Example: `worker` sets `ApiUrl` from `GetValue<Uri>("API_URL")`, and the AppHost calls `WithEnvironment("API_URL", api.GetEndpoint("http"))` on `worker`. A call of `new Uri(ApiUrl, "/api/payouts/42")` then gives the need `api: GET /api/payouts/42`.
+
+**`WithReference` gives a started project the address of another under the name of its resource.** A base whose host is that name reaches the component of the resource. Example: the AppHost calls `WithReference(api)` on `worker`, and `worker` creates its client with the base `https+http://api`. A call of `/api/payouts/42` on that client gives the need `api: GET /api/payouts/42`.
+
+**A call whose component neither its entry nor the wiring gives is unread.** Example: the AppHost of `payouts` does not fill `BANK_URL`, so a call by the base `BankUrl` under an entry with no `component` is unread.
+
 **The first entry that matches a call decides.** A call that no entry matches is unread, so its Check stays unnarrowed and is owed by every edit. A team does not have to type its clients. A team that wants typed clients makes them a convention with a structure rule.
 
+**The builder names only the unread calls that an entry picks out.** It cannot tell which other calls send a request. The rules that guard a finder keep such calls out of the code, and the harness log shows a call that slipped past. Example: the entry `tests-call-api` picks out a test's call of `HttpClient.SendAsync`, and the builder cannot read its route, so it names the call as unread. A test that opens a `Socket` breaks the rule `tests-use-no-lower-level-http` instead.
+
 **A segment with a hole keeps its fixed text when routes are matched.** A hole is a part of the path that the code fills at run time. Example: a call of `/api/payouts/export-${month}.csv` does not meet `GET /api/payouts/summary`, although a hole alone would stand for any segment.
+
+**A need writes a hole as `{name}` where one variable fills it, and as `{}` otherwise.** The name counts for nothing when routes are matched. Example: `$"/api/payouts/{id}"` gives `api: GET /api/payouts/{id}`, and `$"/api/payouts/{payout.Id}"` gives `api: GET /api/payouts/{}`.
 
 **The builder reads a helper whose path parameter goes straight into the call.** Example: a test of `website-e2e` has a helper `open(path)` that hands `path` to `page.goto`. The call `open("/payouts")` gives the need `website: GET /payouts`.
 
@@ -1549,6 +1576,7 @@ Example: `Common/Errors.cs` holds, for example, 9 exception classes, and 200 of 
 | what each test calls | the findings of lint |
 | the implementations of interfaces, with their members | |
 | the start roots, where start-up begins | |
+| the calls it could not read, with the reason | |
 
 Example: the builder reports that a test of `ApprovePayout` needs a route, that the slice `Payouts/ApprovePayout` offers it, and that the slice references the approval policy. The core puts the slice and the policy into the code part of that Check.
 
@@ -1558,15 +1586,27 @@ Example: `Payouts/ApprovePayout.cs` is saved half written, and the builder canno
 
 **The core starts a graph builder as a command and reads one document from its output.** It passes the root of the repository with `--root`, the profile with `--profile`, the project file with `--project-file` and the cache folder with `--cache`. Each concern file of the profile gets its own `--profile` after it, in the order of `include`, and the builder reads them as one profile. The document names its format, `graph-1`. A document of another format stops the command with exit status 2. Example: for the area `api`, the core passes `--profile azimuth/structure/api.toml` and `--cache .azimuth/graph/api/`.
 
+**The core also passes the name of the area with `--area`.** The graph builder reads the mounts of the areas from `azimuth/repository.toml` at the root. It may compile code of other areas and take wiring from it, and it reports nothing of that code. A reference into any other file of the repository names that file with `to_file` and `to_line`. `to_line` is the line of the name in the declaration that the reference names. The reference keeps its `member` and `registers` as any reference does. Example: the core passes `--area worker` to the builder of `worker`. A call of `PayoutSchedule.Next` in `worker` gives `to_file` `Payouts.Domain/PayoutSchedule.cs` and the line that declares `Next`, because that file lies under a mount of an area of `api`.
+
+**A reference into code of the repository whose place the builder cannot find makes its file unreadable.** Such code could lie in any unit. Example: the crate of the area `cli` depends by path on the crate in `tools/`, and rust-analyzer gives no place for an item of that crate. The builder names the file of `cli` that calls the item as unreadable.
+
 **The core starts a graph builder at the root of the repository, with no shell.** It splits the command line on spaces, as it does for an adapter. A `structure` command ends with status 2 when a builder is missing, ends with a failure or prints no document. It names the structure profile and the fault. The CLI knows the install lines of its own builders, and for any other command it names only the missing program. Example: `dotnet azimuth-graph-dotnet` ends with a failure, and `azimuth structure units` names `azimuth/structure/api.toml` with the message of dotnet and ends with 2.
 
 **The cache of a graph builder lives in the worktree, in `.azimuth/graph/<area>/`.** A builder rewrites its cache files whole, so two worktrees writing one cache at once would spoil it. Example: two worktrees of `payouts` each keep their own `.azimuth/graph/api/`, and the first pass in a new worktree is a cold pass.
 
 **The Rust graph builder keeps the document of its last pass on disk**, under the digests of the files it read, the `Cargo.toml` and `Cargo.lock` files and `rust-toolchain.toml`. While none changed, it returns that document. Any change takes a full pass, because rust-analyzer keeps nothing between runs. Example: an agent runs `azimuth status` twice with no edit, and the second run starts no rust-analyzer.
 
+**The structure profile and the builder's version count as inputs of that document too.** So do the files of other areas that the workspace builds, because the lines that references name move with them. A stored document that the builder cannot read takes a full pass. Example: an edit of a `[[fact]]` entry in the profile of `payouts-cli` takes a full pass. So does an edit of `tools/src/lib.rs`, which lies in the area `tools`.
+
 **The Rust graph builder adds a file that `include_str!`, `include_bytes!` or `include!` names to the files of the unit where the macro stands.** Example: the slice that renders the approval email reads its template with `include_str!`, so an edit of the template is an edit of that slice.
 
 **The Rust graph builder reports a file as unreadable where a macro in it was not expanded.** References inside such a macro are unknown. Example: a file of a Rust service calls a function-like macro whose arguments name items of the crate, and rust-analyzer resolved none of them. An edit of the file owes every Check of the suites that use its area.
+
+**The Rust graph builder reads the code as the adapter for `cargo test` builds it on the machine:** with the default features, for the machine's target and with `cfg(test)`. Code that a `cfg` switches off is not read, because no test of that build runs it. Example: `payouts-cli` holds a function under `#[cfg(feature = "s3")]`, which is not a default feature, so its references are not reported.
+
+**The .NET graph builder reports a file as unreadable where the compiler reports an error in it.** The reason is the first error, with its line. Example: `Payouts/ApprovePayout.cs` is saved with a missing brace, and the builder names it with that error and its line.
+
+**The .NET graph builder ends with a failure when a project that it compiles is not restored.** Every file of such a project would lose its references to packages. The projects that it compiles are those that hold a file of its area, and the projects that they reference. Its message names the project and `dotnet restore`. Example: on a fresh clone of `payouts`, `azimuth structure units` names `Payouts.Api` and `dotnet restore`, and ends with status 2.
 
 **The .NET graph builder keeps a cache on disk.** It holds the facts of each file under the digest of the file, an index of names, and the compile inputs from MSBuild. A pass that reads the whole project without the cache is a cold pass. A pass that starts from the cache is a warm pass. To bind a file is to work out what each name in it refers to.
 
@@ -1576,8 +1616,11 @@ Example: `Payouts/ApprovePayout.cs` is saved half written, and the builder canno
 | an edit of a declaration | the edited file, and the files that mention a changed name. A change of a base type adds the member names of both base types |
 | an added file | the new file, and the files that mention its names. Only the project evaluation runs again, for the list of files |
 | a deleted file | the files that mention its names. MSBuild does not run |
+| an edit of a file of another area | the files of its area that reference code in that file, or that mention a name that changed in it |
 
 **Some changes take a full pass:** a change of the project setup, of an implicit conversion, of an operator or of a global using. A builder with no cache also takes a full pass. Kinds are matched again on every pass.
+
+**The project setup is what MSBuild reads to evaluate the projects:** the solution file, the project files, the `Directory.Build.props` and `Directory.Build.targets` files, `global.json`, `nuget.config` and the restored `obj/project.assets.json` of each project. A change of the .NET SDK, of the builder's version, or of a `[[fact]]`, `[[need]]` or `[[resource]]` entry also takes a full pass. So does a cache that the builder cannot read. Example: `dotnet restore` after a package upgrade changes `obj/project.assets.json` of `Payouts.Api`, and the next pass is a full pass.
 
 **A warm pass is checked against a cold pass.** Both must give the same facts. Example: an edit inside the handler of `ApprovePayout` binds `ApprovePayout.cs` again and takes every other file from the cache.
 
@@ -3261,6 +3304,8 @@ An agent is about to plan refunds. It runs `azimuth structure guide api` before 
 
 **An unknown key is a reading error.** The graph builder that the structure profile names reports an unknown key that only it reads, and that is a reading error too. Example: `discoverd_through` on a kind is refused.
 
+**A graph builder also refuses a key, a selection or a value form that the tables mark for another language.** A kind with such a key would match nothing, without a word. Example: the .NET graph builder refuses `fn_attribute` on a kind of `api`, and the Rust graph builder refuses the selection `statements`.
+
 **The core rules are always on.** A structure profile does not list them. Example: the payouts profile has no entry for "only tests, apparatus and global units reference an operation".
 
 **The core rules about code are six.** Only tests, apparatus and global units reference an operation. A file holds no units of a code role together with units of the role test or apparatus. A kind claims every file that the graph builder reads in a managed folder. Unreached code is a finding. Apparatus that nothing reaches and no suite loads is a finding. A marked test stands in a unit of the role test. `azimuth structure guide` prints each of them in the group of every role it judges, the rule on markers in the group of the role test, and the rule on unclaimed files in the group of the whole area. Example: the rule on unreached code stands in the groups of the roles operation, private and shared.
@@ -4352,6 +4397,8 @@ name = "argument_text:0"
 ```
 
 The builder reports each edge as a row of the built-in fact `resource`. A name that the builder cannot read is unread, as for a route. The area of a resource is the area that the structure profile reads.
+
+**The builder writes the name of a resource with the first separator of its finder.** Example: `Payouts__Limits` is written `Payouts:Limits`. With `keys = "json"`, each key that holds a value is the path of its names from the top of the file, joined with that separator. Example: `{ "Payouts": { "Limits": 5 } }` in `appsettings.json` defines `Payouts:Limits`. A row from `files` names the unit that claims the file, and a file in no unit gives a row with no unit.
 
 **A resource is not limited to infrastructure, and a code unit is never a resource.** A resource has a kind, a name and an area, and a path relative to its area only where the path is part of its identity. It is written `Resource: <kind> <name>, in <area>`, as in `Resource: table payouts, in payouts-db`. A Requirement measured over time may name its objective.
 
