@@ -26,6 +26,10 @@ jobs:
         run: cargo test --no-fail-fast
       - name: Tests of the .NET adapter
         run: cargo test --features azimuth-tests/dotnet --test dotnet_adapter
+      - name: Tests of the .NET graph builder
+        run: cargo test --features azimuth-tests/dotnet --test graph_builder_dotnet
+      - name: Tests of the Rust graph builder
+        run: cargo test --features azimuth-tests/graph-rust --test graph_builder_rust
       - name: Tests of the Playwright adapter
         run: cargo test --features azimuth-tests/playwright --test playwright_adapter
       - name: Default launch time limit

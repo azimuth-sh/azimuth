@@ -1,0 +1,11 @@
+managed = ["Payouts.Domain"]
+
+[builder]
+command = "dotnet azimuth-graph-dotnet"
+solution = "Payouts.sln"
+
+[[kind]]
+name = "domain"
+role = "shared"
+match = { any_type = true, path = "Payouts.Domain/{Name}.cs" }
+unit_name = "domain/{Name}"

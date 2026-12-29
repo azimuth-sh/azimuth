@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Payouts.Api</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="Payouts.Domain/**;worker/**;tests/**;shared/**;azimuth/**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.9" />
+    <ProjectReference Include="Payouts.Domain/Payouts.Domain.csproj" />
+    <ProjectReference Include="shared/ServiceDefaults/ServiceDefaults.csproj" />
+  </ItemGroup>
+
+</Project>

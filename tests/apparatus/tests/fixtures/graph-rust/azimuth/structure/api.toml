@@ -1,0 +1,103 @@
+[builder]
+command = "azimuth-graph-rust"
+workspace = "Cargo.toml"
+
+[[kind]]
+name = "test"
+role = "test"
+match = { cfg_test = true }
+unit_name = "{module}"
+
+[[kind]]
+name = "integration-test"
+role = "test"
+match = { path = "api/tests/{Name}.rs" }
+unit_name = "tests/{Name}"
+
+[[kind]]
+name = "main"
+role = "global"
+match = { path = "api/src/main.rs" }
+unit_name = "Main"
+
+[[kind]]
+name = "other-binary"
+role = "global"
+match = { path = "api/src/bin/{Name}/main.rs" }
+unit_name = "bin/{Name}"
+
+[[kind]]
+name = "api-root"
+role = "shared"
+match = { path = "api/src/lib.rs" }
+unit_name = "ApiRoot"
+
+[[kind]]
+name = "rule"
+role = "shared"
+match = { implements = "api::Rule" }
+unit_name = "{type}"
+
+[[kind]]
+name = "event-handler"
+role = "operation"
+match = { path = "api/src/payouts/handlers/{Name}.rs" }
+unit_name = "{Name}"
+reached_with = "T"
+
+[[kind]]
+name = "event"
+role = "shared"
+match = { path = "api/src/payouts/events.rs" }
+unit_name = "PayoutApproved"
+
+[[kind]]
+name = "ledger"
+role = "shared"
+match = { path = "api/src/payouts/ledger.rs" }
+unit_name = "Ledger"
+
+[[kind]]
+name = "booking"
+role = "shared"
+match = { path = "api/src/payouts/booking.rs" }
+unit_name = "Booking"
+
+[[kind]]
+name = "posting"
+role = "shared"
+match = { path = "api/src/payouts/posting.rs" }
+unit_name = "Posting"
+
+[[kind]]
+name = "policy"
+role = "private"
+match = { path = "api/src/payouts/policy.rs" }
+unit_name = "Policy"
+
+[[kind]]
+name = "slice"
+role = "operation"
+match = { path = "api/src/payouts/{Name}.rs" }
+unit_name = "Payouts/{Name}"
+
+[[kind]]
+name = "domain"
+role = "shared"
+match = { path = "domain/src/lib.rs" }
+unit_name = "PayoutDomain"
+
+[[fact]]
+name = "environment_read"
+select = [{ call = { receiver = "std::env", method = "var" } }]
+columns = { method = "callee_name" }
+
+[[fact]]
+name = "connection"
+select = [{ call = { receiver = "std::net::TcpStream", method = "connect" } }]
+columns = { method = "callee_name", address = "argument_form:0" }
+
+[[fact]]
+name = "receipt_made"
+select = [{ creation = { type = "api::payouts::approve_payout::Receipt" } }]
+columns = { made = "callee" }

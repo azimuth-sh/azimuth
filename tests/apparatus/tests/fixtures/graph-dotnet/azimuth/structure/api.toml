@@ -1,0 +1,138 @@
+managed = ["Payouts"]
+include = ["azimuth/structure/api-tests.toml"]
+
+[builder]
+command = "dotnet azimuth-graph-dotnet"
+solution = "Payouts.sln"
+
+[[kind]]
+name = "start-up"
+role = "global"
+match = { path = "Program.cs" }
+unit_name = "start-up"
+
+[[kind]]
+name = "setup"
+role = "setup"
+match = { path = "{Domain}/{Domain}Setup.cs" }
+unit_name = "{Domain}/{Domain}Setup"
+
+[[kind]]
+name = "routes"
+role = "setup"
+match = { path = "{Domain}/{Name}Routes.cs" }
+unit_name = "{Domain}/{Name}Routes"
+
+[[kind]]
+name = "db-context"
+role = "shared"
+match = { path = "Database/{Name}Context.cs" }
+unit_name = "{type}"
+follow = "used properties"
+
+[[kind]]
+name = "entity"
+role = "shared"
+match = { dbset_of = ["Payouts.Api.Database.PayoutsDbContext"] }
+unit_name = "entity/{type}"
+
+[[kind]]
+name = "common"
+role = "shared"
+match = { path = "Common/{Name}.cs" }
+unit_name = "common/{type}"
+
+[[kind]]
+name = "harness"
+role = "apparatus"
+match = { path = "Harnesses/{Name}.cs" }
+unit_name = "harness/{Name}"
+
+[[kind]]
+name = "hosted"
+role = "setup"
+match = { implements = "Microsoft.Extensions.Hosting.IHostedService" }
+unit_name = "{type}"
+discovered_through = "Microsoft.Extensions.Hosting.IHostedService"
+
+[[kind]]
+name = "policy"
+role = "private"
+match = { path = "{Domain}/{Name}Policy.cs" }
+unit_name = "{Domain}/{Name}Policy"
+
+[[kind]]
+name = "slice"
+role = "operation"
+match = { path = "{Domain}/{Name}.cs" }
+unit_name = "{Domain}/{Name}"
+discovered_through = "Payouts.Api.Common.IEndpoint"
+
+[[fact]]
+name = "http_call"
+select = [{ call = { receiver = ["System.Net.Http.HttpClient"] } }]
+columns = { method = "callee_name", route_at_call = "argument_form:0", route = "argument_text:0" }
+
+[[fact]]
+name = "low_level_http"
+select = [
+  { call = { receiver = ["System.Net.Sockets.Socket"] } },
+  { creation = { type = ["System.Net.Sockets.Socket"] } },
+]
+columns = { api = "callee" }
+
+[[fact]]
+name = "limit_reads"
+select = [{ call = { receiver = ["Payouts.Api.Common.ILimitStore"], receiver_not = ["Payouts.Api.Common.ICachedLimitStore"], method = ["Read"] } }]
+columns = { callee = "callee" }
+
+[[fact]]
+name = "money_created"
+select = [{ creation = { type = ["Payouts.Domain.Money"] } }]
+columns = { callee = "callee" }
+
+[[fact]]
+name = "endpoint_type"
+select = [{ declaration = { implements = ["Payouts.Api.Common.IEndpoint"] } }]
+columns = { type_name = "type_name", container_kind = "container_kind", container_static = "container_static" }
+
+[[fact]]
+name = "payouts_passed"
+select = [{ argument = { type = ["Payouts.Api.Domain.Payout"] } }]
+columns = { callee = "callee" }
+
+[[fact]]
+name = "payouts_leaving"
+select = [{ argument = { type = ["Payouts.Api.Domain.Payout"], callee_outside_repository = true } }]
+columns = { callee = "callee" }
+
+[[fact]]
+name = "registration"
+select = [{ statements = { in_method = "AddPayouts", in_role = "setup" } }]
+columns = { service = "type_argument:first", on_services = { call_on = "Microsoft.Extensions.DependencyInjection.IServiceCollection", reads = ["service"] } }
+
+[[fact]]
+name = "request_member"
+select = [{ members = { of_type_named = "Request", nested_in_kind = "slice" } }]
+columns = { name = "member_name", type = "member_type" }
+
+[[fact]]
+name = "log_write"
+select = [{ call = { receiver = ["Payouts.Api.Common.ApprovalLog"], method = ["Write"] } }]
+columns = { callee_name = "callee_name", callee = "callee", form = "argument_form:0", text = "argument_text:0", first = { first_of = ["type_argument:0", "argument_text:0"] }, type = "only_argument_type", declared = { declared_at = "type" } }
+
+[[fact]]
+name = "log_note"
+select = [{ call = { receiver = ["Payouts.Api.Common.ApprovalLog"], method = ["Note"] } }]
+columns = { type = "only_argument_type", declared = { declared_at = "type" } }
+
+[[fact]]
+name = "type_list"
+select = [{ call = { receiver = ["Payouts.Api.Common.TypeList"] } }]
+columns = { zeroth = "type_argument:0", first = "type_argument:first", last = "type_argument:last" }
+
+[[rule]]
+id = "endpoints-are-nested-in-a-static-class"
+says = "An endpoint is nested in a static class."
+level = "warn"
+required = { fact = "endpoint_type", where = [{ container_static = [true, "true"] }] }

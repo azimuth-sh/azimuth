@@ -1,0 +1,11 @@
+[package]
+name = "payouts-cli"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[features]
+s3 = []
+
+[dependencies]
+payouts-tools = { path = "../tools" }

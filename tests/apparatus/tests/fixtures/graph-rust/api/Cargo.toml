@@ -1,0 +1,11 @@
+[package]
+name = "api"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+payouts-domain = { path = "../domain" }
+
+[dev-dependencies]
+payouts-tools = { path = "../tools" }

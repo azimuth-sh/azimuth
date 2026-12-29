@@ -1,0 +1,25 @@
+cli = "0.2.0-alpha.2"
+
+[[repository]]
+name = "payouts"
+target = "main"
+
+[[area]]
+name = "api"
+repository = "payouts"
+
+[[area]]
+name = "cli"
+repository = "payouts"
+
+[[area]]
+name = "tools"
+repository = "payouts"
+
+[[component]]
+name = "api"
+areas = ["api"]
+
+[[component]]
+name = "payouts-cli"
+areas = ["cli"]

@@ -1,0 +1,29 @@
+managed = ["worker"]
+
+[builder]
+command = "dotnet azimuth-graph-dotnet"
+solution = "Payouts.sln"
+
+[[kind]]
+name = "start-up"
+role = "global"
+match = { path = "worker/Program.cs" }
+unit_name = "start-up"
+
+[[kind]]
+name = "rule"
+role = "private"
+match = { implements = "Payouts.Domain.IPayoutRule" }
+unit_name = "worker/{type}"
+
+[[kind]]
+name = "event-handler"
+role = "private"
+match = { implements = "Payouts.Domain.IPayoutEventHandler<>" }
+unit_name = "on/{T}"
+reached_with = "T"
+
+[[fact]]
+name = "approvals_created"
+select = [{ creation = { type = ["Payouts.Domain.PayoutApproved"] } }]
+columns = { callee = "callee" }

@@ -1,0 +1,18 @@
+[[kind]]
+name = "ef-configuration"
+role = "shared"
+match = { path = "Database/Configurations/{Name}.cs", implements = "Microsoft.EntityFrameworkCore.IEntityTypeConfiguration<>" }
+unit_name = "{type}"
+reached_with = "T"
+
+[[kind]]
+name = "slice-test"
+role = "test"
+match = { method_attribute = "Xunit.FactAttribute" }
+unit_name = "{type}"
+
+[[kind]]
+name = "test-helper"
+role = "apparatus"
+match = { under_suite_path = true }
+unit_name = "helper/{type}"

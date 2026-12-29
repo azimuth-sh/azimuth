@@ -1,0 +1,21 @@
+[builder]
+command = "azimuth-graph-rust"
+workspace = "Cargo.toml"
+
+[[kind]]
+name = "test"
+role = "test"
+match = { cfg_test = true }
+unit_name = "{module}"
+
+[[kind]]
+name = "main"
+role = "global"
+match = { path = "payouts-cli/src/main.rs" }
+unit_name = "CliMain"
+
+[[kind]]
+name = "command"
+role = "operation"
+match = { path = "payouts-cli/src/{Name}.rs" }
+unit_name = "{Name}"

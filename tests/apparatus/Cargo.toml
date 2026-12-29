@@ -28,7 +28,14 @@ path = "src/bin/test-graph-builder.rs"
 # The .NET adapter tests need the .NET SDK and the real adapter, so they run only on request.
 dotnet = []
 playwright = []
+# The Rust graph builder tests run rust-analyzer over a Rust sample, so they run only on request.
+graph-rust = []
 long-timeout = []
+
+[[test]]
+name = "graph_builder_rust"
+path = "tests/graph_builder_rust.rs"
+required-features = ["graph-rust"]
 
 [[test]]
 name = "playwright_adapter"
@@ -64,6 +71,11 @@ required-features = ["dotnet"]
 name = "library_packages_node"
 path = "tests/library_packages_node.rs"
 required-features = ["playwright"]
+
+[[test]]
+name = "graph_builder_dotnet"
+path = "tests/graph_builder_dotnet.rs"
+required-features = ["dotnet"]
 
 [[test]]
 name = "xunit_reads"
