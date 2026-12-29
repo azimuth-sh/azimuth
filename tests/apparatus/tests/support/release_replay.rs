@@ -656,7 +656,7 @@ fn job_depends_on(root: &Node, job: &Node, before: &Node) -> bool {
 }
 
 pub fn create_draft(root: &Node, version: &str) -> (Vec<Value>, BTreeMap<String, Vec<u8>>) {
-    create_draft_with(root, version, &[])
+    create_draft_with(root, version, &["azimuth-graph-rust"])
 }
 
 /// Replays the draft job when each build job uploads the binaries named in `more` as well.
@@ -829,7 +829,15 @@ fn replay_existing_release_options(
             vec![
                 (PathBuf::from(&name), bytes.clone()),
                 (PathBuf::from(&adapter), adapter_bytes.clone()),
+                (
+                    PathBuf::from(format!("azimuth-graph-rust-{version}-{target}")),
+                    format!("azimuth-graph-rust binary of {version} for {target}\n").into_bytes(),
+                ),
             ],
+        );
+        assembled.insert(
+            format!("azimuth-graph-rust-{version}-{target}"),
+            format!("azimuth-graph-rust binary of {version} for {target}\n").into_bytes(),
         );
         assembled.insert(name, bytes);
         assembled.insert(adapter, adapter_bytes);

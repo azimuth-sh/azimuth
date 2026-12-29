@@ -137,6 +137,10 @@ impl Machine {
             let bytes = adapter(version, target);
             fs::write(dir.join(&name), &bytes).unwrap();
             sums.push_str(&format!("{}  {name}\n", sha256_hex(bytes.as_bytes())));
+            let name = format!("azimuth-graph-rust-{version}-{target}");
+            let bytes = builder(version, target);
+            fs::write(dir.join(&name), &bytes).unwrap();
+            sums.push_str(&format!("{}  {name}\n", sha256_hex(bytes.as_bytes())));
         }
         fs::write(dir.join("SHA256SUMS"), sums).unwrap();
         fs::write(dir.join("VERSION"), format!("{version}\n")).unwrap();
@@ -338,11 +342,13 @@ fn no_partial_file(machine: &Machine) {
         let meta = fs::symlink_metadata(&full).unwrap();
         if meta.is_file() {
             let name = full.file_name().unwrap().to_string_lossy().to_string();
-            assert!(name == "azimuth" || name == "azimuth-cargo", "a file other than a binary is left: {}", full.display());
+            assert!(name == "azimuth" || name == "azimuth-cargo" || name == "azimuth-graph-rust", "a file other than a binary is left: {}", full.display());
             let version = full.parent().unwrap().file_name().unwrap().to_string_lossy().to_string();
             let text = fs::read_to_string(&full).unwrap_or_default();
             let whole = if name == "azimuth" {
                 text == binary(&version, MAC_TARGET) || text == binary(&version, LINUX_TARGET)
+            } else if name == "azimuth-graph-rust" {
+                text == builder(&version, MAC_TARGET) || text == builder(&version, LINUX_TARGET)
             } else {
                 text == adapter(&version, MAC_TARGET) || text == adapter(&version, LINUX_TARGET)
             };
@@ -956,6 +962,7 @@ fn assemble(machine: &Machine, version: &str) {
     for target in [MAC_TARGET, LINUX_TARGET] {
         fs::write(folder.join(format!("azimuth-{version}-{target}")), binary(version, target)).unwrap();
         fs::write(folder.join(format!("azimuth-cargo-{version}-{target}")), adapter(version, target)).unwrap();
+        fs::write(folder.join(format!("azimuth-graph-rust-{version}-{target}")), builder(version, target)).unwrap();
     }
     let script = repository_root().join("release/assemble.sh");
     assert!(script.is_file(), "the release script is not at {} yet", script.display());
@@ -1014,6 +1021,7 @@ fn assemble_files(machine: &Machine, version: &str, with_adapters: bool) -> (Out
         fs::write(folder.join(format!("azimuth-{version}-{target}")), binary(version, target)).unwrap();
         if with_adapters {
             fs::write(folder.join(format!("azimuth-cargo-{version}-{target}")), adapter(version, target)).unwrap();
+            fs::write(folder.join(format!("azimuth-graph-rust-{version}-{target}")), builder(version, target)).unwrap();
         }
     }
     let script = repository_root().join("release/assemble.sh");

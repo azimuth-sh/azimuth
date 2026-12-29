@@ -141,6 +141,10 @@ impl Machine {
             let bytes = adapter(version, target);
             fs::write(dir.join(&name), &bytes).unwrap();
             sums.push_str(&format!("{}  {name}\n", sha256_hex(bytes.as_bytes())));
+            let name = format!("azimuth-graph-rust-{version}-{target}");
+            let bytes = format!("#!/bin/sh\n# stand-in azimuth-graph-rust for {target}\nif [ \"$1\" = \"--version\" ]; then echo {version}; fi\n");
+            fs::write(dir.join(&name), &bytes).unwrap();
+            sums.push_str(&format!("{}  {name}\n", sha256_hex(bytes.as_bytes())));
         }
         fs::write(dir.join("SHA256SUMS"), sums).unwrap();
         fs::write(dir.join("VERSION"), format!("{version}\n")).unwrap();

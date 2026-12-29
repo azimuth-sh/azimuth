@@ -2179,7 +2179,9 @@ fn gh_records_empty_notes_and_the_exact_assembled_attachment_bytes() {
             "dist/azimuth-$version-aarch64-apple-darwin" \
             "dist/azimuth-$version-x86_64-unknown-linux-musl" \
             "dist/azimuth-cargo-$version-aarch64-apple-darwin" \
-            "dist/azimuth-cargo-$version-x86_64-unknown-linux-musl" dist/SHA256SUMS dist/VERSION
+            "dist/azimuth-cargo-$version-x86_64-unknown-linux-musl" \
+            "dist/azimuth-graph-rust-$version-aarch64-apple-darwin" \
+            "dist/azimuth-graph-rust-$version-x86_64-unknown-linux-musl" dist/SHA256SUMS dist/VERSION
 "#;
     let root = Node {
         key: String::new(),
@@ -2476,7 +2478,7 @@ fn publishing_an_already_public_release_is_a_successful_noop() {
 
 // behavior-2: The release is first made as a draft with every file attached
 #[test]
-fn rerunning_the_draft_job_replaces_the_six_assembled_attachments() {
+fn rerunning_the_draft_job_replaces_the_eight_assembled_attachments() {
     let replay =
         release_replay::replay_existing_release(&release_workflow(), "0.2.0-alpha.73", true, false);
     assert_eq!(
@@ -2486,7 +2488,7 @@ fn rerunning_the_draft_job_replaces_the_six_assembled_attachments() {
     );
     assert_eq!(replay.state["isDraft"], true);
     let assets = replay.state["assets"].as_array().unwrap();
-    assert_eq!(assets.len(), 6);
+    assert_eq!(assets.len(), 8);
     let actual: std::collections::BTreeMap<String, Vec<u8>> = assets
         .iter()
         .map(|asset| {
@@ -2571,7 +2573,7 @@ fn the_release_recorder_handles_safe_draft_reruns_and_publication_noops() {
     let draft = release_replay::replay_existing_release(&root, "0.2.0-alpha.73", true, false);
     assert_eq!(draft.status, 0, "{}", draft.diagnostic);
     let assets = draft.state["assets"].as_array().unwrap();
-    assert_eq!(assets.len(), 6);
+    assert_eq!(assets.len(), 8);
     for asset in assets {
         let bytes: Vec<u8> = asset["bytes"]
             .as_array()
@@ -3855,6 +3857,7 @@ fn the_adapter_is_on_the_draft_release_with_every_other_file() {
     for target in TARGETS {
         expected.insert(format!("azimuth-{version}-{target}"));
         expected.insert(format!("azimuth-cargo-{version}-{target}"));
+        expected.insert(format!("azimuth-graph-rust-{version}-{target}"));
     }
     assert_eq!(attached, expected, "{call:#}");
 }
