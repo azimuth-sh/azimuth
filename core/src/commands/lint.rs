@@ -56,6 +56,9 @@ pub fn collect(workspace: &Workspace, all: bool) -> Result<Vec<Finding>, Failure
         markers.extend(markers::scan(&Disk { root: git.root() }, &workspace.project, name, &tree.files));
         findings_of_files.extend(lint::placement_findings(name, &tree.files, file));
         findings_of_files.extend(lint::tracked_findings(name, &git.tracked_under(WORKTREE_FOLDER)?));
+        if *name == workspace.repository.model_repository {
+            findings_of_files.extend(lint::proposal_findings(name, &Disk { root: git.root() }, &tree.files));
+        }
         trees.push(tree);
     }
     let read: BTreeSet<&str> = repositories.iter().map(|(name, _, _)| *name).collect();

@@ -10,7 +10,9 @@ use std::collections::BTreeSet;
 use crate::git::Entry;
 use crate::markers::Marker;
 use crate::project::{normalize_folder, Project, Suite, PROJECT_FILE};
+use crate::proposals::{self, CHANGES_FOLDER};
 use crate::repository::{covers, RepositoryFile};
+use crate::source::Source;
 use crate::model::{marks, Check, ContextLine, FolderKind, Home, Key, KeyType, LineWord, Literal, Model, RealizationLine, Requirement, Scenario, KEY_FILE, MECHANISMS_FOLDER};
 use unicode_normalization::UnicodeNormalization;
 use crate::output;
@@ -488,6 +490,70 @@ pub fn tracked_findings(repository: &str, tracked_in_worktree_folder: &[String])
             ),
         })
         .collect()
+}
+
+/// A copy in an open change's sources that differs from its origin, and a path in the Sources
+/// part of an open proposal that names no file.
+pub fn proposal_findings(
+    repository: &str,
+    source: &dyn Source,
+    files: &BTreeMap<String, Entry>,
+) -> Vec<Finding> {
+    let mut findings = Vec::new();
+    for change in proposals::open_changes(files) {
+        let folder = format!("{CHANGES_FOLDER}/{change}");
+        let proposal_file = format!("{folder}/proposal.md");
+        if let Some(proposal) = source.read_text(&proposal_file) {
+            for named in proposals::named_paths(&proposal)
+                .into_iter()
+                .filter(|named| source.read(&format!("{folder}/{}", named.path)).is_none())
+            {
+                findings.push(Finding {
+                    repository: repository.to_string(),
+                    kind: "proposal source names no file",
+                    file: proposal_file.clone(),
+                    line: Some(named.line),
+                    message: format!(
+                        "the Sources part names `{}`, and {folder}/ holds no such file. Copy the file there, or correct the path, which is read from the change folder",
+                        named.path
+                    ),
+                });
+            }
+        }
+        let initiatives = proposals::initiatives_listing(source, files, change);
+        let sources = format!("{folder}/sources/");
+        for copy in files.keys().filter(|path| path.starts_with(&sources)) {
+            let path = &copy[folder.len() + 1..];
+            let origins: Vec<(String, Vec<u8>)> = initiatives
+                .iter()
+                .filter_map(|initiative| {
+                    let origin = format!("{initiative}/{path}");
+                    source.read(&origin).map(|bytes| (origin, bytes))
+                })
+                .collect();
+            // A source that only this change needs has no origin.
+            let Some((origin, _)) = origins.first() else {
+                continue;
+            };
+            let held = source.read(copy);
+            if origins
+                .iter()
+                .any(|(_, bytes)| Some(bytes) == held.as_ref())
+            {
+                continue;
+            }
+            findings.push(Finding {
+                repository: repository.to_string(),
+                kind: "copy differs from its origin",
+                file: copy.clone(),
+                line: None,
+                message: format!(
+                    "the copy differs from its origin {origin}. A copy is the whole file, unchanged: copy the origin again, or give a changed source a name of its own"
+                ),
+            });
+        }
+    }
+    findings
 }
 
 /// A file of the repository under no mount, and a mount that matches no file. A folder in which

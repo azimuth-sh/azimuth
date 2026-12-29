@@ -19,6 +19,7 @@ mod model;
 mod output;
 mod planted;
 mod project;
+mod proposals;
 mod reading;
 mod repository;
 mod result;

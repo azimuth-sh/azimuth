@@ -10,14 +10,12 @@ use crate::commands::change::common_commit;
 use crate::git::{Entry, Git};
 use crate::model::{self, Home, Model, Pattern, Requirement};
 use crate::output::{self, status};
+use crate::proposals::{self, CHANGES_FOLDER};
 use crate::source::{Disk, Source, Stored};
 use crate::store::{self, WORKTREE_FOLDER};
 use crate::tree::Tree;
 use crate::workspace::Workspace;
 
-const CHANGES_FOLDER: &str = "azimuth/changes";
-/// Holds the changes that ended, so it is never the folder of the change in progress.
-const FINISHED: &str = "finished";
 const PAGES_FOLDER: &str = "pages";
 const PAGE: &str = "change.html";
 const MARK: &str = "<p class=\"mark\">not committed</p>\n";
@@ -155,9 +153,8 @@ fn change_folder(base: &BTreeMap<String, Entry>, now: &BTreeMap<String, Entry>, 
     let folders = |files: &BTreeMap<String, Entry>| -> BTreeSet<String> {
         files
             .keys()
-            .filter_map(|path| path.strip_prefix(CHANGES_FOLDER)?.strip_prefix('/')?.split_once('/'))
-            .map(|(name, _)| name.to_string())
-            .filter(|name| name != FINISHED)
+            .filter_map(|path| proposals::open_change_of(path))
+            .map(str::to_string)
             .collect()
     };
     let old = folders(base);
