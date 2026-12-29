@@ -1,0 +1,22 @@
+[package]
+name = "azimuth-graph-rust"
+# The CLI refuses a builder whose version differs from its own, so this stays equal to core/Cargo.toml.
+version = "0.2.0-alpha.13"
+edition = "2021"
+license = "Apache-2.0"
+description = "Azimuth graph builder for Rust"
+# The builder reaches users only as binaries on the CLI's release.
+publish = false
+
+[[bin]]
+name = "azimuth-graph-rust"
+path = "src/main.rs"
+
+# The builder is a separate crate, so the core's list of crates does not grow with it.
+[dependencies]
+proc-macro2 = { version = "1", features = ["span-locations"] }
+protobuf = "3"
+scip = "0.10"
+serde_json = "1"
+syn = { version = "3", default-features = false, features = ["full", "parsing", "printing", "visit", "proc-macro", "clone-impls"] }
+toml = "1"

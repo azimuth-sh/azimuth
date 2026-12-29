@@ -1,3 +1,3 @@
 [workspace]
 resolver = "2"
-members = ["core", "adapters/cargo", "tests/apparatus"]
+members = ["core", "adapters/cargo", "builders/rust", "tests/apparatus"]
