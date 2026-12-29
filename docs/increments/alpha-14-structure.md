@@ -358,6 +358,11 @@ Paths start at the root of the repository. The core reads an absent list as empt
 | Such an entry of `run-1` holds `rule` and `stops_merge` | **The commit lane runs `azimuth lint`, then `azimuth structure lint`.** |
 | `azimuth run` with no lane runs no structure lint | the local lane. No lint, apart from stopping on a reading error |
 | `azimuth structure lint` with no finding that stops a merge ends with status 0 | Only `azimuth lint`, `azimuth structure lint` and `azimuth run` judge the tree. |
+| The text output of `azimuth structure lint` ends the line of a finding that only warns with `(warns only)` | **The text output of structure lint marks each finding that only warns.** |
+| A finding that stops the merge has no such mark in the text output | The line of such a finding ends with `(warns only)` |
+| The last line of the text output counts the findings and those that stop the merge | the last line counts the findings and those that stop the merge |
+| SIGHUP during structure lint removes the planted cases | It removes them also on SIGHUP, which comes when its terminal goes away. |
+| SIGHUP stops a running launch as SIGINT and SIGTERM do, and the CLI ends with a failure | The CLI does the same on SIGHUP, which comes when its terminal goes away. |
 
 ## Step 17. Structure lint: unreached code, links, mixed files, apparatus, `loads` and `[[reads]]`
 
@@ -456,7 +461,7 @@ Rows of prose: a person reads the text, and one test compares the whole text wit
 | Step 2 says that a Requirement of a capability and its Scenarios speak about the system as somebody outside it meets it | A Requirement of a capability and its Scenarios speak about the system as somebody outside it meets it |
 | Step 2 says that a Requirement stands in a capability when it is product intent and in a mechanism when it is engineering intent | **A Requirement in a capability is product intent. A Requirement in a mechanism is engineering intent.** |
 | Step 2 says that a mechanism is a folder `azimuth/mechanisms/<name>/` with the files of a capability | **A mechanism is a folder `azimuth/mechanisms/<name>/`, with the same files as a capability.** |
-| Step 2 says that a Requirement whose promise a pattern already holds is a use: it names the pattern with `Pattern: <name>`, fills each term with a `Fill:` line, and only adds its own prose and Scenarios | **A use is a Requirement in a capability or a mechanism that names a pattern.** |
+| Step 2 says that a Requirement whose promise a pattern already holds is a use: it names the pattern with `Pattern: <name>`, fills each term with a `Fill:` line, and only adds its own prose, declarations and Scenarios | Under its heading stand `Pattern: <name>`, a line `Fill: <term>. <what it is here>` for each term of the pattern, the use's own prose, its declarations and its own Scenarios. |
 | Step 2 names `intent.md` as the file of the Requirements and Scenarios | what must hold |
 | The skill names `Review: required` in `verification.md` as the declaration that asks for a review | A review is declared as `Review: required`, in `verification.md`. |
 | Step 2 says that the change needs a plan when a Requirement that it adds or changes has a required review | A change needs a plan when a Requirement that it adds or changes has a required review |
@@ -475,6 +480,8 @@ Rows of prose: a person reads the text, and one test compares the whole text wit
 | Step 3 tells the agent to run `azimuth structure guide` at the start of the Build | The `azimuth-change` skill says so in the Intent step, before the plan, and at the start of the Build. |
 | It says that a session that took over the change after the Intent stop runs the command again | A session that took over the change after the Intent stop has not read the guide, so it runs the command again. |
 | The skill asks for each part of a proposal under a heading of its own, with the part's name | Each part stands under a heading of its own, with the part's name. |
+| Step 2 says that each Scenario of the pattern gets a Check of the use's own, with its own id and `Suite:`, and that a Check with no prose takes the pattern's claim | with its own id and its own `Suite:`. A Check with no prose takes the pattern's claim. |
+| Step 2 says that a required review may be declared under the Requirement, at the top of its capability or of a capability above, or come from its pattern | The `Review: required` may stand under the Requirement, at the top of its capability or of a capability above, or come from its pattern. |
 
 | Replaces | In |
 | --- | --- |
@@ -531,6 +538,7 @@ Rows of prose: a person reads the text, and one test compares the whole text wit
 | A source of a change with no initiative, which has no origin, gives no finding for a copy | A source that only one change needs is written in the folder of that change and nowhere else. |
 | `azimuth lint` reports a path in the Sources part of a proposal that names no file | a path in the Sources part of a proposal that names no file |
 | The path is read from the change folder | Such a path is written in backticks, from the change folder |
-| A path in the Sources part that is not written in backticks is not checked | The Sources part is the text under the heading `Sources`, and a path there is a text in backticks that holds a `/`. |
-| A backticked text with no `/` in the Sources part, such as a map row's name, is not checked | The Sources part is the text under the heading `Sources`, and a path there is a text in backticks that holds a `/`. |
-| A path outside the text under the heading `Sources` that names no file gives no finding | The Sources part is the text under the heading `Sources`, and a path there is a text in backticks that holds a `/`. |
+| A path in the Sources part that is not written in backticks is not checked | The Sources part is the text under the heading `Sources`, and a path there is a text in backticks that starts with `sources/`. |
+| A backticked text with no `/` in the Sources part, such as a map row's name, is not checked | The Sources part is the text under the heading `Sources`, and a path there is a text in backticks that starts with `sources/`. |
+| A path outside the text under the heading `Sources` that names no file gives no finding | The Sources part is the text under the heading `Sources`, and a path there is a text in backticks that starts with `sources/`. |
+| A backticked route or address in the Sources part, such as `POST /api/payouts`, is not checked | A text such as `POST /api/payouts` or an address is no path. |
