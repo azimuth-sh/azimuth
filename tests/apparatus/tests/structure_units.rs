@@ -192,6 +192,23 @@ fn the_builder_is_given_the_cache_folder_of_the_worktree() {
     assert_eq!(from_root(worktree.root(), &cache), Path::new(".azimuth/graph/all"));
 }
 
+// behavior-alpha-14-structure: The builder is started with `--area <name>`, the name of the area
+#[test]
+fn the_builder_is_given_the_name_of_the_area() {
+    let repo = Repo::two_areas_with_graphs(&graph_document(json!({})), &graph_document(json!({})));
+    repo.azimuth(&UNITS).expect_status(0);
+    let starts = repo.graph_builder_starts();
+    assert_eq!(starts.len(), 2, "{starts:#?}");
+    for area in ["api", "website"] {
+        let profile = PathBuf::from(format!("azimuth/structure/{area}.toml"));
+        let start = starts
+            .iter()
+            .find(|start| from_root(repo.root(), &value_of(start, "--profile")) == profile)
+            .unwrap_or_else(|| panic!("no start for {area}: {starts:#?}"));
+        assert_eq!(value_of(start, "--area"), area);
+    }
+}
+
 // The document
 
 // behavior-alpha-14-structure: A document whose format is not `graph-1` stops the command with status 2

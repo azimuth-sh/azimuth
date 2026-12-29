@@ -342,3 +342,114 @@ fn facts_json_shows_the_place_of_a_reference_into_another_area() {
         assert!(printed.contains(&expected), "no {expected:#} in {document:#}");
     }
 }
+
+// Implementations and type arguments across areas
+
+/// An implementation in a unit of `area` of an interface that another area declares: the place of
+/// the interface, and no `interface`.
+fn implementation_of_another_area(area: &str, unit: &str, interface_file: &str, interface_line: u64, member: &str) -> serde_json::Value {
+    json!({ "unit": name_of(unit), "interface_file": interface_file, "interface_line": interface_line,
+        "interface_type": "Payouts.IPayoutRule", "members": [member], "file": file_in(area, unit), "line": 6 })
+}
+
+// behavior-alpha-14-structure: A call through an interface member reaches an implementation whose `interface_file` and `interface_line` lie in another area
+#[test]
+fn a_call_reaches_an_implementation_in_another_area() {
+    let rule = file_in("api", "shared:IRule");
+    let mut lists = reached_by_a_test("api", &["shared:Evaluator"]);
+    lists["units"].as_array_mut().unwrap().push(unit_in("api", "shared:IRule"));
+    let api = with_references(lists, &[reference_in("api", "shared:Evaluator", "shared:IRule")]);
+    let website = graph_document(json!({
+        "units": units_in("website", &["policy:Cutoff", "policy:Described", "policy:Outside"]),
+        "implementations": [
+            implementation_of_another_area("website", "policy:Cutoff", &rule, 6, "Run"),
+            // No call names this member.
+            implementation_of_another_area("website", "policy:Described", &rule, 6, "Describe"),
+            // No unit of `api` holds this line.
+            implementation_of_another_area("website", "policy:Outside", &rule, 12, "Run"),
+        ],
+    }));
+    let expected = unreached("website", &["policy:Described", "policy:Outside"]);
+    assert_eq!(findings(&payouts(&api, &website, ""), 1), sorted(expected));
+}
+
+// behavior-alpha-14-structure: An implementation of an interface of another area that a reached call of that interface reaches is not reported as unreached code
+#[test]
+fn an_implementation_that_a_reached_call_reaches_is_no_unreached_code() {
+    let api = graph_document(json!({ "units": units_in("api", &["shared:IRule", "shared:IIdle"]) }));
+    let mut lists = reached_by_a_test("website", &["shared:Evaluator"]);
+    lists["units"]
+        .as_array_mut()
+        .unwrap()
+        .extend(units_in("website", &["shared:Idle", "policy:Cutoff", "policy:Sleeper"]));
+    lists["implementations"] = json!([
+        implementation_of_another_area("website", "policy:Cutoff", &file_in("api", "shared:IRule"), 6, "Run"),
+        implementation_of_another_area("website", "policy:Sleeper", &file_in("api", "shared:IIdle"), 6, "Run"),
+    ]);
+    let website = with_references(
+        lists,
+        &[
+            reference_into("website", "shared:Evaluator", &file_in("api", "shared:IRule"), 6),
+            // Nothing reaches the caller, so its call reaches nothing.
+            reference_into("website", "shared:Idle", &file_in("api", "shared:IIdle"), 6),
+        ],
+    );
+    let mut expected = unreached("api", &["shared:IIdle"]);
+    expected.extend(unreached("website", &["shared:Idle", "policy:Sleeper"]));
+    assert_eq!(findings(&payouts(&api, &website, ""), 1), sorted(expected));
+}
+
+/// The kind of the units that are reached through the type argument of their interface.
+const HANDLER_KIND: &str = "\n[[kind]]\nname = \"handler\"\nrole = \"operation\"\nmatch = { path = \"**/handlers/{Name}.txt\" }\nunit_name = \"{Name}\"\nreached_with = \"T\"\n";
+
+// behavior-alpha-14-structure: A unit is reached through a `reached_with` type argument of another area that is written as a file and a line
+#[test]
+fn a_unit_is_reached_through_a_type_argument_of_another_area() {
+    let handler_file = |name: &str| format!("website/handlers/{name}.txt");
+    let handler = |name: &str, file: &str, line: u64| {
+        json!({ "name": name, "kind": "handler", "role": "operation", "reached_with": [{ "file": file, "line": line }],
+            "files": [lines(&handler_file(name), 5, 9)] })
+    };
+    let made = file_in("api", "shared:LoanMade");
+    let mut api = reached_by_a_test("api", &["shared:LoanMade"]);
+    api["units"].as_array_mut().unwrap().push(unit_in("api", "shared:Unused"));
+    let website = graph_document(json!({ "units": [
+        handler("Notify", &made, 6),
+        // Nothing reaches the type argument.
+        handler("Stale", &file_in("api", "shared:Unused"), 6),
+        // No unit of `api` holds this line.
+        handler("Missed", &made, 12),
+    ] }));
+    let repo = payouts(&graph_document(api), &website, HANDLER_KIND);
+
+    let mut expected = unreached("api", &["shared:Unused"]);
+    expected.extend(["Missed", "Stale"].map(|name| finding(UNREACHED_ID, &handler_file(name), None)));
+    assert_eq!(findings(&repo, 1), sorted(expected));
+}
+
+// behavior-alpha-14-structure: `azimuth structure facts --json` shows `interface_file` and `interface_line` of an implementation of an interface in another area
+#[test]
+fn facts_json_shows_the_place_of_an_interface_of_another_area() {
+    let api = graph_document(json!({ "units": units_in("api", &["shared:IRule"]) }));
+    let across = implementation_of_another_area("website", "policy:Cutoff", &file_in("api", "shared:IRule"), 6, "Run");
+    let within = json!({ "unit": "Local", "interface": "Contract", "interface_type": "Payouts.IContract",
+        "members": ["Run"], "file": file_in("website", "policy:Local"), "line": 6 });
+    let website = graph_document(json!({
+        "units": units_in("website", &["policy:Cutoff", "policy:Local", "shared:Contract"]),
+        "implementations": [across, within],
+    }));
+    let repo = payouts(&api, &website, "");
+
+    let output = repo.azimuth(&["structure", "facts", "--json"]);
+    output.expect_status(0);
+    let document = output.json();
+    assert_eq!(document["format"], "structure-facts-1", "{document:#}");
+    assert_no_null(&document, "structure facts");
+    let printed = document["implementations"].as_array().unwrap_or_else(|| panic!("no `implementations`: {document:#}"));
+    assert_eq!(printed.len(), 2, "{document:#}");
+    for implementation in [across, within] {
+        let mut expected = implementation;
+        expected["area"] = json!("website");
+        assert!(printed.contains(&expected), "no {expected:#} in {document:#}");
+    }
+}
