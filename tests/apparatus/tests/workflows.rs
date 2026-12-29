@@ -4009,3 +4009,72 @@ fn the_rust_builders_linux_binary_is_proved_static() {
     assert!(proofs.iter().any(|text| text.contains("azimuth-graph-rust")), "no static check names azimuth-graph-rust:\n{}", proofs.join("\n"));
     assert!(proofs.iter().all(|text| text.contains("musl")));
 }
+
+// ---------------------------------------------------------------------------------------------
+// docs/increments/graph-builder-dotnet.md, step 26: the .NET graph builder in the release.
+// ---------------------------------------------------------------------------------------------
+
+fn builder_nupkg(version: &str) -> String {
+    format!("Azimuth.Graph.DotNet.{version}.nupkg")
+}
+
+// behavior-graph-builder-dotnet: The release workflow packs the builder with the version of the release
+#[test]
+fn the_release_packs_the_dotnet_graph_builder_with_the_version_of_the_release() {
+    let root = release_workflow();
+    for version in LIBRARY_VERSIONS {
+        let replay = release_replay::replay_nuget(&root, version, &[]);
+        assert!(
+            replay.packed.contains(&builder_nupkg(version)),
+            "{version}: {:?}\n{}",
+            replay.packed,
+            replay.diagnostic
+        );
+    }
+}
+
+// behavior-graph-builder-dotnet: The release workflow pushes the builder's package to NuGet after the approval, before the draft is published
+#[test]
+fn the_dotnet_graph_builder_is_pushed_by_the_job_of_the_approval() {
+    let root = release_workflow();
+    let all = all_jobs();
+    let approval = approval_job(&root, &all).key.clone();
+    let version = LIBRARY_VERSIONS[0];
+    let file = builder_nupkg(version);
+    let replay = release_replay::replay_nuget(&root, version, &[]);
+    assert!(
+        replay.outcomes.contains(&format!("pushed {file}")),
+        "{:?}\n{}",
+        replay.outcomes,
+        replay.diagnostic
+    );
+    let jobs_that_push: Vec<&str> = replay
+        .pushes
+        .iter()
+        .filter(|push| push.arguments.iter().any(|a| a.ends_with(&file)))
+        .map(|push| push.job.as_str())
+        .collect();
+    assert_eq!(jobs_that_push, [approval.as_str()]);
+}
+
+// behavior-graph-builder-dotnet: The release workflow pushes the builder's package to NuGet after the approval, before the draft is published
+#[test]
+fn the_dotnet_graph_builder_is_pushed_before_the_draft_is_published() {
+    let root = release_workflow();
+    let all = all_jobs();
+    let job = approval_job(&root, &all);
+    let push = index_of_step(job, nuget).expect("the approval job has no push step");
+    let publication =
+        index_of_step(job, publish_draft).expect("the approval job does not publish the draft");
+    assert!(push < publication, "push {push}, publication {publication}");
+    let version = LIBRARY_VERSIONS[0];
+    let replay = release_replay::replay_nuget(&root, version, &[]);
+    assert!(
+        replay
+            .outcomes
+            .contains(&format!("pushed {}", builder_nupkg(version))),
+        "{:?}\n{}",
+        replay.outcomes,
+        replay.diagnostic
+    );
+}

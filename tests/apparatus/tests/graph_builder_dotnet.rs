@@ -3180,3 +3180,178 @@ fn an_unread_call_of_a_test_is_in_its_entry() {
     });
     assert_eq!(found, [expected]);
 }
+
+// The builder in the release
+
+const PACKAGE_ID: &str = "Azimuth.Graph.DotNet";
+
+/// The file with this name in the package that the feed was packed with, because a person receives
+/// the package and only `dotnet pack` decides what goes into it.
+fn package_file(name: &str) -> String {
+    let output = Command::new("unzip")
+        .arg("-p")
+        .arg(package())
+        .arg(name)
+        .output()
+        .expect("unzip can be started");
+    assert!(
+        output.status.success(),
+        "{name} is not in {}: {}",
+        package().display(),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    String::from_utf8(output.stdout).unwrap()
+}
+
+fn package() -> PathBuf {
+    let feed = feed();
+    feed.folder
+        .join(format!("{PACKAGE_ID}.{}.nupkg", feed.version))
+}
+
+fn package_entries() -> Vec<String> {
+    let output = Command::new("unzip")
+        .arg("-Z1")
+        .arg(package())
+        .output()
+        .expect("unzip can be started");
+    assert!(
+        output.status.success(),
+        "{} cannot be listed",
+        package().display()
+    );
+    String::from_utf8(output.stdout)
+        .unwrap()
+        .lines()
+        .map(str::to_string)
+        .collect()
+}
+
+fn nuspec() -> String {
+    package_file(&format!("{PACKAGE_ID}.nuspec"))
+}
+
+fn element(xml: &str, name: &str) -> Option<String> {
+    let start = xml.find(&format!("<{name}"))?;
+    let after_tag = start + xml[start..].find('>')? + 1;
+    let end = after_tag + xml[after_tag..].find(&format!("</{name}>"))?;
+    Some(xml[after_tag..end].trim().to_string())
+}
+
+fn opening_tag(xml: &str, name: &str) -> String {
+    let start = xml
+        .find(&format!("<{name} "))
+        .unwrap_or_else(|| panic!("no element {name}:\n{xml}"));
+    let end = start + xml[start..].find('>').unwrap();
+    xml[start..=end].to_string()
+}
+
+// behavior-graph-builder-dotnet: The builder packs as the dotnet tool `Azimuth.Graph.DotNet` with the command `azimuth-graph-dotnet`
+#[test]
+fn the_package_is_the_dotnet_tool_azimuth_graph_dotnet() {
+    let spec = nuspec();
+    assert_eq!(element(&spec, "id").as_deref(), Some(PACKAGE_ID), "{spec}");
+    assert!(
+        opening_tag(&spec, "packageType").contains("name=\"DotnetTool\""),
+        "{spec}"
+    );
+}
+
+// behavior-graph-builder-dotnet: The builder packs as the dotnet tool `Azimuth.Graph.DotNet` with the command `azimuth-graph-dotnet`
+#[test]
+fn the_tool_of_the_package_has_the_command_azimuth_graph_dotnet() {
+    let settings: Vec<String> = package_entries()
+        .into_iter()
+        .filter(|entry| entry.ends_with("/DotnetToolSettings.xml"))
+        .collect();
+    assert_eq!(settings.len(), 1, "{:?}", package_entries());
+    let settings = package_file(&settings[0]);
+    assert!(
+        opening_tag(&settings, "Command").contains(&format!("Name=\"{COMMAND}\"")),
+        "{settings}"
+    );
+}
+
+// behavior-graph-builder-dotnet: The sample pins the packed tool in `.config/dotnet-tools.json`, and `azimuth structure units` starts it from there
+#[test]
+fn structure_units_starts_the_builder_of_the_version_that_the_manifest_pins() {
+    let repo = sample_of_api();
+    repo.azimuth(&UNITS).expect_status(0);
+    let cache = repo.root().join(".azimuth/graph/api/meta.json");
+    let cache = std::fs::read_to_string(&cache).unwrap();
+    assert!(
+        cache.contains(&format!("\"{}\"", feed().version)),
+        "the builder that ran is not the pinned {}:\n{cache}",
+        feed().version
+    );
+}
+
+// behavior-graph-builder-dotnet: With the tool not restored, `azimuth structure units` names the structure profile with the message of dotnet and ends with status 2
+#[test]
+fn a_tool_that_is_not_restored_is_named_with_the_message_of_dotnet() {
+    let mut repo = copy_of_sample();
+    for area in ["domain", "worker"] {
+        repo.replace(
+            REPOSITORY_FILE,
+            &format!("profile = \"azimuth/structure/{area}.toml\"\n"),
+            "",
+        );
+    }
+    // A version that no feed and no earlier restore holds, with folders of dotnet that are empty.
+    let manifest = json!({
+        "version": 1,
+        "isRoot": true,
+        "tools": { MANIFEST_ID: { "version": "0.0.0-test.unrestored", "commands": [COMMAND], "rollForward": false } }
+    });
+    repo.write(".config/dotnet-tools.json", &format!("{manifest:#}\n"));
+    let shared = repo.beside("unrestored");
+    std::fs::create_dir_all(&shared).unwrap();
+    for (name, value) in dotnet_folders(&shared) {
+        repo.set_env(name, &value);
+    }
+    repo.set_env("DOTNET_CLI_UI_LANGUAGE", "en");
+    expect_refusal(&repo, &[API_PROFILE, "dotnet tool restore"]);
+}
+
+// behavior-graph-builder-dotnet: The package names its license, the project's site and the source repository, and carries a readme
+#[test]
+fn the_package_names_its_license() {
+    let spec = nuspec();
+    assert!(
+        opening_tag(&spec, "license").contains("type=\"expression\""),
+        "{spec}"
+    );
+    assert_eq!(
+        element(&spec, "license").as_deref(),
+        Some("Apache-2.0"),
+        "{spec}"
+    );
+}
+
+// behavior-graph-builder-dotnet: The package names its license, the project's site and the source repository, and carries a readme
+#[test]
+fn the_package_names_the_site_of_the_project() {
+    let spec = nuspec();
+    // NuGet writes the site with a trailing slash, and no project setting stops it.
+    let site = element(&spec, "projectUrl").map(|url| url.trim_end_matches('/').to_string());
+    assert_eq!(site.as_deref(), Some("https://azimuth.sh"), "{spec}");
+}
+
+// behavior-graph-builder-dotnet: The package names its license, the project's site and the source repository, and carries a readme
+#[test]
+fn the_package_names_the_source_repository() {
+    let spec = nuspec();
+    assert!(
+        opening_tag(&spec, "repository").contains("url=\"https://github.com/azimuth-sh/azimuth\""),
+        "{spec}"
+    );
+}
+
+// behavior-graph-builder-dotnet: The package names its license, the project's site and the source repository, and carries a readme
+#[test]
+fn the_package_carries_a_readme() {
+    let spec = nuspec();
+    let name =
+        element(&spec, "readme").unwrap_or_else(|| panic!("the package names no readme:\n{spec}"));
+    assert!(!package_file(&name).trim().is_empty());
+}
