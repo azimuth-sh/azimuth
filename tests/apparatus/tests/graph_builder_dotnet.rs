@@ -3126,6 +3126,98 @@ fn an_unread_route_names_its_entry() {
     expect_unread(CALLS, "PAYOUTS_ROUTE", "http");
 }
 
+const SHORT_CALL: &str = "Client/Uploads.cs";
+const SHORT_TEST: &str = "tests/Api.Tests/UploadTests.cs";
+
+/// The needs sample with one call of `api` and one of a test that pass no argument where their
+/// entry states the path, in files of their own.
+fn short_call_sample() -> Repo {
+    let repo = needs_sample();
+    repo.write(
+        SHORT_CALL,
+        r#"namespace Payouts.Api.Client;
+
+public sealed class Uploader
+{
+    public void Send(string tag, string path = "/api/uploads") { }
+}
+
+public static class Uploads
+{
+    public static void Start(Uploader uploader)
+    {
+        uploader.Send("/receipt");
+    }
+}
+"#,
+    );
+    repo.write(
+        SHORT_TEST,
+        r#"using Payouts.Api.Client;
+using Xunit;
+
+namespace Payouts.Api.Tests;
+
+public sealed class UploadTests
+{
+    [Fact]
+    public void UploadsAReceipt()
+    {
+        new Uploader().Send("/receipt");
+    }
+}
+"#,
+    );
+    repo.append(
+        API_PROFILE,
+        r#"
+[[need]]
+name = "upload"
+receiver = "Payouts.Api.Client.Uploader"
+route_argument = 1
+verb = "POST"
+component = "api"
+"#,
+    );
+    repo
+}
+
+fn short_call_facts() -> &'static Value {
+    static DOCUMENT: OnceLock<Value> = OnceLock::new();
+    DOCUMENT.get_or_init(|| document(&short_call_sample(), &FACTS))
+}
+
+// behavior-graph-builder-dotnet: A call that an entry picks out and whose route the builder cannot read is listed under `unread`, with the entry's name
+#[test]
+fn a_call_with_no_argument_for_the_route_is_unread() {
+    let found: Vec<(&str, &str)> = of_area(short_call_facts(), "unread", "api")
+        .into_iter()
+        .filter(|call| call["file"] == SHORT_CALL)
+        .map(|call| (text(call, "file"), text(call, "finder")))
+        .collect();
+    assert_eq!(
+        found,
+        [(SHORT_CALL, "upload")],
+        "{:#}",
+        short_call_facts()["unread"]
+    );
+}
+
+// behavior-graph-builder-dotnet: A call of a test whose route the builder cannot read is also in the `unread` of the test's entry of `tests`
+#[test]
+fn a_test_call_with_no_argument_for_the_route_is_in_its_entry() {
+    let found: Vec<&Value> = of_area(short_call_facts(), "tests", "api")
+        .into_iter()
+        .filter(|test| test["file"] == SHORT_TEST)
+        .collect();
+    assert_eq!(found.len(), 1, "{found:#?}");
+    let lines: Vec<&Value> = entries(found[0], "unread")
+        .iter()
+        .map(|call| &call["file"])
+        .collect();
+    assert_eq!(lines, [SHORT_TEST], "{:#}", found[0]);
+}
+
 // behavior-graph-builder-dotnet: A request that no entry picks out, such as one through a `Socket`, is not listed under `unread`
 #[test]
 fn a_socket_call_is_not_listed_as_unread() {
