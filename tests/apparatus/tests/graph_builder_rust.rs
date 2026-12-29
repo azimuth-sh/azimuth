@@ -1008,3 +1008,321 @@ fn a_test_starts_at_its_doc_comment() {
 fn a_test_without_a_doc_comment_starts_at_its_attribute() {
     expect_first_line("an_amount_over_the_limit_is_not_allowed", "#[test]");
 }
+
+// The cache
+
+const API_CACHE: &str = ".azimuth/graph/api";
+
+/// One run of the builder over one area, started as the core starts it, with what it printed on
+/// both streams.
+fn builder_pass(repo: &Repo, area: &str, profiles: &[&str], cache: &str) -> Output {
+    let mut command = Command::new(binaries_dir().join("azimuth-graph-rust"));
+    command
+        .current_dir(repo.root())
+        .arg("--root")
+        .arg(repo.root());
+    for profile in profiles {
+        command.args(["--profile", profile]);
+    }
+    command
+        .args(["--area", area, "--project-file", PROJECT_FILE])
+        .args(["--cache", cache])
+        .envs(toolchain_env());
+    let output = run_with_limit(command);
+    output.expect_status(0);
+    output
+}
+
+fn api_pass(repo: &Repo) -> Output {
+    builder_pass(repo, "api", &[API_PROFILE], API_CACHE)
+}
+
+/// A pass with a cache folder that no pass has written, over the tree as it is.
+fn cold_document(repo: &Repo) -> Value {
+    builder_pass(repo, "api", &[API_PROFILE], ".azimuth/graph/cold").json()
+}
+
+fn expect_full_pass(output: &Output) {
+    assert!(
+        output
+            .stderr
+            .lines()
+            .any(|line| line.starts_with("full pass: ")),
+        "no full pass:\n{}",
+        output.stderr
+    );
+}
+
+fn expect_stored_document(output: &Output) {
+    assert!(
+        output.stderr.lines().any(|line| line == "stored document"),
+        "no stored document:\n{}",
+        output.stderr
+    );
+}
+
+fn expect_full_pass_after(edit: impl FnOnce(&Repo)) {
+    let repo = sample();
+    api_pass(&repo);
+    edit(&repo);
+    expect_full_pass(&api_pass(&repo));
+}
+
+// behavior-graph-builder-rust: After a pass the Rust builder has stored its document in `.azimuth/graph/<area>/`
+#[test]
+fn a_pass_stores_its_document_in_the_folder_of_the_area() {
+    let repo = sample();
+    let printed = api_pass(&repo).json();
+    let stored: Value =
+        azimuth_tests::serde_json::from_str(&repo.read(&format!("{API_CACHE}/document.json")))
+            .expect("a document");
+    assert_eq!(stored, printed);
+}
+
+// behavior-graph-builder-rust: After a pass the Rust builder has stored its document in `.azimuth/graph/<area>/`
+#[test]
+fn a_structure_command_leaves_a_stored_document_for_each_area() {
+    let repo = sample();
+    read_json(&repo, "units");
+    for area in ["api", "cli"] {
+        let file = format!(".azimuth/graph/{area}/document.json");
+        assert!(repo.path(&file).is_file(), "no {file}");
+    }
+}
+
+/// A folder to put before the `PATH`, whose `rust-analyzer` writes each of its starts into `log`
+/// and runs the real one.
+fn logged_rust_analyzer(repo: &Repo) -> (String, std::path::PathBuf) {
+    use std::os::unix::fs::PermissionsExt;
+    let path = std::env::var_os("PATH").expect("a PATH");
+    let real = std::env::split_paths(&path)
+        .map(|folder| folder.join("rust-analyzer"))
+        .find(|program| program.is_file())
+        .expect("rust-analyzer on the PATH");
+    let folder = repo.beside("logged");
+    std::fs::create_dir_all(&folder).expect("a folder");
+    let log = repo.beside("rust-analyzer.log");
+    let script = folder.join("rust-analyzer");
+    std::fs::write(
+        &script,
+        format!(
+            "#!/bin/sh\necho \"$@\" >> '{}'\nexec '{}' \"$@\"\n",
+            log.display(),
+            real.display()
+        ),
+    )
+    .expect("a script");
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755))
+        .expect("an executable script");
+    let mut folders = vec![folder, binaries_dir()];
+    folders.extend(std::env::split_paths(&path));
+    let path = std::env::join_paths(folders).expect("a PATH");
+    (path.into_string().expect("a PATH in UTF-8"), log)
+}
+
+// behavior-graph-builder-rust: A second run with no edit returns the stored document and starts no rust-analyzer
+#[test]
+fn a_second_run_starts_no_rust_analyzer() {
+    let repo = sample();
+    let (path, log) = logged_rust_analyzer(&repo);
+    let run = || {
+        azimuth(&repo, &["structure", "units"], &[("PATH", &path)]).expect_status(0);
+    };
+    run();
+    assert!(
+        log.is_file(),
+        "the first run started no logged rust-analyzer"
+    );
+    std::fs::remove_file(&log).expect("the log is removed");
+    run();
+    let starts = std::fs::read_to_string(&log).unwrap_or_default();
+    assert_eq!(starts, "", "the second run started rust-analyzer");
+}
+
+// behavior-graph-builder-rust: A second run with no edit returns the stored document and starts no rust-analyzer
+#[test]
+fn a_second_run_says_that_it_returns_the_stored_document() {
+    let repo = sample();
+    api_pass(&repo);
+    expect_stored_document(&api_pass(&repo));
+}
+
+// behavior-graph-builder-rust: The stored document equals the document of a cold pass over the same tree
+#[test]
+fn the_stored_document_equals_a_cold_pass() {
+    let repo = sample();
+    api_pass(&repo);
+    let second = api_pass(&repo);
+    expect_stored_document(&second);
+    assert_eq!(second.json(), cold_document(&repo));
+}
+
+// behavior-graph-builder-rust: The stored document equals the document of a cold pass over the same tree
+#[test]
+fn the_document_stored_after_an_edit_equals_a_cold_pass() {
+    let repo = sample();
+    api_pass(&repo);
+    repo.append(
+        POLICY,
+        "\npub fn check_fee(amount: u64) -> bool {\n    check_amount(amount)\n}\n",
+    );
+    api_pass(&repo);
+    let third = api_pass(&repo);
+    expect_stored_document(&third);
+    assert_eq!(third.json(), cold_document(&repo));
+}
+
+// behavior-graph-builder-rust: The stored document equals the document of a cold pass over the same tree
+#[test]
+fn an_added_test_crate_takes_a_full_pass() {
+    expect_full_pass_after(|repo| {
+        repo.write(
+            "api/tests/reject.rs",
+            "#[test]\nfn a_rejected_payout_is_kept() {}\n",
+        )
+    });
+}
+
+// behavior-graph-builder-rust: The stored document equals the document of a cold pass over the same tree
+#[test]
+fn a_removed_source_file_takes_a_full_pass() {
+    expect_full_pass_after(|repo| repo.remove("api/tests/approve.rs"));
+}
+
+// behavior-graph-builder-rust: The stored document equals the document of a cold pass over the same tree
+#[test]
+fn an_edit_of_an_included_file_takes_a_full_pass() {
+    expect_full_pass_after(|repo| {
+        repo.append(
+            "api/src/payouts/approve_payout/approval_email.txt",
+            "\nThe payout was approved.\n",
+        )
+    });
+}
+
+// behavior-graph-builder-rust: The stored document equals the document of a cold pass over the same tree
+#[test]
+fn an_edit_of_the_mounts_takes_a_full_pass() {
+    expect_full_pass_after(|repo| {
+        repo.replace(
+            "azimuth/repository.toml",
+            "mounts = [\"api\", \"domain\"]",
+            "mounts = [\"api\"]",
+        )
+    });
+}
+
+// behavior-graph-builder-rust: After an edit of a source file it takes a full pass
+#[test]
+fn an_edit_of_a_source_file_takes_a_full_pass() {
+    expect_full_pass_after(|repo| repo.append(POLICY, "\npub fn check_fee() {}\n"));
+}
+
+// behavior-graph-builder-rust: After an edit of a `Cargo.toml`, of `Cargo.lock` or of `rust-toolchain.toml` it takes a full pass
+#[test]
+fn an_edit_of_a_manifest_takes_a_full_pass() {
+    expect_full_pass_after(|repo| repo.append("api/Cargo.toml", "\n# edited\n"));
+}
+
+// behavior-graph-builder-rust: After an edit of a `Cargo.toml`, of `Cargo.lock` or of `rust-toolchain.toml` it takes a full pass
+#[test]
+fn an_edit_of_the_workspace_manifest_takes_a_full_pass() {
+    expect_full_pass_after(|repo| repo.append("Cargo.toml", "\n# edited\n"));
+}
+
+// behavior-graph-builder-rust: After an edit of a `Cargo.toml`, of `Cargo.lock` or of `rust-toolchain.toml` it takes a full pass
+#[test]
+fn an_edit_of_the_lock_file_takes_a_full_pass() {
+    expect_full_pass_after(|repo| repo.append("Cargo.lock", "\n# edited\n"));
+}
+
+// behavior-graph-builder-rust: After an edit of a `Cargo.toml`, of `Cargo.lock` or of `rust-toolchain.toml` it takes a full pass
+#[test]
+fn an_edit_of_the_toolchain_file_takes_a_full_pass() {
+    expect_full_pass_after(|repo| repo.append("rust-toolchain.toml", "\n# edited\n"));
+}
+
+// behavior-graph-builder-rust: An edit of the structure profile takes a full pass
+#[test]
+fn an_edit_of_the_structure_profile_takes_a_full_pass() {
+    expect_full_pass_after(|repo| {
+        repo.replace(
+            API_PROFILE,
+            "name = \"environment_read\"",
+            "name = \"settings_read\"",
+        )
+    });
+}
+
+// behavior-graph-builder-rust: An edit of the structure profile takes a full pass
+#[test]
+fn an_edit_of_a_concern_file_takes_a_full_pass() {
+    let concern = "azimuth/structure/facts.toml";
+    let repo = sample_with(|repo| {
+        repo.write(
+            concern,
+            "[[fact]]\nname = \"limit_read\"\nselect = [{ call = { receiver = \"std::env\", method = \"var\" } }]\ncolumns = { method = \"callee_name\" }\n",
+        )
+    });
+    let pass = || builder_pass(&repo, "api", &[API_PROFILE, concern], API_CACHE);
+    pass();
+    repo.replace(concern, "limit_read", "limit_lookup");
+    expect_full_pass(&pass());
+}
+
+// behavior-graph-builder-rust: An edit of the structure profile takes a full pass
+#[test]
+fn a_document_of_another_builder_version_takes_a_full_pass() {
+    let repo = sample();
+    api_pass(&repo);
+    // The version of the builder is an input of the stored document, as the profile is.
+    let inputs = format!("{API_CACHE}/inputs.json");
+    repo.replace(&inputs, &cli_version(), "0.0.0");
+    expect_full_pass(&api_pass(&repo));
+}
+
+// behavior-graph-builder-rust: A stored document that cannot be read takes a full pass
+#[test]
+fn a_document_that_cannot_be_read_takes_a_full_pass() {
+    expect_full_pass_after(|repo| repo.write(&format!("{API_CACHE}/document.json"), "{"));
+}
+
+// behavior-graph-builder-rust: A stored document that cannot be read takes a full pass
+#[test]
+fn a_missing_document_takes_a_full_pass() {
+    expect_full_pass_after(|repo| repo.remove(&format!("{API_CACHE}/document.json")));
+}
+
+// behavior-graph-builder-rust: A stored document that cannot be read takes a full pass
+#[test]
+fn inputs_that_cannot_be_read_take_a_full_pass() {
+    expect_full_pass_after(|repo| repo.write(&format!("{API_CACHE}/inputs.json"), "{"));
+}
+
+// behavior-graph-builder-rust: After an edit of a file of another area that the workspace builds, the builder takes a full pass
+#[test]
+fn an_edit_of_a_file_of_another_area_takes_a_full_pass() {
+    expect_full_pass_after(|repo| repo.append("tools/src/lib.rs", "\npub fn unused() {}\n"));
+}
+
+// behavior-graph-builder-rust: After an edit of a file of another area that the workspace builds, the builder takes a full pass
+#[test]
+fn a_moved_line_of_another_area_is_named_anew() {
+    let repo = sample();
+    let pass = || builder_pass(&repo, "cli", &[CLI_PROFILE], ".azimuth/graph/cli");
+    pass();
+    let file = "tools/src/lib.rs";
+    repo.replace(file, "/// Writes an amount", "\n\n/// Writes an amount");
+    let second = pass();
+    expect_full_pass(&second);
+    let document = second.json();
+    let reference = references_with_member(&document, "format_amount")
+        .into_iter()
+        .find(|reference| reference["to_file"] == file)
+        .unwrap_or_else(|| panic!("no reference into {file}: {document:#}"));
+    assert_eq!(
+        reference["to_line"].as_u64(),
+        Some(line_of(&repo, file, "fn format_amount(")),
+        "{reference:#}"
+    );
+}
