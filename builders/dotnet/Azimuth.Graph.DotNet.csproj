@@ -19,7 +19,12 @@
     <PackageProjectUrl>https://azimuth.sh</PackageProjectUrl>
     <RepositoryUrl>https://github.com/azimuth-sh/azimuth</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
 
   <ItemGroup>
     <!-- The MSBuild of the SDK that MSBuildLocator finds is loaded at run time, so these give no assembly to the tool. The last version with a net10.0 build. -->

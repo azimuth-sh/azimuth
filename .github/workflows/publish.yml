@@ -91,6 +91,8 @@ jobs:
         run: dotnet pack adapters/xunit --configuration Release -p:Version="${GITHUB_REF_NAME#v}" --output package
       - name: Pack the .NET context library
         run: dotnet pack libraries/dotnet/Azimuth.Context --configuration Release -p:Version="${GITHUB_REF_NAME#v}" --output package
+      - name: Pack the .NET graph builder
+        run: dotnet pack builders/dotnet --configuration Release -p:Version="${GITHUB_REF_NAME#v}" --output package
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package
