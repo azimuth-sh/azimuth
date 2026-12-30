@@ -276,7 +276,8 @@ fn the_core_maps_the_edges_that_a_builder_reports_in_its_own_area() {
     assert_eq!(lines.len(), 2, "{}", output.text());
     for line in lines {
         assert!(
-            line.contains(" area = payouts-db") && line.contains("edge_area = api"),
+            line.split(", ").any(|part| part == "area = payouts-db")
+                && line.split(", ").any(|part| part == "edge_area = api"),
             "{line:?}"
         );
     }
