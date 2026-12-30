@@ -1,6 +1,6 @@
 # The skill for the form of an initiative: behaviors
 
-This is the list of behaviors for a short pass between the second and the third increment of the core. `azimuth skills install` gains a second skill, `azimuth-initiative`, which says which files an initiative leaves, where they stand, and what a row of the map and a decision note hold. The skill for a change gains the acts that the design gives to a change: it moves a finished initiative, and it adds a row for what it leaves. A person reads this list before the build starts.
+This is the list of behaviors for a short pass between the second and the third increment of the core. `azimuth skills install` gains a second skill, `azimuth-initiative`, which says which files an initiative leaves, where they stand, and what `initiative.md`, `decisions.md` and a row of the map hold. The skill for a change gains the acts that the design gives to a change: it moves a finished initiative, and it adds a row for what it leaves. A person reads this list before the build starts.
 
 A row is of one of two kinds. A row of behavior is one observable fact, and a test shows it. A row of prose says what a text tells its reader; its section begins with the words "Rows of prose", and no test reads the words of the text for it. Each row is one observable fact. The second cell is copied exactly from `docs/design.md`. A plain test fails when a quoted sentence is no longer in that file. A behavior with no sentence to quote is not built.
 
@@ -58,7 +58,7 @@ Rows of prose: a person reads the text, and one test compares the whole text wit
 | It says that a snapshot that only one change needs is taken into the folder of that change and not into the initiative | A snapshot that only one change needs is taken into the folder of that change and nowhere else. |
 | It says that an initiative ends when every row is finished or deleted, and that the next change moves it to `azimuth/initiatives/finished/` with the date of its arrival in front of its name | An initiative ends when every row is finished or deleted. |
 
-## The initiative skill: sources
+## The initiative skill: snapshots
 
 Rows of prose: a person reads the text, and one test compares the whole text with what that person accepted.
 
@@ -69,7 +69,7 @@ Rows of prose: a person reads the text, and one test compares the whole text wit
 | It says that `snapshots/` holds only snapshots: the request stands in `initiative.md`, or in the Outcome of a change with no initiative, and the decisions stand in `initiative.md` and `decisions.md` | `snapshots/` holds only snapshots. The request stands in `initiative.md`, or in the Outcome of a change with no initiative, and the decisions stand in `initiative.md` and `decisions.md` |
 | It says that a person, or an agent with a connector, takes the snapshot, and that Azimuth downloads nothing | A person, or an agent with a connector, takes the snapshot. |
 
-## The initiative skill: decision notes
+## The initiative skill: `initiative.md` and `decisions.md`
 
 Rows of prose: a person reads the text, and one test compares the whole text with what that person accepted.
 
