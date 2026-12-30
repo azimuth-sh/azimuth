@@ -639,3 +639,38 @@ fn an_edit_of_the_entry_of_an_unread_suite_in_another_repository_owes_its_check(
     let owed = owed(&workspace.cli);
     assert!(owed.contains(CLI_SHOWS_A_PAYOUT), "{owed:?}");
 }
+
+// The model and the project file
+
+// behavior-alpha-14-planning: An edit of a file of the area `model` or of the project file owes no floor Check
+#[test]
+fn guard_an_edit_of_a_requirements_prose_in_the_model_owes_no_check() {
+    let repo = Repo::in_new_folder("payouts", "main");
+    World::exporting().write_into(&repo);
+    // A Requirement that no Check verifies, so its prose is in no claim.
+    let intent = "azimuth/capabilities/refunds/intent.md";
+    repo.write(intent, "# Refunds\n\nA refund returns a payout.\n\n### Requirement: refunds-are-recorded\nA refund is recorded.\n");
+    repo.commit_all("a requirement of refunds");
+    run_all(&repo);
+    repo.replace(intent, "A refund is recorded.", "Each refund is recorded.");
+    assert_eq!(owed(&repo), checks(&[]));
+}
+
+// behavior-alpha-14-planning: An edit of a file of the area `model` or of the project file owes no floor Check
+#[test]
+fn guard_an_unused_facility_in_the_project_file_owes_no_check() {
+    let repo = World::exporting().kept();
+    repo.append(PROJECT_FILE, "\n[[facility]]\nname = \"shelf-scanner\"\nproof = \"facility-probe absent\"\n");
+    assert_eq!(owed(&repo), checks(&[]));
+}
+
+// behavior-alpha-14-planning: An edit of a file of the area `model` or of the project file owes no floor Check
+#[test]
+fn guard_declaring_the_checks_in_another_order_owes_no_check() {
+    let repo = World::exporting().kept();
+    let mut world = World::exporting();
+    // The floor part holds the Check ids sorted, so their order in the model is not in it.
+    world.checks.reverse();
+    change_to(&repo, &world, &[]);
+    assert_eq!(owed(&repo), checks(&[]));
+}
