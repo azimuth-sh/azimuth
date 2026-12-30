@@ -163,6 +163,12 @@ impl Workspace {
         match project {
             Ok(project) => {
                 errors.extend(repository::check_against_project(&repository, &project, REPOSITORY_FILE));
+                // Only a checkout's file says which of its areas have a profile, so every command
+                // reads it here, whether or not it reads that repository's code.
+                for checkout in &checkouts {
+                    let label = format!("{}/{REPOSITORY_FILE}", checkout.written);
+                    errors.extend(repository::profiled_resource_errors(&checkout.file, &project, &label));
+                }
                 errors.extend(structure_errors);
                 errors.extend(model_errors);
                 errors.extend(suite_errors(&model, &project, &repository.name, &git, &checkouts));

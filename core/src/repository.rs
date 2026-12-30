@@ -185,7 +185,7 @@ fn profiled_area_error(area: &MountedArea, project: &Project, label: &str) -> Op
 
 /// A graph builder reads the code of an area with a profile, so resources of another area's code
 /// cannot live there. The entry may stand on an area of any repository.
-fn profiled_resource_errors(file: &RepositoryFile, project: &Project, label: &str) -> Vec<ReadingError> {
+pub fn profiled_resource_errors(file: &RepositoryFile, project: &Project, label: &str) -> Vec<ReadingError> {
     let mut errors = Vec::new();
     for area in &project.areas {
         for named in area.resources.values().filter(|named| file.area(named).is_some_and(|mounted| mounted.profile.is_some())) {
