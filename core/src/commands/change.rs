@@ -1,10 +1,13 @@
 //! `azimuth change diff`: what did this change do to the model? It compares the working tree
 //! with the common ancestor of the current commit and the target branch, and never fetches.
 
+use std::collections::BTreeSet;
+
 use serde_json::{json, Value};
 
 use crate::change::{self, Change, Lists, Side};
 use crate::git::Git;
+use crate::graph::{self, OfRepository};
 use crate::markers;
 use crate::model;
 use crate::output::{self, status};
@@ -13,6 +16,7 @@ use crate::repository::{self, REPOSITORY_FILE};
 use crate::source::{Disk, Stored};
 use crate::structure;
 use crate::tree::Tree;
+use crate::workspace::Workspace;
 
 pub fn run(target: Option<String>, json: bool) -> i32 {
     let workspace = match output::open_workspace(json) {
@@ -54,9 +58,17 @@ pub fn run(target: Option<String>, json: bool) -> i32 {
     }
     let markers_now = markers::scan(&Disk { root: git.root() }, &workspace.project, own, &tree.files);
 
+    let code = match graph::read_each(&OfRepository::here(&workspace)) {
+        Ok(code) => code,
+        Err(fault) => return output::fault(fault, json),
+    };
+    graph::print_faults(&code.faults);
+    let judged = judged_by_code(&workspace, &code);
+
     let change = change::compare(
         &Side { repository: own, files: &base_files, project: base_project.as_ref(), model: &base_model, markers: &base_markers, structure_profiles: &base_profiles },
         &Side { repository: own, files: &tree.files, project: Some(&workspace.project), model: &workspace.model, markers: &markers_now, structure_profiles: &workspace.structure_profiles },
+        &judged,
     );
 
     if json {
@@ -65,6 +77,27 @@ pub fn run(target: Option<String>, json: bool) -> i32 {
         print!("{}", text(&target, &base, &change));
     }
     status::FINE
+}
+
+/// Whether the code says that the file is part of the judge, wherever it stands: it holds
+/// apparatus, or the builder could not read it, so it may hold some.
+fn judged_by_code<'a>(workspace: &'a Workspace, code: &'a graph::Read) -> impl Fn(&str) -> bool + 'a {
+    let mut files = BTreeSet::new();
+    for graph in &code.graphs {
+        for unit in graph.entries("units").iter().filter(|unit| unit["role"] == "apparatus") {
+            files.extend(unit["files"].as_array().into_iter().flatten().filter_map(|file| file["file"].as_str()));
+        }
+        files.extend(graph.entries("unreadable").iter().filter_map(|entry| entry.as_str().or(entry["file"].as_str())));
+    }
+    move |path| {
+        files.contains(path)
+            || workspace
+                .repository
+                .areas
+                .iter()
+                .filter(|area| code.failed_areas.contains(&area.name))
+                .any(|area| area.mounts.iter().any(|mount| repository::covers(mount, path)))
+    }
 }
 
 /// The commit to compare with. On the target branch itself the change is the working tree

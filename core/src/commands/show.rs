@@ -2,6 +2,7 @@
 
 use serde_json::json;
 
+use crate::graph;
 use crate::output::{self, status};
 use crate::survey::Survey;
 use crate::views;
@@ -18,10 +19,11 @@ pub fn requirement(id: &str, json: bool) -> i32 {
     if requirement.is_none() && pattern.is_none() {
         return output::could_not(&format!("no Requirement has the id `{id}`"));
     }
-    let survey = match Survey::take(&workspace) {
+    let survey = match Survey::take(&workspace, &|_| true) {
         Ok(survey) => survey,
         Err(fault) => return output::fault(fault, json),
     };
+    graph::print_faults(&survey.faults);
     let (mut document, text) = match (requirement, pattern) {
         (Some(requirement), _) => {
             let text = views::requirement_show_text(&survey, requirement);
@@ -58,10 +60,11 @@ pub fn check(id: &str, json: bool) -> i32 {
     if workspace.model.check(id).is_none() {
         return output::could_not(&format!("no Check has the id `{id}`"));
     }
-    let survey = match Survey::take(&workspace) {
+    let survey = match Survey::take(&workspace, &|_| true) {
         Ok(survey) => survey,
         Err(fault) => return output::fault(fault, json),
     };
+    graph::print_faults(&survey.faults);
     if json {
         output::document(&views::check_document(&survey, id));
     } else {

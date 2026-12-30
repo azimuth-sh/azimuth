@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 
 use serde_json::json;
 
+use crate::graph::{self, OfRepository};
 use crate::lint::{self, Finding, Reach, ReadRepository};
 use crate::markers::{self, Marker};
 use crate::output::{self, status};
@@ -93,6 +94,11 @@ pub fn run(json: bool, all: bool) -> i32 {
         Err(Failure::Reading(errors)) => return output::reading_errors(&errors, json),
         Err(Failure::Message(message)) => return output::could_not(&message),
     };
+    // Kept out of `collect`: the commit lane lints after it has read the builders once.
+    match graph::read_each(&OfRepository::here(&workspace)) {
+        Ok(read) => graph::print_faults(&read.faults),
+        Err(fault) => return output::fault(fault, json),
+    }
 
     if json {
         output::document(&json!({

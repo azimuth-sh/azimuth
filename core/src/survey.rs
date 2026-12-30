@@ -7,17 +7,20 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::commands::structure;
 use crate::fingerprint::{self, Fingerprint, OfSuite, Providers};
 use crate::git::Git;
-use crate::graph::{self, Fault, Graph};
+use crate::graph::{self, Fault, Graph, OfRepository};
 use crate::markers::{self, Marker};
 use crate::model::Check;
 use crate::project::Suite;
+use crate::reading::ReadingError;
+use crate::repository::RepositoryFile;
 use crate::runners;
 use crate::source::{Disk, Source};
+use crate::structure::{self as profile, StructureProfile};
 use crate::state::{Evaluation, Evaluator, State};
 use crate::store::{Records, Store};
 use crate::tree::Tree;
 use crate::verdicts::{CodeParts, Inputs};
-use crate::workspace::Workspace;
+use crate::workspace::{Checkout, Workspace};
 
 /// One repository read: its tree, its markers and its local records.
 pub struct Home<'w> {
@@ -50,32 +53,63 @@ pub struct Survey<'w> {
     pub evaluations: BTreeMap<String, Evaluation>,
     /// What the graph builders of this repository report.
     pub code: graph::Read,
+    /// The failed builders, of this repository and of each checkout read.
+    pub faults: Vec<String>,
 }
 
 impl<'w> Survey<'w> {
-    pub fn take(workspace: &'w Workspace) -> Result<Survey<'w>, Fault> {
+    /// `builds` says of a checkout's repository whether its Checks are computed, which takes its
+    /// graph builders.
+    pub fn take(workspace: &'w Workspace, builds: &dyn Fn(&str) -> bool) -> Result<Survey<'w>, Fault> {
         let mut homes = vec![home(workspace, &workspace.repository.name, &workspace.git).map_err(Fault::Builder)?];
         for checkout in &workspace.checkouts {
             homes.push(home(workspace, &checkout.repository, &checkout.git).map_err(Fault::Builder)?);
         }
-        let code = if workspace.model.checks.is_empty() {
-            graph::Read { graphs: Vec::new(), failed_areas: Vec::new() }
-        } else {
-            graph::read_each(workspace).map_err(Fault::Reading)?
-        };
         let markers: Vec<Marker> = homes.iter().flat_map(|home| home.markers.iter().map(clone_marker)).collect();
-        let mut survey = Survey { workspace, homes, markers, fingerprints: BTreeMap::new(), evaluations: BTreeMap::new(), code };
-        let graphs: Vec<&Graph> = survey.code.graphs.iter().collect();
-        let areas = structure::areas_of(workspace, &graphs);
-        let parts = CodeParts::new(workspace, &survey.code, &areas);
-        let providers = Providers::new(graphs.iter().copied(), profile_ids(workspace, survey.here()).map_err(Fault::Builder)?);
+        let mut survey = Survey {
+            workspace,
+            homes,
+            markers,
+            fingerprints: BTreeMap::new(),
+            evaluations: BTreeMap::new(),
+            code: graph::Read::default(),
+            faults: Vec::new(),
+        };
+        // Both lists follow the order of the homes.
+        let mut reads = vec![graph::read_each(&OfRepository::here(workspace))?];
+        let mut checkout_profiles = Vec::new();
+        for checkout in &workspace.checkouts {
+            let holds_checks = workspace.model.checks.iter().any(|check| survey.suite_repository_of(&check.id) == Some(&checkout.repository));
+            let (read, profiles) = if holds_checks && builds(&checkout.repository) {
+                read_checkout(workspace, checkout)?
+            } else {
+                Default::default()
+            };
+            reads.push(read);
+            checkout_profiles.push(profiles);
+        }
+        let profiles: Vec<&[StructureProfile]> = std::iter::once(workspace.structure_profiles.as_slice())
+            .chain(checkout_profiles.iter().map(Vec::as_slice))
+            .collect();
+        let files: Vec<&RepositoryFile> = std::iter::once(&workspace.repository)
+            .chain(workspace.checkouts.iter().map(|checkout| &checkout.file))
+            .collect();
+        let graphs: Vec<Vec<&Graph>> = reads.iter().map(|read| read.graphs.iter().collect()).collect();
+        let areas: Vec<_> = profiles.iter().zip(&graphs).map(|(profiles, graphs)| structure::areas_of(profiles, graphs)).collect();
+        let parts: Vec<CodeParts> = (0..survey.homes.len())
+            .map(|index| CodeParts::new(&workspace.project, files[index], profiles[index], &reads[index], &areas[index]))
+            .collect();
+        let mut providers = Vec::new();
+        for (index, home) in survey.homes.iter().enumerate() {
+            providers.push(Providers::new(graphs[index].iter().copied(), profile_ids(profiles[index], home).map_err(Fault::Builder)?));
+        }
         let mut planned = Vec::new();
         for check in &workspace.model.checks {
             let place = survey.place(&check.id);
             let index = survey.home_index_of(&check.id).unwrap_or(0);
             let home = &survey.homes[index];
             let suite = survey.suite_of(&check.id).and_then(|suite| workspace.project.suite(suite));
-            let read_suite = suite.filter(|suite| place == Place::Here && parts.reads(suite));
+            let read_suite = suite.filter(|suite| place != Place::Unread && parts[index].reads(suite));
             let markers: Vec<&Marker> = home
                 .markers
                 .iter()
@@ -84,9 +118,9 @@ impl<'w> Survey<'w> {
             let inputs: Option<Inputs<'_, '_>> = read_suite.and_then(|suite| {
                 let disk = Disk { root: home.git.root() };
                 let pin = runners::pin_file(&suite.adapter, &suite.path, &|path| home.tree.files.contains_key(path), &|path| disk.read_text(path));
-                parts.of_check(suite, &markers, pin)
+                parts[index].of_check(suite, &markers, pin)
             });
-            let tests = parts.count_tests(&markers);
+            let tests = parts[index].count_tests(&markers);
             planned.push(Planned { check, place, index, suite, read_suite, inputs, tests });
         }
         let floors = floors(&planned);
@@ -99,7 +133,7 @@ impl<'w> Survey<'w> {
                 .filter(|floor| floor.check == check.id);
             let in_floor = |path: &str| {
                 floor.zip(read_suite).is_some_and(|(_, suite)| {
-                    parts.counted_by_floor(suite, path)
+                    parts[index].counted_by_floor(suite, path)
                         // A Check that is not narrowed has every file among its inputs.
                         && !planned
                             .iter()
@@ -119,7 +153,7 @@ impl<'w> Survey<'w> {
                 &home.tree.files,
                 &parts_of,
                 OfSuite {
-                    providers: read_suite.map(|_| &providers),
+                    providers: read_suite.map(|_| &providers[index]),
                     suite,
                     floor_of: floor.map(|floor| &floor.checks),
                 },
@@ -131,7 +165,7 @@ impl<'w> Survey<'w> {
                 let results: Vec<_> = home.records.of_check(&check.id).collect();
                 let mut evaluation = Evaluator::new(home.git, &home.tree).evaluate(check, &fingerprint, &results, &parts_of);
                 // A suite whose builder failed is unread for another cause.
-                evaluation.no_builder_reads_suite = suite.is_some_and(|suite| place == Place::Here && !survey.code.failed_areas.contains(&suite.area))
+                evaluation.no_builder_reads_suite = suite.is_some_and(|suite| !reads[index].failed_areas.contains(&suite.area))
                     && evaluation.parts_changed.iter().any(|part| part == fingerprint::FILES);
                 if evaluation.state == State::Owed && evaluation.detail.is_none() && !survey.is_marked(&check.id) {
                     let suite = survey.suite_of(&check.id).unwrap_or_default();
@@ -145,6 +179,10 @@ impl<'w> Survey<'w> {
         drop(planned);
         drop(parts);
         drop(areas);
+        drop(providers);
+        drop(graphs);
+        survey.faults = reads.iter().flat_map(|read| read.faults.iter().cloned()).collect();
+        survey.code = reads.swap_remove(0);
         for (check, fingerprint, evaluation) in computed {
             survey.fingerprints.insert(check.clone(), fingerprint);
             survey.evaluations.insert(check, evaluation);
@@ -237,10 +275,30 @@ fn floors<'w>(planned: &[Planned<'w, '_, '_, '_>]) -> BTreeMap<&'w str, Floor<'w
         .collect()
 }
 
-/// The object ids of each structure profile of this repository and of its concern files.
-fn profile_ids(workspace: &Workspace, home: &Home) -> Result<BTreeMap<String, Vec<String>>, String> {
-    workspace
-        .structure_profiles
+/// The builders of a checkout run over its own profiles, and their faults name the checkout.
+fn read_checkout(workspace: &Workspace, checkout: &Checkout) -> Result<(graph::Read, Vec<StructureProfile>), Fault> {
+    let in_checkout = |file: &str| format!("{}/{file}", checkout.written);
+    let prefixed = |mut errors: Vec<ReadingError>| {
+        for error in &mut errors {
+            error.file = in_checkout(&error.file);
+        }
+        Fault::Reading(errors)
+    };
+    let (profiles, errors) = profile::read(&Disk { root: checkout.git.root() }, &checkout.file);
+    if !errors.is_empty() {
+        return Err(prefixed(errors));
+    }
+    let mut read = graph::read_each(&OfRepository::checkout(workspace, checkout, &profiles)).map_err(|fault| match fault {
+        Fault::Reading(errors) => prefixed(errors),
+        Fault::Builder(message) => Fault::Builder(in_checkout(&message)),
+    })?;
+    read.faults = read.faults.iter().map(|message| in_checkout(message)).collect();
+    Ok((read, profiles))
+}
+
+/// The object ids of each structure profile of one repository and of its concern files.
+fn profile_ids(profiles: &[StructureProfile], home: &Home) -> Result<BTreeMap<String, Vec<String>>, String> {
+    profiles
         .iter()
         .map(|profile| {
             let ids = profile

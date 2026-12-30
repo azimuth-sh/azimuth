@@ -11,7 +11,7 @@ use crate::commands::structure;
 use crate::commands::sync::report_waiting;
 use crate::launch::{self, Launch, Verdict};
 use crate::contexts;
-use crate::graph::Fault;
+use crate::graph::{self, Fault};
 use crate::lint::{self, Finding};
 use crate::model::Condition;
 use crate::output::{self, status};
@@ -141,7 +141,15 @@ pub fn run(selection: Selection, json: bool, all: bool) -> i32 {
             return output::reading_errors(&errors, json);
         }
     }
-    let survey = match Survey::take(&workspace) {
+    // Only `--all` and a Check named by its id compute a Check of another repository.
+    let chosen = match &selection {
+        Selection::One(id) => workspace.model.check(id).and_then(|check| {
+            let suite = workspace.project.suite(&check.suite.as_ref()?.name)?;
+            Some(workspace.project.area(&suite.area)?.repository.as_str())
+        }),
+        Selection::Lane(_) => None,
+    };
+    let survey = match Survey::take(&workspace, &|repository| all || chosen == Some(repository)) {
         Ok(survey) => survey,
         Err(fault) => return output::fault(fault, json),
     };
@@ -177,6 +185,8 @@ pub fn run(selection: Selection, json: bool, all: bool) -> i32 {
         }
         Lane::Local => None,
     };
+    // The commit lane ends at a failed builder of this repository, and names it there.
+    graph::print_faults(&survey.faults);
 
     // A repository plans only the Checks of its own areas, and `--all` widens that to the
     // repositories whose checkouts the worktree names.
@@ -463,12 +473,10 @@ fn structure_step(survey: &Survey, json: bool) -> Result<Vec<structure::Finding>
     if workspace.structure_profiles.is_empty() {
         return Ok(Vec::new());
     }
-    // With a failed builder, or with nothing read, the builders are started for their fault.
-    let findings = if survey.code.failed_areas.is_empty() && !survey.code.graphs.is_empty() {
-        structure::judge(workspace, &survey.code.graphs)?
-    } else {
-        structure::collect(workspace)?
-    };
+    if !survey.code.faults.is_empty() {
+        return Err(Fault::Builder(survey.code.faults.join("\nazimuth: ")));
+    }
+    let findings = structure::judge(workspace, &survey.code.graphs)?;
     let mut lines = vec![structure::summary(&findings)];
     lines.extend(findings.iter().map(structure::Finding::to_text));
     print_step(&lines, json);

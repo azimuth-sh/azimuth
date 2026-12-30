@@ -71,7 +71,8 @@ pub struct Lowered {
     pub id: String,
 }
 
-pub fn compare(before: &Side, after: &Side) -> Change {
+/// `judged_by_code` says which files the graph builders make part of the judge.
+pub fn compare(before: &Side, after: &Side, judged_by_code: &dyn Fn(&str) -> bool) -> Change {
     let differing = crate::tree::differing_paths(before.files, after.files);
     let marked_files: BTreeSet<&str> = before.markers.iter().chain(after.markers).map(|marker| marker.file.as_str()).collect();
 
@@ -85,7 +86,14 @@ pub fn compare(before: &Side, after: &Side) -> Change {
     let uses_reached = uses_reached(after.model, &patterns.changed);
     let checks_with_own_claim = checks_with_own_claim(before.model, after.model, &patterns.changed);
 
-    let mut class = differing.iter().map(|path| file_class(path, &marked_files, before, after)).max().unwrap_or('A');
+    let mut class = differing
+        .iter()
+        .map(|path| {
+            let class = file_class(path, &marked_files, before, after);
+            if judged_by_code(path) { class.max('C') } else { class }
+        })
+        .max()
+        .unwrap_or('A');
     // Removing proof and loosening rigor are changes of intent, whatever file they sit in.
     if !checks.removed.is_empty() || markers_removed > 0 || !rigor_lowered.is_empty() {
         class = 'D';

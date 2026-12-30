@@ -431,12 +431,6 @@ pub fn lint(json: bool) -> i32 {
     }
 }
 
-/// Runs the graph builders and judges what they report.
-pub fn collect(workspace: &Workspace) -> Result<Vec<Finding>, Fault> {
-    let graphs = graph::read(workspace)?;
-    judge(workspace, &graphs)
-}
-
 pub fn judge(workspace: &Workspace, graphs: &[Graph]) -> Result<Vec<Finding>, Fault> {
     let mut findings = BTreeSet::new();
     let suites: Vec<&Suite> = workspace
@@ -460,7 +454,7 @@ pub fn judge(workspace: &Workspace, graphs: &[Graph]) -> Result<Vec<Finding>, Fa
         markers_of(workspace, files)
     };
     let graphs: Vec<&Graph> = graphs.iter().collect();
-    let areas = areas_of(workspace, &graphs);
+    let areas = areas_of(&workspace.structure_profiles, &graphs);
     let links = links::between(&graphs);
     let reached = verdicts::reach_of_areas(&areas, &links, &suites);
     let components = &workspace.project.components;
@@ -523,12 +517,11 @@ fn started_libraries(graph: &Graph) -> impl Iterator<Item = Finding> + '_ {
 }
 
 /// Each graph with the structure profile of its area.
-pub fn areas_of<'w>(workspace: &'w Workspace, graphs: &[&'w Graph]) -> Vec<verdicts::Area<'w>> {
+pub fn areas_of<'w>(profiles: &'w [StructureProfile], graphs: &[&'w Graph]) -> Vec<verdicts::Area<'w>> {
     graphs
         .iter()
         .map(|&graph| {
-            let profile = workspace
-                .structure_profiles
+            let profile = profiles
                 .iter()
                 .find(|profile| profile.area == graph.area)
                 .expect("a graph is read for a structure profile");
@@ -736,7 +729,7 @@ fn prove(workspace: &Workspace, graphs: &[&Graph]) -> Result<Vec<Finding>, Fault
                 .unwrap_or(graph)
         })
         .collect();
-    let areas = areas_of(workspace, &with_cases);
+    let areas = areas_of(&workspace.structure_profiles, &with_cases);
     let links = links::between(&with_cases);
     let reaching = verdicts::components_reaching(&areas, &workspace.project.components);
 

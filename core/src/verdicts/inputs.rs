@@ -15,10 +15,9 @@ use crate::fingerprint;
 use crate::graph::{Graph, Read};
 use crate::links::{self, Link};
 use crate::markers::Marker;
-use crate::project::{Suite, PROJECT_FILE};
-use crate::repository::covers;
-use crate::structure::{Level, Reads};
-use crate::workspace::Workspace;
+use crate::project::{Project, Suite, PROJECT_FILE};
+use crate::repository::{covers, RepositoryFile};
+use crate::structure::{Level, Reads, StructureProfile};
 
 const GLOBAL_ROLE: &str = "global";
 const SETUP_ROLE: &str = "setup";
@@ -52,7 +51,10 @@ struct Selected<'g> {
 }
 
 pub struct CodeParts<'a> {
-    workspace: &'a Workspace,
+    project: &'a Project,
+    /// The repository whose graphs these are, with its structure profiles.
+    repository: &'a RepositoryFile,
+    profiles: &'a [StructureProfile],
     units: Units<'a, 'a>,
     graphs: Vec<&'a Graph>,
     failed_areas: &'a [String],
@@ -81,7 +83,13 @@ pub struct Inputs<'p, 'a> {
 }
 
 impl<'a> CodeParts<'a> {
-    pub fn new(workspace: &'a Workspace, read: &'a Read, areas: &'a [Area<'a>]) -> Self {
+    pub fn new(
+        project: &'a Project,
+        repository: &'a RepositoryFile,
+        profiles: &'a [StructureProfile],
+        read: &'a Read,
+        areas: &'a [Area<'a>],
+    ) -> Self {
         let units = Units::new(areas);
         let graphs: Vec<&Graph> = areas.iter().map(|&(_, graph)| graph).collect();
         let links = links::between(&graphs);
@@ -91,7 +99,7 @@ impl<'a> CodeParts<'a> {
             leaving[step.from].push(position);
         }
         let mut reaching = BTreeMap::<&str, BTreeSet<&str>>::new();
-        let found = components_reaching(areas, &workspace.project.components);
+        let found = components_reaching(areas, &project.components);
         for (position, &graph) in graphs.iter().enumerate() {
             if graph.component.is_none() {
                 let components = reaching.entry(graph.area.as_str()).or_default();
@@ -102,7 +110,9 @@ impl<'a> CodeParts<'a> {
         }
         let narrowing = narrowing_finders(areas, &links, &found);
         Self {
-            workspace,
+            project,
+            repository,
+            profiles,
             units,
             graphs,
             failed_areas: &read.failed_areas,
@@ -448,9 +458,7 @@ impl<'a> CodeParts<'a> {
         let reaching = self.reaching.get(area);
         suite.starts.iter().any(|started| {
             reaching.is_some_and(|components| components.contains(started.as_str()))
-                || self
-                    .workspace
-                    .project
+                || self.project
                     .component(started)
                     .is_some_and(|component| {
                         component.areas.iter().any(|area| self.failed_areas.contains(area))
@@ -497,11 +505,11 @@ impl<'a> CodeParts<'a> {
             return false;
         };
         suite.starts.iter().any(|started| started == name)
-            && self.workspace.project.component(name).is_some_and(|component| {
+            && self.project.component(name).is_some_and(|component| {
                 component
                     .areas
                     .iter()
-                    .any(|area| self.workspace.repository.area(area).is_some())
+                    .any(|area| self.repository.area(area).is_some())
             })
     }
 
@@ -585,8 +593,7 @@ impl<'a> CodeParts<'a> {
 
     /// The area of the repository whose mounts hold the path.
     fn area_holding(&self, path: &str) -> Option<&'a str> {
-        self.workspace
-            .repository
+        self.repository
             .areas
             .iter()
             .find(|area| area.mounts.iter().any(|mount| covers(mount, path)))
@@ -598,9 +605,7 @@ impl<'a> CodeParts<'a> {
         if suite.area == area {
             return true;
         }
-        let mut listing = self
-            .workspace
-            .project
+        let mut listing = self.project
             .components
             .iter()
             .filter(|component| component.areas.iter().any(|held| held == area))
@@ -608,9 +613,7 @@ impl<'a> CodeParts<'a> {
         if listing.peek().is_some() {
             return listing.any(|component| suite.starts.contains(&component.name));
         }
-        let library = self
-            .workspace
-            .repository
+        let library = self.repository
             .area(area)
             .is_some_and(|mounted| mounted.profile.is_some());
         // Until a builder reports the areas that a suite's wiring runs, every suite uses an area
@@ -621,11 +624,9 @@ impl<'a> CodeParts<'a> {
     /// Whether the suite counts the file for its floor. A file that some suite loads is owed
     /// through `loads` alone.
     pub fn counted_by_floor(&self, suite: &Suite, path: &str) -> bool {
-        let repository = &self.workspace.repository.name;
+        let repository = &self.repository.name;
         path != PROJECT_FILE
-            && !self
-                .workspace
-                .project
+            && !self.project
                 .suites_of(repository)
                 .any(|loading| loading.loads_file(path))
             && self
@@ -663,7 +664,7 @@ impl<'a> CodeParts<'a> {
     /// The units that the `[[reads]]` entries matching the path name.
     fn readers(&self, path: &str) -> Vec<usize> {
         let mut readers = Vec::new();
-        for profile in &self.workspace.structure_profiles {
+        for profile in self.profiles {
             let matching = profile
                 .reads
                 .iter()
@@ -697,8 +698,8 @@ impl Inputs<'_, '_> {
         if area == Some(MODEL_AREA) {
             return false;
         }
-        let repository = &parts.workspace.repository.name;
-        let suites = || parts.workspace.project.suites_of(repository);
+        let repository = &parts.repository.name;
+        let suites = || parts.project.suites_of(repository);
         if suites().any(|suite| suite.loads_file(path)) {
             return false;
         }

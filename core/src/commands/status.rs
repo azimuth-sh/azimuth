@@ -1,7 +1,8 @@
-//! `azimuth status`: where does the project tree stand? It runs nothing and needs no network.
+//! `azimuth status`: where does the project tree stand? It starts no test and needs no network.
 
 use serde_json::json;
 
+use crate::graph;
 use crate::output::{self, status};
 use crate::skills;
 use crate::survey::Survey;
@@ -15,10 +16,11 @@ pub fn run(json: bool) -> i32 {
     output::warn_on_other_version(&workspace);
     let lines = workspace.all_lines();
     output::print_lines(&lines);
-    let survey = match Survey::take(&workspace) {
+    let survey = match Survey::take(&workspace, &|_| true) {
         Ok(survey) => survey,
         Err(fault) => return output::fault(fault, json),
     };
+    graph::print_faults(&survey.faults);
     let requirements = &workspace.model.requirements;
     let edited_skills = skills::edited_files(workspace.git.root());
     let process = if edited_skills.is_empty() { "default" } else { "differs" };
