@@ -956,3 +956,48 @@ fn an_edit_of_the_project_file_owes_every_check_of_a_command_adapter_suite() {
     repo.append(PROJECT_FILE, "\n# payouts\n");
     assert_eq!(owed(&repo), checks(&[WORKER_GUARD, SCHEDULES]));
 }
+
+// The project file
+
+/// The payouts world with `api` and `worker`, after a run, where the entry of `worker-tests` then
+/// gets a time limit. The limit is read by nothing that a fingerprint holds but the entry itself.
+fn payouts_with_an_edited_suite_entry() -> Repo {
+    let mut world = World::payouts();
+    world.with_worker();
+    world.area("worker").unit("slice", "RunSchedule");
+    world.check("worker-tests", SCHEDULES, "ScheduleTests", Uses { units: &["RunSchedule"], ..Uses::default() });
+    let repo = world.kept();
+    repo.replace(PROJECT_FILE, "name = \"worker-tests\"\n", "name = \"worker-tests\"\ntime_limit_minutes = 30\n");
+    repo
+}
+
+// behavior-alpha-14-planning: An edit of a suite's own entry in the project file owes every Check of that suite, and owes no Check of another suite
+#[test]
+fn an_edit_of_a_suite_entry_owes_every_check_of_that_suite_alone() {
+    let repo = payouts_with_an_edited_suite_entry();
+    assert_eq!(owed(&repo), checks(&[WORKER_GUARD, SCHEDULES]));
+}
+
+// behavior-alpha-14-planning: An edit of a suite's own entry in the project file owes every Check of that suite, and owes no Check of another suite
+#[test]
+fn an_edit_of_a_suite_entry_changes_the_other_part() {
+    let repo = payouts_with_an_edited_suite_entry();
+    assert_eq!(parts_changed_set(&repo.check_show(SCHEDULES)), set_of(&["other"]));
+}
+
+// With no area `model`, the area `api` is the only one that holds the project file.
+
+// behavior-alpha-14-planning: An edit of the project file that changes no suite's entry owes no narrowed Check of a suite whose adapter it does not pin, also where an area of code mounts the project file
+#[test]
+fn an_edit_of_the_project_file_outside_the_suite_entries_owes_no_check() {
+    let mut world = World::payouts();
+    world.with_worker();
+    let repo = world.write();
+    repo.replace(PROJECT_FILE, "\n[[area]]\nname = \"model\"\nrepository = \"payouts\"\n", "");
+    repo.replace(REPOSITORY_FILE, "\n[[area]]\nname = \"model\"\nmounts = [\"azimuth\"]\n", "");
+    repo.replace(REPOSITORY_FILE, "mounts = [\"api\"]", "mounts = [\"api\", \"azimuth\"]");
+    repo.commit_all("the area of api mounts the model");
+    let repo = kept(repo);
+    repo.append(PROJECT_FILE, "\n[[facility]]\nname = \"payout-scanner\"\nproof = \"facility-probe payout-scanner\"\n");
+    assert_eq!(owed(&repo), checks(&[]));
+}
