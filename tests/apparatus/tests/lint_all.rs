@@ -64,7 +64,7 @@ fn each_finding_names_its_repository() {
     assert_eq!(findings_of_path(&found, "tools")[0]["repository"], CODE_REPOSITORY);
 }
 
-// behavior-several-repositories: The command ends with status 1 when any repository has a finding
+// behavior-several-repositories: The command ends with status 1 when any repository has a finding that stops the merge
 #[test]
 fn the_command_ends_with_status_one_when_any_repository_has_a_finding() {
     let workspace = cli_with_a_stray_file();
