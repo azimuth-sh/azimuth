@@ -89,7 +89,7 @@ Rows of prose: a person reads the text, and one test compares the whole text wit
 | Behavior | Quote from the design |
 | --- | --- |
 | It says that every row of the map has the columns "Change", "Takes from" and "After", and that a row names the sections of `initiative.md` and the snapshots that its change takes, and which rows must be finished first | it names the sections of `initiative.md` and the snapshots that the change takes, and the rows that must be finished first |
-| It says that a row carries the name its change will get, a plain change name, and that only work under another model gets a prefixed row | A row of the map is a plain change name |
+| It says that a row carries the name its change will get, a plain change name, and that only a row that names a child initiative, and work under another model, get a prefixed row | Only a row that names a child initiative, and work under another model, get a prefixed row |
 | It says that the state of a row is never typed | Nobody types it |
 | It says how the agent reads the state of a row: finished when the folder of its change stands on the target branch, in `changes/` or in `changes/finished/` | A row is finished when the folder of its change stands there, in `changes/` or in `changes/finished/`. |
 | It says that "After" names the rows that must be finished first, and that it is the only ordering | "After" names rows that must be finished first |
