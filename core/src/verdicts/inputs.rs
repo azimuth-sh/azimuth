@@ -8,14 +8,15 @@ use serde_json::Value as Json;
 
 use super::reach::{implementations, type_arguments, Implementations, Units};
 use super::{
-    components_reaching, place_in_another_area, Area, APPARATUS_ROLE, TEST_ROLE,
+    components_reaching, link_rows, place_in_another_area, rule, Area, Reaching, APPARATUS_ROLE,
+    TEST_ROLE,
 };
 use crate::graph::{Graph, Read};
 use crate::links::{self, Link};
 use crate::markers::Marker;
 use crate::project::Suite;
 use crate::repository::covers;
-use crate::structure::Reads;
+use crate::structure::{Level, Reads};
 use crate::workspace::Workspace;
 
 const GLOBAL_ROLE: &str = "global";
@@ -60,6 +61,8 @@ pub struct CodeParts<'a> {
     links: Vec<Link<'a>>,
     /// The components that reach each library area that has a graph.
     reaching: BTreeMap<&'a str, BTreeSet<&'a str>>,
+    /// The need finders of each graph that narrow.
+    narrowing: Vec<BTreeSet<&'a str>>,
 }
 
 /// The inputs of one Check.
@@ -92,6 +95,7 @@ impl<'a> CodeParts<'a> {
                 }
             }
         }
+        let narrowing = narrowing_finders(areas, &links, &found);
         Self {
             workspace,
             units,
@@ -101,6 +105,7 @@ impl<'a> CodeParts<'a> {
             leaving,
             links,
             reaching,
+            narrowing,
         }
     }
 
@@ -122,6 +127,7 @@ impl<'a> CodeParts<'a> {
             &selected,
             false,
         );
+        let tested = self.widened(suite, tested, &selected);
         if self.cannot_tell(suite, &tested, &selected) {
             return None;
         }
@@ -136,6 +142,63 @@ impl<'a> CodeParts<'a> {
             part,
             files,
         })
+    }
+
+    /// Where the tests use a finder that does not narrow, a call that the finder missed may reach
+    /// any unit of the component that its calls reach.
+    fn widened(
+        &self,
+        suite: &Suite,
+        mut tested: BTreeSet<usize>,
+        selected: &BTreeMap<usize, Selected>,
+    ) -> BTreeSet<usize> {
+        loop {
+            let far: BTreeSet<&str> = tested
+                .iter()
+                .flat_map(|&unit| self.unguarded_addresses(unit, selected.get(&unit)))
+                .filter(|address| self.is_built_and_started(suite, address))
+                .filter_map(|address| Some(address.split_once(": ")?.0))
+                .collect();
+            let added: Vec<usize> = (0..self.units.all.len())
+                .filter(|unit| {
+                    !tested.contains(unit)
+                        && self.units.all[*unit].role != TEST_ROLE
+                        && self.graphs[self.area_of(*unit)]
+                            .component
+                            .as_deref()
+                            .is_some_and(|component| far.contains(component))
+                })
+                .collect();
+            if added.is_empty() {
+                return tested;
+            }
+            let starts = tested.into_iter().chain(added).collect();
+            tested = self.closure(suite, starts, selected, false);
+        }
+    }
+
+    /// The addresses of the needs of a unit whose finder does not narrow. Of a test unit, only the
+    /// needs of the selected tests count.
+    fn unguarded_addresses(&self, unit: usize, test: Option<&Selected<'a>>) -> Vec<&'a str> {
+        let area = self.area_of(unit);
+        let name = self.units.all[unit].name;
+        let needs: Vec<&'a Json> = match test {
+            Some(test) => test.needs.clone(),
+            None => self.graphs[area]
+                .entries("needs")
+                .iter()
+                .filter(|need| need["unit"] == name)
+                .collect(),
+        };
+        needs
+            .into_iter()
+            .filter(|need| {
+                need["finder"]
+                    .as_str()
+                    .is_some_and(|finder| !self.narrowing[area].contains(finder))
+            })
+            .filter_map(|need| need["address"].as_str())
+            .collect()
     }
 
     /// Whether a graph holds a test under the suite's folder.
@@ -606,6 +669,35 @@ impl Inputs<'_, '_> {
             }
         }
     }
+}
+
+/// A finder narrows while it names guarding rules and each of them is enforced and reports nothing
+/// on the code, also outside the managed folders.
+fn narrowing_finders<'a>(
+    areas: &'a [Area<'a>],
+    links: &[Link],
+    reaching: &Reaching,
+) -> Vec<BTreeSet<&'a str>> {
+    areas
+        .iter()
+        .enumerate()
+        .map(|(position, &(profile, graph))| {
+            let rows = link_rows(areas, links, reaching, position);
+            let passes = |id: &String| {
+                profile.rules.iter().any(|guard| {
+                    guard.id == *id
+                        && guard.level == Level::Enforced
+                        && rule(profile, guard, graph, &rows).is_empty()
+                })
+            };
+            profile
+                .needs
+                .iter()
+                .filter(|need| !need.guarded_by.is_empty() && need.guarded_by.iter().all(passes))
+                .map(|need| need.name.as_str())
+                .collect()
+        })
+        .collect()
 }
 
 fn holds_lines(test: &Json, file: &str, line: u64) -> bool {

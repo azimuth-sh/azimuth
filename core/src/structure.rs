@@ -422,6 +422,10 @@ pub struct Need {
     pub verb_argument: Option<i64>,
     pub verb_call: Option<String>,
     pub spread_has_no_method: bool,
+    /// The structure profile or the concern file that holds the entry.
+    pub file: String,
+    /// The line of `guarded_by`, or of the entry when it has none.
+    pub line: u64,
 }
 
 #[allow(dead_code)]
@@ -681,7 +685,25 @@ fn read_profile(
     }
     refuse_unknown_facts_and_columns(&profile, &declared, errors);
     refuse_applies_to_of_nothing(&profile, &declared, errors);
+    refuse_guards_of_no_rule(&profile, errors);
     profile
+}
+
+/// A wrong id would leave the finder unguarded, and it would never narrow. Judged after every file
+/// of the profile is read, because a finder may name a rule of a later file.
+fn refuse_guards_of_no_rule(profile: &StructureProfile, errors: &mut Vec<ReadingError>) {
+    for need in &profile.needs {
+        for id in &need.guarded_by {
+            if !profile.rules.iter().any(|rule| rule.id == *id) {
+                errors.push(ReadingError::new(
+                    KIND,
+                    &need.file,
+                    need.line,
+                    format!("the `[[need]]` entry `{}` names the rule `{id}` in `guarded_by`, and the structure profile has no such rule. Declare it with [[rule]] or correct its id", need.name),
+                ));
+            }
+        }
+    }
 }
 
 /// A rule that applies to nothing of the area has its guides in a group that no agent reads. Judged
@@ -899,7 +921,7 @@ impl Reader {
             self.structure_rule(entry, index, profile, declared, path);
         }
         for (index, entry) in self.entries(table, "need") {
-            profile.needs.push(self.need_finder(entry, index));
+            profile.needs.push(self.need_finder(entry, index, path));
         }
         for (index, entry) in self.entries(table, "fact") {
             profile
@@ -1373,7 +1395,7 @@ impl Reader {
         }
     }
 
-    fn need_finder(&mut self, table: &Table, index: usize) -> Need {
+    fn need_finder(&mut self, table: &Table, index: usize, path: &str) -> Need {
         let place = Place::Entry("need", index);
         self.check_entry(table, place, &NEED_KEYS);
         let name = self.text(table, place, "name");
@@ -1404,6 +1426,8 @@ impl Reader {
             verb_argument: number_of(table, "verb_argument"),
             verb_call: text_of(table, "verb_call"),
             spread_has_no_method: flag_of(table, "spread_has_no_method"),
+            file: path.to_string(),
+            line: self.line_of(place, Some("guarded_by")),
         }
     }
 
