@@ -58,6 +58,7 @@ pub fn collect(workspace: &Workspace, all: bool) -> Result<Vec<Finding>, Failure
         findings_of_files.extend(lint::tracked_findings(name, &git.tracked_under(WORKTREE_FOLDER)?));
         if *name == workspace.repository.model_repository {
             findings_of_files.extend(lint::proposal_findings(name, &Disk { root: git.root() }, &tree.files));
+            findings_of_files.extend(lint::initiative_findings(name, &Disk { root: git.root() }, &tree.files));
         }
         trees.push(tree);
     }

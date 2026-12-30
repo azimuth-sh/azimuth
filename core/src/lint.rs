@@ -10,7 +10,7 @@ use std::collections::BTreeSet;
 use crate::git::Entry;
 use crate::markers::Marker;
 use crate::project::{normalize_folder, Project, Suite, PROJECT_FILE};
-use crate::proposals::{self, CHANGES_FOLDER};
+use crate::proposals::{self, CHANGES_FOLDER, INITIATIVES_FOLDER};
 use crate::repository::{covers, RepositoryFile};
 use crate::source::Source;
 use crate::model::{marks, Check, ContextLine, FolderKind, Home, Key, KeyType, LineWord, Literal, Model, RealizationLine, Requirement, Scenario, StrayPlace, KEY_FILE, MECHANISMS_FOLDER};
@@ -540,8 +540,8 @@ pub fn tracked_findings(repository: &str, tracked_in_worktree_folder: &[String])
         .collect()
 }
 
-/// A copy in an open change's snapshots that differs from its origin, and a path in the Sources
-/// part of an open proposal that names no file.
+/// A copy in the snapshots of an open change or child initiative that differs from its origin, and
+/// a path in the Sources part of an open proposal that names no file.
 pub fn proposal_findings(
     repository: &str,
     source: &dyn Source,
@@ -570,42 +570,136 @@ pub fn proposal_findings(
             }
         }
         let initiatives = proposals::initiatives_listing(source, files, change);
-        let snapshots = format!("{folder}/snapshots/");
-        // The initiative changes after the change starts, so its copy is a record and has no origin.
-        let initiative_copy = format!("{snapshots}initiative.md");
-        for copy in files.keys().filter(|path| path.starts_with(&snapshots) && **path != initiative_copy) {
-            let path = &copy[folder.len() + 1..];
-            let origins: Vec<(String, Vec<u8>)> = initiatives
-                .iter()
-                .filter_map(|initiative| {
-                    let origin = format!("{initiative}/{path}");
-                    source.read(&origin).map(|bytes| (origin, bytes))
-                })
-                .collect();
-            // A snapshot that only this change needs has no origin.
-            let Some((origin, _)) = origins.first() else {
-                continue;
-            };
-            let held = source.read(copy);
-            if origins
-                .iter()
-                .any(|(_, bytes)| Some(bytes) == held.as_ref())
-            {
-                continue;
-            }
-            findings.push(Finding {
-                repository: repository.to_string(),
-                kind: "copy differs from its origin",
-                stops_merge: true,
-                file: copy.clone(),
-                line: None,
-                message: format!(
-                    "the copy differs from its origin {origin}. A copy is the whole file, unchanged: copy the origin again, or give a changed snapshot a name of its own"
-                ),
-            });
+        copy_findings(repository, source, files, &folder, &initiatives, &mut findings);
+    }
+    let mut parents_of: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for (parent, children) in proposals::child_rows(source, files) {
+        for child in children.into_keys() {
+            let folder = format!("{INITIATIVES_FOLDER}/{parent}");
+            parents_of.entry(child).or_default().push(folder);
         }
     }
+    for (child, parents) in &parents_of {
+        let folder = format!("{INITIATIVES_FOLDER}/{child}");
+        let parents: Vec<&str> = parents.iter().map(String::as_str).collect();
+        copy_findings(repository, source, files, &folder, &parents, &mut findings);
+    }
     findings
+}
+
+/// The copies in a folder's snapshots that differ from the file under the same path in every one
+/// of the initiatives that holds it.
+fn copy_findings(
+    repository: &str,
+    source: &dyn Source,
+    files: &BTreeMap<String, Entry>,
+    folder: &str,
+    initiatives: &[&str],
+    findings: &mut Vec<Finding>,
+) {
+    let snapshots = format!("{folder}/snapshots/");
+    // The initiative changes after a change or a child starts, so its copy is a record and has no
+    // origin.
+    let initiative_copy = format!("{snapshots}initiative.md");
+    for copy in files.keys().filter(|path| path.starts_with(&snapshots) && **path != initiative_copy) {
+        let path = &copy[folder.len() + 1..];
+        let origins: Vec<(String, Vec<u8>)> = initiatives
+            .iter()
+            .filter_map(|initiative| {
+                let origin = format!("{initiative}/{path}");
+                source.read(&origin).map(|bytes| (origin, bytes))
+            })
+            .collect();
+        // A snapshot that no initiative holds has no origin.
+        let Some((origin, _)) = origins.first() else {
+            continue;
+        };
+        let held = source.read(copy);
+        if origins
+            .iter()
+            .any(|(_, bytes)| Some(bytes) == held.as_ref())
+        {
+            continue;
+        }
+        findings.push(Finding {
+            repository: repository.to_string(),
+            kind: "copy differs from its origin",
+            stops_merge: true,
+            file: copy.clone(),
+            line: None,
+            message: format!(
+                "the copy differs from its origin {origin}. A copy is the whole file, unchanged: copy the origin again, or give a changed snapshot a name of its own"
+            ),
+        });
+    }
+}
+
+/// A cycle of open initiatives through the rows of their maps, and a child initiative that rows in
+/// two of those maps name. Each is at the row in the map of the initiative whose name sorts first.
+pub fn initiative_findings(
+    repository: &str,
+    source: &dyn Source,
+    files: &BTreeMap<String, Entry>,
+) -> Vec<Finding> {
+    let rows = proposals::child_rows(source, files);
+    let map_of = |initiative: &str| format!("{INITIATIVES_FOLDER}/{initiative}/map.md");
+    let finding = |kind, parent: &str, child: &str, message| Finding {
+        repository: repository.to_string(),
+        ..line_finding(kind, &map_of(parent), rows[parent][child], message)
+    };
+    let mut findings = Vec::new();
+    for start in rows.keys() {
+        for cycle in cycles_from(&rows, start) {
+            let next = cycle.get(1).unwrap_or(&cycle[0]);
+            findings.push(finding(
+                "initiative cycle",
+                start,
+                next,
+                format!(
+                    "rows `initiative <name>` of maps form a cycle: {} → {start}. Remove one of these rows",
+                    cycle.join(" → ")
+                ),
+            ));
+        }
+    }
+    let mut parents_of: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    for (parent, children) in &rows {
+        for child in children.keys() {
+            parents_of.entry(child).or_default().push(parent);
+        }
+    }
+    for (child, parents) in parents_of.into_iter().filter(|(_, parents)| parents.len() > 1) {
+        let maps: Vec<String> = parents.iter().map(|parent| map_of(parent)).collect();
+        findings.push(finding(
+            "child in two maps",
+            parents[0],
+            child,
+            format!(
+                "rows of {} name the child initiative `{child}`, and a child has one parent. Keep one of these rows",
+                maps.join(", ")
+            ),
+        ));
+    }
+    findings
+}
+
+/// The cycles whose first name by sort is `start`, each as its initiatives from `start` in the
+/// order of the rows. Only names after `start` are walked, so each cycle is found once.
+fn cycles_from<'m>(rows: &'m BTreeMap<String, BTreeMap<String, u64>>, start: &'m str) -> Vec<Vec<&'m str>> {
+    let mut cycles = Vec::new();
+    let mut ways = vec![vec![start]];
+    while let Some(way) = ways.pop() {
+        for child in rows.get(way[way.len() - 1]).into_iter().flat_map(BTreeMap::keys) {
+            if child == start {
+                cycles.push(way.clone());
+            } else if child.as_str() > start && !way.contains(&child.as_str()) {
+                let mut longer = way.clone();
+                longer.push(child);
+                ways.push(longer);
+            }
+        }
+    }
+    cycles
 }
 
 /// A file of the repository under no mount, and a mount that matches no file. A folder in which

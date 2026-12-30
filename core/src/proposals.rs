@@ -1,5 +1,6 @@
-//! The open changes of the model repository, as far as lint reads them: the paths the Sources
-//! part of a proposal names, and the copies in a change's `snapshots/`.
+//! The open changes and initiatives of the model repository, as far as lint reads them: the paths
+//! the Sources part of a proposal names, the copies in `snapshots/`, and the rows of a map that
+//! name a child initiative.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -7,7 +8,7 @@ use crate::git::Entry;
 use crate::source::Source;
 
 pub const CHANGES_FOLDER: &str = "azimuth/changes";
-const INITIATIVES_FOLDER: &str = "azimuth/initiatives";
+pub const INITIATIVES_FOLDER: &str = "azimuth/initiatives";
 /// The folder of finished changes, and of finished initiatives.
 const FINISHED: &str = "finished";
 
@@ -53,6 +54,43 @@ pub fn initiatives_listing<'f>(
                 .then_some(folder)
         })
         .collect()
+}
+
+/// For each open initiative whose map names a child initiative, the children with the line of the
+/// first row that names each.
+pub fn child_rows(
+    source: &dyn Source,
+    files: &BTreeMap<String, Entry>,
+) -> BTreeMap<String, BTreeMap<String, u64>> {
+    let mut parents = BTreeMap::new();
+    for path in files.keys() {
+        let Some(parent) = path
+            .strip_prefix(INITIATIVES_FOLDER)
+            .and_then(|rest| rest.strip_prefix('/')?.strip_suffix("/map.md"))
+            .filter(|name| !name.contains('/'))
+        else {
+            continue;
+        };
+        let Some(map) = source.read_text(path) else {
+            continue;
+        };
+        let mut children = BTreeMap::new();
+        for (index, line) in map.lines().enumerate() {
+            let child = row_name(line)
+                .and_then(|name| name.strip_prefix("initiative "))
+                .map(|name| name.trim().trim_matches('`'));
+            // A name with a `/` would reach into a finished initiative.
+            if let Some(child) = child.filter(|name| !name.is_empty() && !name.contains('/')) {
+                children
+                    .entry(child.to_string())
+                    .or_insert(index as u64 + 1);
+            }
+        }
+        if !children.is_empty() {
+            parents.insert(parent.to_string(), children);
+        }
+    }
+    parents
 }
 
 /// The first cell of a table row of a map.
