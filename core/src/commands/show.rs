@@ -20,7 +20,7 @@ pub fn requirement(id: &str, json: bool) -> i32 {
     }
     let survey = match Survey::take(&workspace) {
         Ok(survey) => survey,
-        Err(message) => return output::could_not(&message),
+        Err(fault) => return output::fault(fault, json),
     };
     let (mut document, text) = match (requirement, pattern) {
         (Some(requirement), _) => {
@@ -60,7 +60,7 @@ pub fn check(id: &str, json: bool) -> i32 {
     }
     let survey = match Survey::take(&workspace) {
         Ok(survey) => survey,
-        Err(message) => return output::could_not(&message),
+        Err(fault) => return output::fault(fault, json),
     };
     if json {
         output::document(&views::check_document(&survey, id));

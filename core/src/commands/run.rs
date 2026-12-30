@@ -143,7 +143,7 @@ pub fn run(selection: Selection, json: bool, all: bool) -> i32 {
     }
     let survey = match Survey::take(&workspace) {
         Ok(survey) => survey,
-        Err(message) => return output::could_not(&message),
+        Err(fault) => return output::fault(fault, json),
     };
     // Only a checkout can run a Check of another repository.
     if let Selection::One(id) = &selection {
@@ -168,7 +168,7 @@ pub fn run(selection: Selection, json: bool, all: bool) -> i32 {
                 Err(Failure::Reading(errors)) => return output::reading_errors(&errors, json),
                 Err(Failure::Message(message)) => return output::could_not(&message),
             };
-            let structure = match structure_step(&workspace, json) {
+            let structure = match structure_step(&survey, json) {
                 Ok(findings) => findings,
                 Err(Fault::Reading(errors)) => return output::reading_errors(&errors, json),
                 Err(Fault::Builder(message)) => return output::could_not(&message),
@@ -458,11 +458,17 @@ fn lint_step(workspace: &Workspace, json: bool) -> Result<Vec<Finding>, Failure>
 }
 
 /// The second step of the commit lane. With no structure profile there is nothing to judge.
-fn structure_step(workspace: &Workspace, json: bool) -> Result<Vec<structure::Finding>, Fault> {
+fn structure_step(survey: &Survey, json: bool) -> Result<Vec<structure::Finding>, Fault> {
+    let workspace = survey.workspace;
     if workspace.structure_profiles.is_empty() {
         return Ok(Vec::new());
     }
-    let findings = structure::collect(workspace)?;
+    // With a failed builder, or with nothing read, the builders are started for their fault.
+    let findings = if survey.code.failed_areas.is_empty() && !survey.code.graphs.is_empty() {
+        structure::judge(workspace, &survey.code.graphs)?
+    } else {
+        structure::collect(workspace)?
+    };
     let mut lines = vec![structure::summary(&findings)];
     lines.extend(findings.iter().map(structure::Finding::to_text));
     print_step(&lines, json);

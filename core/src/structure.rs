@@ -27,7 +27,7 @@ const PROFILE_KEYS: [&str; 11] = [
     "reads",
 ];
 const PROFILE_ONLY_KEYS: [&str; 3] = ["managed", "builder", "include"];
-const KIND_KEYS: [&str; 11] = [
+const KIND_KEYS: [&str; 12] = [
     "name",
     "role",
     "match",
@@ -39,6 +39,7 @@ const KIND_KEYS: [&str; 11] = [
     "follow",
     "reached_with",
     "serves",
+    "schema",
 ];
 const MATCH_TEXTS_KEYS: [&str; 7] = [
     "path",
@@ -71,6 +72,7 @@ pub const ROLES: [&str; 8] = [
 ];
 const DISCOVERABLE_ROLES: [&str; 2] = ["operation", "setup"];
 const MEASURING_ROLE: &str = "apparatus";
+const SCHEMA_ROLE: &str = "global";
 const CORE_LINK_KINDS: [&str; 2] = ["route", "message"];
 const DEFAULT_LINK_KIND: &str = "route";
 
@@ -987,6 +989,20 @@ impl Reader {
                 place,
                 Some("measuring"),
                 format!("`measuring` of the kind `{name}` must be true or false"),
+            ),
+        }
+        match table.get("schema") {
+            None | Some(Value::Boolean(false)) => {}
+            Some(Value::Boolean(true)) => {
+                if !role.is_empty() && role != SCHEMA_ROLE {
+                    let message = format!("the kind `{name}` has `schema = true` and the role `{role}`. Only a kind of the role {SCHEMA_ROLE} may declare the database schema");
+                    self.error(place, Some("schema"), message);
+                }
+            }
+            Some(_) => self.error(
+                place,
+                Some("schema"),
+                format!("`schema` of the kind `{name}` must be true or false"),
             ),
         }
         if table.contains_key("discovered_through") {

@@ -87,6 +87,38 @@ pub fn read(workspace: &Workspace) -> Result<Vec<Graph>, Fault> {
     }
 }
 
+/// The graphs of the builders that gave one, and the areas of those that failed. A failed builder
+/// does not stop a command that plans: the files of its area fall back to every Check.
+pub struct Read {
+    pub graphs: Vec<Graph>,
+    pub failed_areas: Vec<String>,
+}
+
+pub fn read_each(workspace: &Workspace) -> Result<Read, Vec<ReadingError>> {
+    let mut read = Read {
+        graphs: Vec::new(),
+        failed_areas: Vec::new(),
+    };
+    let mut errors = Vec::new();
+    for profile in &workspace.structure_profiles {
+        let Some(command) = &profile.builder else {
+            continue;
+        };
+        match read_one(workspace, profile, command, &|| {}) {
+            Ok(graph) => {
+                errors.extend(refused_keys(&graph, &profile.files[0]));
+                read.graphs.push(graph);
+            }
+            Err(_) => read.failed_areas.push(profile.area.clone()),
+        }
+    }
+    if errors.is_empty() {
+        Ok(read)
+    } else {
+        Err(errors)
+    }
+}
+
 /// One more run of one builder, over a tree with planted cases. `before_stop_exit` runs when the
 /// command is stopped, before it exits.
 pub fn read_planted(

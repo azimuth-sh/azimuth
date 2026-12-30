@@ -437,7 +437,7 @@ pub fn collect(workspace: &Workspace) -> Result<Vec<Finding>, Fault> {
     judge(workspace, &graphs)
 }
 
-fn judge(workspace: &Workspace, graphs: &[Graph]) -> Result<Vec<Finding>, Fault> {
+pub fn judge(workspace: &Workspace, graphs: &[Graph]) -> Result<Vec<Finding>, Fault> {
     let mut findings = BTreeSet::new();
     let suites: Vec<&Suite> = workspace
         .project
@@ -523,7 +523,7 @@ fn started_libraries(graph: &Graph) -> impl Iterator<Item = Finding> + '_ {
 }
 
 /// Each graph with the structure profile of its area.
-fn areas_of<'w>(workspace: &'w Workspace, graphs: &[&'w Graph]) -> Vec<verdicts::Area<'w>> {
+pub fn areas_of<'w>(workspace: &'w Workspace, graphs: &[&'w Graph]) -> Vec<verdicts::Area<'w>> {
     graphs
         .iter()
         .map(|&graph| {

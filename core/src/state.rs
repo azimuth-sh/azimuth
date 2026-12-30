@@ -93,7 +93,7 @@ impl<'a> Evaluator<'a> {
     }
 
     /// The state of a Check on a developer's machine.
-    pub fn evaluate(&self, check: &Check, current: &Fingerprint, results: &[&StoredResult]) -> Evaluation {
+    pub fn evaluate(&self, check: &Check, current: &Fingerprint, results: &[&StoredResult], is_input: &dyn Fn(&str) -> bool) -> Evaluation {
         let mut ordered: Vec<&StoredResult> = results.to_vec();
         // `at` is fixed-width UTC text, so its order is the order of time.
         ordered.sort_by(|a, b| (&a.at, &a.file_name).cmp(&(&b.at, &b.file_name)));
@@ -141,12 +141,12 @@ impl<'a> Evaluator<'a> {
         let Some(last) = ordered.last() else {
             return Evaluation::owed(reason::NEVER_RUN, None, None);
         };
-        self.input_changed(last, current)
+        self.input_changed(last, current, is_input)
     }
 
     /// "An input changed" names the part, and for files the files that differ, from the part
     /// digests stored with the last result.
-    fn input_changed(&self, last: &StoredResult, current: &Fingerprint) -> Evaluation {
+    fn input_changed(&self, last: &StoredResult, current: &Fingerprint, is_input: &dyn Fn(&str) -> bool) -> Evaluation {
         let scheme_changes = scheme_changes(last);
         if !scheme_changes.is_empty() {
             let detail = format!("method changed: {}", scheme_changes.join(", "));
@@ -161,7 +161,12 @@ impl<'a> Evaluator<'a> {
             .collect();
         let files_changed = if parts_changed.iter().any(|part| part == "files") {
             match self.stored_files(last) {
-                Some(stored) => tree::differing_paths(&stored, &self.tree.files),
+                Some(stored) => {
+                    let differing = tree::differing_paths(&stored, &self.tree.files);
+                    let inputs: Vec<String> = differing.iter().filter(|path| is_input(path)).cloned().collect();
+                    // A deleted file that was an input may no longer look like one.
+                    if inputs.is_empty() { differing } else { inputs }
+                }
                 None => Vec::new(),
             }
         } else {

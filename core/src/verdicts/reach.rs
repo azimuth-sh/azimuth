@@ -15,24 +15,24 @@ use crate::project::{Component, Suite};
 use crate::structure::StructureProfile;
 
 /// The positions of two units: the one a step leaves and the one it reaches.
-type Step = (usize, usize);
+pub(super) type Step = (usize, usize);
 
 /// The implementations that a call of one member of one interface may reach, by the position of the
 /// interface.
-type Implementations<'g> = BTreeMap<(usize, &'g str), Vec<usize>>;
+pub(super) type Implementations<'g> = BTreeMap<(usize, &'g str), Vec<usize>>;
 
 /// The units of all areas in one list, in the order of the areas.
-struct Units<'a, 'g> {
-    areas: &'a [Area<'g>],
-    all: Vec<Unit<'g>>,
+pub(super) struct Units<'a, 'g> {
+    pub(super) areas: &'a [Area<'g>],
+    pub(super) all: Vec<Unit<'g>>,
     /// The position of the first unit of each area.
-    firsts: Vec<usize>,
+    pub(super) firsts: Vec<usize>,
     /// A unit name is unique only within its area.
-    named: Vec<BTreeMap<&'g str, usize>>,
+    pub(super) named: Vec<BTreeMap<&'g str, usize>>,
 }
 
 impl<'a, 'g> Units<'a, 'g> {
-    fn new(areas: &'a [Area<'g>]) -> Self {
+    pub(super) fn new(areas: &'a [Area<'g>]) -> Self {
         let mut all = Vec::new();
         let mut firsts = Vec::new();
         let mut named = Vec::new();
@@ -57,13 +57,13 @@ impl<'a, 'g> Units<'a, 'g> {
         }
     }
 
-    fn named(&self, area: usize, name: &Json) -> Option<usize> {
+    pub(super) fn named(&self, area: usize, name: &Json) -> Option<usize> {
         self.named[area].get(name.as_str()?).copied()
     }
 
     /// The units of any area whose lines hold the place. A builder names a place of another area
     /// so, because it cannot name the units there.
-    fn holding(&self, file: &str, line: u64) -> Vec<usize> {
+    pub(super) fn holding(&self, file: &str, line: u64) -> Vec<usize> {
         let mut found = Vec::new();
         for (area, &(_, graph)) in self.areas.iter().enumerate() {
             found.extend(
@@ -190,7 +190,7 @@ fn code_steps(units: &Units) -> Vec<Step> {
     steps
 }
 
-fn implementations<'g>(units: &Units<'_, 'g>) -> Implementations<'g> {
+pub(super) fn implementations<'g>(units: &Units<'_, 'g>) -> Implementations<'g> {
     let mut implementations = Implementations::new();
     for (area, &(profile, graph)) in units.areas.iter().enumerate() {
         add_implementations(&mut implementations, units, area, profile, graph);
@@ -282,7 +282,7 @@ fn references(units: &Units, implementations: &Implementations) -> Vec<Step> {
 }
 
 /// A unit that names units under `reached_with` is reached from each of them.
-fn type_arguments(units: &Units) -> Vec<Step> {
+pub(super) fn type_arguments(units: &Units) -> Vec<Step> {
     let mut steps = Vec::new();
     for (area, &(_, graph)) in units.areas.iter().enumerate() {
         for unit in graph.entries("units") {

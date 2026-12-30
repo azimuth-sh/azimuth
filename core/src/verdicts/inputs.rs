@@ -1,0 +1,686 @@
+//! The code part of each Check: which files of its repository can change its result. It is read
+//! from the facts of the graph builders. A Check whose tests the core cannot follow has every file
+//! as its input.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use serde_json::Value as Json;
+
+use super::reach::{implementations, type_arguments, Implementations, Units};
+use super::{
+    components_reaching, place_in_another_area, Area, APPARATUS_ROLE, TEST_ROLE,
+};
+use crate::graph::{Graph, Read};
+use crate::links::{self, Link};
+use crate::markers::Marker;
+use crate::project::Suite;
+use crate::repository::covers;
+use crate::structure::Reads;
+use crate::workspace::Workspace;
+
+const GLOBAL_ROLE: &str = "global";
+const SETUP_ROLE: &str = "setup";
+const OTHER_ROLE: &str = "other";
+/// The area that holds the model files, whose changes are no change of code.
+const MODEL_AREA: &str = "model";
+
+/// What leads from one unit to another.
+#[derive(Clone, Copy)]
+enum Cause<'g> {
+    /// A reference of the builder's document, also to the implementations it may run.
+    Reference { entry: &'g Json, registers: bool },
+    Link { need: &'g Json },
+    TypeArgument,
+}
+
+struct Step<'g> {
+    from: usize,
+    to: usize,
+    cause: Cause<'g>,
+}
+
+/// The units of one test unit that the tests of a Check run.
+#[derive(Default)]
+struct Selected<'g> {
+    references: Vec<&'g Json>,
+    needs: Vec<&'g Json>,
+    /// The addresses of the selected needs, also of those that the unit's list does not hold.
+    addresses: BTreeSet<&'g str>,
+    unread: bool,
+}
+
+pub struct CodeParts<'a> {
+    workspace: &'a Workspace,
+    units: Units<'a, 'a>,
+    graphs: Vec<&'a Graph>,
+    failed_areas: &'a [String],
+    steps: Vec<Step<'a>>,
+    /// The position in `steps` of the steps that leave each unit.
+    leaving: Vec<Vec<usize>>,
+    links: Vec<Link<'a>>,
+    /// The components that reach each library area that has a graph.
+    reaching: BTreeMap<&'a str, BTreeSet<&'a str>>,
+}
+
+/// The inputs of one Check.
+pub struct Inputs<'p, 'a> {
+    parts: &'p CodeParts<'a>,
+    suite: &'a Suite,
+    /// The positions of the units of the code part.
+    part: BTreeSet<usize>,
+    /// The files of those units and the files they reference that no graph covers.
+    files: BTreeSet<&'a str>,
+}
+
+impl<'a> CodeParts<'a> {
+    pub fn new(workspace: &'a Workspace, read: &'a Read, areas: &'a [Area<'a>]) -> Self {
+        let units = Units::new(areas);
+        let graphs: Vec<&Graph> = areas.iter().map(|&(_, graph)| graph).collect();
+        let links = links::between(&graphs);
+        let steps = steps(&units, &links);
+        let mut leaving = vec![Vec::new(); units.all.len()];
+        for (position, step) in steps.iter().enumerate() {
+            leaving[step.from].push(position);
+        }
+        let mut reaching = BTreeMap::<&str, BTreeSet<&str>>::new();
+        let found = components_reaching(areas, &workspace.project.components);
+        for (position, &graph) in graphs.iter().enumerate() {
+            if graph.component.is_none() {
+                let components = reaching.entry(graph.area.as_str()).or_default();
+                for unit in graph.entries("units") {
+                    components.extend(found.of(position, &unit["name"]));
+                }
+            }
+        }
+        Self {
+            workspace,
+            units,
+            graphs,
+            failed_areas: &read.failed_areas,
+            steps,
+            leaving,
+            links,
+            reaching,
+        }
+    }
+
+    /// `None` when the Check is not narrowed: no graph builder reads its suite, or the core cannot
+    /// tell what its tests reach. `markers` are the Check's markers in the suite.
+    pub fn of_check(&self, suite: &'a Suite, markers: &[&Marker]) -> Option<Inputs<'_, 'a>> {
+        if self.failed_areas.contains(&suite.area) || !self.reads(suite) || markers.is_empty() {
+            return None;
+        }
+        let selected = self.selected(markers)?;
+        if selected.values().any(|test| test.unread) {
+            return None;
+        }
+        let loaded = (0..self.units.all.len())
+            .filter(|&unit| self.units.all[unit].files.iter().any(|file| suite.loads_file(file)));
+        let tested = self.closure(
+            suite,
+            selected.keys().copied().chain(loaded).collect(),
+            &selected,
+            false,
+        );
+        if self.cannot_tell(suite, &tested, &selected) {
+            return None;
+        }
+        let global = self.closure(suite, self.global_units(suite), &BTreeMap::new(), true);
+        let mut part: BTreeSet<usize> = tested.union(&global).copied().collect();
+        let joined = self.joining_setups(&part);
+        part.extend(joined);
+        let files = self.files_of(&part, &selected);
+        Some(Inputs {
+            parts: self,
+            suite,
+            part,
+            files,
+        })
+    }
+
+    /// Whether a graph holds a test under the suite's folder.
+    fn reads(&self, suite: &Suite) -> bool {
+        self.graphs.iter().any(|graph| {
+            graph
+                .entries("tests")
+                .iter()
+                .any(|test| test["file"].as_str().is_some_and(|file| suite.contains(file)))
+        })
+    }
+
+    /// The tests that the markers enroll, by their unit. `None` when one marker enrolls no test.
+    fn selected(&self, markers: &[&Marker]) -> Option<BTreeMap<usize, Selected<'a>>> {
+        let mut enrolled: BTreeMap<usize, Vec<&'a Json>> = BTreeMap::new();
+        for marker in markers {
+            let mut found = Vec::new();
+            for (area, &graph) in self.graphs.iter().enumerate() {
+                for test in graph.entries("tests") {
+                    if holds_lines(test, &marker.file, marker.line) {
+                        found.extend(self.units.named(area, &test["unit"]).map(|unit| (unit, test)));
+                    }
+                }
+            }
+            if found.is_empty() {
+                for unit in self.units.holding(&marker.file, marker.line) {
+                    found.extend(self.tests_of(unit).map(|test| (unit, test)));
+                }
+            }
+            if found.is_empty() {
+                return None;
+            }
+            for (unit, test) in found {
+                enrolled.entry(unit).or_default().push(test);
+            }
+        }
+        Some(
+            enrolled
+                .into_iter()
+                .map(|(unit, tests)| (unit, self.selection(unit, &tests)))
+                .collect(),
+        )
+    }
+
+    fn area_of(&self, unit: usize) -> usize {
+        self.units.firsts.partition_point(|&first| first <= unit) - 1
+    }
+
+    fn entry_of(&self, unit: usize) -> &'a Json {
+        let area = self.area_of(unit);
+        &self.graphs[area].entries("units")[unit - self.units.firsts[area]]
+    }
+
+    fn tests_of(&self, unit: usize) -> impl Iterator<Item = &'a Json> + '_ {
+        let name = self.units.all[unit].name;
+        self.graphs[self.area_of(unit)]
+            .entries("tests")
+            .iter()
+            .filter(move |test| test["unit"] == name)
+    }
+
+    /// What the enrolled tests of one unit use: their own lists, and what the unit references
+    /// outside its tests.
+    fn selection(&self, unit: usize, enrolled: &[&'a Json]) -> Selected<'a> {
+        let area = self.area_of(unit);
+        let graph = self.graphs[area];
+        let name = self.units.all[unit].name;
+        let all: Vec<&Json> = self.tests_of(unit).collect();
+        let outside = |entry: &Json| {
+            !all.iter().any(|test| {
+                holds_lines(
+                    test,
+                    entry["file"].as_str().unwrap_or_default(),
+                    entry["line"].as_u64().unwrap_or_default(),
+                )
+            })
+        };
+        let listed = |test: &Json, list: &str, wanted: &dyn Fn(&Json) -> bool| {
+            test[list].as_array().is_some_and(|held| held.iter().any(wanted))
+        };
+
+        let mut selected = Selected::default();
+        for reference in graph.entries("references").iter().filter(|entry| entry["from"] == name) {
+            let same = |held: &Json| {
+                ["to", "to_file", "to_line", "member"]
+                    .iter()
+                    .all(|key| held[*key] == reference[*key])
+            };
+            // A reference that no test lists, or that stands outside every test, belongs to all.
+            let own = enrolled.iter().any(|test| listed(test, "references", &same));
+            if own || outside(reference) || !all.iter().any(|test| listed(test, "references", &same)) {
+                selected.references.push(reference);
+            }
+        }
+        for need in graph.entries("needs").iter().filter(|entry| entry["unit"] == name) {
+            let same = |held: &Json| *held == need["address"];
+            let own = enrolled.iter().any(|test| listed(test, "needs", &same));
+            if own || outside(need) || !all.iter().any(|test| listed(test, "needs", &same)) {
+                selected.needs.push(need);
+                selected.addresses.extend(need["address"].as_str());
+            }
+        }
+        selected.addresses.extend(
+            enrolled
+                .iter()
+                .flat_map(|test| test["needs"].as_array().into_iter().flatten())
+                .filter_map(Json::as_str),
+        );
+        selected.unread = enrolled
+            .iter()
+            .any(|test| test["unread"].as_array().is_some_and(|held| !held.is_empty()))
+            || graph
+                .entries("unread")
+                .iter()
+                .any(|entry| entry["unit"] == name && outside(entry));
+        selected
+    }
+
+    /// What is reached from the starts, on the components that the suite starts. The closure from
+    /// global code follows no registration and enters no setup.
+    fn closure(
+        &self,
+        suite: &Suite,
+        starts: Vec<usize>,
+        selected: &BTreeMap<usize, Selected>,
+        from_global: bool,
+    ) -> BTreeSet<usize> {
+        let mut reached: BTreeSet<usize> = starts.iter().copied().collect();
+        let mut open = starts;
+        // A setup that code references is in the part, and what it uses is not, unless a test or
+        // apparatus runs it.
+        let mut run_by_tests = BTreeSet::new();
+        while let Some(from) = open.pop() {
+            let role = self.units.all[from].role;
+            if role == SETUP_ROLE && !run_by_tests.contains(&from) {
+                continue;
+            }
+            for &position in &self.leaving[from] {
+                let step = &self.steps[position];
+                if !self.follows(suite, step, selected.get(&from), from_global) {
+                    continue;
+                }
+                let target = self.units.all[step.to].role;
+                if from_global && target == SETUP_ROLE {
+                    continue;
+                }
+                let runs_setup = target == SETUP_ROLE
+                    && [TEST_ROLE, APPARATUS_ROLE].contains(&role)
+                    && run_by_tests.insert(step.to);
+                if reached.insert(step.to) || runs_setup {
+                    open.push(step.to);
+                }
+            }
+        }
+        reached
+    }
+
+    fn follows(
+        &self,
+        suite: &Suite,
+        step: &Step,
+        test: Option<&Selected>,
+        from_global: bool,
+    ) -> bool {
+        match step.cause {
+            Cause::Reference { entry, registers } => {
+                !(from_global && registers)
+                    && test.is_none_or(|test| {
+                        test.references.iter().any(|held| std::ptr::eq(*held, entry))
+                    })
+            }
+            Cause::Link { need } => {
+                self.is_started(suite, self.graphs[self.area_of(step.to)])
+                    && test
+                        .is_none_or(|test| test.needs.iter().any(|held| std::ptr::eq(*held, need)))
+            }
+            Cause::TypeArgument => true,
+        }
+    }
+
+    fn is_started(&self, suite: &Suite, graph: &Graph) -> bool {
+        graph
+            .component
+            .as_ref()
+            .is_some_and(|component| suite.starts.contains(component))
+    }
+
+    /// The global units of the started components and of the library areas they reach.
+    fn global_units(&self, suite: &Suite) -> Vec<usize> {
+        (0..self.units.all.len())
+            .filter(|&unit| {
+                if self.units.all[unit].role != GLOBAL_ROLE {
+                    return false;
+                }
+                let graph = self.graphs[self.area_of(unit)];
+                match graph.component {
+                    Some(_) => self.is_started(suite, graph),
+                    None => self.reaches_library(suite, &graph.area),
+                }
+            })
+            .collect()
+    }
+
+    /// Whether a component that the suite starts reaches the library area. Nothing is known of what
+    /// a component with a failed builder reaches, nor of a library whose builder failed.
+    fn reaches_library(&self, suite: &Suite, area: &str) -> bool {
+        if self.failed_areas.iter().any(|failed| failed == area) {
+            return true;
+        }
+        let reaching = self.reaching.get(area);
+        suite.starts.iter().any(|started| {
+            reaching.is_some_and(|components| components.contains(started.as_str()))
+                || self
+                    .workspace
+                    .project
+                    .component(started)
+                    .is_some_and(|component| {
+                        component.areas.iter().any(|area| self.failed_areas.contains(area))
+                    })
+        })
+    }
+
+    /// Whether code that a test reaches has a call that the core cannot follow.
+    fn cannot_tell(
+        &self,
+        suite: &Suite,
+        tested: &BTreeSet<usize>,
+        selected: &BTreeMap<usize, Selected>,
+    ) -> bool {
+        tested.iter().any(|&unit| {
+            let area = self.area_of(unit);
+            let graph = self.graphs[area];
+            let name = self.units.all[unit].name;
+            if let Some(test) = selected.get(&unit) {
+                return test.addresses.iter().any(|address| {
+                    self.is_built_and_started(suite, address)
+                        && !self.links.iter().any(|link| {
+                            link.from == area
+                                && link.need["unit"] == name
+                                && link.need["address"] == *address
+                        })
+                });
+            }
+            graph.entries("unread").iter().any(|entry| entry["unit"] == name)
+                || graph.entries("needs").iter().any(|need| {
+                    need["unit"] == name
+                        && need["address"]
+                            .as_str()
+                            .is_some_and(|address| self.is_built_and_started(suite, address))
+                        && !self.links.iter().any(|link| std::ptr::eq(link.need, need))
+                })
+        })
+    }
+
+    /// Whether the address names a component that the suite starts and this repository builds. A
+    /// need on any other reaches a stand-in or another repository's code.
+    fn is_built_and_started(&self, suite: &Suite, address: &str) -> bool {
+        let Some((name, _)) = address.split_once(": ") else {
+            return false;
+        };
+        suite.starts.iter().any(|started| started == name)
+            && self.workspace.project.component(name).is_some_and(|component| {
+                component
+                    .areas
+                    .iter()
+                    .any(|area| self.workspace.repository.area(area).is_some())
+            })
+    }
+
+    /// The setups that use a unit of the code part, directly or through a start task, each with its
+    /// start tasks.
+    fn joining_setups(&self, part: &BTreeSet<usize>) -> BTreeSet<usize> {
+        let references = |unit: usize| {
+            self.leaving[unit]
+                .iter()
+                .map(|&position| &self.steps[position])
+                .filter(|step| matches!(step.cause, Cause::Reference { .. }))
+                .map(|step| step.to)
+        };
+        let is_setup = |unit: usize| self.units.all[unit].role == SETUP_ROLE;
+        let mut joined = BTreeSet::new();
+        for setup in (0..self.units.all.len()).filter(|&unit| is_setup(unit)) {
+            let mut group = BTreeSet::from([setup]);
+            let mut open = vec![setup];
+            while let Some(from) = open.pop() {
+                for to in references(from).filter(|&to| is_setup(to)) {
+                    if group.insert(to) {
+                        open.push(to);
+                    }
+                }
+            }
+            let uses_part = group.iter().flat_map(|&member| references(member)).any(|used| {
+                !is_setup(used) && self.units.all[used].role != GLOBAL_ROLE && part.contains(&used)
+            });
+            if uses_part {
+                joined.extend(group);
+            }
+        }
+        joined
+    }
+
+    /// The files of the units of the part, and those they use that no unit of a graph holds: an
+    /// edit of such a file counts as an edit of the unit.
+    fn files_of(
+        &self,
+        part: &BTreeSet<usize>,
+        selected: &BTreeMap<usize, Selected<'a>>,
+    ) -> BTreeSet<&'a str> {
+        let mut files = BTreeSet::new();
+        let uncovered = |file: Option<&'a str>, line: Option<u64>, files: &mut BTreeSet<_>| {
+            if let Some((file, line)) = file.zip(line) {
+                if self.units.holding(file, line).is_empty() {
+                    files.insert(file);
+                }
+            }
+        };
+        for &unit in part {
+            let area = self.area_of(unit);
+            let graph = self.graphs[area];
+            let name = self.units.all[unit].name;
+            files.extend(self.units.all[unit].files.iter().copied());
+            for reference in graph.entries("references") {
+                let is_selected = selected.get(&unit).is_none_or(|test| {
+                    test.references.iter().any(|held| std::ptr::eq(*held, reference))
+                });
+                if reference["from"] == name && is_selected {
+                    if let Some((file, line)) = place_in_another_area(reference) {
+                        uncovered(Some(file), Some(line), &mut files);
+                    }
+                }
+            }
+            for implementation in graph.entries("implementations") {
+                if implementation["unit"] == name {
+                    uncovered(
+                        implementation["interface_file"].as_str(),
+                        implementation["interface_line"].as_u64(),
+                        &mut files,
+                    );
+                }
+            }
+            for argument in self.entry_of(unit)["reached_with"].as_array().into_iter().flatten() {
+                uncovered(argument["file"].as_str(), argument["line"].as_u64(), &mut files);
+            }
+        }
+        files
+    }
+
+    /// The area of the repository whose mounts hold the path.
+    fn area_holding(&self, path: &str) -> Option<&'a str> {
+        self.workspace
+            .repository
+            .areas
+            .iter()
+            .find(|area| area.mounts.iter().any(|mount| covers(mount, path)))
+            .map(|area| area.name.as_str())
+    }
+
+    /// Whether a suite uses an area, as far as the files that are not units go.
+    fn uses(&self, suite: &Suite, area: &str) -> bool {
+        if suite.area == area {
+            return true;
+        }
+        let mut listing = self
+            .workspace
+            .project
+            .components
+            .iter()
+            .filter(|component| component.areas.iter().any(|held| held == area))
+            .peekable();
+        if listing.peek().is_some() {
+            return listing.any(|component| suite.starts.contains(&component.name));
+        }
+        let library = self
+            .workspace
+            .repository
+            .area(area)
+            .is_some_and(|mounted| mounted.profile.is_some());
+        // Until a builder reports the areas that a suite's wiring runs, every suite uses an area
+        // that builds no component and is no library.
+        !library || self.reaches_library(suite, area)
+    }
+
+    /// Whether the path is owed only through the code part: a unit of a code kind holds it, in a
+    /// managed folder.
+    fn owed_as_a_unit(&self, path: &str) -> bool {
+        let mut held = false;
+        for (position, &(profile, graph)) in self.units.areas.iter().enumerate() {
+            let listed = |list: &str| {
+                graph
+                    .entries(list)
+                    .iter()
+                    .any(|entry| entry.as_str().or(entry["file"].as_str()) == Some(path))
+            };
+            if listed("unclaimed") || listed("unreadable") {
+                return false;
+            }
+            let first = self.units.firsts[position];
+            for unit in &self.units.all[first..first + graph.entries("units").len()] {
+                if unit.files.contains(&path) {
+                    if unit.role == OTHER_ROLE || !profile.manages(path) {
+                        return false;
+                    }
+                    held = true;
+                }
+            }
+        }
+        held
+    }
+
+    /// The units that the `[[reads]]` entries matching the path name.
+    fn readers(&self, path: &str) -> Vec<usize> {
+        let mut readers = Vec::new();
+        for profile in &self.workspace.structure_profiles {
+            let matching = profile
+                .reads
+                .iter()
+                .filter(|reads: &&Reads| super::glob(&reads.files, path));
+            for reads in matching {
+                for (position, &graph) in self.graphs.iter().enumerate() {
+                    if graph.area == profile.area {
+                        readers.extend(
+                            self.units.named[position].get(reads.by.as_str()).copied(),
+                        );
+                    }
+                }
+            }
+        }
+        readers
+    }
+}
+
+impl Inputs<'_, '_> {
+    /// Whether an edit of the file at this path from the root changes an input of the Check.
+    pub fn holds(&self, path: &str) -> bool {
+        let parts = self.parts;
+        if self.suite.loads_file(path) || self.files.contains(path) {
+            return true;
+        }
+        let area = parts.area_holding(path);
+        if area == Some(MODEL_AREA) {
+            return false;
+        }
+        let repository = &parts.workspace.repository.name;
+        let suites = || parts.workspace.project.suites_of(repository);
+        if suites().any(|suite| suite.loads_file(path)) {
+            return false;
+        }
+        let readers = parts.readers(path);
+        if !readers.is_empty() {
+            if readers.iter().any(|reader| self.part.contains(reader)) {
+                return true;
+            }
+            let managed = readers.iter().all(|&reader| {
+                let (profile, _) = parts.units.areas[parts.area_of(reader)];
+                parts.units.all[reader].files.iter().all(|file| profile.manages(file))
+            });
+            if managed {
+                return false;
+            }
+        }
+        if parts.owed_as_a_unit(path) {
+            return false;
+        }
+        match area {
+            None => true,
+            Some(area) => {
+                parts.uses(self.suite, area) || !suites().any(|suite| parts.uses(suite, area))
+            }
+        }
+    }
+}
+
+fn holds_lines(test: &Json, file: &str, line: u64) -> bool {
+    test["file"] == file
+        && test["first_line"]
+            .as_u64()
+            .zip(test["last_line"].as_u64())
+            .is_some_and(|(first, last)| (first..=last).contains(&line))
+}
+
+/// The steps between units. A member of a unit that is counted by use leads to what that member
+/// holds, and the property's own reference leads nowhere by itself.
+fn steps<'g>(units: &Units<'_, 'g>, links: &[Link<'g>]) -> Vec<Step<'g>> {
+    let implementations: Implementations = implementations(units);
+    let named = |area: usize, reference: &'g Json| match place_in_another_area(reference) {
+        Some((file, line)) => units.holding(file, line),
+        None => units.named(area, &reference["to"]).into_iter().collect(),
+    };
+
+    let mut held_by_members: BTreeMap<(usize, &str), Vec<usize>> = BTreeMap::new();
+    for (area, &(_, graph)) in units.areas.iter().enumerate() {
+        for reference in graph.entries("references") {
+            let (Some(from), Some(property)) = (
+                units.named(area, &reference["from"]),
+                reference["in_property"].as_str(),
+            ) else {
+                continue;
+            };
+            held_by_members
+                .entry((from, property))
+                .or_default()
+                .extend(named(area, reference));
+        }
+    }
+
+    let mut steps = Vec::new();
+    for (area, &(_, graph)) in units.areas.iter().enumerate() {
+        for reference in graph.entries("references") {
+            if reference["in_property"].is_string() {
+                continue;
+            }
+            let Some(from) = units.named(area, &reference["from"]) else {
+                continue;
+            };
+            let cause = Cause::Reference {
+                entry: reference,
+                registers: reference["registers"] == true,
+            };
+            for to in named(area, reference) {
+                steps.push(Step { from, to, cause });
+                let Some(member) = reference["member"].as_str() else {
+                    continue;
+                };
+                let targets = implementations.get(&(to, member)).into_iter().flatten().copied();
+                for target in std::iter::once(to).chain(targets) {
+                    if target != to {
+                        steps.push(Step { from, to: target, cause });
+                    }
+                    let held = held_by_members.get(&(target, member)).into_iter().flatten();
+                    steps.extend(held.map(|&held| Step { from, to: held, cause }));
+                }
+            }
+        }
+    }
+    steps.extend(type_arguments(units).into_iter().map(|(from, to)| Step {
+        from,
+        to,
+        cause: Cause::TypeArgument,
+    }));
+    steps.extend(links.iter().filter_map(|link| {
+        Some(Step {
+            from: units.named(link.from, &link.need["unit"])?,
+            to: units.named(link.to, &link.offer["unit"])?,
+            cause: Cause::Link { need: link.need },
+        })
+    }));
+    steps
+}

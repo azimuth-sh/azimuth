@@ -17,7 +17,7 @@ pub fn run(json: bool) -> i32 {
     output::print_lines(&lines);
     let survey = match Survey::take(&workspace) {
         Ok(survey) => survey,
-        Err(message) => return output::could_not(&message),
+        Err(fault) => return output::fault(fault, json),
     };
     let requirements = &workspace.model.requirements;
     let edited_skills = skills::edited_files(workspace.git.root());

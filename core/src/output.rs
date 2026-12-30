@@ -3,6 +3,7 @@
 
 use serde_json::{json, Value};
 
+use crate::graph::Fault;
 use crate::reading::ReadingError;
 use crate::workspace::{RepositoryLine, Stop, Workspace};
 
@@ -42,6 +43,13 @@ pub fn reading_errors(errors: &[ReadingError], json: bool) -> i32 {
         eprintln!("{}", error.to_text());
     }
     status::COULD_NOT
+}
+
+pub fn fault(fault: Fault, json: bool) -> i32 {
+    match fault {
+        Fault::Reading(errors) => reading_errors(&errors, json),
+        Fault::Builder(message) => could_not(&message),
+    }
 }
 
 /// Opens the workspace for a command, or ends the command on a reading error.

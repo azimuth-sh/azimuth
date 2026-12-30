@@ -12,8 +12,10 @@ use crate::markers::Marker;
 use crate::project::Component;
 use crate::structure::{CoreRule, Effect, Form, Rule, Selector, StructureProfile, CORE_RULES};
 
+mod inputs;
 mod reach;
 
+pub use inputs::{CodeParts, Inputs};
 pub use reach::{components_reaching, of_areas as reach_of_areas, Reached, Reaching};
 
 /// The structure profile of one area with the document of its graph builder.
