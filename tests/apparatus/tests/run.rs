@@ -103,7 +103,7 @@ fn a_missing_dotnet_adapter_is_named_with_the_versioned_line() {
     }
 }
 
-// behavior: It computes each Check's fingerprint before it starts anything
+// behavior-alpha-14-planning: `azimuth run` computes each Check's fingerprint before it starts an adapter
 #[test]
 fn an_input_changed_by_the_proof_gives_no_results() {
     let repo = Repo::sample();

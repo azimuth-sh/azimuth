@@ -354,7 +354,7 @@ fn the_method_names_the_schemes_and_the_object_format() {
     repo.run_json(&[], 0);
     for check in ALL_CHECKS {
         let method = repo.result_of(check)["body"]["method"].clone();
-        assert_eq!(method["schemes"], json!(["file-1", "parts-1", "text-1"]), "{check}: {method:#}");
+        assert_eq!(method["schemes"], json!(["file-1", "parts-2", "text-1"]), "{check}: {method:#}");
         assert_eq!(method["object_format"], "sha1", "{check}: {method:#}");
     }
 }
@@ -445,7 +445,7 @@ fn digests_are_written_with_their_scheme() {
     }
 }
 
-// behavior: The digest of model text names `text-1`, of a file `file-1`, and a fingerprint `parts-1`
+// behavior-alpha-14-planning: The digest of model text names `text-1`, of a file `file-1`, and a fingerprint `parts-2`
 #[test]
 fn the_three_schemes_name_their_digests() {
     let repo = Repo::sample();
@@ -455,19 +455,19 @@ fn the_three_schemes_name_their_digests() {
     for (digest, scheme) in [
         (&body["parts"]["claim"], "text-1:"),
         (&body["tree"]["edits"][0]["id"], "file-1:"),
-        (&body["fingerprint"], "parts-1:"),
+        (&body["fingerprint"], "parts-2:"),
     ] {
         assert!(digest.as_str().is_some_and(|text| text.starts_with(scheme) && is_digest(text)), "{digest} is not {scheme}: {body:#}");
     }
 }
 
-/// The sample after one run, with every result rewritten as a CLI of the scheme `parts-2` would
+/// The sample after one run, with every result rewritten as a CLI of the scheme `parts-1` would
 /// have written it.
-fn result_under_parts_2() -> Repo {
+fn result_under_parts_1() -> Repo {
     fn walk(value: &mut serde_json::Value) {
         match value {
-            serde_json::Value::String(text) if text.starts_with("parts-1:") || text == "parts-1" => {
-                *text = text.replacen("parts-1", "parts-2", 1);
+            serde_json::Value::String(text) if text.starts_with("parts-2:") || text == "parts-2" => {
+                *text = text.replacen("parts-2", "parts-1", 1);
             }
             serde_json::Value::Array(items) => items.iter_mut().for_each(walk),
             serde_json::Value::Object(map) => map.values_mut().for_each(walk),
@@ -477,21 +477,21 @@ fn result_under_parts_2() -> Repo {
     let repo = Repo::sample();
     repo.run_json(&[], 0);
     repo.rewrite_records(|record| walk(&mut record["body"]));
-    assert!(repo.result_of(SIXTH_LOAN)["body"]["fingerprint"].as_str().unwrap().starts_with("parts-2:"));
+    assert!(repo.result_of(SIXTH_LOAN)["body"]["fingerprint"].as_str().unwrap().starts_with("parts-1:"));
     repo
 }
 
 // behavior: A stored result whose digests name another scheme number is not compared, and its Check is owed
 #[test]
 fn a_result_under_another_scheme_number_is_owed() {
-    let repo = result_under_parts_2();
+    let repo = result_under_parts_1();
     all_owed_in_status(&repo);
 }
 
 // behavior: The owed reason names the scheme that changed
 #[test]
 fn the_owed_reason_names_the_changed_scheme() {
-    let repo = result_under_parts_2();
+    let repo = result_under_parts_1();
     let check = repo.check_show(SIXTH_LOAN);
     assert_eq!(check["state"], "owed", "{check:#}");
     assert_eq!(check["reason"], "an input changed", "{check:#}");

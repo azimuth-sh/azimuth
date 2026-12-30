@@ -935,3 +935,24 @@ fn raising_the_playwright_pin_owes_every_check_of_the_suite() {
     repo.replace(pin, "0.2.0", "0.3.0");
     assert_eq!(owed(&repo), checks(&[WEBSITE_GUARD, OPENS, WORKER_GUARD]));
 }
+
+// behavior-alpha-14-planning: An edit of the project file owes every Check of a suite whose adapter is the adapter for `cargo test` or the command adapter
+#[test]
+fn an_edit_of_the_project_file_owes_every_check_of_a_command_adapter_suite() {
+    use std::os::unix::fs::PermissionsExt;
+    let mut world = World::payouts();
+    world.with_worker();
+    world.area("worker").unit("slice", "RunSchedule");
+    world.check("worker-tests", SCHEDULES, "ScheduleTests", Uses { units: &["RunSchedule"], ..Uses::default() });
+    let repo = world.write();
+    use_adapter(&repo, "worker-tests", "azimuth command-adapter");
+    for (check, unit) in [(WORKER_GUARD, "WorkerAnswers"), (SCHEDULES, "ScheduleTests")] {
+        let file = format!("worker/tests/{unit}.test");
+        repo.write(&file, &format!("#!/bin/sh\n# Check: {check}\nexit 0\n"));
+        std::fs::set_permissions(repo.path(&file), std::fs::Permissions::from_mode(0o755)).expect("the file is executable");
+    }
+    repo.commit_all("the worker suite runs through the command adapter");
+    let repo = kept(repo);
+    repo.append(PROJECT_FILE, "\n# payouts\n");
+    assert_eq!(owed(&repo), checks(&[WORKER_GUARD, SCHEDULES]));
+}

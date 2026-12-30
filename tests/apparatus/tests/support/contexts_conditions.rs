@@ -272,7 +272,7 @@ pub fn store_with_claim(repo: &Repo, check: &str, claim: &str) {
             part("environment"),
             part("method")
         );
-        record["body"]["fingerprint"] = json!(format!("parts-1:{}", sha256_hex(lines.as_bytes())));
+        record["body"]["fingerprint"] = json!(format!("parts-2:{}", sha256_hex(lines.as_bytes())));
     });
 }
 

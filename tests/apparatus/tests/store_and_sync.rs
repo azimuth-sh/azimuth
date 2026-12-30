@@ -180,7 +180,7 @@ fn a_record_holds_its_fingerprint_and_four_part_digests() {
     for check in ALL_CHECKS {
         let body = &repo.result_of(check)["body"];
         let fingerprint = body["fingerprint"].as_str().unwrap_or_default();
-        assert!(fingerprint.starts_with("parts-1:") && is_digest(fingerprint), "{check}: {body:#}");
+        assert!(fingerprint.starts_with("parts-2:") && is_digest(fingerprint), "{check}: {body:#}");
         let parts = body["parts"].as_object().unwrap_or_else(|| panic!("{check}: no `parts`: {body:#}"));
         let names: BTreeSet<String> = parts.keys().cloned().collect();
         assert_eq!(names, set_of(&PARTS), "{check}: {body:#}");
@@ -241,14 +241,14 @@ fn a_record_names_its_method() {
     assert_eq!(method["adapter"], json!({ "name": "text-suite-adapter", "version": "1.4.2" }), "{method:#}");
 }
 
-// behavior: `method.schemes` holds `file-1`, `parts-1` and `text-1`, sorted by name, and not `record-1`
+// behavior-alpha-14-planning: `method.schemes` holds `file-1`, `parts-2` and `text-1`, sorted by name, and not `record-1`
 #[test]
 fn the_schemes_are_the_three_of_the_fingerprint_in_order() {
     let repo = Repo::sample();
     repo.run_json(&[], 0);
     for check in ALL_CHECKS {
         let record = repo.result_of(check);
-        assert_eq!(record["body"]["method"]["schemes"], json!(["file-1", "parts-1", "text-1"]), "{record:#}");
+        assert_eq!(record["body"]["method"]["schemes"], json!(["file-1", "parts-2", "text-1"]), "{record:#}");
     }
 }
 
