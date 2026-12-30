@@ -4821,6 +4821,7 @@ Example: the initiative `partner-platform` in `payouts` has this map.
 | A cycle of initiatives through the rows of their maps is a lint finding. A row that names the initiative of its own map is a cycle too | no initiative in a cycle could ever finish |
 | A row that names an initiative with no folder is no finding. Its state is not started | a row may exist with nothing behind it for as long as needed, as the row of a change that has not started does |
 | A deleted row leaves the child as an initiative with no parent | the row was the only link |
+| Rows in two maps that name one child are a lint finding | a child copies from one parent, and lint compares its copies with that parent's |
 
 Example: `partner-onboarding` stands at `azimuth/initiatives/partner-onboarding/`, and not inside the folder of `partner-platform`. Its `initiative.md` does not name `partner-platform`.
 
@@ -5636,6 +5637,7 @@ The cost. A fix the publisher makes reaches no team that does not notice it.
 | From increment 3 on, a copy in a change's `snapshots/` that differs from its origin, or a path in the Sources part of a proposal that names no file. Such a path is written in backticks, from the change folder. `snapshots/initiative.md` is not compared | The proposal and its snapshots with the files they name |
 | A copy in the `snapshots/` of an open child initiative that differs from its origin in the initiative whose map names the child. The child's `snapshots/initiative.md` is not compared | The child's snapshots with those of its parent |
 | A cycle of initiatives through the rows of their maps, also a row that names the initiative of its own map | The maps at the top of `azimuth/initiatives/` |
+| Rows in two maps that name one child initiative | The maps at the top of `azimuth/initiatives/` |
 | Later, a finished initiative whose map has a row with no change folder in the tree, or a row that names a child with no folder in `initiatives/finished/` | The maps in `initiatives/finished/` with the change folders and the initiative folders |
 
 **A finding about an edited generated part of a view only warns.** It fails no lane. Its line in the text ends with `(warns only)`, as in structure lint, and each finding of `lint-1` gains `stops_merge`, which is `false` only for it. A view declared `blocks = true` stops the merge through `azimuth view check`, not through lint. Example: a person fixes a typo inside the generated table of `resource-map`. Lint prints the file, `(warns only)` and the command `azimuth view build resource-map`.
