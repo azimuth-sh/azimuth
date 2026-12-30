@@ -308,5 +308,5 @@ fn a_run_with_no_lane_runs_no_structure_lint() {
     let repo = desk_with_a_structure_finding("managed = [\".\"]", "");
     let document = repo.run_json(&[], 0);
     assert!(!has(&document, "findings"), "{document:#}");
-    assert!(repo.graph_builder_starts().is_empty(), "the local lane started a graph builder");
+    assert_eq!(repo.graph_builder_starts().len(), 1, "the local lane ran more than the planning read");
 }
