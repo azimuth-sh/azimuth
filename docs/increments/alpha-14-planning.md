@@ -183,6 +183,8 @@ The design names most of these, and a row marked "design" repeats it. The rest a
 | A second run on an unchanged tree keeps every narrowed Check | **A result is valid when it is a verified pass with a fingerprint equal to the current one.** |
 | An edit of `.config/dotnet-tools.json`, which pins the adapter, owes every Check of the suite | **The core keeps the file that pins a suite's adapter an input of every Check of the suite.** |
 | An edit of the project file owes every Check of a suite whose adapter is the adapter for `cargo test` or the command adapter | **The core keeps the file that pins a suite's adapter an input of every Check of the suite.** |
+| An edit of a suite's own entry in the project file owes every Check of that suite, and owes no Check of another suite | **The digest of a suite's own `[[suite]]` table in the project file is an input of every Check of the suite.** |
+| An edit of the project file that changes no suite's entry owes no narrowed Check of a suite whose adapter it does not pin, also where an area of code mounts the project file | It is never a file of the role other, whatever area mounts it. |
 | The digest of model text names `text-1`, of a file `file-1`, and a fingerprint `parts-2` | **Every digest names the scheme that produced it.** |
 | `method.schemes` holds `file-1`, `parts-2` and `text-1`, sorted by name, and not `record-1` | `schemes` holds the schemes that produce the fingerprint |
 | `azimuth run` computes each Check's fingerprint before it starts an adapter | 1. The core computes each Check's input list and fingerprint from the tree. |
