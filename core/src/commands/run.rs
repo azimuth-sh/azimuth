@@ -427,9 +427,9 @@ struct CommitFindings {
 }
 
 impl CommitFindings {
-    /// A structure finding that only warns fails nothing.
+    /// A finding that only warns fails nothing.
     fn fine(&self) -> bool {
-        self.lint.is_empty() && !self.structure.iter().any(|finding| finding.stops_merge)
+        !self.lint.iter().any(|finding| finding.stops_merge) && !self.structure.iter().any(|finding| finding.stops_merge)
     }
 
     fn to_json(&self) -> Value {
@@ -497,6 +497,7 @@ fn mismatch_finding(survey: &Survey, suite: &Suite, id: &str, detail: &str) -> F
     Finding {
         repository: survey.workspace.repository.model_repository.clone(),
         kind: "report and markers disagree",
+        stops_merge: true,
         file,
         line,
         message: format!(

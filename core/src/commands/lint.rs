@@ -108,7 +108,7 @@ pub fn run(json: bool, all: bool) -> i32 {
         }
         println!("lint: {} finding{}", findings.len(), if findings.len() == 1 { "" } else { "s" });
     }
-    if findings.is_empty() {
+    if !findings.iter().any(|finding| finding.stops_merge) {
         status::FINE
     } else {
         status::NOT_FINE

@@ -29,12 +29,13 @@ pub struct Finding {
     /// `None` for a finding about a whole file.
     pub line: Option<u64>,
     pub message: String,
+    pub stops_merge: bool,
 }
 
 impl Finding {
     /// Under `--all` a finding names its repository.
     pub fn to_json(&self, under_all: bool) -> Value {
-        let mut finding = json!({ "kind": self.kind, "file": self.file, "message": self.message });
+        let mut finding = json!({ "kind": self.kind, "file": self.file, "message": self.message, "stops_merge": self.stops_merge });
         output::set_present(&mut finding, "line", self.line);
         if under_all {
             finding["repository"] = json!(self.repository);
@@ -88,6 +89,7 @@ pub fn findings(model: &Model, project: &Project, markers: &[Marker], reach: &Re
             findings.push(Finding {
                 repository: marker.repository.clone(),
                 kind: "unknown check",
+                stops_merge: true,
                 file: marker.file.clone(),
                 line: Some(marker.line),
                 message: format!(
@@ -118,6 +120,7 @@ fn loads_findings(project: &Project, reach: &Reach, findings: &mut Vec<Finding>)
                 findings.push(Finding {
                     repository: String::new(),
                     kind: "suite loads no file",
+                    stops_merge: true,
                     file: PROJECT_FILE.to_string(),
                     line: None,
                     message: format!(
@@ -144,6 +147,7 @@ fn side_findings(project: &Project, reach: &Reach, findings: &mut Vec<Finding>) 
             findings.push(Finding {
                 repository: String::new(),
                 kind: "side no structure profile publishes",
+                stops_merge: true,
                 file: PROJECT_FILE.to_string(),
                 line: None,
                 message: format!(
@@ -162,6 +166,7 @@ fn model_findings(model: &Model, project: &Project, markers: &[Marker], reach: &
             findings.push(Finding {
                 repository: String::new(),
                 kind: "key without components",
+                stops_merge: true,
                 file: KEY_FILE.to_string(),
                 line: None,
                 message: format!("the key `{}` is listed for no component. List the components that must read it", key.name),
@@ -171,6 +176,7 @@ fn model_findings(model: &Model, project: &Project, markers: &[Marker], reach: &
             findings.push(Finding {
                 repository: String::new(),
                 kind: "key lists undeclared component",
+                stops_merge: true,
                 file: KEY_FILE.to_string(),
                 line: None,
                 message: format!(
@@ -184,6 +190,7 @@ fn model_findings(model: &Model, project: &Project, markers: &[Marker], reach: &
             findings.push(Finding {
                 repository: String::new(),
                 kind: "key no component can apply",
+                stops_merge: true,
                 file: KEY_FILE.to_string(),
                 line: None,
                 message: format!(
@@ -197,6 +204,7 @@ fn model_findings(model: &Model, project: &Project, markers: &[Marker], reach: &
             findings.push(Finding {
                 repository: String::new(),
                 kind: "key prefix",
+                stops_merge: true,
                 file: KEY_FILE.to_string(),
                 line: None,
                 message: format!("the key `{}` begins `{}` at a segment boundary. Rename one so neither key begins the other", key.name, other.name),
@@ -209,6 +217,7 @@ fn model_findings(model: &Model, project: &Project, markers: &[Marker], reach: &
             findings.push(Finding {
                 repository: String::new(),
                 kind: "suite starts undeclared component",
+                stops_merge: true,
                 file: PROJECT_FILE.to_string(),
                 line: None,
                 message: format!(
@@ -227,6 +236,7 @@ fn model_findings(model: &Model, project: &Project, markers: &[Marker], reach: &
             findings.push(Finding {
                 repository: marker.repository.clone(),
                 kind: "marker in another suite",
+                stops_merge: true,
                 file: marker.file.clone(),
                 line: Some(marker.line),
                 message: format!(
@@ -245,6 +255,7 @@ fn model_findings(model: &Model, project: &Project, markers: &[Marker], reach: &
                 findings.push(Finding {
                     repository: String::new(),
                     kind: "no marked test",
+                    stops_merge: true,
                     file: check.file.clone(),
                     line: Some(check.line),
                     message: format!(
@@ -262,6 +273,7 @@ fn model_findings(model: &Model, project: &Project, markers: &[Marker], reach: &
                 findings.push(Finding {
                     repository: String::new(),
                     kind: "unknown requirement",
+                    stops_merge: true,
                     file: heading.file.clone(),
                     line: Some(heading.line),
                     message: format!(
@@ -277,6 +289,7 @@ fn model_findings(model: &Model, project: &Project, markers: &[Marker], reach: &
                 findings.push(Finding {
                     repository: String::new(),
                     kind: "unknown scenario",
+                    stops_merge: true,
                     file: heading.file.clone(),
                     line: Some(heading.line),
                     message: format!(
@@ -304,6 +317,7 @@ fn model_findings(model: &Model, project: &Project, markers: &[Marker], reach: &
             findings.push(Finding {
                 repository: String::new(),
                 kind: "scenario without check",
+                stops_merge: true,
                 file: requirement.file.clone(),
                 // The line of a pattern's Scenario is in another file, so the use's heading stands for it.
                 line: Some(if scenario.from_pattern { requirement.line } else { scenario.line }),
@@ -329,6 +343,7 @@ fn model_findings(model: &Model, project: &Project, markers: &[Marker], reach: &
         findings.push(Finding {
             repository: String::new(),
             kind: "near declaration word",
+            stops_merge: true,
             file: slip.file.clone(),
             line: Some(slip.line),
             message: format!(
@@ -385,6 +400,7 @@ fn unproved_condition_findings(model: &Model, project: &Project, findings: &mut 
                 findings.push(Finding {
                     repository: String::new(),
                     kind: "condition no started component serves",
+                    stops_merge: true,
                     file: check.file.clone(),
                     line: Some(check.line),
                     message: format!(
@@ -504,7 +520,7 @@ fn disagreement_with(key: &Key, value: &Literal) -> Option<String> {
 }
 
 fn condition_finding(kind: &'static str, requirement: &Requirement, line: &ContextLine, message: String) -> Finding {
-    Finding { repository: String::new(), kind, file: requirement.file.clone(), line: Some(line.line), message }
+    Finding { repository: String::new(), kind, file: requirement.file.clone(), line: Some(line.line), message, stops_merge: true }
 }
 
 /// Files under `.azimuth/` are written by a machine for itself, so none may be tracked.
@@ -514,6 +530,7 @@ pub fn tracked_findings(repository: &str, tracked_in_worktree_folder: &[String])
         .map(|path| Finding {
             repository: repository.to_string(),
             kind: "tracked under .azimuth",
+            stops_merge: true,
             file: path.clone(),
             line: None,
             message: format!(
@@ -523,7 +540,7 @@ pub fn tracked_findings(repository: &str, tracked_in_worktree_folder: &[String])
         .collect()
 }
 
-/// A copy in an open change's sources that differs from its origin, and a path in the Sources
+/// A copy in an open change's snapshots that differs from its origin, and a path in the Sources
 /// part of an open proposal that names no file.
 pub fn proposal_findings(
     repository: &str,
@@ -541,7 +558,8 @@ pub fn proposal_findings(
             {
                 findings.push(Finding {
                     repository: repository.to_string(),
-                    kind: "proposal source names no file",
+                    kind: "proposal snapshot names no file",
+                    stops_merge: true,
                     file: proposal_file.clone(),
                     line: Some(named.line),
                     message: format!(
@@ -552,8 +570,10 @@ pub fn proposal_findings(
             }
         }
         let initiatives = proposals::initiatives_listing(source, files, change);
-        let sources = format!("{folder}/sources/");
-        for copy in files.keys().filter(|path| path.starts_with(&sources)) {
+        let snapshots = format!("{folder}/snapshots/");
+        // The initiative changes after the change starts, so its copy is a record and has no origin.
+        let initiative_copy = format!("{snapshots}initiative.md");
+        for copy in files.keys().filter(|path| path.starts_with(&snapshots) && **path != initiative_copy) {
             let path = &copy[folder.len() + 1..];
             let origins: Vec<(String, Vec<u8>)> = initiatives
                 .iter()
@@ -562,7 +582,7 @@ pub fn proposal_findings(
                     source.read(&origin).map(|bytes| (origin, bytes))
                 })
                 .collect();
-            // A source that only this change needs has no origin.
+            // A snapshot that only this change needs has no origin.
             let Some((origin, _)) = origins.first() else {
                 continue;
             };
@@ -576,10 +596,11 @@ pub fn proposal_findings(
             findings.push(Finding {
                 repository: repository.to_string(),
                 kind: "copy differs from its origin",
+                stops_merge: true,
                 file: copy.clone(),
                 line: None,
                 message: format!(
-                    "the copy differs from its origin {origin}. A copy is the whole file, unchanged: copy the origin again, or give a changed source a name of its own"
+                    "the copy differs from its origin {origin}. A copy is the whole file, unchanged: copy the origin again, or give a changed snapshot a name of its own"
                 ),
             });
         }
@@ -618,6 +639,7 @@ pub fn placement_findings(repository: &str, files: &BTreeMap<String, Entry>, mou
             findings.push(Finding {
                 repository: repository.to_string(),
                 kind: "file in no area",
+                stops_merge: true,
                 file: top.to_string(),
                 line: None,
                 message: format!(
@@ -632,6 +654,7 @@ pub fn placement_findings(repository: &str, files: &BTreeMap<String, Entry>, mou
                 findings.push(Finding {
                     repository: repository.to_string(),
                     kind: "mount matches no file",
+                    stops_merge: true,
                     file: mount.clone(),
                     line: Some(area.line),
                     message: format!(
@@ -658,6 +681,7 @@ fn root_findings(model: &Model, findings: &mut Vec<Finding>) {
             findings.push(Finding {
                 repository: String::new(),
                 kind: "only mechanism lines",
+                stops_merge: true,
                 file: requirement.file.clone(),
                 line: Some(requirement.line),
                 message: format!(
@@ -675,6 +699,7 @@ fn root_findings(model: &Model, findings: &mut Vec<Finding>) {
         findings.push(Finding {
             repository: String::new(),
             kind: "no root",
+            stops_merge: true,
             file: requirement.file.clone(),
             line: Some(requirement.line),
             message: format!(
@@ -976,7 +1001,7 @@ fn unreviewed_mechanism_findings(model: &Model, findings: &mut Vec<Finding>) {
 }
 
 fn line_finding(kind: &'static str, file: &str, line: u64, message: String) -> Finding {
-    Finding { repository: String::new(), kind, file: file.to_string(), line: Some(line), message }
+    Finding { repository: String::new(), kind, file: file.to_string(), line: Some(line), message, stops_merge: true }
 }
 
 /// A use against its pattern, and a pattern's text against its own terms.

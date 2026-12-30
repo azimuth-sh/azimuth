@@ -1,5 +1,5 @@
 //! The open changes of the model repository, as far as lint reads them: the paths the Sources
-//! part of a proposal names, and the copies in a change's `sources/`.
+//! part of a proposal names, and the copies in a change's `snapshots/`.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -61,7 +61,7 @@ fn row_name(line: &str) -> Option<&str> {
     Some(first.trim().trim_matches('`'))
 }
 
-/// Every text in backticks that starts with `sources/` under the heading `Sources`. A route or an
+/// Every text in backticks that starts with `snapshots/` under the heading `Sources`. A route or an
 /// address also holds a `/` and is no path.
 pub fn named_paths(proposal: &str) -> Vec<NamedPath> {
     let mut paths = Vec::new();
@@ -110,7 +110,7 @@ fn read_spans(paragraph: &str, first_line: u64, paths: &mut Vec<NamedPath>) {
     let mut line = first_line;
     for (index, part) in parts.iter().enumerate() {
         // An odd part with no part after it follows a backtick that nothing closes.
-        if index % 2 == 1 && index + 1 < parts.len() && part.starts_with("sources/") {
+        if index % 2 == 1 && index + 1 < parts.len() && part.starts_with("snapshots/") {
             paths.push(NamedPath {
                 path: part.to_string(),
                 line,
