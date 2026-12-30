@@ -21,7 +21,7 @@ The design leaves these to the step that builds them. Each is a proposal for the
 | `references` | `from`, `to` (unit names), or, for a reference into another area, `to_file` and `to_line` in place of `to`, `member`, which is absent where the reference names only a type, `registers`, which is `true` on a registering reference and absent otherwise, and the `file` and `line` of the place in the `from` unit |
 | `implementations` | `unit` (the unit that implements), `interface` (the unit of the interface or base class), or, for an interface in another area, `interface_file` and `interface_line` in place of `interface`, `interface_type` (its full type name, which is compared with `discovered_through`), `members` (the member names, as in `references`), and the `file` and `line` of the declaration in `unit` that names the interface |
 | `needs` | `unit`, `kind`, `address` with the component in front, `file`, `line` |
-| `offers` | `unit`, `kind`, `address` without the component, `file`, `line`. The core adds the component of the area |
+| `offers` | `unit`, `kind`, `address` without the component, `file`, `line`. The core adds the component of the area. It drops an offer of a library area, which has no component |
 | `facts` | each declared fact and `package` by name, with rows of `unit` (none for a package), `file`, `line`, `columns` |
 
 Paths start at the root of the repository. The core reads an absent list as empty, and computes `file_units` and `link` itself.
@@ -57,8 +57,7 @@ Paths start at the root of the repository. The core reads an absent list as empt
 | A `repository.toml` whose `[[area]]` names a structure profile file under `profile` is read with no reading error | An entry may also hold `profile`, see Project topology. |
 | The `profile` path is read from the root of the repository whose `repository.toml` holds it, also in a code repository | The value is the path of the profile file from the root of that repository, and the file lives there. |
 | An area with no `profile` has no structure profile, and `azimuth lint` asks nothing of one | An area with no `profile` has no structure profile. |
-| Two components that list one area with a `profile` are a reading error | **An area with a `profile` belongs to one component.** Two components that list such an area are a reading error |
-| An area with a `profile` that no component lists is a reading error | An area with a `profile` that no component lists is a reading error for the same reason. |
+| Two components that list one area with a `profile` are a reading error | **An area with a `profile` belongs to at most one component.** Two components that list such an area are a reading error |
 | A `profile` in `repository.toml` that is not a text is a reading error | A `profile` that is not a text, or that names no file |
 | A `profile` in `repository.toml` that names no file is a reading error | A `profile` that is not a text, or that names no file |
 | Adding `profile` to an area of `repository.toml` is a change of class D in `azimuth change diff` | The areas in each `repository.toml` are class D too |

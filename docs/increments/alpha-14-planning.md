@@ -2,7 +2,7 @@
 
 A row is of one of two kinds. A row of behavior is one observable fact, and a test shows it. A row of prose says what a text tells its reader; its section begins with the words "Rows of prose", and no test reads the words of the text for it. The second cell is copied exactly from `docs/design.md`. A plain test fails when a quoted sentence is no longer in that file. A behavior with no sentence to quote is not built and has no row. This list covers steps 27 to 34 of the alpha.14 build order, one section for each step. Before the steps, one section lists the field names and values that this list proposes. Each section of a step has three tables: the behaviors the step adds or changes, the older rows that the changed ones replace, and the older rows that the step removes. A table with no rows is left out. A row that is replaced or removed stands in its older list no longer. The tests of steps 27 to 33 run the core over `graph-1` documents of the test graph builder. Those of step 34 also run behind the `dotnet` feature.
 
-Status of this list: read and accepted by a person on 2026-12-30.
+Status of this list: read and accepted by a person on 2026-12-30. On 2026-12-30 the person agreed to added rows for library areas.
 
 ## Field names and values this list proposes
 
@@ -10,7 +10,7 @@ The design names most of these, and a row marked "design" repeats it. The rest a
 
 | Field or value | Holds |
 | --- | --- |
-| the schema units (design) | the units of a kind of the role global that declares `schema = true`. All of them together are the schema of their component |
+| the schema units (design) | the units of a kind of the role global that declares `schema = true`. All of them together are the schema of their component, and in a library area the schema of each component that reaches the library |
 | the tests of a Check (design) | the entries of `graph-1` `tests` whose lines, from the first attribute or doc comment to the end, hold a marker of the Check. A marker that no entry holds counts for every entry of the unit that holds it |
 | what a test unit references outside its tests (design) | belongs to every test of the unit, such as a class fixture |
 | a suite that a graph builder reads (design) | a suite whose `path` holds at least one test of the graph |
@@ -114,7 +114,21 @@ The design names most of these, and a row marked "design" repeats it. The rest a
 | A page that a browser test opens and that calls a route no unit offers leaves the Check unnarrowed | Every edit owes the Checks of that test. |
 | A need on a component that another repository builds leaves the Check narrowed | **A need on a component that another repository builds reaches no unit, and the Check stays narrowed.** |
 | An edit of a file in no area owes every Check of the repository | **A file in no area owes every Check of its repository,** |
-| An edit of a file in no unit of an area that builds no component owes every Check of the repository, also when the area holds a suite | **Until a graph builder reports the areas that a suite's wiring runs, every suite uses an area that builds no component.** |
+| An edit of a file in no unit of an area with no structure profile that builds no component owes every Check of the repository, also when the area holds a suite | **Until a graph builder reports the areas that a suite's wiring runs, every suite uses an area that builds no component.** |
+| An edit of a global unit of a library area owes every Check of a suite that starts a component that reaches the library | **Global code of a library area and what it uses join every Check whose suite starts a component that reaches the library.** |
+| An edit of a unit that such a global unit uses owes the same Checks | **Global code of a library area and what it uses join every Check whose suite starts a component that reaches the library.** |
+| It owes no Check of a suite that starts no component that reaches the library | An edit of `PayoutClock` owes every Check of `api-tests` and of `worker-tests`, and no Check of a suite that starts only `website`. |
+| A new migration in a library area owes every Check of a suite that starts a component that reaches the library, also one whose tests reach no table | **The schema of a library area joins every Check whose suite starts a component that reaches the library.** |
+| The schema units of a library area are the schema of each component that reaches the library | In a library area they are the database schema of each component that reaches the library. |
+| A new migration in a library area that `worker` reaches owes every Check of `worker-tests`, with no `loads` entry | Unlike migrations in an area of `api`, which `worker-tests` owes only through `loads`, these join its Checks because `worker` reaches `data`. |
+| An edit of a file in no unit of a library area owes every Check of a suite that starts a component that reaches the library | **A suite uses a library area when the area holds the suite, or when the suite starts a component that reaches the library.** |
+| It owes every Check of the suite that the library area holds | **A suite uses a library area when the area holds the suite, or when the suite starts a component that reaches the library.** |
+| It owes no Check of a suite that starts no such component and stands in another area | A suite that starts only `website` does not use `domain`, and the edit owes none of its Checks. |
+| An edit of a unit outside the managed folders of a library area owes every Check of the suites that use the library area | **The global fallback makes a file or a unit an input of every Check of the suites that use its area.** |
+| A component that reaches the library only through a second library area makes its suites use both | The references may pass through another library area. |
+| When the builder of an area of a component fails, a suite that starts that component uses every library area | When the graph builder of an area of the component fails, the component reaches every library area. |
+| An edit of a file in no unit of a library area that no component reaches and that holds no suite owes every Check of the repository | **An area that no suite uses owes every Check of its repository.** |
+| An edit of a file in no unit of a library area owes no Check of a suite that uses only areas of components, although every suite uses an area with no structure profile that builds no component | This rule leaves out a library area, whose uses follow the components that reach it. |
 
 ## Step 28. Links in planning and guarded finders
 
@@ -137,6 +151,8 @@ The design names most of these, and a row marked "design" repeats it. The rest a
 | A `guarded_by` that names no rule of the structure profile is a reading error | **A `guarded_by` that names no rule of the structure profile is a reading error.** |
 | A finder whose guarding rule is broken outside the managed folders does not narrow | **A guarding rule passes only when it reports nothing, also outside managed folders.** |
 | A guarding rule without planted cases still lets its finder narrow | Planning does not run its planted cases. |
+| An edit of the slice that offers the route a need in a library area calls owes the Checks whose code part holds the unit of the need | The to end stays as the graph builder gives it. |
+| A need in a library area whose address only an offer of a library area would meet leaves its Check unnarrowed, with the reason `unnarrowed, no offer` | A need for its address meets no offer, so the need's Check stays unnarrowed. |
 
 ## Step 29. Fingerprint parts under `parts-2`
 
@@ -178,6 +194,8 @@ The design names most of these, and a row marked "design" repeats it. The rest a
 | An edit of a unit outside managed folders that the Check does not reach changes its `other` part | **What a Check owes and its code part does not reach stands in its part other.** |
 | An edit of an unreadable file changes the `other` part of the Checks that it owes | That covers a unit outside managed folders, a file that no graph covers, and every file that an unnarrowed Check owes. |
 | Raising the pin of the Playwright adapter in its `package.json` owes every Check of the suite | the `package.json` that lists the Playwright adapter |
+| The `global` part of a Check of a suite that starts `worker` holds the global units of a library area that `worker` reaches | **Global code of a library area and what it uses join every Check whose suite starts a component that reaches the library.** |
+| The `other` part of such a Check holds the files in no unit of that library area | **A suite uses a library area when the area holds the suite, or when the suite starts a component that reaches the library.** |
 
 | Replaces | In |
 | --- | --- |
@@ -202,6 +220,7 @@ The design names most of these, and a row marked "design" repeats it. The rest a
 | Adding a Check that covers no new file still owes the floor Check once | So adding or removing a Check changes it, also when no file moves in or out of it. |
 | When another Check becomes the floor Check, the earlier floor Check is owed once too | When another Check becomes the floor Check, the part moves to that Check, and both are owed once. |
 | A Check marked on a class of three tests counts three tests for the floor | **The core counts the tests of a Check in the graph,** |
+| The files that a suite counts include the files of each library area it uses | The files a suite counts are the files of the areas it uses. |
 
 ## Step 31. The reading commands run the graph builder
 
@@ -271,6 +290,9 @@ The design names most of these, and a row marked "design" repeats it. The rest a
 | `reason` of an owed Check whose input changed stays `an input changed`, and the words of the table stand in `owed_by` | **Reasons for owed:** an input changed |
 | An edit while a marker of the Check enrolls no test that the graph holds gives `unnarrowed, unread test` | a marker of the Check enrolls no test that the graph holds |
 | When the builder of the area that holds a suite fails, an edit gives its Checks `unnarrowed, builder failed` | When the builder of the area that holds the suite fails, the Checks of the suite take the reason `unnarrowed, builder failed`. |
+| An edit of a file in no unit of a library area gives `fallback` for the Checks of a suite that starts a component that reaches it | so an edit of `holidays.json` owes every Check of `api-tests` and of `worker-tests` |
+| An edit of a global unit of a library area gives `global` for those Checks | An edit of `PayoutClock` owes every Check of `api-tests` and of `worker-tests`, and no Check of a suite that starts only `website`. |
+| An edit of a schema unit of a library area gives `schema` for those Checks | An edit of one of them gives the reason schema. |
 
 ## Step 33. Default ranking
 

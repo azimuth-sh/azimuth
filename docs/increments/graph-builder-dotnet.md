@@ -116,7 +116,7 @@ The design leaves these to the step that builds them. Each is a proposal for the
 | A Rust match key such as `fn_attribute` on a kind of a .NET profile is a reading error | Example: the .NET graph builder refuses `fn_attribute` on a kind of `api` |
 | A TypeScript `[[need]]` key such as `options_argument` in a .NET profile is a reading error | **A graph builder also refuses a key, a selection or a value form that the tables mark for another language.** |
 | The .NET builder takes the mounts of its own area and of the other areas from `azimuth/repository.toml` at the root | The graph builder reads the mounts of the areas from `azimuth/repository.toml` at the root. |
-| A call from `worker` of the .NET sample into `Payouts.Domain`, which lies in an area of `api`, gives a reference with `to_file` and `to_line` in place of `to` | the graph builder reports the place where that code is declared, with `to_file` and `to_line` in place of `to` |
+| A call from `worker` of the .NET sample into `Payouts.Domain`, which lies in the library area `domain`, gives a reference with `to_file` and `to_line` in place of `to` | the graph builder reports the place where that code is declared, with `to_file` and `to_line` in place of `to` |
 | The `to_line` of such a reference is the line of the name of the called member in its declaration | `to_line` is the line of the name in the declaration that the reference names. |
 | A reference into another area keeps its `member`, and `registers` where it registers | The reference keeps its `member` and `registers` as any reference does. |
 | The builder of `worker` lists no unit, no unclaimed file, no unreadable file and no fact row of `Payouts.Domain` | The profile reads the files under the area's mounts |
