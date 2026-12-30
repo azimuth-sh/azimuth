@@ -94,7 +94,6 @@ Rows of prose: a person reads the text, and one test for each skill compares the
 | The initiative skill says that `decisions.md` stays with the initiative, also in `initiatives/finished/` | `decisions.md` stays with the initiative, also in `initiatives/finished/` |
 | The initiative skill says that a section carries no line that says who agreed to it | A section carries no line that says who agreed to it. |
 | The initiative skill says that `snapshots/` holds only snapshots of outside pages, each with its address, version and date at the top | One snapshot is one file in `snapshots/`, with its address, version and date at the top |
-| The exploration skill says that the reason behind a name stands in the `decisions.md` of the initiative that chose it | The reason behind a name lives in the `decisions.md` of the initiative that chose it. |
 | The change skill says that every Requirement it writes has at least one `Reason:` line under its statement, one line for each reason | **Every Requirement has at least one `Reason:` line in `intent.md`, under its statement.** |
 | The change skill says that a Scenario has no `Reason:` line | A Scenario has none. |
 | The change skill says that a `Reason:` line stands only in `intent.md`, and a choice gives its reason in its own words | a reason belongs to a Requirement, and a choice gives its reason in its own words |
