@@ -72,6 +72,7 @@ pub fn requirement_entry(survey: &Survey, requirement: &Requirement) -> Value {
                     let mut entry = json!({ "id": check.id, "state": evaluation.state.as_str(), "files_changed": evaluation.files_changed });
                     output::set_present(&mut entry, "reason", evaluation.reason);
                     output::set_present(&mut entry, "detail", evaluation.detail.clone());
+                    output::set_present(&mut entry, "owed_by", owed_by(evaluation));
                     entry
                 })
                 .collect();
@@ -253,6 +254,21 @@ fn state_line(evaluation: &Evaluation, count_files: bool) -> String {
     line
 }
 
+/// The entries of `owed_by`, or nothing for a Check that no changed file owes.
+fn owed_by(evaluation: &Evaluation) -> Option<Vec<Value>> {
+    let entries: Vec<Value> = evaluation
+        .owed_by
+        .iter()
+        .map(|(why, entry)| {
+            let units: Vec<Value> = entry.units.iter().map(|(area, name)| json!({ "area": area, "name": name })).collect();
+            let mut written = json!({ "reason": why.as_str(), "files": entry.files, "units": units });
+            output::set_present(&mut written, "would_owe_if_managed", entry.would_owe_if_managed);
+            written
+        })
+        .collect();
+    (!entries.is_empty()).then_some(entries)
+}
+
 /// The `check-1` document of one Check.
 pub fn check_document(survey: &Survey, id: &str) -> Value {
     let check = survey.workspace.model.check(id).expect("the caller looked the Check up");
@@ -276,6 +292,7 @@ pub fn check_document(survey: &Survey, id: &str) -> Value {
     output::set_present(&mut document, "pattern", check.pattern.clone());
     output::set_present(&mut document, "reason", evaluation.reason);
     output::set_present(&mut document, "detail", evaluation.detail.clone());
+    output::set_present(&mut document, "owed_by", owed_by(evaluation));
     let result = evaluation.reference.as_ref().map(|result| {
         // The count is of what the run saw, from its record, not of the tree as it is now.
         let mut entry = json!({ "where": result.where_, "edited_paths": result.edits.len(), "at": result.at });
@@ -324,8 +341,13 @@ pub fn check_text(survey: &Survey, id: &str) -> String {
             }
         }
     }
-    if evaluation.no_builder_reads_suite {
-        text.push_str("    no builder reads this suite\n");
+    for (why, entry) in &evaluation.owed_by {
+        let files: Vec<&str> = entry.files.iter().map(String::as_str).collect();
+        text.push_str(&format!("    owed by {}: {}", why.as_str(), files.join(", ")));
+        if let Some(would_owe) = entry.would_owe_if_managed {
+            text.push_str(&format!(" (would owe if managed: {})", if would_owe { "yes" } else { "no" }));
+        }
+        text.push('\n');
     }
     text.push_str("  markers:\n");
     for marker in survey.markers.iter().filter(|marker| marker.check == id) {

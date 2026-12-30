@@ -15,9 +15,12 @@ use crate::fingerprint;
 use crate::graph::{Graph, Read};
 use crate::links::{self, Link};
 use crate::markers::Marker;
+use crate::state::Why;
 use crate::project::{Project, Suite, PROJECT_FILE};
 use crate::repository::{covers, RepositoryFile};
 use crate::structure::{Level, Reads, StructureProfile};
+
+mod owed;
 
 const GLOBAL_ROLE: &str = "global";
 const SETUP_ROLE: &str = "setup";
@@ -78,6 +81,10 @@ pub struct Inputs<'p, 'a> {
     files: BTreeSet<&'a str>,
     /// The parts that each unit of the code part stands in.
     unit_parts: BTreeMap<usize, BTreeSet<&'static str>>,
+    /// The setups that join the code part, with their start tasks.
+    joined: BTreeSet<usize>,
+    /// The files of `files` that global code holds or uses.
+    global_files: BTreeSet<&'a str>,
     /// The file that pins the suite's adapter.
     pin: Option<String>,
 }
@@ -124,16 +131,12 @@ impl<'a> CodeParts<'a> {
         }
     }
 
-    /// `None` when the Check is not narrowed: no graph builder reads its suite, or the core cannot
-    /// tell what its tests reach. `markers` are the Check's markers in the suite.
-    pub fn of_check(&self, suite: &'a Suite, markers: &[&Marker], pin: Option<String>) -> Option<Inputs<'_, 'a>> {
-        if !self.reads(suite) || markers.is_empty() {
-            return None;
-        }
-        let selected = self.selected(markers)?;
-        if selected.values().any(|test| test.unread) {
-            return None;
-        }
+    /// The inputs of a Check of a suite that a graph builder reads, or why the core cannot tell
+    /// what its tests reach. `markers` are the Check's markers in the suite.
+    pub fn of_check(&self, suite: &'a Suite, markers: &[&Marker], pin: Option<String>) -> Result<Inputs<'_, 'a>, BTreeSet<Why>> {
+        let Some(selected) = self.selected(markers).filter(|_| !markers.is_empty()) else {
+            return Err(BTreeSet::from([Why::UnreadTest]));
+        };
         let loaded = (0..self.units.all.len())
             .filter(|&unit| self.units.all[unit].files.iter().any(|file| suite.loads_file(file)));
         let tested = self.closure(
@@ -143,14 +146,19 @@ impl<'a> CodeParts<'a> {
             false,
         );
         let tested = self.widened(suite, tested, &selected);
-        if self.cannot_tell(suite, &tested, &selected) {
-            return None;
+        let mut causes = self.cannot_tell(suite, &tested, &selected);
+        if selected.values().any(|test| test.unread) {
+            causes.insert(Why::UnreadRoute);
+        }
+        if !causes.is_empty() {
+            return Err(causes);
         }
         let global = self.closure(suite, self.global_units(suite), &BTreeMap::new(), true);
         let mut part: BTreeSet<usize> = tested.union(&global).copied().collect();
         let joined = self.joining_setups(&part);
         part.extend(&joined);
         let files = self.files_of(&part, &selected);
+        let global_files = self.files_of(&global, &selected);
         let unit_parts = part
             .iter()
             .map(|&unit| {
@@ -164,12 +172,14 @@ impl<'a> CodeParts<'a> {
                 (unit, names)
             })
             .collect();
-        Some(Inputs {
+        Ok(Inputs {
             parts: self,
             suite,
             part,
             files,
             unit_parts,
+            joined,
+            global_files,
             pin,
         })
     }
@@ -466,36 +476,65 @@ impl<'a> CodeParts<'a> {
         })
     }
 
-    /// Whether code that a test reaches has a call that the core cannot follow.
+    /// Why the calls of the code that a test reaches cannot all be followed.
     fn cannot_tell(
         &self,
         suite: &Suite,
         tested: &BTreeSet<usize>,
         selected: &BTreeMap<usize, Selected>,
-    ) -> bool {
-        tested.iter().any(|&unit| {
+    ) -> BTreeSet<Why> {
+        let mut causes = BTreeSet::new();
+        // A component whose builder failed offers nothing that the core can see.
+        let unmet = |address: &str| {
+            let failed = address
+                .split_once(": ")
+                .and_then(|(name, _)| self.project.component(name))
+                .is_some_and(|component| {
+                    component.areas.iter().any(|area| self.failed_areas.contains(area))
+                });
+            if failed {
+                Why::BuilderFailed
+            } else {
+                Why::NoOffer
+            }
+        };
+        for &unit in tested {
             let area = self.area_of(unit);
             let graph = self.graphs[area];
             let name = self.units.all[unit].name;
             if let Some(test) = selected.get(&unit) {
-                return test.addresses.iter().any(|address| {
-                    self.is_built_and_started(suite, address)
-                        && !self.links.iter().any(|link| {
-                            link.from == area
-                                && link.need["unit"] == name
-                                && link.need["address"] == *address
+                causes.extend(
+                    test.addresses
+                        .iter()
+                        .filter(|address| {
+                            self.is_built_and_started(suite, address)
+                                && !self.links.iter().any(|link| {
+                                    link.from == area
+                                        && link.need["unit"] == name
+                                        && link.need["address"] == **address
+                                })
                         })
-                });
+                        .map(|address| unmet(address)),
+                );
+                continue;
             }
-            graph.entries("unread").iter().any(|entry| entry["unit"] == name)
-                || graph.entries("needs").iter().any(|need| {
-                    need["unit"] == name
-                        && need["address"]
-                            .as_str()
-                            .is_some_and(|address| self.is_built_and_started(suite, address))
-                        && !self.links.iter().any(|link| std::ptr::eq(link.need, need))
-                })
-        })
+            if graph.entries("unread").iter().any(|entry| entry["unit"] == name) {
+                causes.insert(Why::UnreadRoute);
+            }
+            causes.extend(
+                graph
+                    .entries("needs")
+                    .iter()
+                    .filter(|need| {
+                        need["unit"] == name
+                            && !self.links.iter().any(|link| std::ptr::eq(link.need, *need))
+                    })
+                    .filter_map(|need| need["address"].as_str())
+                    .filter(|address| self.is_built_and_started(suite, address))
+                    .map(unmet),
+            );
+        }
+        causes
     }
 
     /// Whether the address names a component that the suite starts and this repository builds. A
@@ -636,7 +675,7 @@ impl<'a> CodeParts<'a> {
 
     /// Whether the path is owed only through the code part: a unit of a code kind holds it, in a
     /// managed folder.
-    fn owed_as_a_unit(&self, path: &str) -> bool {
+    fn owed_as_a_unit(&self, path: &str, all_managed: bool) -> bool {
         let mut held = false;
         for (position, &(profile, graph)) in self.units.areas.iter().enumerate() {
             let listed = |list: &str| {
@@ -651,7 +690,7 @@ impl<'a> CodeParts<'a> {
             let first = self.units.firsts[position];
             for unit in &self.units.all[first..first + graph.entries("units").len()] {
                 if unit.files.contains(&path) {
-                    if unit.role == OTHER_ROLE || !profile.manages(path) {
+                    if unit.role == OTHER_ROLE || !(all_managed || profile.manages(path)) {
                         return false;
                     }
                     held = true;
@@ -686,6 +725,15 @@ impl<'a> CodeParts<'a> {
 impl Inputs<'_, '_> {
     /// Whether an edit of the file at this path from the root changes an input of the Check.
     pub fn holds(&self, path: &str) -> bool {
+        self.holds_where(path, false)
+    }
+
+    /// Whether the file would be an input if every folder were managed.
+    pub fn holds_if_managed(&self, path: &str) -> bool {
+        self.holds_where(path, true)
+    }
+
+    fn holds_where(&self, path: &str, all_managed: bool) -> bool {
         let parts = self.parts;
         if self.suite.loads_file(path) || self.files.contains(path) || self.pin.as_deref() == Some(path) {
             return true;
@@ -708,7 +756,7 @@ impl Inputs<'_, '_> {
             if readers.iter().any(|reader| self.part.contains(reader)) {
                 return true;
             }
-            let managed = readers.iter().all(|&reader| {
+            let managed = all_managed || readers.iter().all(|&reader| {
                 let (profile, _) = parts.units.areas[parts.area_of(reader)];
                 parts.units.all[reader].files.iter().all(|file| profile.manages(file))
             });
@@ -716,7 +764,7 @@ impl Inputs<'_, '_> {
                 return false;
             }
         }
-        if parts.owed_as_a_unit(path) {
+        if parts.owed_as_a_unit(path, all_managed) {
             return false;
         }
         match area {

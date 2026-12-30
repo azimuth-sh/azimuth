@@ -23,6 +23,56 @@ pub mod reason {
     pub const RUNS_IN_CI: &str = "runs in CI";
 }
 
+/// Why a Check is owed for one changed file, in the order of the design's table.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Why {
+    Global,
+    Reached,
+    Test,
+    Schema,
+    Setup,
+    Fallback,
+    Floor,
+    Loaded,
+    ReadBy,
+    UnreadRoute,
+    NoOffer,
+    BuilderFailed,
+    UnreadTest,
+    NoBuilder,
+}
+
+impl Why {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Why::Global => "global",
+            Why::Reached => "reached",
+            Why::Test => "test",
+            Why::Schema => "schema",
+            Why::Setup => "setup",
+            Why::Fallback => "fallback",
+            Why::Floor => "floor",
+            Why::Loaded => "loaded",
+            Why::ReadBy => "read by",
+            Why::UnreadRoute => "unnarrowed, unread route",
+            Why::NoOffer => "unnarrowed, no offer",
+            Why::BuilderFailed => "unnarrowed, builder failed",
+            Why::UnreadTest => "unnarrowed, unread test",
+            Why::NoBuilder => "no builder reads this suite",
+        }
+    }
+}
+
+/// One entry of `owed_by`: a reason, with the changed files that give it and their units.
+#[derive(Clone, Debug, Default)]
+pub struct OwedBy {
+    pub files: BTreeSet<String>,
+    /// The area and the name of each unit.
+    pub units: BTreeSet<(String, String)>,
+    /// Only under `Why::Fallback`.
+    pub would_owe_if_managed: Option<bool>,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum State {
     Kept,
@@ -50,8 +100,8 @@ pub struct Evaluation {
     pub files_changed: Vec<String>,
     /// The files of `files_changed` under each changed part that holds files.
     pub files_by_part: BTreeMap<String, Vec<String>>,
-    /// The Check is owed for an edit and its suite is not narrowed, because no graph builder reads it.
-    pub no_builder_reads_suite: bool,
+    /// Why each file of `files_changed` owes the Check.
+    pub owed_by: BTreeMap<Why, OwedBy>,
     pub failing_tests: Vec<String>,
     /// The result the state is explained by: the kept pass, the known fail, or the last result
     /// before an input changed.
@@ -67,7 +117,7 @@ impl Evaluation {
             parts_changed: Vec::new(),
             files_changed: Vec::new(),
             files_by_part: BTreeMap::new(),
-            no_builder_reads_suite: false,
+            owed_by: BTreeMap::new(),
             failing_tests: Vec::new(),
             reference: None,
         }
@@ -81,7 +131,7 @@ impl Evaluation {
             parts_changed: Vec::new(),
             files_changed: Vec::new(),
             files_by_part: BTreeMap::new(),
-            no_builder_reads_suite: false,
+            owed_by: BTreeMap::new(),
             failing_tests: Vec::new(),
             reference,
         }
@@ -134,7 +184,7 @@ impl<'a> Evaluator<'a> {
                     parts_changed: Vec::new(),
                     files_changed: Vec::new(),
                     files_by_part: BTreeMap::new(),
-                    no_builder_reads_suite: false,
+                    owed_by: BTreeMap::new(),
                     failing_tests: Vec::new(),
                     reference: Some((*pass).clone()),
                 };

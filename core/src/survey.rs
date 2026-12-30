@@ -16,7 +16,7 @@ use crate::repository::RepositoryFile;
 use crate::runners;
 use crate::source::{Disk, Source};
 use crate::structure::{self as profile, StructureProfile};
-use crate::state::{Evaluation, Evaluator, State};
+use crate::state::{Evaluation, Evaluator, OwedBy, State, Why};
 use crate::store::{Records, Store};
 use crate::tree::Tree;
 use crate::verdicts::{CodeParts, Inputs};
@@ -115,17 +115,18 @@ impl<'w> Survey<'w> {
                 .iter()
                 .filter(|marker| marker.check == check.id && read_suite.is_some_and(|suite| marker.suite == suite.name))
                 .collect();
+            let mut unnarrowed = BTreeSet::new();
             let inputs: Option<Inputs<'_, '_>> = read_suite.and_then(|suite| {
                 let disk = Disk { root: home.git.root() };
                 let pin = runners::pin_file(&suite.adapter, &suite.path, &|path| home.tree.files.contains_key(path), &|path| disk.read_text(path));
-                parts[index].of_check(suite, &markers, pin)
+                parts[index].of_check(suite, &markers, pin).map_err(|causes| unnarrowed = causes).ok()
             });
             let tests = parts[index].count_tests(&markers);
-            planned.push(Planned { check, place, index, suite, read_suite, inputs, tests });
+            planned.push(Planned { check, place, index, suite, read_suite, inputs, unnarrowed, tests });
         }
         let floors = floors(&planned);
         let mut computed = Vec::new();
-        for Planned { check, place, index, suite, read_suite, inputs, .. } in &planned {
+        for Planned { check, place, index, suite, read_suite, inputs, unnarrowed, .. } in &planned {
             let (place, index, suite, read_suite) = (*place, *index, *suite, *read_suite);
             let home = &survey.homes[index];
             let floor = read_suite
@@ -164,9 +165,39 @@ impl<'w> Survey<'w> {
             } else {
                 let results: Vec<_> = home.records.of_check(&check.id).collect();
                 let mut evaluation = Evaluator::new(home.git, &home.tree).evaluate(check, &fingerprint, &results, &parts_of);
-                // A suite whose builder failed is unread for another cause.
-                evaluation.no_builder_reads_suite = suite.is_some_and(|suite| !reads[index].failed_areas.contains(&suite.area))
-                    && evaluation.parts_changed.iter().any(|part| part == fingerprint::FILES);
+                // Whether the file would owe this Check with every folder managed, as its floor or
+                // as an input.
+                let would_owe = |path: &str| {
+                    inputs.as_ref().is_none_or(|inputs| inputs.holds_if_managed(path))
+                        || floor.zip(read_suite).is_some_and(|(_, suite)| {
+                            parts[index].counted_by_floor(suite, path)
+                                && !planned
+                                    .iter()
+                                    .filter(|other| other.read_suite.is_some_and(|held| held.name == suite.name))
+                                    .any(|other| other.inputs.as_ref().is_none_or(|inputs| inputs.holds_if_managed(path)))
+                        })
+                };
+                // Of a suite that is not read, the reason is that of its own area.
+                let unread = match suite {
+                    Some(suite) if reads[index].failed_areas.contains(&suite.area) => Why::BuilderFailed,
+                    _ => Why::NoBuilder,
+                };
+                for path in &evaluation.files_changed {
+                    let reasons = match (read_suite, inputs) {
+                        (None, _) => vec![(unread, parts[index].units_holding(path))],
+                        (Some(_), None) => unnarrowed.iter().map(|&why| (why, parts[index].units_holding(path))).collect(),
+                        (Some(_), Some(inputs)) if inputs.holds(path) => inputs.why(path),
+                        (Some(_), Some(_)) => vec![(Why::Floor, parts[index].units_holding(path))],
+                    };
+                    for (why, units) in reasons {
+                        let entry: &mut OwedBy = evaluation.owed_by.entry(why).or_default();
+                        entry.files.insert(path.clone());
+                        entry.units.extend(units);
+                        if why == Why::Fallback {
+                            entry.would_owe_if_managed = Some(entry.would_owe_if_managed == Some(true) || would_owe(path));
+                        }
+                    }
+                }
                 if evaluation.state == State::Owed && evaluation.detail.is_none() && !survey.is_marked(&check.id) {
                     let suite = survey.suite_of(&check.id).unwrap_or_default();
                     evaluation.detail = Some(format!("no test is marked for this Check in its suite `{suite}`"));
@@ -247,6 +278,8 @@ struct Planned<'w, 's, 'p, 'a> {
     /// The suite, when it lies in this repository and a graph builder reads it.
     read_suite: Option<&'w Suite>,
     inputs: Option<Inputs<'p, 'a>>,
+    /// Why a Check of a read suite has no `inputs`.
+    unnarrowed: BTreeSet<Why>,
     tests: usize,
 }
 
