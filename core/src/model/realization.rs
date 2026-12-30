@@ -111,7 +111,7 @@ pub(super) fn parse<'t>(text: &'t str, home: Home, file: &str) -> (Realization, 
         let Some((word, value)) = markdown::leading_word(raw) else {
             continue;
         };
-        if matches!(word, "Checks" | "Review" | "Reuse" | "Suite" | "Focus" | "Context" | "Pattern" | "Fill") {
+        if matches!(word, "Reason" | "Checks" | "Review" | "Reuse" | "Suite" | "Focus" | "Context" | "Pattern" | "Fill") {
             let requirement = realization.entries.last().map(|entry| entry.requirement.clone());
             misplaced.push(MisplacedLine { word, requirement, line });
         } else if let Some(word) = LineWord::read(word) {

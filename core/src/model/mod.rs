@@ -22,13 +22,13 @@ pub const PATTERNS_FOLDER: &str = "azimuth/patterns";
 pub const KEY_FILE: &str = "azimuth/execution-context.toml";
 
 /// The words that make a line a declaration when they start it, followed by a colon.
-pub const DECLARATION_WORDS: [&str; 8] = [
-    "Context", "Checks", "Review", "Focus", "Reuse", "Suite", "Pattern", "Fill",
+pub const DECLARATION_WORDS: [&str; 9] = [
+    "Reason", "Context", "Checks", "Review", "Focus", "Reuse", "Suite", "Pattern", "Fill",
 ];
 
 /// `Term` is one more in a pattern, where its lines stand above the first heading.
-pub const PATTERN_DECLARATION_WORDS: [&str; 9] = [
-    "Context", "Checks", "Review", "Focus", "Reuse", "Suite", "Pattern", "Fill", "Term",
+pub const PATTERN_DECLARATION_WORDS: [&str; 10] = [
+    "Reason", "Context", "Checks", "Review", "Focus", "Reuse", "Suite", "Pattern", "Fill", "Term",
 ];
 
 /// The declarations of required evidence. Only these are read above the first Requirement
@@ -52,6 +52,8 @@ pub struct Model {
     pub verification_headings: Vec<VerificationHeading>,
     /// Lines whose first word nearly spells a declaration word.
     pub slips: Vec<Slip>,
+    /// `Reason:` lines that give no Requirement a reason, which lint names.
+    pub stray_reasons: Vec<StrayReason>,
 }
 
 #[derive(Debug)]
@@ -83,6 +85,8 @@ pub struct Requirement {
     pub own_review: Option<ReviewLine>,
     /// The lines between the heading and the first Scenario, which `azimuth change diff` compares.
     pub text: Vec<String>,
+    /// The texts of the `Reason:` lines; for a use, its pattern's first.
+    pub reasons: Vec<String>,
     /// The `Context:` lines between the heading and the first Scenario.
     pub context: Vec<ContextLine>,
     /// The Scenarios of the pattern it uses, then its own.
@@ -282,6 +286,21 @@ pub struct VerificationHeading {
     pub line: u64,
     pub requirement: String,
     pub scenario: Option<String>,
+}
+
+#[derive(Debug)]
+pub struct StrayReason {
+    pub file: String,
+    pub line: u64,
+    pub place: StrayPlace,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum StrayPlace {
+    /// Under a Scenario heading of an `intent.md`.
+    Scenario,
+    /// In a `verification.md` or a `realization.md`.
+    OutsideIntent,
 }
 
 #[derive(Debug)]

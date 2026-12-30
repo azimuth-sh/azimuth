@@ -115,6 +115,7 @@ pub fn assemble(model: &mut Model, errors: &mut Vec<ReadingError>) {
             .collect();
         let fills = &fills;
         let statement = fill_block(&prose(&pattern.requirement.text), fills);
+        let mut reasons = fill_block(&pattern.requirement.reasons, fills);
         let mut scenarios: Vec<Scenario> = pattern
             .requirement
             .scenarios
@@ -151,6 +152,8 @@ pub fn assemble(model: &mut Model, errors: &mut Vec<ReadingError>) {
             model.checks[position].pattern = Some(pattern_name);
         }
         model.requirements[index].statement = statement;
+        reasons.append(&mut model.requirements[index].reasons);
+        model.requirements[index].reasons = reasons;
         model.requirements[index].scenarios = scenarios;
     }
 }

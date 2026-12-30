@@ -85,6 +85,7 @@ pub fn requirement_entry(survey: &Survey, requirement: &Requirement) -> Value {
         "review": review(requirement.evidence.reviewers.is_some()),
         "approval": APPROVAL_NOT_RECORDED,
         "scenarios": scenarios,
+        "reasons": requirement.reasons,
     });
     output::set_present(&mut entry, "pattern", requirement.pattern.as_ref().map(|used| used.name.clone()));
     entry
@@ -120,6 +121,7 @@ pub fn pattern_text(survey: &Survey, pattern: &Pattern) -> String {
     let mut text = format!("Pattern {} ({})\n  Requirement {}\n", pattern.name, pattern.folder, requirement.id);
     text.push_str(&format!("  review: {}\n", review_text(requirement.evidence.reviewers.is_some())));
     push_lines(&mut text, "  ", &prose(&requirement.text));
+    push_reasons(&mut text, &requirement.reasons);
     for scenario in &requirement.scenarios {
         text.push_str(&format!("  Scenario {}\n", scenario.id));
         push_lines(&mut text, "    ", &prose(&scenario.text));
@@ -132,6 +134,12 @@ pub fn pattern_text(survey: &Survey, pattern: &Pattern) -> String {
         text.push_str(&format!("  used by {}: {}\n", used.id, requirement_state(survey, used)));
     }
     text
+}
+
+fn push_reasons(text: &mut String, reasons: &[String]) {
+    for reason in reasons {
+        text.push_str(&format!("  Reason: {reason}\n"));
+    }
 }
 
 fn push_lines(text: &mut String, indent: &str, lines: &[String]) {
@@ -180,6 +188,7 @@ fn render(survey: &Survey, requirement: &Requirement, assembled: bool) -> String
         }
         push_lines(&mut text, "  ", &requirement.statement);
     }
+    push_reasons(&mut text, &requirement.reasons);
     if requirement.scenarios.is_empty() {
         text.push_str("  no Scenario\n");
     }

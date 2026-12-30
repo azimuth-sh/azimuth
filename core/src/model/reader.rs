@@ -7,7 +7,7 @@ use super::markdown::{self, StructureWord};
 use super::realization::{self, Home, MisplacedLine};
 use super::{
     Check, Claim, ContextLine, DeclaredSuite, Evidence, Fill, FolderKind, Model, ModelFolder,
-    Pattern, PatternLine, Requirement, Reuse, ReuseValue, ReviewLine, Scenario, Slip, Term,
+    Pattern, PatternLine, Requirement, Reuse, ReuseValue, ReviewLine, Scenario, Slip, StrayPlace, StrayReason, Term,
     VerificationHeading, DECLARATION_WORDS, EVIDENCE_WORDS, PATTERNS_FOLDER,
     PATTERN_DECLARATION_WORDS,
 };
@@ -191,6 +191,7 @@ impl Reader {
     /// declares evidence. A near miss there would drop evidence from every Requirement below.
     fn above_the_first_requirement(&mut self, raw: &str, place: Place, file: &str, line: u64) {
         match markdown::leading_word(raw) {
+            Some(("Reason", _)) => self.stray_reason(file, line, StrayPlace::OutsideIntent),
             Some(("Focus", _)) => self.misplaced(
                 file,
                 line,
@@ -315,6 +316,7 @@ impl Reader {
                             evidence: Evidence::default(),
                             own_review: None,
                             text: Vec::new(),
+                            reasons: Vec::new(),
                             context: Vec::new(),
                             scenarios: Vec::new(),
                             pattern: None,
@@ -371,6 +373,7 @@ impl Reader {
                     let verification = sibling(file, "verification.md");
                     self.misplaced(file, line, format!("`Suite:` has a meaning only under a Check, so it does nothing in intent.md. Move the line under its Check in {verification}"));
                 }
+                Some(("Reason", value)) => self.reason_line(value, requirement, file, line),
                 Some(("Context", value)) => self.context(value, requirement, file, line),
                 Some(("Pattern", value)) => self.pattern_line(value, requirement, in_pattern, file, line),
                 Some(("Fill", value)) => self.fill_line(value, requirement, file, line),
@@ -399,6 +402,22 @@ impl Reader {
             }
         }
         terms
+    }
+
+    fn reason_line(&mut self, value: &str, requirement: usize, file: &str, line: u64) {
+        if !self.model.requirements[requirement].scenarios.is_empty() {
+            self.stray_reason(file, line, StrayPlace::Scenario);
+            return;
+        }
+        let reason = value.trim_matches([' ', '\t']);
+        // A line with no text says nothing about why, so it leaves the Requirement without a reason.
+        if !reason.is_empty() {
+            self.model.requirements[requirement].reasons.push(reason.to_string());
+        }
+    }
+
+    fn stray_reason(&mut self, file: &str, line: u64, place: StrayPlace) {
+        self.model.stray_reasons.push(StrayReason { file: file.to_string(), line, place });
     }
 
     /// The term and the rest of a `Term:` or `Fill:` line, which reads `<word>. <text>`.
@@ -516,6 +535,10 @@ impl Reader {
         }
         let in_pattern = matches!(realization.home, Home::Pattern(_));
         for line in misplaced {
+            if line.word == "Reason" {
+                self.stray_reason(&file, line.line, StrayPlace::OutsideIntent);
+                continue;
+            }
             let message = misplaced_in_realization(&line, &file, in_pattern);
             self.misplaced(&file, line.line, message);
         }
@@ -564,6 +587,10 @@ impl Reader {
                 continue;
             }
             match markdown::leading_word(raw) {
+                Some(("Reason", _)) => {
+                    self.stray_reason(file, line, StrayPlace::OutsideIntent);
+                    continue;
+                }
                 Some(("Suite", _)) => {
                     self.error("structure", file, line, "a pattern's verification.md names no suite, because a pattern does not know the project's suites. Remove the line; each use's Check has its own `Suite:`".to_string());
                     continue;
@@ -696,6 +723,10 @@ impl Reader {
                 self.note_slip(raw, file, line, false);
             }
             match leading {
+                Some(("Reason", _)) => {
+                    self.stray_reason(file, line, StrayPlace::OutsideIntent);
+                    continue;
+                }
                 Some((word @ ("Pattern" | "Fill"), _)) => {
                     let intent = sibling(file, "intent.md");
                     let place = requirement.as_deref().map_or(String::new(), |id| format!(" `{id}`"));

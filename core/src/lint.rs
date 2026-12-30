@@ -13,7 +13,7 @@ use crate::project::{normalize_folder, Project, Suite, PROJECT_FILE};
 use crate::proposals::{self, CHANGES_FOLDER};
 use crate::repository::{covers, RepositoryFile};
 use crate::source::Source;
-use crate::model::{marks, Check, ContextLine, FolderKind, Home, Key, KeyType, LineWord, Literal, Model, RealizationLine, Requirement, Scenario, KEY_FILE, MECHANISMS_FOLDER};
+use crate::model::{marks, Check, ContextLine, FolderKind, Home, Key, KeyType, LineWord, Literal, Model, RealizationLine, Requirement, Scenario, StrayPlace, KEY_FILE, MECHANISMS_FOLDER};
 use unicode_normalization::UnicodeNormalization;
 use crate::output;
 use crate::store::WORKTREE_FOLDER;
@@ -315,6 +315,7 @@ fn model_findings(model: &Model, project: &Project, markers: &[Marker], reach: &
         }
     }
 
+    reason_findings(model, findings);
     condition_findings(model, findings);
     unproved_condition_findings(model, project, findings);
     pattern_findings(model, project, findings);
@@ -337,6 +338,36 @@ fn model_findings(model: &Model, project: &Project, markers: &[Marker], reach: &
         });
     }
 
+}
+
+fn reason_findings(model: &Model, findings: &mut Vec<Finding>) {
+    // A use of an unknown pattern is not assembled, so whether it has a reason is not known yet.
+    let assembled = model.requirements.iter().filter(|requirement| requirement.pattern.is_none() || model.pattern_used_by(requirement).is_some());
+    let patterns = model.patterns.iter().map(|pattern| &pattern.requirement);
+    for requirement in assembled.chain(patterns).filter(|requirement| requirement.reasons.is_empty()) {
+        findings.push(line_finding(
+            "requirement without reason",
+            &requirement.file,
+            requirement.line,
+            format!(
+                "the Requirement `{}` has no `Reason:` line. Write `Reason: <why the system must do this>` under its statement",
+                requirement.id
+            ),
+        ));
+    }
+    for stray in &model.stray_reasons {
+        let (kind, message) = match stray.place {
+            StrayPlace::Scenario => (
+                "reason under scenario",
+                "a Scenario has no `Reason:` line, because a reason belongs to the whole Requirement. Move the line under the heading of its Requirement, above the first Scenario",
+            ),
+            StrayPlace::OutsideIntent => (
+                "reason outside intent",
+                "`Reason:` has a meaning only under a Requirement in intent.md. Move the line there, or reword it",
+            ),
+        };
+        findings.push(line_finding(kind, &stray.file, stray.line, message.to_string()));
+    }
 }
 
 /// A Check whose condition states a key that no component its suite starts is both listed for and
