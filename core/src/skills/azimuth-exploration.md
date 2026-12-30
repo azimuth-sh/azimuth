@@ -6,19 +6,26 @@ description: "Explore an initiative: how a person and an agent work it out, from
 # Exploring an initiative
 
 The skill `azimuth-initiative` says which files an initiative leaves, where they stand,
-and what a row of the map and a decision note hold.
+and what `initiative.md`, `decisions.md` and a row of the map hold.
 An exploration starts when a person asks for one, or when the person chooses it at the
 proposal stop of a change with no initiative.
 
 ## The request and reading first
 
-The first source is the request in the person's own words.
-Write it as a source in the repository before asking anything, and take a snapshot of every
-page that the request names.
-Later, only what stands in a source written by the person, or in a note that the person
-approved, counts as the person's.
+When an exploration starts, write `initiative.md` first, with the request at its top. Write the request before you ask
+anything, and have the person agree to its words. Take a snapshot of every page that the request
+names.
+Later, only what stands in `initiative.md` in words that the person agreed to counts as the
+person's.
+The exploration of a child initiative starts when a person asks for it, from the child's row in
+the parent's map, as a change starts from its row. Read what the row names, not the whole folder of
+the parent. First copy `initiative.md` of the parent and the snapshots that the row names into the
+child's `snapshots/`. Never copy the `initiative.md` of a grandparent, and never `decisions.md`.
+Then write the child's request, before you ask anything, and have the person agree to its words.
+When a change opens an exploration again for one decision, the questions do not wait for a new
+request. `azimuth-change` says when the request of a new initiative is written and read.
 
-Before the first question, read the sources and the code that the request touches.
+Before the first question, read the snapshots and the code that the request touches.
 Ask the person only what neither answers.
 
 ## The questions
@@ -32,7 +39,8 @@ Ask the person only what neither answers.
 | What happens when two people act on the same thing at once? | a rule that only one of them can win |
 | How does it reach production? | a toggle or the second half of a migration with no row |
 
-A question with an answer becomes a decision note or a row.
+A question with an answer becomes a section of `initiative.md`, with a line in `decisions.md`,
+or a row.
 A question that does not apply leaves nothing.
 Ask one question at a time.
 When the person's own view is not known yet, ask an open question with no example answer.
@@ -44,20 +52,25 @@ Before showing a decision, try it on cases you invent: the edge of a rule, two r
 a thing that changes while it is in use.
 A case that the decision does not answer becomes a question.
 
-A note says whose words it holds.
-In the draft, quote the person's own words and mark the agent's words as the agent's.
+`initiative.md` holds words that the person agreed to, and quotes nobody.
+You word the decision, and the person agrees to the words or changes them.
+The heading of the day in `decisions.md` names who agreed.
 
 For a decision, lay out three real approaches and recommend one.
 When only two are real, show two and say why there is no third.
-Show the exact words of the note, its cost and one example.
-Stop. Write the note only after the person agrees to those words.
+Show the exact words of the section, its cost and one example.
+Stop. Write the section only after the person agrees to those words.
 
 ## The cut
 
 Cut the work into rows, each one change: one outcome, and a proposal that will fit on one page.
+Cut a part that needs several changes of its own as one row that names a child initiative,
+`initiative <name>`. Do not split that part into rows of this map. The child's exploration splits
+it later, in the child's own map.
 Cut a row by what somebody can do after it, not by layer.
 A row for one layer is allowed when it can be deployed alone and is useful alone.
-Its decision note then says what nobody can do between it and the row that completes it.
+Its section in `initiative.md` then says what nobody can do between it and the row that
+completes it.
 
 What is not understood yet stays uncut.
 Name each such piece in one line in the map's part "Not cut yet".
@@ -69,10 +82,12 @@ A row waits only for the rows that it really needs.
 
 After the cut, and before the person reads it, a session that took no part in the talk reads
 each row as its change will: the row and what it names, not the whole folder.
+It reads a row that names a child as the child's exploration will.
 It reports only where an agent writing that proposal would have to guess, and where a wrong
 guess would matter.
 
 Before the first row starts, stop for the person to read the findings together with the cut:
 whether each row is one outcome, whether anything is missing or doubled, and whether "After"
 is right.
-Repair a finding in the map or in a new decision note, never in the talk alone.
+Repair a finding in the map, or in `initiative.md` with a line in `decisions.md`, never in the
+talk alone.
