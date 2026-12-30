@@ -97,7 +97,7 @@ impl<'w> Survey<'w> {
                 &workspace.model.condition_of(check),
                 &home.tree.files,
                 &parts_of,
-                read_suite.map(|_| &providers),
+                read_suite.map(|suite| (&providers, suite)),
                 &home.object_format,
             );
             let evaluation = if place == Place::Unread {

@@ -9,6 +9,7 @@ use crate::digest::{self, FINGERPRINT_SCHEMES};
 use crate::git::Entry;
 use crate::graph::Graph;
 use crate::model::Condition;
+use crate::project::Suite;
 use crate::tree;
 
 /// Every part a fingerprint can have, in the order its lines are combined. A suite that no graph
@@ -131,16 +132,17 @@ pub struct Fingerprint {
 
 /// The fingerprint of one Check: its claim text with its condition, the input files of this tree
 /// by the parts `parts_of` puts them in, and the machine and method. A Check with no condition
-/// keeps the digest of its claim text alone. `providers` is given when a graph builder reads the
-/// suite, and the files are then split.
+/// keeps the digest of its claim text alone. `narrowed_by` is given when a graph builder reads the
+/// suite: the files are then split, and `other` also holds the suite's own entry.
 pub fn of_check(
     claim: &str,
     condition: &Condition,
     files: &BTreeMap<String, Entry>,
     parts_of: &dyn Fn(&str) -> BTreeSet<&'static str>,
-    providers: Option<&Providers>,
+    narrowed_by: Option<(&Providers, &Suite)>,
     object_format: &str,
 ) -> Fingerprint {
+    let providers = narrowed_by.map(|(providers, _)| providers);
     let claim_part = format!("{}{}", digest::normalize_text(claim), condition.claim_lines());
     let names: &[&'static str] = if providers.is_some() { &SPLIT_PARTS } else { &[FILES] };
     let mut held: BTreeMap<&str, Vec<(&String, &Entry)>> = BTreeMap::new();
@@ -151,7 +153,13 @@ pub fn of_check(
     }
     let mut parts: BTreeMap<&'static str, String> = names
         .iter()
-        .map(|&name| (name, tree::files_digest(name, held.remove(name).unwrap_or_default())))
+        .map(|&name| {
+            let mut bytes = tree::files_bytes(name, held.remove(name).unwrap_or_default());
+            if let Some((_, suite)) = narrowed_by.filter(|_| name == OTHER) {
+                bytes.extend_from_slice(format!("suite {} {}", suite.name, suite.entry_sha256).as_bytes());
+            }
+            (name, digest::parts_digest(&bytes))
+        })
         .collect();
     parts.insert("claim", digest::text_digest(&claim_part));
     parts.insert("environment", digest::parts_digest(format!("environment\n{DEVELOPER_MACHINE}").as_bytes()));

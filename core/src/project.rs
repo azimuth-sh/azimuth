@@ -4,6 +4,8 @@
 
 use toml::{Table, Value};
 
+use crate::canonical::canonical_json;
+use crate::digest::sha256_hex;
 use crate::reading::ReadingError;
 use crate::source::Source;
 use crate::verdicts::glob;
@@ -59,6 +61,9 @@ pub struct Suite {
     /// The patterns of the files that the runner loads, from the root of the repository.
     pub loads: Vec<String>,
     pub time_limit_minutes: u64,
+    /// The SHA-256 of the suite's `[[suite]]` table as written, in the canonical JSON of RFC 8785.
+    /// The table and not the file, so that an edit elsewhere in the project file owes nothing.
+    pub entry_sha256: String,
 }
 
 impl Suite {
@@ -373,7 +378,11 @@ impl Reader {
                 30
             }
         };
+        // A table with a number that the canonical form refuses is already a reading error.
+        let entry = serde_json::to_value(table).unwrap_or_default();
+        let entry_sha256 = sha256_hex(canonical_json(&entry).unwrap_or_default().as_bytes());
         Suite {
+            entry_sha256,
             path_line: self.line_of(place, Some("path")),
             time_limit_minutes,
             name: self.text(table, place, "name"),

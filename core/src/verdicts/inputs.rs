@@ -15,7 +15,7 @@ use crate::fingerprint;
 use crate::graph::{Graph, Read};
 use crate::links::{self, Link};
 use crate::markers::Marker;
-use crate::project::Suite;
+use crate::project::{Suite, PROJECT_FILE};
 use crate::repository::covers;
 use crate::structure::{Level, Reads};
 use crate::workspace::Workspace;
@@ -658,6 +658,10 @@ impl Inputs<'_, '_> {
         let parts = self.parts;
         if self.suite.loads_file(path) || self.files.contains(path) || self.pin.as_deref() == Some(path) {
             return true;
+        }
+        // The suite's own entry is an input by its digest, so the file is one only as the pin.
+        if path == PROJECT_FILE {
+            return false;
         }
         let area = parts.area_holding(path);
         if area == Some(MODEL_AREA) {

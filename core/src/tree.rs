@@ -98,12 +98,17 @@ impl Tree {
 /// as git's own tree lists them, so a clean checkout of a commit and a working tree that holds
 /// exactly that content give one digest. The files come sorted by path.
 pub fn files_digest<'f>(part: &str, files: impl IntoIterator<Item = (&'f String, &'f Entry)>) -> String {
+    digest::parts_digest(&files_bytes(part, files))
+}
+
+/// The bytes that `files_digest` hashes, for a part that holds more than its files.
+pub fn files_bytes<'f>(part: &str, files: impl IntoIterator<Item = (&'f String, &'f Entry)>) -> Vec<u8> {
     let mut bytes = format!("{part}\n").into_bytes();
     for (path, entry) in files {
         bytes.extend_from_slice(format!("{} {} {}", entry.mode, entry.id, path).as_bytes());
         bytes.push(0);
     }
-    digest::parts_digest(&bytes)
+    bytes
 }
 
 /// The files of a stored tree, rebuilt from git, or `None` when git no longer has its base.
