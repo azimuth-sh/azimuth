@@ -357,7 +357,7 @@ Paths start at the root of the repository. The core reads an absent list as empt
 | In `run-1` of the commit lane a structure finding stands in `findings` with `kind` `structure` | **The commit lane runs `azimuth lint`, then `azimuth structure lint`.** |
 | Such an entry of `run-1` holds `rule` and `stops_merge` | **The commit lane runs `azimuth lint`, then `azimuth structure lint`.** |
 | `azimuth run` with no lane runs no structure lint | the local lane. No lint, apart from stopping on a reading error |
-| `azimuth structure lint` with no finding that stops a merge ends with status 0 | Only `azimuth lint`, `azimuth structure lint` and `azimuth run` judge the tree. |
+| `azimuth structure lint` with no finding that stops a merge ends with status 0 | Only `azimuth lint`, `azimuth structure lint`, `azimuth run` and `azimuth view check` judge the tree. |
 | The text output of `azimuth structure lint` ends the line of a finding that only warns with `(warns only)` | **The text output of structure lint marks each finding that only warns.** |
 | A finding that stops the merge has no such mark in the text output | The line of such a finding ends with `(warns only)` |
 | The last line of the text output counts the findings and those that stop the merge | the last line counts the findings and those that stop the merge |
