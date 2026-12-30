@@ -1487,7 +1487,7 @@ A digest is written with its scheme, as in `text-1:9f3a`, and two digests of dif
 | The method part | the line `method`, then `schemes` with the scheme names sorted and separated by one space, then `object_format` with the format of the repository |
 | The fingerprint | four lines in the order `claim`, `files`, `environment`, `method`. Each holds the name, one space and the digest of that part |
 
-**The layout of `parts-2` is fixed, byte for byte, in the same way.** A Check that no graph builder reads keeps the four parts, laid out as in `parts-1`. For a Check that a graph builder reads, every digest of the scheme is SHA-256 over these bytes:
+**The layout of `parts-2` is fixed, byte for byte, in the same way.** A Check that no graph builder reads keeps the four parts, laid out as in `parts-1`. Its files part then ends with the line of its suite's own entry, as the part other does, so an edit of that entry owes the Check also where the project file lies in another repository. For a Check that a graph builder reads, every digest of the scheme is SHA-256 over these bytes:
 
 | Digest | The bytes |
 | --- | --- |
