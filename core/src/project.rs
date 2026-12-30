@@ -2,6 +2,8 @@
 //! table that the CLI does not know is a reading error, because a mistyped key ignored silently
 //! could make a suite run without its proof.
 
+use std::collections::BTreeMap;
+
 use toml::{Table, Value};
 
 use crate::canonical::canonical_json;
@@ -40,6 +42,11 @@ pub struct Repository {
 pub struct Area {
     pub name: String,
     pub repository: String,
+    /// The area where resources of a kind live, by the kind. A kind with no entry lives in the
+    /// area whose structure profile finds it.
+    pub resources: BTreeMap<String, String>,
+    /// The line of the `resources` key, for a reading error found after the project file was read.
+    pub resources_line: u64,
 }
 
 #[derive(Debug)]
@@ -268,6 +275,12 @@ impl Reader {
         self.refuse_duplicates("suite", suites.iter().map(|suite| suite.name.as_str()));
         self.refuse_duplicates("facility", facilities.iter().map(|facility| facility.name.as_str()));
         self.refuse_duplicates("component", components.iter().map(|component| component.name.as_str()));
+        for (index, area) in areas.iter().enumerate() {
+            for named in area.resources.values().filter(|named| !area_names.contains(named)) {
+                let message = format!("the `resources` of the area `{}` name the area `{named}`, which no [[area]] declares", area.name);
+                self.error(Place::Entry("area", index), Some("resources"), message);
+            }
+        }
         for (index, suite) in suites.iter().enumerate() {
             if !suite.area.is_empty() && !area_names.contains(&suite.area) {
                 let message = format!("the suite `{}` names the area `{}`, which no [[area]] declares", suite.name, suite.area);
@@ -319,7 +332,7 @@ impl Reader {
 
     fn area(&mut self, table: &Table, index: usize, repositories: &[Repository]) -> Area {
         let place = Place::Entry("area", index);
-        self.refuse_unknown_keys(table, place, &["name", "repository", "mounts"]);
+        self.refuse_unknown_keys(table, place, &["name", "repository", "mounts", "resources"]);
         if table.contains_key("mounts") {
             self.error(
                 place,
@@ -333,7 +346,33 @@ impl Reader {
             let message = format!("the area `{name}` names the repository `{repository}`, which no [[repository]] declares");
             self.error(place, Some("repository"), message);
         }
-        Area { name, repository }
+        let resources = self.resources(table, place);
+        Area { name, repository, resources, resources_line: self.line_of(place, Some("resources")) }
+    }
+
+    fn resources(&mut self, table: &Table, place: Place) -> BTreeMap<String, String> {
+        let entries = match table.get("resources") {
+            None => return BTreeMap::new(),
+            Some(Value::Table(entries)) => entries,
+            Some(_) => {
+                let message = format!("`resources` in {} must be a table of a resource kind and an area, such as {{ table = \"<area>\" }}", place.describe(self.noun));
+                self.error(place, Some("resources"), message);
+                return BTreeMap::new();
+            }
+        };
+        let mut resources = BTreeMap::new();
+        for (kind, area) in entries {
+            match area.as_str().filter(|area| !area.is_empty()) {
+                Some(area) => {
+                    resources.insert(kind.clone(), area.to_string());
+                }
+                None => {
+                    let message = format!("`resources` in {} must name an area for the kind `{kind}`", place.describe(self.noun));
+                    self.error(place, Some("resources"), message);
+                }
+            }
+        }
+        resources
     }
 
     fn suite(&mut self, table: &Table, index: usize) -> Suite {

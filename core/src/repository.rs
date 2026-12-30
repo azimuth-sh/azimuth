@@ -142,6 +142,7 @@ pub fn check_against_project(file: &RepositoryFile, project: &Project, label: &s
     }
     errors.extend(overlaps(file, label));
     errors.extend(file.areas.iter().filter_map(|area| profiled_area_error(area, project, label)));
+    errors.extend(profiled_resource_errors(file, project, label));
     for suite in project.suites_of(&file.name) {
         let Some(mounted) = file.area(&suite.area) else {
             continue;
@@ -180,6 +181,22 @@ fn profiled_area_error(area: &MountedArea, project: &Project, label: &str) -> Op
         listing.join(" and ")
     );
     Some(ReadingError::new(KIND, REPOSITORY_FILE, area.line, message))
+}
+
+/// A graph builder reads the code of an area with a profile, so resources of another area's code
+/// cannot live there. The entry may stand on an area of any repository.
+fn profiled_resource_errors(file: &RepositoryFile, project: &Project, label: &str) -> Vec<ReadingError> {
+    let mut errors = Vec::new();
+    for area in &project.areas {
+        for named in area.resources.values().filter(|named| file.area(named).is_some_and(|mounted| mounted.profile.is_some())) {
+            let message = format!(
+                "the `resources` of the area `{}` name the area `{named}`, which has a `profile` in {label}. Name an area with no structure profile, such as the area of a database",
+                area.name
+            );
+            errors.push(ReadingError::new("project file", crate::project::PROJECT_FILE, area.resources_line, message));
+        }
+    }
+    errors
 }
 
 /// Within one repository no folder is mounted twice, and no mount lies inside another.

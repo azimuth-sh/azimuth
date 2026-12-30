@@ -225,7 +225,9 @@ fn read_one(
             }
         }
     }
-    // A rule tests the area and the unit of an edge as columns, and no builder writes them.
+    // A rule tests the areas and the unit of an edge as columns. A builder knows only the area it
+    // reads, so where its resources live is applied here.
+    let resource_areas = workspace.project.area(&profile.area).map(|area| &area.resources);
     let rows = document
         .get_mut("facts")
         .and_then(|facts| facts.get_mut("resource"))
@@ -233,7 +235,17 @@ fn read_one(
     for row in rows.into_iter().flatten() {
         let unit = row["unit"].clone();
         if let Some(columns) = row["columns"].as_object_mut() {
-            columns.insert("area".to_string(), Value::String(profile.area.clone()));
+            let area = columns
+                .get("kind")
+                .and_then(Value::as_str)
+                .and_then(|kind| resource_areas?.get(kind))
+                .unwrap_or(&profile.area)
+                .clone();
+            columns.insert("area".to_string(), Value::String(area));
+            columns.insert(
+                "edge_area".to_string(),
+                Value::String(profile.area.clone()),
+            );
             if unit.is_string() {
                 columns.insert("unit".to_string(), unit);
             }

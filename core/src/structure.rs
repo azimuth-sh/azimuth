@@ -177,7 +177,10 @@ const BUILT_IN_FACTS: [(&str, &[&str]); 4] = [
             "to_side",
         ],
     ),
-    ("resource", &["kind", "name", "area", "unit", "edge"]),
+    (
+        "resource",
+        &["kind", "name", "area", "edge_area", "unit", "edge"],
+    ),
 ];
 /// The columns that every declared fact has besides the keys of its `columns`. `line` is none,
 /// because a line number changes whenever code moves.
