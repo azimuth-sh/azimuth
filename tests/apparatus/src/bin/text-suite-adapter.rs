@@ -16,6 +16,9 @@
 //! - `test: <name>` starts a named test. A file with no `test:` line is one test.
 //! - `outcome: passed|failed|skipped|not_run` is the outcome of the current test when it runs.
 //! - `duration: <ms>` is the duration the report gives the current test.
+//! - `link: <kind> <address>` is one link that the host served during the current test. A report of
+//!   a suite with such a line has `links`, one entry for each test that ran and has one, as a
+//!   context library records them.
 //! - `kind: helper` says the file is not a test. Its markers stay in source, but the adapter lists
 //!   nothing from it, as a runner lists no test for a marker on a helper method.
 //! - Any other line starting with `#` is a comment.
@@ -88,6 +91,7 @@ struct TextTest {
     checks: Vec<String>,
     outcome: String,
     duration_ms: u64,
+    links: Vec<(String, String)>,
 }
 
 #[derive(Default, Clone)]
@@ -260,6 +264,7 @@ fn run(request: &Value, adapter: Value, args: Vec<String>) {
             checks: vec![check.clone()],
             outcome: "passed".to_string(),
             duration_ms: 1,
+            links: Vec::new(),
         });
     }
 
@@ -290,11 +295,16 @@ fn run(request: &Value, adapter: Value, args: Vec<String>) {
 
     let mut ran = Vec::new();
     let mut reported = Vec::new();
+    let mut links = Vec::new();
     for test in tests.iter().filter(|test| !test.checks.is_empty()) {
         let wanted = !answered && test.checks.iter().any(|check| asked.contains(check));
         let (outcome, duration_ms) = if wanted {
             ran.push(test.name.clone());
             eprintln!("{NAME}: {} {}", test.name, test.outcome);
+            if !test.links.is_empty() {
+                let served: Vec<Value> = test.links.iter().map(|(kind, address)| json!({ "kind": kind, "address": address })).collect();
+                links.push(json!({ "test": test.name, "links": served }));
+            }
             (test.outcome.clone(), test.duration_ms)
         } else {
             ("not_run".to_string(), 0)
@@ -324,6 +334,9 @@ fn run(request: &Value, adapter: Value, args: Vec<String>) {
     let mut report = json!({ "format": "adapter-report-1", "adapter": adapter, "build": "ok", "tests": reported });
     if let Some(components) = component_entries(request, &directives, &condition) {
         report["components"] = Value::Array(components);
+    }
+    if tests.iter().any(|test| !test.links.is_empty()) {
+        report["links"] = Value::Array(links);
     }
     emit(&report);
     if directives.two_reports {
@@ -592,6 +605,7 @@ fn read_tests(relative: &Path, text: &str, key: &str) -> Vec<TextTest> {
     let mut file_checks = Vec::new();
     let mut file_outcome = None;
     let mut file_duration = None;
+    let mut file_links = Vec::new();
     let mut named: Vec<TextTest> = Vec::new();
 
     for line in text.lines().map(str::trim) {
@@ -606,7 +620,14 @@ fn read_tests(relative: &Path, text: &str, key: &str) -> Vec<TextTest> {
                 checks: Vec::new(),
                 outcome: "failed".to_string(),
                 duration_ms: 1,
+                links: Vec::new(),
             });
+        } else if let Some((kind, address)) = line.strip_prefix("link: ").and_then(|link| link.split_once(' ')) {
+            let link = (kind.to_string(), address.to_string());
+            match named.last_mut() {
+                Some(test) => test.links.push(link),
+                None => file_links.push(link),
+            }
         } else if let Some(outcome) = line.strip_prefix("outcome:") {
             match named.last_mut() {
                 Some(test) => test.outcome = outcome.trim().to_string(),
@@ -633,6 +654,7 @@ fn read_tests(relative: &Path, text: &str, key: &str) -> Vec<TextTest> {
             checks: file_checks,
             outcome: file_outcome.unwrap_or_else(|| "failed".to_string()),
             duration_ms: file_duration.unwrap_or(1),
+            links: file_links,
         }];
     }
     for test in &mut named {

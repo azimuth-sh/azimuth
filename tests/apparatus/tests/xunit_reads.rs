@@ -23,6 +23,9 @@ use serde_json::Value;
 #[path = "support/xunit_adapter.rs"]
 mod xunit_adapter;
 use xunit_adapter::*;
+#[path = "support/link_project.rs"]
+mod link_project;
+use link_project::*;
 
 const API: &str = "api";
 const WEBSITE: &str = "website";
@@ -408,4 +411,149 @@ fn the_xunit_adapter_reports_no_something_else_answers_there_for_a_host_inside_t
     assert!(!output.stderr.contains("something else answers there"), "{}", output.stderr);
     assert_eq!(outcome_of(&report, "A_host_of_api_gives_a_built_and_a_disposing_read"), "passed", "{report:#}");
     assert_eq!(phases_of(&reads_of(&report, API)), strs(&["built", "disposing"]), "{report:#}");
+}
+
+// The rows of step 34 in `docs/increments/alpha-14-planning.md`: the harness log that the context
+// library writes for a host inside the test process, and the `links` of the adapter's report. Its
+// tests are those of `tests/fixtures/link-tests`.
+
+const CREATES_AND_APPROVES: &str = "creates-and-approves-a-payout";
+const OVER_GRPC: &str = "approves-over-grpc";
+const RECORDS: &str = "records-are-in-the-folder";
+const INTO_LINKS: &str = "writes-into-links";
+const JOURNEY: &str = "a-journey-against-a-running-stack";
+const WARMED: &str = "creates-after-a-warm-up";
+
+const CREATE_ROUTE: &str = "api: POST /api/payouts";
+const APPROVE_ROUTE: &str = "api: POST /api/payouts/{id}/approve";
+
+/// The report of one launch of these Checks of the project that hosts `api`.
+fn launch_links(checks: &[&str]) -> Value {
+    let repo = sample_with_adapter();
+    add_links_project(&repo);
+    let mut request = run_request(checks, &[(API, API_PLACE)]);
+    request["suite"] = json!(LINKS_SUITE);
+    let output = start_adapter(&repo, &request, &[]);
+    output.expect_status(0);
+    let report = output.json();
+    assert_eq!(report["format"], "adapter-report-1", "{report:#}\n{}", output.stderr);
+    assert_eq!(report["build"], "ok", "{report:#}\n{}", output.stderr);
+    for test in report["tests"].as_array().into_iter().flatten() {
+        let asked = test["checks"].as_array().is_some_and(|held| held.iter().any(|check| checks.iter().any(|asked| check == asked)));
+        assert!(!asked || test["outcome"] == "passed", "a test of the fixture did not pass: {report:#}\n{}", output.stderr);
+    }
+    report
+}
+
+/// The name that the report gives the test of this method.
+fn name_of_test(report: &Value, method: &str) -> String {
+    report["tests"]
+        .as_array()
+        .and_then(|tests| tests.iter().filter_map(|test| test["name"].as_str()).find(|name| name.ends_with(method)))
+        .unwrap_or_else(|| panic!("no test {method} in {report:#}"))
+        .to_string()
+}
+
+fn link_entries(report: &Value) -> Vec<Value> {
+    report["links"].as_array().cloned().unwrap_or_else(|| panic!("the report has no `links`: {report:#}"))
+}
+
+/// The links of the test of this method. Fails when the report has no entry for it.
+fn links_of(report: &Value, method: &str) -> Vec<Value> {
+    let test = name_of_test(report, method);
+    link_entries(report)
+        .iter()
+        .find(|entry| entry["test"] == test.as_str())
+        .and_then(|entry| entry["links"].as_array().cloned())
+        .unwrap_or_else(|| panic!("no links of `{test}`: {report:#}"))
+}
+
+fn addresses_of(links: &[Value]) -> BTreeSet<String> {
+    links.iter().map(|link| link["address"].as_str().unwrap_or_default().to_string()).collect()
+}
+
+// behavior-alpha-14-planning: For a test of the .NET sample that hosts the API in the test process, `Azimuth.Context` writes each route that the host serves into `links/` of the folder that `AZIMUTH_READS` names, with the test's name
+#[test]
+fn the_library_writes_each_served_route_into_links_with_the_name_of_the_test() {
+    let report = launch_links(&[RECORDS]);
+    let reads = reads_of(&report, API);
+    let looked = reads.iter().find(|read| read["phase"] == "looked").unwrap_or_else(|| panic!("no read of the look: {report:#}"));
+    let records = strings_in(&looked["report"]["records"]);
+    assert!(
+        records.iter().any(|record| record.contains("TheRecordsOfTheseRequestsAreInTheFolder") && record.contains(APPROVE_ROUTE)),
+        "no record of the request with the name of the test: {records:#?}"
+    );
+}
+
+// behavior-alpha-14-planning: The report of the adapter holds `links`, one entry for each test with `test` and `links`
+#[test]
+fn the_report_holds_one_entry_of_links_for_each_test() {
+    let report = launch_links(&[CREATES_AND_APPROVES, OVER_GRPC]);
+    let mut named: Vec<String> = link_entries(&report).iter().map(|entry| entry["test"].as_str().unwrap_or_default().to_string()).collect();
+    named.sort();
+    let mut wanted = vec![name_of_test(&report, "CreatesAndApprovesAPayout"), name_of_test(&report, "ApprovesAPayoutOverGrpc")];
+    wanted.sort();
+    assert_eq!(named, wanted, "{report:#}");
+}
+
+// behavior-alpha-14-planning: Each link has `kind` and `address`, with the address in the form of a `Link:` line
+#[test]
+fn a_link_has_a_kind_and_an_address() {
+    let report = launch_links(&[CREATES_AND_APPROVES]);
+    let links = links_of(&report, "CreatesAndApprovesAPayout");
+    assert!(links.contains(&json!({ "kind": "route", "address": CREATE_ROUTE })), "{report:#}");
+}
+
+// behavior-alpha-14-planning: A test that sends two requests has both links in its entry
+#[test]
+fn a_test_with_two_requests_has_both_links() {
+    let report = launch_links(&[CREATES_AND_APPROVES]);
+    let addresses = addresses_of(&links_of(&report, "CreatesAndApprovesAPayout"));
+    assert_eq!(addresses, BTreeSet::from([CREATE_ROUTE.to_string(), APPROVE_ROUTE.to_string()]), "{report:#}");
+}
+
+// behavior-alpha-14-planning: A recorded route has no constraint on its parameters
+#[test]
+fn a_recorded_route_has_no_constraint_on_its_parameters() {
+    let report = launch_links(&[CREATES_AND_APPROVES]);
+    let addresses = addresses_of(&links_of(&report, "CreatesAndApprovesAPayout"));
+    assert!(addresses.contains(APPROVE_ROUTE), "{report:#}");
+}
+
+// behavior-alpha-14-planning: A gRPC method that the host's route table shows is written as a link of its published kind
+#[test]
+fn a_grpc_method_is_written_as_a_link_of_its_kind() {
+    let report = launch_links(&[OVER_GRPC]);
+    let links = links_of(&report, "ApprovesAPayoutOverGrpc");
+    assert!(links.contains(&json!({ "kind": "grpc", "address": "api: payouts.v1.Payouts/Approve" })), "{report:#}");
+}
+
+// behavior-alpha-14-planning: A test against a running stack, such as a browser journey of `website`, has no links in the log
+#[test]
+fn a_test_against_a_running_stack_has_no_links() {
+    let report = launch_links(&[CREATES_AND_APPROVES, JOURNEY]);
+    assert!(!links_of(&report, "CreatesAndApprovesAPayout").is_empty(), "{report:#}");
+    let journey = name_of_test(&report, "AJourneyAgainstARunningStack");
+    let held: Vec<Value> = link_entries(&report)
+        .iter()
+        .filter(|entry| entry["test"] == journey.as_str())
+        .flat_map(|entry| entry["links"].as_array().cloned().unwrap_or_default())
+        .collect();
+    assert_eq!(held, Vec::<Value>::new(), "{report:#}");
+}
+
+// behavior-alpha-14-planning: A link that the host serves outside any test is not recorded
+#[test]
+fn a_link_served_outside_any_test_is_not_recorded() {
+    let report = launch_links(&[WARMED]);
+    assert!(addresses_of(&links_of(&report, "CreatesAPayoutAfterAWarmUp")).contains(CREATE_ROUTE), "{report:#}");
+    let warm: Vec<String> = strings_in(&report["links"]).into_iter().filter(|text| text.contains("warmup")).collect();
+    assert_eq!(warm, Vec::<String>::new(), "{report:#}");
+}
+
+// behavior-alpha-14-planning: The xUnit adapter does not read `links/` as component reads
+#[test]
+fn guard_a_file_in_links_is_not_read_as_a_component_read() {
+    let report = launch_links(&[INTO_LINKS]);
+    assert_eq!(all_reads(&report), Vec::<Value>::new(), "{report:#}");
 }
