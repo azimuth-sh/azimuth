@@ -4811,6 +4811,7 @@ Example: if the row `further-currencies` of `payouts` were dropped, the same com
 - An initiative ends when every row is finished or deleted. A line under "Not cut yet" keeps it open, until the line is cut into rows or dropped with a line in `decisions.md` that says why. The next change then moves its folder to `initiatives/finished/`, the same way as a change folder, with the date of the folder's arrival in front of its name.
 - Later: lint reports an initiative in `initiatives/finished/` whose map has a row with no change folder in the tree.
 - A change with no initiative that leaves something adds its rows to an open initiative that the work belongs to. Only when none fits does it create one, with itself as the first row.
+- A new initiative starts `initiative.md` with a request that the agent writes for the work its rows hold, not for the change. The person reads it at the hand over, together with the initiative's name. `decisions.md` starts empty.
 - At the hand over the agent names the initiative that it chose. For a new one it proposes a name for the work that the map holds, not for the change. The person may choose another or rename it before the merge.
 
 **The cost.** The core computes none of this. A forgotten toggle stays forgotten if nobody wrote the row. The person reads one more name at the hand over. The agent judges where the work belongs. A wrong choice ties unrelated work together until the person corrects it at the hand over.
