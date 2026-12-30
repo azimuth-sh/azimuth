@@ -89,7 +89,8 @@ pub(super) fn parse<'t>(text: &'t str, home: Home, file: &str) -> (Realization, 
     let mut realization = Realization { home, file: file.to_string(), shared: Vec::new(), entries: Vec::new() };
     let mut misplaced = Vec::new();
     // The indentation of the open choice: the lines indented further hold its reason, whatever
-    // word starts them.
+    // word starts them. Only `Reason:` is reported there too: a choice gives its reason in its own
+    // words, and the field belongs to a Requirement.
     let mut choice: Option<usize> = None;
     for (index, raw) in text.lines().enumerate() {
         let line = index as u64 + 1;
@@ -101,6 +102,10 @@ pub(super) fn parse<'t>(text: &'t str, home: Home, file: &str) -> (Realization, 
             }
         }
         if in_choice {
+            if let Some((word @ "Reason", _)) = markdown::leading_word(raw) {
+                let requirement = realization.entries.last().map(|entry| entry.requirement.clone());
+                misplaced.push(MisplacedLine { word, requirement, line });
+            }
             continue;
         }
         choice = raw.trim_start().starts_with("- Choice:").then_some(indent);
