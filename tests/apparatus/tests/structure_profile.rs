@@ -252,13 +252,13 @@ fn the_top_level_keys_are_read() {
 // behavior-alpha-14-structure: A `[builder]` table with a `command` is read with no reading error
 #[test]
 fn a_builder_with_a_command_is_read() {
-    clean_desk(&format!("[builder]\ncommand = \"dotnet azimuth-graph-dotnet\"\n\n{PLAIN}"));
+    clean_desk(&format!("[builder]\ncommand = \"test-graph-builder\"\n\n{PLAIN}"));
 }
 
 // behavior-alpha-14-structure: A key of `[builder]` that only the graph builder reads, such as `solution`, is no reading error of the core
 #[test]
 fn the_keys_of_the_graph_builder_are_left_to_it() {
-    let builder = "[builder]\ncommand = \"dotnet azimuth-graph-dotnet\"\nsolution = \"Desk.sln\"\nworkspace = \"Cargo.toml\"\nroutes = \"axum\"\napp = \"app\"\nexclude = [\"**/*.d.ts\"]\nunheard_of = 1\n\n[[builder.convention]]\nfrom = \"layout\"\nto = \"page\"\nin = \"folder\"\n\n[builder.language_pages]\nfolder = \"app/[lang]\"\n\n[[builder.language_rewrite]]\nsegment = \"ru\"\npublic_prefix = \"/ru\"\n\n[[builder.metadata_route]]\nfile = \"app/sitemap.ts\"\nroute = \"/sitemap.xml\"\n\n[[builder.test_call]]\nfunction = \"test\"\nfrom = \"vitest\"\n";
+    let builder = "[builder]\ncommand = \"test-graph-builder\"\nsolution = \"Desk.sln\"\nworkspace = \"Cargo.toml\"\nroutes = \"axum\"\napp = \"app\"\nexclude = [\"**/*.d.ts\"]\nunheard_of = 1\n\n[[builder.convention]]\nfrom = \"layout\"\nto = \"page\"\nin = \"folder\"\n\n[builder.language_pages]\nfolder = \"app/[lang]\"\n\n[[builder.language_rewrite]]\nsegment = \"ru\"\npublic_prefix = \"/ru\"\n\n[[builder.metadata_route]]\nfile = \"app/sitemap.ts\"\nroute = \"/sitemap.xml\"\n\n[[builder.test_call]]\nfunction = \"test\"\nfrom = \"vitest\"\n";
     clean_desk(&format!("{builder}\n{PLAIN}"));
 }
 
@@ -348,7 +348,7 @@ fn an_unknown_key_on_a_kind_is_a_reading_error() {
 // behavior-alpha-14-structure: A `[builder]` table with no `command` is a reading error
 #[test]
 fn a_builder_with_no_command_is_a_reading_error() {
-    let sound = format!("[builder]\ncommand = \"dotnet azimuth-graph-dotnet\"\n\n{PLAIN}");
+    let sound = format!("[builder]\ncommand = \"test-graph-builder\"\n\n{PLAIN}");
     let faulty = format!("[builder]\nsolution = \"Desk.sln\"\n\n{PLAIN}");
     expect_fault(&sound, &faulty, &["command"]);
 }
@@ -367,14 +367,14 @@ fn a_kind_with_a_required_key_missing_is_a_reading_error() {
 #[test]
 fn a_value_of_the_wrong_type_is_a_reading_error() {
     let sound = format!(
-        "managed = [\"desk\"]\nlink_kinds = [\"grpc\"]\nextension_points = [\"Desk.ISeeder\"]\n\n[builder]\ncommand = \"dotnet azimuth-graph-dotnet\"\n\n{PLAIN}side = \"server\"\n{}",
+        "managed = [\"desk\"]\nlink_kinds = [\"grpc\"]\nextension_points = [\"Desk.ISeeder\"]\n\n[builder]\ncommand = \"test-graph-builder\"\n\n{PLAIN}side = \"server\"\n{}",
         kind("apparatus", "apparatus", "measuring = true\n")
     );
     for (key, from, to) in [
         ("managed", "managed = [\"desk\"]", "managed = \"desk\""),
         ("link_kinds", "link_kinds = [\"grpc\"]", "link_kinds = \"grpc\""),
         ("extension_points", "extension_points = [\"Desk.ISeeder\"]", "extension_points = 1"),
-        ("command", "command = \"dotnet azimuth-graph-dotnet\"", "command = 3"),
+        ("command", "command = \"test-graph-builder\"", "command = 3"),
         ("name", "name = \"desk\"", "name = 3"),
         ("role", "role = \"operation\"", "role = 1"),
         ("match", "match = { path = \"desk/{Name}.txt\" }", "match = \"desk\""),
@@ -613,7 +613,7 @@ fn managed_in_a_concern_file_is_a_reading_error() {
 // behavior-alpha-14-structure: A `[builder]` table in a concern file is a reading error
 #[test]
 fn a_builder_in_a_concern_file_is_a_reading_error() {
-    expect_concern_fault("[builder]\ncommand = \"dotnet azimuth-graph-dotnet\"\n", &["builder"]);
+    expect_concern_fault("[builder]\ncommand = \"test-graph-builder\"\n", &["builder"]);
 }
 
 // behavior-alpha-14-structure: `include` in a concern file is a reading error
