@@ -29,6 +29,7 @@ The design leaves these to the step that builds them. The maintainer accepted th
 | `azimuth lint` reports a `Reason:` line under a Scenario heading in `intent.md` | A `Reason:` line under a Scenario heading is a lint finding |
 | `azimuth lint` reports a `Reason:` line in `verification.md` | A `Reason:` line in `verification.md` or `realization.md` is a lint finding |
 | `azimuth lint` reports a `Reason:` line in `realization.md` | A `Reason:` line in `verification.md` or `realization.md` is a lint finding |
+| `azimuth lint` reports a `Reason:` line indented under a `- Choice:` in `realization.md` | A `Reason:` line in `verification.md` or `realization.md` is a lint finding |
 | A Scenario with no `Reason:` line gives no finding | A Scenario has none. |
 | `Reason: unknown; the code behaved so when the baseline was taken` gives no finding | Behavior found in existing code may say `Reason: unknown; the code behaved so when the baseline was taken` |
 | A line `Reasn: ...` under a Requirement is reported as one or two letters away from a declaration word | The declaration words are `Reason`, `Context`, `Checks`, `Review`, `Focus`, `Reuse`, `Pattern` and `Fill`. |
