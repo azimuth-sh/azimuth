@@ -4470,7 +4470,7 @@ Example:
   A bank can take minutes to answer, and the request must not wait for it.
 ```
 
-**A choice may carry `Rejected:` lines.** A line `Rejected: <alternative>, <why>` under a choice names an alternative that the team turned down, and why. A choice may have several, one line each, and none is required. The review guards them as it guards the choice. A `Rejected:` line belongs to the choice above it, so it may stand in a shared part.
+**A choice may carry `Rejected:` lines.** A line `Rejected: <alternative>, <why>` under a choice names an alternative that the team turned down, and why. A choice may have several, one line each, and none is required. The review guards them as it guards the choice. A `Rejected:` line belongs to the choice above it, so it may stand in a shared part. A `Rejected:` line that is not indented under a choice, or that gives no reason after the alternative, is a lint finding.
 
 Example:
 
@@ -4559,7 +4559,7 @@ name = "argument_text:0"
 
 The builder reports each edge as a row of the built-in fact `resource`. A name that the builder cannot read is unread, as for a route. The area of a resource comes from the project file, see below.
 
-**An area in the project file may say where resources of a kind live, with `resources`.** A resource of a mapped kind lives in the mapped area. A resource of a kind with no entry lives in the area that the structure profile reads. The mapping stands on the `[[area]]` of the code, so one structure profile serves every project that uses it. An entry that names an undeclared area is a reading error.
+**An area in the project file may say where resources of a kind live, with `resources`.** A resource of a mapped kind lives in the mapped area. A resource of a kind with no entry lives in the area that the structure profile reads. The mapping stands on the `[[area]]` of the code, so one structure profile serves every project that uses it. An entry that names an undeclared area is a reading error. An entry may name only an area with no structure profile, such as the area of a database; an entry that names an area with a profile is a reading error too. The core applies the mapping, so a graph builder reports each edge in the area it reads and knows nothing of `resources`.
 
 ```toml
 [[area]]
