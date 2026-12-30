@@ -495,11 +495,8 @@ fn client_need() -> Vec<(String, u64)> {
 /// The rules of `BY_COMPONENT` that report the need of the client are these and no others.
 fn expect_from(repo: &Repo, components: &[&str]) {
     let findings = lint(repo, 0);
-    assert_eq!(
-        places(&findings, "any-link"),
-        client_need(),
-        "{findings:#?}"
-    );
+    let at_each: Vec<(String, u64)> = components.iter().flat_map(|_| client_need()).collect();
+    assert_eq!(places(&findings, "any-link"), at_each, "{findings:#?}");
     for component in ["api", "website", "worker"] {
         let expected = if components.contains(&component) {
             client_need()
