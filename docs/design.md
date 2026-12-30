@@ -2705,7 +2705,7 @@ Example: `azimuth status --json` for one Requirement whose Check is kept.
 | `structure-lint-1` | `azimuth structure lint` | `findings`, each with `rule`, `file`, `line`, `message` and `stops_merge` |
 | `run-1` | `azimuth run` and `azimuth check run` | `lane`, `outcome`, `suites` with `name`, `launch` and `duration_ms`, `checks` with `id`, `state`, `reason`, `detail`, `failing_tests` and `duration_ms`, and `findings` in the commit lane. Under `--all` each entry of `suites` and of `checks` also has `repository`, the name of the repository that plans it |
 | `error-1` | any command, on a reading error | `errors`, each with `kind`, `file`, `line` and `message` |
-| `views-1` | `azimuth view list` | `views`, each with `name`, `output`, `blocks`, `code` and `slots`. `code` holds `state`. Each slot has `id`, `state` and `review` |
+| `views-1` | `azimuth view list` | `views`, each with `name`, `output`, `blocks`, `code` and `slots`. `code` holds `state`. Each slot has `id`, `state` and `review`, which is `none`, `current` or `stale` |
 
 **Patterns add fields to four documents, and no format number goes up.** A reader must not fail on an unknown field, so a reader of the earlier documents still works.
 
@@ -2809,7 +2809,7 @@ A second run on the same content prints both Checks without running them: the fi
 | 1 | the command did its job, and the tree is not fine | a failed Check, an owed Check in the commit lane, a lint finding that stops the merge |
 | 2 | the command could not do its job | a reading error, a wrong argument, `azimuth run` under a CLI version other than the pinned one, a missing common ancestor, a missing entry for the model repository in `.azimuth/checkouts.toml` |
 
-Only `azimuth lint`, `azimuth structure lint` and `azimuth run` judge the tree. The reading commands end with 0 whenever they could answer, also when the answer is "failed". The two failures ask for different actions: after 1 an agent fixes the code or the tests, and after 2 it fixes the model, the command line or the installation. CI needs no knowledge of this, because any value other than 0 fails the job.
+Only `azimuth lint`, `azimuth structure lint`, `azimuth run` and `azimuth view check` judge the tree. The reading commands end with 0 whenever they could answer, also when the answer is "failed". The two failures ask for different actions: after 1 an agent fixes the code or the tests, and after 2 it fixes the model, the command line or the installation. CI needs no knowledge of this, because any value other than 0 fails the job.
 
 A wrong argument is anything the CLI does not know: a command, a flag, a lane, or the id of a Check or a Requirement. `azimuth run --lane commit --all` is a wrong argument too, because the commit lane judges one repository.
 
@@ -5069,7 +5069,7 @@ Example: `capability-map` links to `traceability`. A wrong line in `traceability
 
 Example: a team's generator lists each Requirement under `money/payouts` with its `Reason:` lines and the commits that changed it.
 
-**A generator asks the core questions, and the core records each question with a digest of its answer.** The core starts the generator as a command at the root of the repository, with no shell. The generator writes each question as one line of JSON on its standard output, and the core writes each answer as one line on the generator's standard input. The questions use words that Azimuth already has: facts with the `where` tests of structure rules, units, model elements by id, the capability tree, the text of a file, records, and the commits that touched a model element. The generator's last line names the format `view-output-1` and holds the text, the slots and the blind spots. The questions with the digests of their answers are the view's read log.
+**A generator asks the core questions, and the core records each question with a digest of its answer.** The core starts the generator as a command, with no shell, in an empty folder of its own, so a generator that opens a file of the repository by a relative path finds nothing. The generator writes each question as one line of JSON on its standard output, and the core writes each answer as one line on the generator's standard input. The questions use words that Azimuth already has: facts with the `where` tests of structure rules, units, model elements by id, the capability tree, the text of a file, records, and the commits that touched a model element. A commit touched a model element when the element's text differs between the commit and its first parent. The generator's last line names the format `view-output-1` and holds the text, the slots and the blind spots. The questions with the digests of their answers are the view's read log. Before any question, the core writes one line on the generator's standard input with the format `view-input-1`, the name of the view and its `params`. The method digest covers the `params` too, so a changed parameter makes the view stale.
 
 Example: `container-map` asks for the `link` rows with the columns `kind`, `from_component` and `to_component`, counted. The answer holds no addresses, so a renamed path changes nothing in the read log.
 
@@ -5079,13 +5079,13 @@ Example: an agent adds a Scenario to `payout-above-the-limit-is-refused`. `conta
 
 The cost. The core needs a vocabulary of questions, and a replay costs as much as the questions. A question about facts needs a graph builder, as every reading command does.
 
-**A generator reads nothing but the answers.** The conformance kit runs it in an empty folder with no repository, so a generator that opens a file by itself fails there. The kit also runs the generator twice and compares the bytes.
+**A generator reads nothing but the answers.** The conformance kit runs it in an empty folder with no repository, so a generator that opens a file by itself fails there. The kit also runs the generator twice and compares the bytes. Until the kit exists, the empty folder is the only guard.
 
 Example: a team's generator reads `azimuth/capabilities/money/payouts/intent.md` from disk instead of asking for it. The kit fails it, and the team changes it to ask for the Requirements of `money/payouts`.
 
 ### Slots
 
-**A generator may name slots, which an agent writes.** A slot has an id, its inputs, which are questions of the read log, its instructions for the agent, and `max_lines`. The generator owns everything outside the slots. No generator calls an LLM, and CI never writes a slot.
+**A generator may name slots, which an agent writes.** A slot has an id, its inputs, which are questions of the read log, its instructions for the agent, and `max_lines`. The generator owns everything outside the slots. No generator calls an LLM, and CI never writes a slot. `azimuth view build` writes the markers of a slot that nobody has written yet, with no text between them. When a generator stops naming a slot, `azimuth view build` removes the slot with its text and prints its id.
 
 Example: `container-map` names the slot `responsibility/worker`. Its inputs are the Requirements rooted in `worker` and the README of each of their capabilities. Its instructions ask for two lines on what `worker` does for the product.
 
@@ -5128,7 +5128,7 @@ Example:
 3. Does it give a reason that no `Reason:` line and no choice gives?
 4. Does it repeat what the generated part already shows?
 
-No gate waits for it by default. A project may make the merge gate wait for it.
+`azimuth view review brief <view> <slot>` prints the slot's text, its inputs and the four questions. `azimuth view review record <view> <slot> --reviewer <name>` takes the findings as JSON on standard input, as `azimuth review record` does, and writes a round of the format `review-1` whose kind is `view-grounding` and whose subject is the slot. A slot's review is `none`, `current` or `stale`, and it goes stale when the slot's text or inputs change. No gate waits for it by default. A project may make the merge gate wait for it once the server rung holds the gate.
 
 Example: the slot `actors` of `context` says that the finance team approves payouts by email. No input holds email, so the reviewer raises an issue under question 2.
 
@@ -5180,13 +5180,15 @@ Example: `container-map` asks for the links of `payouts-cli`. On a machine with 
 | --- | --- |
 | `azimuth view build [<view>...]` | runs the generators and writes the generated parts, their read logs, and the parts that READMEs embed. It never touches the text of a slot |
 | `azimuth view list` | shows each view with the state of its generated part, `current`, `stale`, `edited` or `unknown`, and the state of each slot. Each line ends with the command that fixes it. `--json` prints `views-1` |
-| `azimuth view check` | builds each generated part in memory and compares it with the file, and asks the questions of each slot again. It writes nothing. It ends with status 1 only for a view with `blocks = true` whose generated part is stale or edited |
+| `azimuth view check` | replays the read log of each view and each slot and compares the digests, and compares each generated part with the text digest of its digest line. It runs no generator and writes nothing. It ends with status 1 only for a view with `blocks = true` whose generated part is stale, edited or unknown. For unknown it names what it could not read |
 | `azimuth view brief <view> <slot>` | prints what an agent needs to write a slot |
 | `azimuth view record <view> <slot>` | takes the slot's text on standard input, checks it, writes it between the slot's markers and writes a `view-slot-1` record |
+| `azimuth view review brief <view> <slot>` | prints what a reviewer needs to review a slot with the kind `view-grounding` |
+| `azimuth view review record <view> <slot>` | records one round of one reviewer of a slot, with its findings on standard input |
 
 **The commit lane runs `azimuth view check` after lint,** so a CI job stays one command.
 
-**`azimuth status` prints one quiet line for views,** such as "views: 1 stale, 2 slots pending". The line never changes the exit status. `status-2` gains `views` with the same counts.
+**`azimuth status` prints one quiet line for views,** such as "views: 1 stale, 2 slots pending". The line appears only when a view, a slot or a README needs action, and it counts READMEs apart, such as "views: 1 stale; READMEs: 2 stale". The line never changes the exit status. `status-2` gains `views` with the same counts.
 
 Example: after a change adds a route, `azimuth status` prints "views: 1 stale". `azimuth view list` names `container-map` and the command `azimuth view build container-map`.
 
@@ -5196,7 +5198,7 @@ Example: after a change adds a route, `azimuth status` prints "views: 1 stale". 
 
 | View | What it shows | What it reads | Slots |
 | --- | --- | --- | --- |
-| `container-map` | the components with their sides, and the links between them counted by kind, as a Mermaid diagram and a table of addresses. It prints what it cannot draw: unread calls and areas with no structure profile | the components of the project file, the `link` rows | optional: `responsibility/<component>`, one or two lines on what each component is for |
+| `container-map` | the components with their sides, and the links between them counted by kind, as a Mermaid diagram. It prints what it cannot draw: unread calls and areas with no structure profile | the components of the project file, the `link` rows | optional: `responsibility/<component>`, one or two lines on what each component is for |
 | `reasons`, the index of reasons | the `Reason:` lines of every Requirement, every choice with its reason and its `Rejected:` lines, and every structure rule with its `says`, by capability, mechanism and area. It is the project's index of architecture decisions | the model and the structure profiles | none |
 | `capability-map` | the tree of capabilities and mechanisms, with the ids and titles of their Requirements, the counts of Scenarios and Checks, the `Mechanism:` lines and the uses of patterns | the model | none |
 | `traceability` | for each Requirement its Scenarios, their Checks with their suites and marked tests, and the declarations `Checks:`, `Review:` and `Focus:` | the model and the markers | none |
@@ -5300,11 +5302,11 @@ Example: two Requirements each have a Scenario `signed-out-visitor-is-refused`. 
 | Code inside a root changes | Still current |
 | Anything changes deeper in the tree | Still current |
 
-**The README is a view that a person writes.** It has no generator. Its inputs are its shape: the Requirement ids and titles, the root names and the direct children that the table above names. A digest line at its top holds the digest of those inputs, written `<!-- azimuth readme inputs view-1:<hex> -->`. `azimuth view list` shows the README stale when its shape no longer gives that digest. After a writer has read the README against the new shape and fixed it, `azimuth view record readme:<path>` writes the new digest line and a `view-slot-1` record. For a README the command reads no standard input, because the README is its own text. The reviewing agent of the increment that changed the shape looks at a stale README. It is shown and never blocks. Its size is about one screen, and the reviewer enforces that.
+**The README is a view that a person writes.** It has no generator. Its inputs are its shape: the Requirement ids and titles, the root names and the direct children that the table above names. A digest line at its top holds the digest of those inputs, written `<!-- azimuth readme inputs view-1:<hex> -->`. `azimuth view list` shows the README stale when its shape no longer gives that digest, and pending when it has no digest line. After a writer has read the README against the new shape and fixed it, `azimuth view record readme:<path>` writes the new digest line and a `view-slot-1` record with no slot and no text digest. `<path>` is the folder of the README under `azimuth/`, such as `capabilities/money/payouts/sending` or `mechanisms/limit-cache`. For a README the command reads no standard input, because the README is its own text. The reviewing agent of the increment that changed the shape looks at a stale README. It is shown and never blocks. Its size is about one screen, and the reviewer enforces that.
 
-Example: a change adds the Requirement `payout-is-sent-at-once` to `money/payouts/sending`, so its README goes stale. The agent adds one sentence about instant payouts and runs `azimuth view record readme:money/payouts/sending --writer agent-1`. The README is current again.
+Example: a change adds the Requirement `payout-is-sent-at-once` to `money/payouts/sending`, so its README goes stale. The agent adds one sentence about instant payouts and runs `azimuth view record readme:capabilities/money/payouts/sending --writer agent-1`. The README is current again.
 
-**A README may embed a generated view.** It holds the line `<!-- azimuth embed <view> inputs view-1:<hex> text text-1:<hex> -->` and, below it, the line `<!-- azimuth embed end -->`. `azimuth view build` writes the generated part of that view between the two lines. It runs the view's generator for that and never copies the view's own file. The embedded part follows the rules of a generated part, so an edit by hand shows as edited.
+**A README may embed a generated view.** It holds the line `<!-- azimuth embed <view> inputs view-1:<hex> text text-1:<hex> -->` and, below it, the line `<!-- azimuth embed end -->`. `azimuth view build` writes the generated part of that view between the two lines. It runs the view's generator for that and never copies the view's own file. A view that a README embeds has an `output`, and the embedded part is replayed with the read log in that view's `.reads` file. The embedded part follows the rules of a generated part, so an edit by hand shows as edited.
 
 Example: the README of `money/payouts` embeds `capability-map`. A new child capability changes the embedded part at the next `azimuth view build`, and it also makes the README's own digest line stale.
 
@@ -5604,7 +5606,7 @@ A Scenario with no Check is not a lint finding, unless `Checks: required` applie
 | `azimuth run` | the local lane. No lint, apart from stopping on a reading error |
 | `azimuth run --lane commit` | lint first, then `azimuth view check`, then every Check. Fails on a finding that stops the merge, a view that fails `view check`, a failed Check or an owed Check |
 
-The cost. Someone who reads the CI file sees one command and must know that it lints. The output of the lane names lint as its first step.
+The cost. Someone who reads the CI file sees one command and must know that it lints. The output of the lane names lint as its first step and `azimuth view check` as its second.
 
 **The commit lane reads no stored result.** A known fail and a Check with `Reuse: never` run like any other. A Check with no marked test is owed with the reason `no result`.
 
@@ -5626,6 +5628,7 @@ The cost. One reading error anywhere blinds every command for the whole project,
 
 | File | Reading error |
 | --- | --- |
+| `azimuth/views.toml` | an unknown key, or a field of the wrong TOML type. Two views with one `name` or one `output`. A `builtin:` generator that Azimuth does not ship, or a team's generator whose path names no file. An `output` outside `azimuth/views/` |
 | A structure profile | a rule without `level = "review"` that has two of `forbidden`, `required` and `allowed`, or none. A rule with `level = "review"` that has one of them, or `planted`. Text that is not TOML. An unknown key, selection form or value form. A missing required key. A field of the wrong TOML type. A `level` other than `warn` or `review`. An `edge` other than `defines` or `uses`. An `address` other than `path`, `glob` or `regex`. A role that is not one of the eight. `measuring = true` outside the role apparatus. `discovered_through` outside the roles operation and setup. Two rules with one id. A `[[fact]]` named `file_units`, `package`, `link` or `resource`. A `link_kinds` entry that is `route` or `message`. A path of `planted` or `reads` that leaves the repository. The same rule id in two files of one repository. An `include` path that names no file. Two kinds with one name in one structure profile, in one file or in two. Two facts with one name in one structure profile, in one file or in two. A key of the other form of a verdict, such as `column` beside `reference`. A selection with two forms, or a column with two value forms or two tests. A column in `where` or `column` that the fact does not have. A `fact` that names neither a declared fact nor a built-in fact. An `applies_to` that names a kind the structure profile does not have, a role other than the eight, or a folder that is not managed. `managed`, `[builder]` or `include` in a concern file |
 | `intent.md` | a Scenario heading with no Requirement heading above it. A Scenario id used twice in one Requirement. A Requirement id used twice in the project |
 | `verification.md` | `Checks:` with a value other than `required`. `Review:` with a value other than `required` or `required, <n> reviewers` with n of 2 or more; `Review: required, 1 reviewer` is one too. A Check that stands under no Scenario heading. A second `Reuse:` line on one Check. A Check id used twice in the project. A Check with no `Suite:` line, or with two. A `Suite:` that names no suite of the project file |
