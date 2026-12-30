@@ -15,7 +15,7 @@ use crate::tree;
 /// Every part a fingerprint can have, in the order its lines are combined. A suite that no graph
 /// builder reads has `files` where a suite that one reads has the parts from `tests` to `floor`.
 pub const PART_NAMES: [&str; 10] =
-    ["claim", FILES, TESTS, OPERATION, HELPERS, GLOBAL, OTHER, "floor", "environment", "method"];
+    ["claim", FILES, TESTS, OPERATION, HELPERS, GLOBAL, OTHER, FLOOR, "environment", "method"];
 
 pub const FILES: &str = "files";
 pub const TESTS: &str = "tests";
@@ -23,13 +23,14 @@ pub const OPERATION: &str = "operation";
 pub const HELPERS: &str = "helpers";
 pub const GLOBAL: &str = "global";
 pub const OTHER: &str = "other";
+pub const FLOOR: &str = "floor";
 
 /// The parts that hold files when a graph builder reads the suite.
 const SPLIT_PARTS: [&str; 5] = [TESTS, OPERATION, HELPERS, GLOBAL, OTHER];
 
 /// Whether the part is a digest of files.
 pub fn holds_files(part: &str) -> bool {
-    part == FILES || SPLIT_PARTS.contains(&part)
+    part == FILES || part == FLOOR || SPLIT_PARTS.contains(&part)
 }
 
 /// The environment part on a developer's machine. No fact of the machine is measured, so it is
@@ -130,21 +131,31 @@ pub struct Fingerprint {
     pub providers: Option<Providers>,
 }
 
+/// What the suite of a Check adds to its fingerprint.
+pub struct OfSuite<'a> {
+    /// Given when a graph builder reads the suite: the files are then split.
+    pub providers: Option<&'a Providers>,
+    pub suite: Option<&'a Suite>,
+    /// The Check ids of the suite, for its floor Check alone.
+    pub floor_of: Option<&'a BTreeSet<&'a str>>,
+}
+
 /// The fingerprint of one Check: its claim text with its condition, the input files of this tree
 /// by the parts `parts_of` puts them in, and the machine and method. A Check with no condition
-/// keeps the digest of its claim text alone. `narrowed_by` is given when a graph builder reads the
-/// suite: the files are then split, and `other` also holds the suite's own entry.
+/// keeps the digest of its claim text alone. The suite's own entry ends the part that holds the
+/// files of no unit.
 pub fn of_check(
     claim: &str,
     condition: &Condition,
     files: &BTreeMap<String, Entry>,
     parts_of: &dyn Fn(&str) -> BTreeSet<&'static str>,
-    narrowed_by: Option<(&Providers, &Suite)>,
+    of_suite: OfSuite,
     object_format: &str,
 ) -> Fingerprint {
-    let providers = narrowed_by.map(|(providers, _)| providers);
+    let OfSuite { providers, suite, floor_of } = of_suite;
     let claim_part = format!("{}{}", digest::normalize_text(claim), condition.claim_lines());
-    let names: &[&'static str] = if providers.is_some() { &SPLIT_PARTS } else { &[FILES] };
+    let mut names: Vec<&'static str> = if providers.is_some() { SPLIT_PARTS.to_vec() } else { vec![FILES] };
+    names.extend(floor_of.map(|_| FLOOR));
     let mut held: BTreeMap<&str, Vec<(&String, &Entry)>> = BTreeMap::new();
     for (path, entry) in files {
         for part in parts_of(path) {
@@ -155,8 +166,12 @@ pub fn of_check(
         .iter()
         .map(|&name| {
             let mut bytes = tree::files_bytes(name, held.remove(name).unwrap_or_default());
-            if let Some((_, suite)) = narrowed_by.filter(|_| name == OTHER) {
+            if let Some(suite) = suite.filter(|_| name == OTHER || name == FILES) {
                 bytes.extend_from_slice(format!("suite {} {}", suite.name, suite.entry_sha256).as_bytes());
+            }
+            if let Some(checks) = floor_of.filter(|_| name == FLOOR) {
+                let lines: Vec<String> = checks.iter().map(|check| format!("check {check}")).collect();
+                bytes.extend_from_slice(lines.join("\n").as_bytes());
             }
             (name, digest::parts_digest(&bytes))
         })

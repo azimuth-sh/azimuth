@@ -233,23 +233,38 @@ impl<'a> CodeParts<'a> {
             })
     }
 
+    /// How many tests the markers of one Check enroll.
+    pub fn count_tests(&self, markers: &[&Marker]) -> usize {
+        markers
+            .iter()
+            .flat_map(|marker| self.enrolled_by(marker))
+            .map(|(_, test)| std::ptr::from_ref(test))
+            .collect::<BTreeSet<_>>()
+            .len()
+    }
+
+    fn enrolled_by(&self, marker: &Marker) -> Vec<(usize, &'a Json)> {
+        let mut found = Vec::new();
+        for (area, &graph) in self.graphs.iter().enumerate() {
+            for test in graph.entries("tests") {
+                if holds_lines(test, &marker.file, marker.line) {
+                    found.extend(self.units.named(area, &test["unit"]).map(|unit| (unit, test)));
+                }
+            }
+        }
+        if found.is_empty() {
+            for unit in self.units.holding(&marker.file, marker.line) {
+                found.extend(self.tests_of(unit).map(|test| (unit, test)));
+            }
+        }
+        found
+    }
+
     /// The tests that the markers enroll, by their unit. `None` when one marker enrolls no test.
     fn selected(&self, markers: &[&Marker]) -> Option<BTreeMap<usize, Selected<'a>>> {
         let mut enrolled: BTreeMap<usize, Vec<&'a Json>> = BTreeMap::new();
         for marker in markers {
-            let mut found = Vec::new();
-            for (area, &graph) in self.graphs.iter().enumerate() {
-                for test in graph.entries("tests") {
-                    if holds_lines(test, &marker.file, marker.line) {
-                        found.extend(self.units.named(area, &test["unit"]).map(|unit| (unit, test)));
-                    }
-                }
-            }
-            if found.is_empty() {
-                for unit in self.units.holding(&marker.file, marker.line) {
-                    found.extend(self.tests_of(unit).map(|test| (unit, test)));
-                }
-            }
+            let found = self.enrolled_by(marker);
             if found.is_empty() {
                 return None;
             }
@@ -601,6 +616,21 @@ impl<'a> CodeParts<'a> {
         // Until a builder reports the areas that a suite's wiring runs, every suite uses an area
         // that builds no component and is no library.
         !library || self.reaches_library(suite, area)
+    }
+
+    /// Whether the suite counts the file for its floor. A file that some suite loads is owed
+    /// through `loads` alone.
+    pub fn counted_by_floor(&self, suite: &Suite, path: &str) -> bool {
+        let repository = &self.workspace.repository.name;
+        path != PROJECT_FILE
+            && !self
+                .workspace
+                .project
+                .suites_of(repository)
+                .any(|loading| loading.loads_file(path))
+            && self
+                .area_holding(path)
+                .is_some_and(|area| area != MODEL_AREA && self.uses(suite, area))
     }
 
     /// Whether the path is owed only through the code part: a unit of a code kind holds it, in a

@@ -199,8 +199,10 @@ impl<'a> Evaluator<'a> {
                 continue;
             }
             let mut placed = false;
-            if self.tree.files.contains_key(&path) {
-                for part in held {
+            let present = self.tree.files.contains_key(&path);
+            for part in held {
+                // The floor is told by the path alone, so also a deleted file has its place there.
+                if present || part == fingerprint::FLOOR {
                     if let Some(files) = by_part.get_mut(part) {
                         files.push(path.clone());
                         placed = true;
@@ -212,7 +214,7 @@ impl<'a> Evaluator<'a> {
             }
         }
         if !unplaced.is_empty() {
-            let mut without: Vec<String> = by_part.iter().filter(|(_, files)| files.is_empty()).map(|(part, _)| part.clone()).collect();
+            let mut without: Vec<String> = by_part.iter().filter(|(part, files)| files.is_empty() && *part != fingerprint::FLOOR).map(|(part, _)| part.clone()).collect();
             if without.is_empty() {
                 without = by_part.keys().next_back().cloned().into_iter().collect();
             }
