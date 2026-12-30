@@ -17,7 +17,7 @@ use crate::model::Condition;
 use crate::output::{self, status};
 use crate::project::Suite;
 use crate::result::{EnrolledTest, NewResult, Outcome};
-use crate::state::{reason, Evaluation, State};
+use crate::state::{age_key, changed_parts, reason, Evaluation, State};
 use crate::survey::{Home, Place, Survey};
 use crate::workspace::Workspace;
 use crate::commands::{self, lint::Failure};
@@ -235,10 +235,10 @@ pub fn run(selection: Selection, json: bool, all: bool) -> i32 {
     for (id, detail) in &faulty {
         entries.insert(id.to_string(), Entry::owed(reason::CONTEXT_NOT_APPLIED, detail.clone()));
     }
-    let mut by_suite: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+    let mut marked = Vec::new();
     for id in &planned {
         match survey.suite_of(id).filter(|_| survey.is_marked(id)) {
-            Some(suite) => by_suite.entry(suite).or_default().push(id.to_string()),
+            Some(_) => marked.push(*id),
             None => {
                 let entry = entries.get_mut(*id).expect("a planned Check is shown");
                 if entry.detail.is_none() {
@@ -247,128 +247,114 @@ pub fn run(selection: Selection, json: bool, all: bool) -> i32 {
             }
         }
     }
+    marked.sort_by_cached_key(|id| rank(&survey, id));
 
     let mut suites = Vec::new();
     let mut write_errors = Vec::new();
     let mut written_homes: BTreeSet<&str> = BTreeSet::new();
-    for suite in &workspace.project.suites {
-        let Some(asked) = by_suite.get(suite.name.as_str()) else {
-            continue;
-        };
-        let Some(home) = workspace.project.area(&suite.area).and_then(|area| survey.home(&area.repository)) else {
-            continue;
-        };
+    for PlannedLaunch { suite, home, condition, ids } in launches(&survey, &marked) {
+        let ids = &ids;
         let commit = home.git.head_commit();
-        // Checks are grouped by the keys their condition states and the normalized values of those
-        // keys, so two spellings of one value share a launch.
-        let mut groups: BTreeMap<BTreeMap<String, String>, (Condition, Vec<String>)> = BTreeMap::new();
-        for id in asked {
-            let condition = workspace.model.condition_of(workspace.model.check(id).expect("a planned Check is declared"));
-            groups.entry(condition.values.clone()).or_insert_with(|| (condition, Vec::new())).1.push(id.clone());
+        if let Some(detail) = contexts::unreadable_key(&workspace.model, &workspace.project, suite, &condition) {
+            context_not_applied(&mut entries, ids, &detail);
+            continue;
         }
-        for (_, (condition, ids)) in groups {
-            let ids = &ids;
-            if let Some(detail) = contexts::unreadable_key(&workspace.model, &workspace.project, suite, &condition) {
-                context_not_applied(&mut entries, ids, &detail);
-                continue;
+        if let Err(detail) = prove_needs(&workspace, home, suite) {
+            for id in ids {
+                entries.insert(id.clone(), Entry::owed(reason::CANNOT_RUN_HERE, detail.clone()));
             }
-            if let Err(detail) = prove_needs(&workspace, home, suite) {
-                for id in ids {
-                    entries.insert(id.clone(), Entry::owed(reason::CANNOT_RUN_HERE, detail.clone()));
+            continue;
+        }
+        let (launch, duration_ms) = match launch::run_suite(home.git.root(), &workspace.project, suite, &condition, ids) {
+            Ok(result) => result,
+            Err(message) => return output::could_not(&message),
+        };
+        let components = launch.components_json();
+        let mut entry = json!({
+            "name": suite.name,
+            "launch": launch.word(),
+            "condition": condition.texts,
+            "checks": ids,
+            "components": components,
+        });
+        output::set_present(&mut entry, "duration_ms", duration_ms);
+        if all {
+            entry["repository"] = json!(home.repository);
+        }
+        suites.push(entry);
+        match launch {
+            Launch::NotStarted { detail } | Launch::Crashed { detail } => {
+                eprintln!("azimuth: suite {}: {detail}", suite.name);
+                no_result(&mut entries, ids, &detail);
+            }
+            Launch::TimedOut => no_result(&mut entries, ids, "the launch timed out"),
+            Launch::BuildFailed => no_result(&mut entries, ids, "the suite did not build"),
+            Launch::Ran(report) => {
+                if !inputs_unchanged(home) {
+                    no_result(&mut entries, ids, "an input changed during the launch");
+                    continue;
                 }
-                continue;
-            }
-            let (launch, duration_ms) = match launch::run_suite(home.git.root(), &workspace.project, suite, &condition, ids) {
-                Ok(result) => result,
-                Err(message) => return output::could_not(&message),
-            };
-            let components = launch.components_json();
-            let mut entry = json!({
-                "name": suite.name,
-                "launch": launch.word(),
-                "condition": condition.texts,
-                "checks": ids,
-                "components": components,
-            });
-            output::set_present(&mut entry, "duration_ms", duration_ms);
-            if all {
-                entry["repository"] = json!(home.repository);
-            }
-            suites.push(entry);
-            match launch {
-                Launch::NotStarted { detail } | Launch::Crashed { detail } => {
-                    eprintln!("azimuth: suite {}: {detail}", suite.name);
-                    no_result(&mut entries, ids, &detail);
-                }
-                Launch::TimedOut => no_result(&mut entries, ids, "the launch timed out"),
-                Launch::BuildFailed => no_result(&mut entries, ids, "the suite did not build"),
-                Launch::Ran(report) => {
-                    if !inputs_unchanged(home) {
-                        no_result(&mut entries, ids, "an input changed during the launch");
+                if !condition.is_empty() {
+                    if let Err(detail) = contexts::compare(&workspace.model, &workspace.project, suite, &condition, report.components.as_deref()) {
+                        context_not_applied(&mut entries, ids, &detail);
                         continue;
                     }
-                    if !condition.is_empty() {
-                        if let Err(detail) = contexts::compare(&workspace.model, &workspace.project, suite, &condition, report.components.as_deref()) {
-                            context_not_applied(&mut entries, ids, &detail);
+                }
+                let marked_anywhere: BTreeSet<String> = survey.markers.iter().map(|marker| marker.check.clone()).collect();
+                let mut markers_in_suite: BTreeMap<String, usize> = BTreeMap::new();
+                for marker in survey.markers.iter().filter(|marker| marker.suite == suite.name) {
+                    *markers_in_suite.entry(marker.check.clone()).or_default() += 1;
+                }
+                for (id, verdict) in launch::judge(&report, ids, &markers_in_suite, &marked_anywhere) {
+                    if let (Verdict::Mismatch(detail), Some(findings)) = (&verdict, findings.as_mut()) {
+                        findings.lint.push(mismatch_finding(&survey, suite, &id, detail));
+                    }
+                    if !entries.contains_key(&id) {
+                        continue;
+                    }
+                    let (outcome, tests) = match verdict {
+                        Verdict::NoResult(detail) | Verdict::Mismatch(detail) => {
+                            entries.insert(id, Entry::owed(reason::NO_RESULT, detail));
                             continue;
                         }
+                        Verdict::Passed(tests) => (Outcome::Passed, tests),
+                        Verdict::Failed(tests) => (Outcome::Failed, tests),
+                    };
+                    let enrolled: Vec<EnrolledTest> = tests
+                        .iter()
+                        .map(|test| EnrolledTest { name: test.name.clone(), outcome: test.outcome.clone(), duration_ms: test.duration_ms })
+                        .collect();
+                    let record = NewResult {
+                        check: &id,
+                        outcome,
+                        fingerprint: &survey.fingerprints[&id],
+                        base: &home.tree.base,
+                        edits: &home.tree.edits,
+                        object_format: &home.object_format,
+                        adapter_name: &report.adapter_name,
+                        adapter_version: &report.adapter_version,
+                        tests: &enrolled,
+                        commit: commit.as_deref(),
+                        at: &clock::now(),
+                        condition: json!(condition.texts),
+                        components: components.clone(),
                     }
-                    let marked_anywhere: BTreeSet<String> = survey.markers.iter().map(|marker| marker.check.clone()).collect();
-                    let mut markers_in_suite: BTreeMap<String, usize> = BTreeMap::new();
-                    for marker in survey.markers.iter().filter(|marker| marker.suite == suite.name) {
-                        *markers_in_suite.entry(marker.check.clone()).or_default() += 1;
+                    .to_record();
+                    written_homes.insert(home.repository);
+                    if let Err(error) = home.store.write_to_outbox(&record) {
+                        write_errors.push(error);
                     }
-                    for (id, verdict) in launch::judge(&report, ids, &markers_in_suite, &marked_anywhere) {
-                        if let (Verdict::Mismatch(detail), Some(findings)) = (&verdict, findings.as_mut()) {
-                            findings.lint.push(mismatch_finding(&survey, suite, &id, detail));
-                        }
-                        if !entries.contains_key(&id) {
-                            continue;
-                        }
-                        let (outcome, tests) = match verdict {
-                            Verdict::NoResult(detail) | Verdict::Mismatch(detail) => {
-                                entries.insert(id, Entry::owed(reason::NO_RESULT, detail));
-                                continue;
-                            }
-                            Verdict::Passed(tests) => (Outcome::Passed, tests),
-                            Verdict::Failed(tests) => (Outcome::Failed, tests),
-                        };
-                        let enrolled: Vec<EnrolledTest> = tests
-                            .iter()
-                            .map(|test| EnrolledTest { name: test.name.clone(), outcome: test.outcome.clone(), duration_ms: test.duration_ms })
-                            .collect();
-                        let record = NewResult {
-                            check: &id,
-                            outcome,
-                            fingerprint: &survey.fingerprints[&id],
-                            base: &home.tree.base,
-                            edits: &home.tree.edits,
-                            object_format: &home.object_format,
-                            adapter_name: &report.adapter_name,
-                            adapter_version: &report.adapter_version,
-                            tests: &enrolled,
-                            commit: commit.as_deref(),
-                            at: &clock::now(),
-                            condition: json!(condition.texts),
-                            components: components.clone(),
-                        }
-                        .to_record();
-                        written_homes.insert(home.repository);
-                        if let Err(error) = home.store.write_to_outbox(&record) {
-                            write_errors.push(error);
-                        }
-                        entries.insert(
-                            id,
-                            Entry {
-                                state: outcome.as_str(),
-                                reason: None,
-                                detail: None,
-                                failing_tests: enrolled.iter().filter(|test| test.outcome == "failed").map(|test| test.name.clone()).collect(),
-                                duration_ms: Some(enrolled.iter().map(|test| test.duration_ms).sum()),
-                                lives_in: None,
-                            },
-                        );
-                    }
+                    entries.insert(
+                        id,
+                        Entry {
+                            state: outcome.as_str(),
+                            reason: None,
+                            detail: None,
+                            failing_tests: enrolled.iter().filter(|test| test.outcome == "failed").map(|test| test.name.clone()).collect(),
+                            duration_ms: Some(enrolled.iter().map(|test| test.duration_ms).sum()),
+                            lives_in: None,
+                        },
+                    );
                 }
             }
         }
@@ -419,6 +405,65 @@ pub fn run(selection: Selection, json: bool, all: bool) -> i32 {
     } else {
         status::NOT_FINE
     }
+}
+
+struct PlannedLaunch<'w, 's> {
+    suite: &'w Suite,
+    home: &'s Home<'w>,
+    condition: Condition,
+    ids: Vec<String>,
+}
+
+/// One launch for each suite and condition, holding its Checks in the order given. The launches
+/// stand in the order of their first Check.
+fn launches<'w, 's>(survey: &'s Survey<'w>, ids: &[&str]) -> Vec<PlannedLaunch<'w, 's>> {
+    let workspace = survey.workspace;
+    let mut launches: Vec<PlannedLaunch> = Vec::new();
+    for &id in ids {
+        let Some(suite) = survey.suite_of(id).and_then(|name| workspace.project.suite(name)) else {
+            continue;
+        };
+        let Some(home) = workspace.project.area(&suite.area).and_then(|area| survey.home(&area.repository)) else {
+            continue;
+        };
+        // Checks are grouped by the keys their condition states and the normalized values of those
+        // keys, so two spellings of one value share a launch.
+        let condition = workspace.model.condition_of(workspace.model.check(id).expect("a planned Check is declared"));
+        match launches.iter_mut().find(|launch| launch.suite.name == suite.name && launch.condition.values == condition.values) {
+            Some(launch) => launch.ids.push(id.to_string()),
+            None => launches.push(PlannedLaunch { suite, home, condition, ids: vec![id.to_string()] }),
+        }
+    }
+    launches
+}
+
+/// The groups of the default ranking, the one that runs first standing first.
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+enum Group {
+    FailedLast,
+    OwnCode,
+    Helper,
+    Other,
+}
+
+/// The place of a Check in the default ranking, least first: its group, then the time its tests
+/// took, where a Check that never ran has none and so stands first, then its id.
+fn rank<'i>(survey: &Survey, id: &'i str) -> (Group, Option<u64>, &'i str) {
+    let records = survey.repository_of(id).and_then(|repository| survey.home(repository)).map(|home| &home.records);
+    let Some(last) = records.and_then(|records| records.of_check(id).max_by_key(|result| age_key(result))) else {
+        return (Group::OwnCode, None, id);
+    };
+    let changed = changed_parts(last, &survey.fingerprints[id]);
+    let group = if last.outcome == Outcome::Failed {
+        Group::FailedLast
+    } else if changed.iter().any(|part| matches!(*part, "claim" | "tests" | "operation")) {
+        Group::OwnCode
+    } else if changed.contains(&"helpers") {
+        Group::Helper
+    } else {
+        Group::Other
+    };
+    (group, Some(last.tests.iter().map(|test| test.duration_ms).sum()), id)
 }
 
 /// One launch in the text of a run: its suite, condition, duration and requested Checks.

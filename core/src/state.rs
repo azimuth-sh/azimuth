@@ -154,8 +154,7 @@ impl<'a> Evaluator<'a> {
     /// fingerprint that a path stands in, none for a path that is no input.
     pub fn evaluate(&self, check: &Check, current: &Fingerprint, results: &[&StoredResult], parts_of: &dyn Fn(&str) -> BTreeSet<&'static str>) -> Evaluation {
         let mut ordered: Vec<&StoredResult> = results.to_vec();
-        // `at` is fixed-width UTC text, so its order is the order of time.
-        ordered.sort_by(|a, b| (&a.at, &a.file_name).cmp(&(&b.at, &b.file_name)));
+        ordered.sort_by_key(|result| age_key(result));
 
         if let Some(reuse) = &check.reuse {
             // A `never` result is bound to its run, so no stored result counts.
@@ -215,11 +214,7 @@ impl<'a> Evaluator<'a> {
             evaluation.parts_changed = vec!["method".to_string()];
             return evaluation;
         }
-        let parts_changed: Vec<String> = PART_NAMES
-            .iter()
-            .filter(|part| last.parts.get(part) != current.parts.get(part))
-            .map(|part| part.to_string())
-            .collect();
+        let parts_changed: Vec<String> = changed_parts(last, current).into_iter().map(str::to_string).collect();
         let files_by_part = self.files_by_part(last, &parts_changed, parts_of);
         let files_changed: Vec<String> = files_by_part.values().flatten().cloned().collect::<BTreeSet<_>>().into_iter().collect();
         let mut detail = format!("{} changed", parts_changed.join(", "));
@@ -285,6 +280,21 @@ impl<'a> Evaluator<'a> {
             .or_insert_with(|| tree::stored_files(self.git, &result.base, &result.edits))
             .clone()
     }
+}
+
+/// Orders results by the time they were stored.
+pub fn age_key(result: &StoredResult) -> (&str, &str) {
+    // `at` is fixed-width UTC text, so its order is the order of time.
+    (&result.at, &result.file_name)
+}
+
+/// The parts in which the current fingerprint differs from that of a stored result.
+pub fn changed_parts(last: &StoredResult, current: &Fingerprint) -> Vec<&'static str> {
+    // Digests under another scheme are not comparable, so only the method is known to differ.
+    if !scheme_changes(last).is_empty() {
+        return vec!["method"];
+    }
+    PART_NAMES.iter().copied().filter(|part| last.parts.get(part) != current.parts.get(part)).collect()
 }
 
 /// The schemes of a stored result that differ from the ones this version computes, written as
