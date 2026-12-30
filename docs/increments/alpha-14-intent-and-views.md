@@ -2,7 +2,7 @@
 
 A row is of one of two kinds. A row of behavior is one observable fact, and a test shows it. A row of prose says what a text tells its reader; its section begins with the words "Rows of prose", and no test reads the words of the text for it. The second cell is copied exactly from `docs/design.md`. A plain test fails when a quoted sentence is no longer in that file. A behavior with no sentence to quote is not built and has no row. This list covers steps 43 to 59 of the alpha.14 build order, one section for each step. Before the steps, one section lists the field names and values that this list proposes. A section may end with a table of the rows of other lists that the design pass of 2026-12-30 already rewrote and that the step makes true; those rows keep their place in their lists.
 
-Status of this list: steps 43 to 47 accepted; the later steps follow when they are read.
+Status of this list: steps 43 to 47 and 45b accepted; the later steps follow when they are read.
 
 ## Field names and values this list proposes
 
@@ -13,6 +13,9 @@ The design leaves these to the step that builds them. The maintainer accepted th
 | `kind` of the finding for a Requirement with no `Reason:` line | `requirement without reason`, at the Requirement's heading in `intent.md` |
 | `kind` of the finding for a `Reason:` line under a Scenario heading | `reason under scenario`, at the line |
 | `kind` of the finding for a `Reason:` line in `verification.md` or `realization.md` | `reason outside intent`, at the line |
+| `kind` of the finding for a cycle of initiatives | `initiative cycle`, at the row of the cycle in the map of the initiative whose name sorts first, with a message that names every initiative of the cycle in the order of the rows. One finding for each cycle |
+| `kind` of the finding for rows in two maps that name one child | `child in two maps`, at the row in the map of the initiative whose name sorts first, with a message that names the child and every map whose row names it. One finding for each child |
+| `kind` of the finding for a copy of a child initiative that differs from its origin | `copy differs from its origin`, the kind that a change's copy already has, at the copy in the child's `snapshots/` |
 
 ## Step 43. `Reason:` lines
 
@@ -77,6 +80,35 @@ The design leaves these to the step that builds them. The maintainer accepted th
 | A snapshot of a change with no initiative, which has no origin, gives no finding for a copy | `alpha-14-structure.md:542` |
 | The three rows whose quote says that a path of the Sources part starts with `snapshots/` | `alpha-14-structure.md:545` to `:547` |
 
+## Step 45b. Child initiatives in the map
+
+| Behavior | Quote from the design |
+| --- | --- |
+| `azimuth lint` reports two open initiatives whose maps name each other in rows `initiative <name>` | A cycle of initiatives through the rows of their maps is a lint finding. |
+| `azimuth lint` reports a cycle of three open initiatives, each named in the map of the one before | A cycle of initiatives through the rows of their maps is a lint finding. |
+| `azimuth lint` reports a row of a map that names the initiative of that map | A row that names the initiative of its own map is a cycle too |
+| A cycle gives one finding, which names every initiative of the cycle | A cycle of initiatives through the rows of their maps, also a row that names the initiative of its own map |
+| The finding for a cycle makes `azimuth lint` end with status 1 | A finding fails only lint and the commit lane. |
+| A tree of three levels, a parent with a child that has a child of its own, gives no finding | **A row of the map may name a child initiative instead of a change, at any depth.** |
+| Two parents' rows that reach one initiative by different paths, with no row back, give no cycle finding | A cycle of initiatives through the rows of their maps is a lint finding. |
+| A row `initiative <name>` with no folder `azimuth/initiatives/<name>/` gives no finding | A row that names an initiative with no folder is no finding. |
+| A map under `azimuth/initiatives/finished/` is not read for cycles | The maps at the top of `azimuth/initiatives/` |
+| A row `initiative <name>` does not list a change called `<name>` for copy lint | The row's first column then holds `initiative <name>` in place of a change name. |
+| `azimuth lint` reports a copy in the `snapshots/` of an open child initiative that differs from the file under the same path in its parent's `snapshots/` | A copy in the `snapshots/` of an open child initiative that differs from its origin in the initiative whose map names the child. |
+| A copy in a child's `snapshots/` with the bytes of its origin in the parent gives no finding | The origin of a copy in a child's `snapshots/` is the file under the same path in `snapshots/` of the initiative whose map names the child. |
+| A child's `snapshots/initiative.md` that differs from the parent's `initiative.md` gives no finding | The child's `snapshots/initiative.md` is not compared, as a change's is not. |
+| A child's `snapshots/initiative.md` that differs from a `snapshots/initiative.md` in the parent gives no finding | The child's `snapshots/initiative.md` is not compared, as a change's is not. |
+| A snapshot in a child's `snapshots/` that the parent does not hold gives no finding | A snapshot that the parent does not hold has no origin, and gives no finding. |
+| A snapshot in an initiative that no map names gives no finding | The origin of a copy in a child's `snapshots/` is the file under the same path in `snapshots/` of the initiative whose map names the child. |
+| A copy in a child under `azimuth/initiatives/finished/` is not read | **Lint also reads the copies of the open initiatives, the folders at the top of `azimuth/initiatives/`.** |
+| A copy of a change listed in a child's map is compared with the child's `snapshots/`, and not with the parent's | The origin of a copy is the file under the same path in `snapshots/` of the initiative whose map lists the change, in `initiatives/` or in `initiatives/finished/`. |
+| `azimuth lint` reports a child initiative that rows in the maps of two open initiatives name | Rows in two maps that name one child are a lint finding |
+| Rows in three maps that name one child give one finding, which names the child and the three maps | Rows in two maps that name one child initiative |
+| The finding for a child in two maps makes `azimuth lint` end with status 1 | A finding fails only lint and the commit lane. |
+| Rows in two maps that name an initiative with no folder are reported as well | Rows in two maps that name one child are a lint finding |
+| A child that the row of one map names gives no finding | a child copies from one parent |
+| A row in a map under `azimuth/initiatives/finished/` and a row in an open map that name one child give no finding | The maps at the top of `azimuth/initiatives/` |
+
 ## Step 46. The three skills follow the initiative form and `Reason:` lines
 
 Rows of prose: a person reads the text, and one test for each skill compares the whole text with what that person accepted. Besides these rows, the step makes true the rows of prose that the design pass of 2026-12-30 rewrote: 19 in `2-initiative-skill.md`, 14 in `2-exploration-skill.md` and 6 in `2-follow-up.md`.
@@ -103,6 +135,22 @@ Rows of prose: a person reads the text, and one test for each skill compares the
 | The change skill says that nobody makes a mechanism only to hold a decision | Nobody makes a mechanism only to hold a decision. |
 | The change skill says that a choice may carry `Rejected: <alternative>, <why>` lines, indented under it, none required | A line `Rejected: <alternative>, <why>` under a choice names an alternative that the team turned down, and why. |
 | The change skill says that a convention with no property of the system is a structure rule where a tool can enforce it, and otherwise a line of the team's instruction file for agents | Where a tool can enforce it, it is a structure rule. |
+| The initiative skill says that a row of the map may name a child initiative instead of a change, as `initiative <name>`, at any depth | **A row of the map may name a child initiative instead of a change, at any depth.** |
+| The initiative skill says that every initiative stands at `azimuth/initiatives/<name>/`, whatever its depth | Every initiative stands at `azimuth/initiatives/<name>/`, whatever its depth |
+| The initiative skill says that the parent's row is the only link, and that a deleted row leaves the child with no parent | The parent's row is the only link. |
+| The initiative skill says that a child copies `initiative.md` of its direct parent and the snapshots that its row names, never a grandparent's `initiative.md` and never `decisions.md` | It never copies the `initiative.md` of a grandparent, and never `decisions.md` |
+| The initiative skill says that where the parent and the child say different things neither wins, and nobody corrects the parent | Where the parent and the child say different things, neither wins |
+| The initiative skill says that a row that names a child is finished when the child's folder stands under `azimuth/initiatives/finished/` on the target branch | A row that names a child is finished when the child's folder stands under `azimuth/initiatives/finished/` on the target branch |
+| The initiative skill says that "After" names a child as `initiative <name>`, and that a row after a child waits for the whole child | In "After", a child is named as in its first column, `initiative <name>`. |
+| The exploration skill says that a part that needs several changes of its own is cut as one row that names a child initiative | **A part that needs several changes of its own is cut as one row that names a child initiative.** |
+| The exploration skill says that the exploration of a child starts from its row, copies the parent's `initiative.md` and the snapshots that the row names, and then writes the child's request | It first copies `initiative.md` of the parent and the snapshots that the row names. |
+| The exploration skill says that a fresh reader reads the row of a child as the child's exploration will | A fresh reader reads the row of a child as the child's exploration will. |
+| The change skill says that a row that is cut again before its Intent step may become a row that names a child | **A row that is cut again before its Intent step may become a row that names a child.** |
+| The change skill says that a row whose first column holds `initiative <name>` is no change | `initiative` says that the row is no change |
+| The change skill says that before it moves an initiative to `azimuth/initiatives/finished/`, it counts a row that names a child as finished only when the child stands there on the target branch | A row that names a child is finished when the child's folder stands under `azimuth/initiatives/finished/` on the target branch |
+| The initiative skill says that rows in two maps that name one child are a lint finding, because a child copies from one parent | Rows in two maps that name one child are a lint finding |
+| The change skill says that a change of an initiative that is part of a tree of initiatives adds a leftover to the map of the initiative in that tree that the work belongs to | A change of an initiative that is part of a tree of initiatives adds a leftover to the map of the initiative in that tree that the work belongs to. |
+| The change skill says that at the hand over it names the map that took a leftover, and that the person may choose another | At the hand over the agent names the map, and the person may choose another. |
 
 ## Step 47. Resource areas
 
