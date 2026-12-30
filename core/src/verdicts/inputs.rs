@@ -11,6 +11,7 @@ use super::{
     components_reaching, link_rows, place_in_another_area, rule, Area, Reaching, APPARATUS_ROLE,
     TEST_ROLE,
 };
+use crate::fingerprint;
 use crate::graph::{Graph, Read};
 use crate::links::{self, Link};
 use crate::markers::Marker;
@@ -73,6 +74,10 @@ pub struct Inputs<'p, 'a> {
     part: BTreeSet<usize>,
     /// The files of those units and the files they reference that no graph covers.
     files: BTreeSet<&'a str>,
+    /// The parts that each unit of the code part stands in.
+    unit_parts: BTreeMap<usize, BTreeSet<&'static str>>,
+    /// The file that pins the suite's adapter.
+    pin: Option<String>,
 }
 
 impl<'a> CodeParts<'a> {
@@ -111,8 +116,8 @@ impl<'a> CodeParts<'a> {
 
     /// `None` when the Check is not narrowed: no graph builder reads its suite, or the core cannot
     /// tell what its tests reach. `markers` are the Check's markers in the suite.
-    pub fn of_check(&self, suite: &'a Suite, markers: &[&Marker]) -> Option<Inputs<'_, 'a>> {
-        if self.failed_areas.contains(&suite.area) || !self.reads(suite) || markers.is_empty() {
+    pub fn of_check(&self, suite: &'a Suite, markers: &[&Marker], pin: Option<String>) -> Option<Inputs<'_, 'a>> {
+        if !self.reads(suite) || markers.is_empty() {
             return None;
         }
         let selected = self.selected(markers)?;
@@ -134,13 +139,28 @@ impl<'a> CodeParts<'a> {
         let global = self.closure(suite, self.global_units(suite), &BTreeMap::new(), true);
         let mut part: BTreeSet<usize> = tested.union(&global).copied().collect();
         let joined = self.joining_setups(&part);
-        part.extend(joined);
+        part.extend(&joined);
         let files = self.files_of(&part, &selected);
+        let unit_parts = part
+            .iter()
+            .map(|&unit| {
+                let mut names = BTreeSet::new();
+                if global.contains(&unit) {
+                    names.insert(fingerprint::GLOBAL);
+                }
+                if tested.contains(&unit) || joined.contains(&unit) {
+                    names.insert(part_of_role(self.units.all[unit].role));
+                }
+                (unit, names)
+            })
+            .collect();
         Some(Inputs {
             parts: self,
             suite,
             part,
             files,
+            unit_parts,
+            pin,
         })
     }
 
@@ -201,14 +221,16 @@ impl<'a> CodeParts<'a> {
             .collect()
     }
 
-    /// Whether a graph holds a test under the suite's folder.
-    fn reads(&self, suite: &Suite) -> bool {
-        self.graphs.iter().any(|graph| {
-            graph
-                .entries("tests")
-                .iter()
-                .any(|test| test["file"].as_str().is_some_and(|file| suite.contains(file)))
-        })
+    /// Whether a graph builder reads the suite: its area's builder did not fail, and a graph
+    /// holds a test under the suite's folder.
+    pub fn reads(&self, suite: &Suite) -> bool {
+        !self.failed_areas.contains(&suite.area)
+            && self.graphs.iter().any(|graph| {
+                graph
+                    .entries("tests")
+                    .iter()
+                    .any(|test| test["file"].as_str().is_some_and(|file| suite.contains(file)))
+            })
     }
 
     /// The tests that the markers enroll, by their unit. `None` when one marker enrolls no test.
@@ -634,7 +656,7 @@ impl Inputs<'_, '_> {
     /// Whether an edit of the file at this path from the root changes an input of the Check.
     pub fn holds(&self, path: &str) -> bool {
         let parts = self.parts;
-        if self.suite.loads_file(path) || self.files.contains(path) {
+        if self.suite.loads_file(path) || self.files.contains(path) || self.pin.as_deref() == Some(path) {
             return true;
         }
         let area = parts.area_holding(path);
@@ -668,6 +690,33 @@ impl Inputs<'_, '_> {
                 parts.uses(self.suite, area) || !suites().any(|suite| parts.uses(suite, area))
             }
         }
+    }
+
+    /// The parts of the fingerprint that an input stands in. An input that no unit of the code
+    /// part holds stands in `other`.
+    pub fn parts_of(&self, path: &str) -> BTreeSet<&'static str> {
+        let readers = self.parts.readers(path);
+        let mut names: BTreeSet<&str> = self
+            .unit_parts
+            .iter()
+            .filter(|(&unit, _)| readers.contains(&unit) || self.parts.units.all[unit].files.contains(&path))
+            .flat_map(|(_, names)| names.iter().copied())
+            .collect();
+        // A file that is loaded or pins the adapter stands in `other` whatever unit holds it.
+        if names.is_empty() || self.suite.loads_file(path) || self.pin.as_deref() == Some(path) {
+            names.insert(fingerprint::OTHER);
+        }
+        names
+    }
+}
+
+fn part_of_role(role: &str) -> &'static str {
+    match role {
+        TEST_ROLE | APPARATUS_ROLE => fingerprint::TESTS,
+        super::OPERATION_ROLE => fingerprint::OPERATION,
+        "shared" | "private" | SETUP_ROLE => fingerprint::HELPERS,
+        GLOBAL_ROLE => fingerprint::GLOBAL,
+        _ => fingerprint::OTHER,
     }
 }
 

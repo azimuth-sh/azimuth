@@ -4,6 +4,7 @@
 use serde_json::{json, Value};
 
 use crate::clock;
+use crate::fingerprint;
 use crate::model::{prose, FolderKind, ModelFolder, Pattern, Requirement};
 use crate::output;
 use crate::result::EnrolledTest;
@@ -229,8 +230,12 @@ fn state_line(evaluation: &Evaluation, count_files: bool) -> String {
     if count_files && !evaluation.files_changed.is_empty() {
         let count = evaluation.files_changed.len();
         let noun = if count == 1 { "file" } else { "files" };
-        let parts: Vec<String> = evaluation.parts_changed.iter().map(|part| if part == "files" { format!("{count} {noun}") } else { part.clone() }).collect();
-        line.push_str(&format!(" ({} changed)", parts.join(", ")));
+        if evaluation.parts_changed.iter().any(|part| part == fingerprint::FILES) {
+            let parts: Vec<String> = evaluation.parts_changed.iter().map(|part| if part == fingerprint::FILES { format!("{count} {noun}") } else { part.clone() }).collect();
+            line.push_str(&format!(" ({} changed)", parts.join(", ")));
+        } else {
+            line.push_str(&format!(" ({} changed: {count} {noun})", evaluation.parts_changed.join(", ")));
+        }
     } else if !evaluation.files_changed.is_empty() {
         line.push_str(&format!(" ({} changed)", evaluation.parts_changed.join(", ")));
     } else if let Some(detail) = &evaluation.detail {
@@ -305,12 +310,13 @@ pub fn check_text(survey: &Survey, id: &str) -> String {
     if !evaluation.parts_changed.is_empty() {
         for part in &evaluation.parts_changed {
             text.push_str(&format!("    {part}  changed\n"));
-            if part == "files" {
-                for file in &evaluation.files_changed {
-                    text.push_str(&format!("      {file}\n"));
-                }
+            for file in evaluation.files_by_part.get(part).into_iter().flatten() {
+                text.push_str(&format!("      {file}\n"));
             }
         }
+    }
+    if evaluation.no_builder_reads_suite {
+        text.push_str("    no builder reads this suite\n");
     }
     text.push_str("  markers:\n");
     for marker in survey.markers.iter().filter(|marker| marker.check == id) {

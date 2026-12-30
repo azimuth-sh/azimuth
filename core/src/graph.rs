@@ -46,6 +46,11 @@ impl Graph {
         self.document[list].as_array().map_or(&[], Vec::as_slice)
     }
 
+    /// The `name` and `version` of the builder, and what else it says of itself.
+    pub fn builder(&self) -> &Value {
+        &self.document["builder"]
+    }
+
     /// Each declared fact with its rows.
     pub fn facts(&self) -> impl Iterator<Item = (&str, &[Value])> {
         self.document["facts"]

@@ -3,6 +3,8 @@
 
 use std::path::Path;
 
+use crate::project::PROJECT_FILE;
+
 pub struct Runner {
     /// The stack, as a person names it.
     pub stack: &'static str,
@@ -121,6 +123,35 @@ impl Runner {
             return false;
         };
         ["dependencies", "devDependencies"].iter().any(|section| manifest[section].get(package).is_some())
+    }
+}
+
+/// The file of the tree that pins the adapter of a suite whose folder is `folder`, when the
+/// adapter is one that the CLI knows the pin of. `holds` says whether the tree has a path, and
+/// `read` gives the text of one.
+pub fn pin_file(adapter: &str, folder: &str, holds: &dyn Fn(&str) -> bool, read: &dyn Fn(&str) -> Option<String>) -> Option<String> {
+    let words: Vec<&str> = adapter.split(' ').filter(|word| !word.is_empty()).collect();
+    if words.starts_with(&COMMAND_ADAPTER) {
+        return Some(PROJECT_FILE.to_string());
+    }
+    let runner = known(adapter)?;
+    if runner.released_with_cli {
+        return Some(PROJECT_FILE.to_string());
+    }
+    let mut above = Vec::new();
+    let mut at = folder.trim_start_matches('.').trim_start_matches('/');
+    while !at.is_empty() {
+        above.push(format!("{at}/"));
+        at = at.rsplit_once('/').map_or("", |(parent, _)| parent);
+    }
+    above.push(String::new());
+    if runner.project_file_endings == ["package.json"] {
+        above
+            .iter()
+            .map(|folder| format!("{folder}package.json"))
+            .find(|path| holds(path) && read(path).is_some_and(|text| runner.lists_adapter(path, &text)))
+    } else {
+        above.iter().map(|folder| format!("{folder}.config/dotnet-tools.json")).find(|path| holds(path))
     }
 }
 

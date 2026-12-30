@@ -2,17 +2,18 @@
 //! in, and its state from that repository's local records. Reading commands and the planning of
 //! a run both start here.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::commands::structure;
-use crate::fingerprint::{self, Fingerprint};
+use crate::fingerprint::{self, Fingerprint, Providers};
 use crate::git::Git;
 use crate::graph::{self, Fault, Graph};
 use crate::markers::{self, Marker};
-use crate::source::Disk;
+use crate::runners;
+use crate::source::{Disk, Source};
 use crate::state::{Evaluation, Evaluator, State};
 use crate::store::{Records, Store};
-use crate::tree::{self, Tree};
+use crate::tree::Tree;
 use crate::verdicts::{CodeParts, Inputs};
 use crate::workspace::Workspace;
 
@@ -65,38 +66,48 @@ impl<'w> Survey<'w> {
         let graphs: Vec<&Graph> = survey.code.graphs.iter().collect();
         let areas = structure::areas_of(workspace, &graphs);
         let parts = CodeParts::new(workspace, &survey.code, &areas);
+        let providers = Providers::new(graphs.iter().copied(), profile_ids(workspace, survey.here()).map_err(Fault::Builder)?);
         let mut computed = Vec::new();
         for check in &workspace.model.checks {
             let place = survey.place(&check.id);
             let index = survey.home_index_of(&check.id).unwrap_or(0);
             let home = &survey.homes[index];
-            let inputs: Option<Inputs<'_, '_>> = if place == Place::Here {
-                survey
-                    .suite_of(&check.id)
-                    .and_then(|suite| workspace.project.suite(suite))
-                    .and_then(|suite| {
-                        let markers: Vec<&Marker> = home
-                            .markers
-                            .iter()
-                            .filter(|marker| marker.check == check.id && marker.suite == suite.name)
-                            .collect();
-                        parts.of_check(suite, &markers)
-                    })
-            } else {
-                None
+            let suite = survey
+                .suite_of(&check.id)
+                .and_then(|suite| workspace.project.suite(suite))
+                .filter(|_| place == Place::Here);
+            let read_suite = suite.filter(|suite| parts.reads(suite));
+            let inputs: Option<Inputs<'_, '_>> = read_suite.and_then(|suite| {
+                let markers: Vec<&Marker> = home
+                    .markers
+                    .iter()
+                    .filter(|marker| marker.check == check.id && marker.suite == suite.name)
+                    .collect();
+                let disk = Disk { root: home.git.root() };
+                let pin = runners::pin_file(&suite.adapter, &suite.path, &|path| home.tree.files.contains_key(path), &|path| disk.read_text(path));
+                parts.of_check(suite, &markers, pin)
+            });
+            let parts_of = |path: &str| match &inputs {
+                Some(inputs) if inputs.holds(path) => inputs.parts_of(path),
+                Some(_) => BTreeSet::new(),
+                None => BTreeSet::from([if read_suite.is_some() { fingerprint::OTHER } else { fingerprint::FILES }]),
             };
-            let is_input = |path: &str| inputs.as_ref().is_none_or(|inputs| inputs.holds(path));
-            let files_digest = match &inputs {
-                Some(_) => tree::files_digest(&home.tree.files.iter().filter(|(path, _)| is_input(path)).map(|(path, entry)| (path.clone(), entry.clone())).collect()),
-                None => home.tree.files_digest(),
-            };
-            let fingerprint =
-                fingerprint::of_check(&check.claim, &workspace.model.condition_of(check), &files_digest, &home.object_format);
+            let fingerprint = fingerprint::of_check(
+                &check.claim,
+                &workspace.model.condition_of(check),
+                &home.tree.files,
+                &parts_of,
+                read_suite.map(|_| &providers),
+                &home.object_format,
+            );
             let evaluation = if place == Place::Unread {
                 Evaluation::not_read_here()
             } else {
                 let results: Vec<_> = home.records.of_check(&check.id).collect();
-                let mut evaluation = Evaluator::new(home.git, &home.tree).evaluate(check, &fingerprint, &results, &is_input);
+                let mut evaluation = Evaluator::new(home.git, &home.tree).evaluate(check, &fingerprint, &results, &parts_of);
+                // A suite whose builder failed is unread for another cause.
+                evaluation.no_builder_reads_suite = suite.is_some_and(|suite| !survey.code.failed_areas.contains(&suite.area))
+                    && evaluation.parts_changed.iter().any(|part| part == fingerprint::FILES);
                 if evaluation.state == State::Owed && evaluation.detail.is_none() && !survey.is_marked(&check.id) {
                     let suite = survey.suite_of(&check.id).unwrap_or_default();
                     evaluation.detail = Some(format!("no test is marked for this Check in its suite `{suite}`"));
@@ -159,6 +170,26 @@ impl<'w> Survey<'w> {
             None => Place::Unread,
         }
     }
+}
+
+/// The object ids of each structure profile of this repository and of its concern files.
+fn profile_ids(workspace: &Workspace, home: &Home) -> Result<BTreeMap<String, Vec<String>>, String> {
+    workspace
+        .structure_profiles
+        .iter()
+        .map(|profile| {
+            let ids = profile
+                .files
+                .iter()
+                .map(|file| match home.tree.files.get(file) {
+                    Some(entry) => Ok(entry.id.clone()),
+                    // An ignored file is in no tree, and it judges the code all the same.
+                    None => Ok(home.git.hash_files(std::slice::from_ref(file))?.concat()),
+                })
+                .collect::<Result<Vec<_>, String>>()?;
+            Ok((profile.area.clone(), ids))
+        })
+        .collect()
 }
 
 fn clone_marker(marker: &Marker) -> Marker {

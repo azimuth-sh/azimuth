@@ -61,16 +61,20 @@ pub struct NewResult<'a> {
 impl NewResult<'_> {
     pub fn to_record(&self) -> Value {
         let parts = &self.fingerprint.parts;
+        let mut method = json!({
+            "schemes": FINGERPRINT_SCHEMES,
+            "object_format": self.object_format,
+            "adapter": { "name": self.adapter_name, "version": self.adapter_version },
+        });
+        if let Some(providers) = &self.fingerprint.providers {
+            providers.write_to(&mut method);
+        }
         let mut body = json!({
             "outcome": self.outcome.as_str(),
             "fingerprint": self.fingerprint.value,
-            "parts": { "claim": parts.claim, "files": parts.files, "environment": parts.environment, "method": parts.method },
+            "parts": parts.to_json(),
             "tree": { "base": self.base },
-            "method": {
-                "schemes": FINGERPRINT_SCHEMES,
-                "object_format": self.object_format,
-                "adapter": { "name": self.adapter_name, "version": self.adapter_version },
-            },
+            "method": method,
             "tests": self.tests.iter().map(EnrolledTest::to_json).collect::<Vec<_>>(),
             "condition": self.condition,
             "components": self.components,
@@ -86,7 +90,7 @@ impl NewResult<'_> {
             "format": FORMAT,
             "actor": ACTOR,
             "at": self.at,
-            "subjects": [{ "kind": "check", "name": self.check, "digest": parts.claim }],
+            "subjects": [{ "kind": "check", "name": self.check, "digest": parts.get("claim") }],
             "body": body,
         })
     }
@@ -128,12 +132,7 @@ impl StoredResult {
             _ => return None,
         };
         let text = |value: &Value| value.as_str().map(str::to_string);
-        let parts = Parts {
-            claim: text(&body["parts"]["claim"])?,
-            files: text(&body["parts"]["files"])?,
-            environment: text(&body["parts"]["environment"])?,
-            method: text(&body["parts"]["method"])?,
-        };
+        let parts = Parts::from_json(&body["parts"])?;
         // A run on exactly a commit has no `edits`; an empty list would be a second way to say that.
         let edits = match body["tree"].get("edits") {
             None => Vec::new(),

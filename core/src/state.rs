@@ -5,7 +5,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::digest::{self, FINGERPRINT_SCHEMES};
-use crate::fingerprint::{Fingerprint, PART_NAMES};
+use crate::fingerprint::{self, Fingerprint, PART_NAMES};
 use crate::git::{Entry, Git};
 use crate::model::Check;
 use crate::result::{Outcome, StoredResult};
@@ -48,6 +48,10 @@ pub struct Evaluation {
     pub detail: Option<String>,
     pub parts_changed: Vec<String>,
     pub files_changed: Vec<String>,
+    /// The files of `files_changed` under each changed part that holds files.
+    pub files_by_part: BTreeMap<String, Vec<String>>,
+    /// The Check is owed for an edit and its suite is not narrowed, because no graph builder reads it.
+    pub no_builder_reads_suite: bool,
     pub failing_tests: Vec<String>,
     /// The result the state is explained by: the kept pass, the known fail, or the last result
     /// before an input changed.
@@ -62,6 +66,8 @@ impl Evaluation {
             detail: None,
             parts_changed: Vec::new(),
             files_changed: Vec::new(),
+            files_by_part: BTreeMap::new(),
+            no_builder_reads_suite: false,
             failing_tests: Vec::new(),
             reference: None,
         }
@@ -74,6 +80,8 @@ impl Evaluation {
             detail,
             parts_changed: Vec::new(),
             files_changed: Vec::new(),
+            files_by_part: BTreeMap::new(),
+            no_builder_reads_suite: false,
             failing_tests: Vec::new(),
             reference,
         }
@@ -92,8 +100,9 @@ impl<'a> Evaluator<'a> {
         Evaluator { git, tree, stored_trees: RefCell::new(HashMap::new()) }
     }
 
-    /// The state of a Check on a developer's machine.
-    pub fn evaluate(&self, check: &Check, current: &Fingerprint, results: &[&StoredResult], is_input: &dyn Fn(&str) -> bool) -> Evaluation {
+    /// The state of a Check on a developer's machine. `parts_of` names the parts of the current
+    /// fingerprint that a path stands in, none for a path that is no input.
+    pub fn evaluate(&self, check: &Check, current: &Fingerprint, results: &[&StoredResult], parts_of: &dyn Fn(&str) -> BTreeSet<&'static str>) -> Evaluation {
         let mut ordered: Vec<&StoredResult> = results.to_vec();
         // `at` is fixed-width UTC text, so its order is the order of time.
         ordered.sort_by(|a, b| (&a.at, &a.file_name).cmp(&(&b.at, &b.file_name)));
@@ -124,6 +133,8 @@ impl<'a> Evaluator<'a> {
                     detail: None,
                     parts_changed: Vec::new(),
                     files_changed: Vec::new(),
+                    files_by_part: BTreeMap::new(),
+                    no_builder_reads_suite: false,
                     failing_tests: Vec::new(),
                     reference: Some((*pass).clone()),
                 };
@@ -141,12 +152,12 @@ impl<'a> Evaluator<'a> {
         let Some(last) = ordered.last() else {
             return Evaluation::owed(reason::NEVER_RUN, None, None);
         };
-        self.input_changed(last, current, is_input)
+        self.input_changed(last, current, parts_of)
     }
 
     /// "An input changed" names the part, and for files the files that differ, from the part
     /// digests stored with the last result.
-    fn input_changed(&self, last: &StoredResult, current: &Fingerprint, is_input: &dyn Fn(&str) -> bool) -> Evaluation {
+    fn input_changed(&self, last: &StoredResult, current: &Fingerprint, parts_of: &dyn Fn(&str) -> BTreeSet<&'static str>) -> Evaluation {
         let scheme_changes = scheme_changes(last);
         if !scheme_changes.is_empty() {
             let detail = format!("method changed: {}", scheme_changes.join(", "));
@@ -159,19 +170,8 @@ impl<'a> Evaluator<'a> {
             .filter(|part| last.parts.get(part) != current.parts.get(part))
             .map(|part| part.to_string())
             .collect();
-        let files_changed = if parts_changed.iter().any(|part| part == "files") {
-            match self.stored_files(last) {
-                Some(stored) => {
-                    let differing = tree::differing_paths(&stored, &self.tree.files);
-                    let inputs: Vec<String> = differing.iter().filter(|path| is_input(path)).cloned().collect();
-                    // A deleted file that was an input may no longer look like one.
-                    if inputs.is_empty() { differing } else { inputs }
-                }
-                None => Vec::new(),
-            }
-        } else {
-            Vec::new()
-        };
+        let files_by_part = self.files_by_part(last, &parts_changed, parts_of);
+        let files_changed: Vec<String> = files_by_part.values().flatten().cloned().collect::<BTreeSet<_>>().into_iter().collect();
         let mut detail = format!("{} changed", parts_changed.join(", "));
         if !files_changed.is_empty() {
             detail.push_str(&format!(": {}", files_changed.join(", ")));
@@ -179,7 +179,50 @@ impl<'a> Evaluator<'a> {
         let mut evaluation = Evaluation::owed(reason::INPUT_CHANGED, Some(detail), Some(last.clone()));
         evaluation.parts_changed = parts_changed;
         evaluation.files_changed = files_changed;
+        evaluation.files_by_part = files_by_part;
         evaluation
+    }
+
+    /// The inputs that differ from the tree of the last result, under the changed parts that hold
+    /// them now. A deleted file stands in no part of this tree, so it goes under the changed parts
+    /// that show no other file.
+    fn files_by_part(&self, last: &StoredResult, parts_changed: &[String], parts_of: &dyn Fn(&str) -> BTreeSet<&'static str>) -> BTreeMap<String, Vec<String>> {
+        let changed: Vec<&String> = parts_changed.iter().filter(|part| fingerprint::holds_files(part)).collect();
+        let Some(stored) = (!changed.is_empty()).then(|| self.stored_files(last)).flatten() else {
+            return BTreeMap::new();
+        };
+        let mut by_part: BTreeMap<String, Vec<String>> = changed.iter().map(|part| (part.to_string(), Vec::new())).collect();
+        let mut unplaced = Vec::new();
+        for path in tree::differing_paths(&stored, &self.tree.files) {
+            let held = parts_of(&path);
+            if held.is_empty() {
+                continue;
+            }
+            let mut placed = false;
+            if self.tree.files.contains_key(&path) {
+                for part in held {
+                    if let Some(files) = by_part.get_mut(part) {
+                        files.push(path.clone());
+                        placed = true;
+                    }
+                }
+            }
+            if !placed {
+                unplaced.push(path);
+            }
+        }
+        if !unplaced.is_empty() {
+            let mut without: Vec<String> = by_part.iter().filter(|(_, files)| files.is_empty()).map(|(part, _)| part.clone()).collect();
+            if without.is_empty() {
+                without = by_part.keys().next_back().cloned().into_iter().collect();
+            }
+            for part in without {
+                let files = by_part.entry(part).or_default();
+                files.extend(unplaced.iter().cloned());
+                files.sort();
+            }
+        }
+        by_part
     }
 
     fn stored_files(&self, result: &StoredResult) -> Option<BTreeMap<String, Entry>> {
@@ -196,7 +239,7 @@ impl<'a> Evaluator<'a> {
 /// "`old` became `new`". A result under another number is not comparable.
 fn scheme_changes(result: &StoredResult) -> Vec<String> {
     let mut stored: BTreeSet<&str> = result.schemes.iter().map(String::as_str).collect();
-    for written in PART_NAMES.iter().map(|part| result.parts.get(part)).chain([result.fingerprint.as_str()]) {
+    for written in result.parts.digests().chain([result.fingerprint.as_str()]) {
         if let Some(scheme) = digest::scheme_of(written) {
             stored.insert(scheme);
         }

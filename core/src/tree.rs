@@ -88,16 +88,17 @@ impl Tree {
         Ok(Tree { base, edits, files })
     }
 
+
     pub fn files_digest(&self) -> String {
-        files_digest(&self.files)
+        files_digest("files", &self.files)
     }
 }
 
-/// The digest of the files part under `parts-1`: every path with its mode and object id, as
-/// git's own tree lists them, so a clean checkout of a commit and a working tree that holds
-/// exactly that content give one digest.
-pub fn files_digest(files: &BTreeMap<String, Entry>) -> String {
-    let mut bytes = b"files\n".to_vec();
+/// The digest of a part that holds files: its name, then every path with its mode and object id,
+/// as git's own tree lists them, so a clean checkout of a commit and a working tree that holds
+/// exactly that content give one digest. The files come sorted by path.
+pub fn files_digest<'f>(part: &str, files: impl IntoIterator<Item = (&'f String, &'f Entry)>) -> String {
+    let mut bytes = format!("{part}\n").into_bytes();
     for (path, entry) in files {
         bytes.extend_from_slice(format!("{} {} {}", entry.mode, entry.id, path).as_bytes());
         bytes.push(0);
