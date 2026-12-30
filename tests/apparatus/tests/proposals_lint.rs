@@ -252,3 +252,361 @@ fn a_missing_copy_of_the_initiative_is_reported() {
     let findings = repo.lint_findings(1);
     expect_one_missing_path(&findings, "api-keys", "snapshots/initiative.md");
 }
+
+/// Child initiatives: section "Step 45b" of docs/increments/alpha-14-intent-and-views.md. A row
+/// `initiative <name>` goes to `add_initiative` as the name of the row.
+const CYCLE: &str = "initiative cycle";
+const TWO_MAPS: &str = "child in two maps";
+const DIFFERS: &str = "copy differs from its origin";
+
+fn of_kind<'a>(findings: &'a [serde_json::Value], kind: &str) -> Vec<&'a serde_json::Value> {
+    findings.iter().filter(|finding| finding["kind"] == kind).collect()
+}
+
+fn message(finding: &serde_json::Value) -> &str {
+    finding["message"].as_str().unwrap_or_default()
+}
+
+fn expect_one_kind_at(findings: &[serde_json::Value], kind: &str, file: &str, line: Option<u64>) {
+    expect_one_at(findings, file);
+    assert_eq!(findings[0]["kind"], kind, "{findings:#?}");
+    if let Some(line) = line {
+        assert_eq!(findings[0]["line"], line, "{findings:#?}");
+    }
+}
+
+fn map_of(initiative: &str) -> String {
+    format!("azimuth/initiatives/{initiative}/map.md")
+}
+
+fn snapshot_of(initiative: &str, name: &str) -> String {
+    format!("azimuth/initiatives/{initiative}/snapshots/{name}")
+}
+
+/// A cycle of two initiatives that no other row of a test names, so the maps are known to be read.
+fn add_control_cycle(repo: &Repo) {
+    add_initiative(repo, "control-east", &["initiative control-west"]);
+    add_initiative(repo, "control-west", &["initiative control-east"]);
+}
+
+fn expect_only_the_control_cycle(findings: &[serde_json::Value]) {
+    expect_one_kind_at(findings, CYCLE, &map_of("control-east"), None);
+}
+
+/// A child whose copy differs from its parent's, so the copies of children are known to be read.
+fn add_control_child(repo: &Repo) {
+    add_initiative(repo, "control-parent", &["initiative control-child"]);
+    add_initiative(repo, "control-child", &[]);
+    repo.write(&snapshot_of("control-parent", "terms.md"), COPY);
+    repo.write(&snapshot_of("control-child", "terms.md"), EDITED);
+}
+
+fn expect_only_the_control_child(findings: &[serde_json::Value]) {
+    expect_one_kind_at(findings, DIFFERS, &snapshot_of("control-child", "terms.md"), None);
+}
+
+/// A child that two maps name, so the rows of maps are known to be read.
+fn add_control_two_maps(repo: &Repo) {
+    add_initiative(repo, "control-north", &["initiative control-shared"]);
+    add_initiative(repo, "control-south", &["initiative control-shared"]);
+}
+
+fn expect_only_the_control_two_maps(findings: &[serde_json::Value]) {
+    expect_one_kind_at(findings, TWO_MAPS, &map_of("control-north"), None);
+    assert!(message(&findings[0]).contains("control-shared"), "{findings:#?}");
+}
+
+// behavior-alpha-14-intent-and-views: `azimuth lint` reports two open initiatives whose maps name each other in rows `initiative <name>`
+#[test]
+fn two_initiatives_that_name_each_other_are_reported() {
+    let repo = Repo::sample();
+    add_initiative(&repo, "partner-keys", &["initiative partner-billing"]);
+    add_initiative(&repo, "partner-billing", &["api-keys", "initiative partner-keys"]);
+    let findings = repo.lint_findings(1);
+    expect_one_kind_at(&findings, CYCLE, &map_of("partner-billing"), Some(6));
+}
+
+// behavior-alpha-14-intent-and-views: `azimuth lint` reports a cycle of three open initiatives, each named in the map of the one before
+#[test]
+fn a_cycle_of_three_initiatives_is_reported() {
+    let repo = Repo::sample();
+    add_initiative(&repo, "partner-billing", &["api-keys", "initiative partner-limits"]);
+    add_initiative(&repo, "partner-limits", &["initiative partner-keys"]);
+    add_initiative(&repo, "partner-keys", &["initiative partner-billing"]);
+    let findings = repo.lint_findings(1);
+    expect_one_kind_at(&findings, CYCLE, &map_of("partner-billing"), Some(6));
+}
+
+// behavior-alpha-14-intent-and-views: `azimuth lint` reports a row of a map that names the initiative of that map
+#[test]
+fn a_row_that_names_its_own_initiative_is_reported() {
+    let repo = Repo::sample();
+    add_initiative(&repo, "partner-keys", &["api-keys", "initiative partner-keys"]);
+    let findings = repo.lint_findings(1);
+    expect_one_kind_at(&findings, CYCLE, &map_of("partner-keys"), Some(6));
+    assert!(message(&findings[0]).contains("partner-keys"), "{findings:#?}");
+}
+
+// behavior-alpha-14-intent-and-views: A cycle gives one finding, which names every initiative of the cycle
+#[test]
+fn a_cycle_is_one_finding_that_names_its_initiatives_in_the_order_of_the_rows() {
+    let repo = Repo::sample();
+    add_initiative(&repo, "partner-billing", &["initiative partner-limits"]);
+    add_initiative(&repo, "partner-limits", &["initiative partner-keys"]);
+    add_initiative(&repo, "partner-keys", &["initiative partner-billing"]);
+    let findings = repo.lint_findings(1);
+    assert_eq!(findings.len(), 1, "{findings:#?}");
+    let text = message(&findings[0]);
+    let order = ["partner-billing", "partner-limits", "partner-keys"];
+    let follows_the_rows = (0..order.len()).any(|start| {
+        let mut rest = text;
+        (0..order.len()).all(|step| {
+            let name = order[(start + step) % order.len()];
+            rest.find(name).map(|at| rest = &rest[at + name.len()..]).is_some()
+        })
+    });
+    assert!(follows_the_rows, "the message does not name {order:?} in the order of the rows: {text}");
+}
+
+// behavior-alpha-14-intent-and-views: The finding for a cycle makes `azimuth lint` end with status 1
+#[test]
+fn a_cycle_makes_lint_end_with_status_1() {
+    let repo = Repo::sample();
+    add_initiative(&repo, "partner-keys", &["initiative partner-billing"]);
+    add_initiative(&repo, "partner-billing", &["initiative partner-keys"]);
+    repo.azimuth(&["lint"]).expect_status(1);
+}
+
+// behavior-alpha-14-intent-and-views: A tree of three levels, a parent with a child that has a child of its own, gives no finding
+#[test]
+fn a_tree_of_three_levels_is_not_reported() {
+    let repo = Repo::sample();
+    add_initiative(&repo, "partner-platform", &["initiative partner-payouts"]);
+    add_initiative(&repo, "partner-payouts", &["initiative payout-currencies"]);
+    add_initiative(&repo, "payout-currencies", &["api-keys"]);
+    add_control_cycle(&repo);
+    expect_only_the_control_cycle(&repo.lint_findings(1));
+}
+
+// behavior-alpha-14-intent-and-views: Two parents' rows that reach one initiative by different paths, with no row back, give no cycle finding
+#[test]
+fn two_paths_to_one_initiative_are_no_cycle() {
+    let repo = Repo::sample();
+    add_initiative(&repo, "partner-platform", &["initiative partner-keys", "initiative partner-billing"]);
+    add_initiative(&repo, "partner-keys", &["initiative payout-currencies"]);
+    add_initiative(&repo, "partner-billing", &["initiative payout-currencies"]);
+    add_initiative(&repo, "payout-currencies", &["api-keys"]);
+    add_control_cycle(&repo);
+    let findings = repo.lint_findings(1);
+    let cycles = of_kind(&findings, CYCLE);
+    assert_eq!(cycles.len(), 1, "{findings:#?}");
+    assert!(cycles[0]["file"].as_str().is_some_and(|file| file.ends_with(&map_of("control-east"))), "{findings:#?}");
+}
+
+// behavior-alpha-14-intent-and-views: A row `initiative <name>` with no folder `azimuth/initiatives/<name>/` gives no finding
+#[test]
+fn a_row_that_names_an_initiative_with_no_folder_is_not_reported() {
+    let repo = Repo::sample();
+    add_initiative(&repo, "partner-platform", &["initiative payout-currencies"]);
+    add_control_cycle(&repo);
+    expect_only_the_control_cycle(&repo.lint_findings(1));
+}
+
+// behavior-alpha-14-intent-and-views: A map under `azimuth/initiatives/finished/` is not read for cycles
+#[test]
+fn a_finished_map_is_not_read_for_cycles() {
+    let repo = Repo::sample();
+    add_initiative(&repo, "finished/2026-12-01-partner-keys", &["initiative partner-billing"]);
+    add_initiative(&repo, "partner-billing", &["initiative partner-keys"]);
+    add_initiative(&repo, "finished/2026-12-01-partner-limits", &["initiative partner-limits"]);
+    add_control_cycle(&repo);
+    expect_only_the_control_cycle(&repo.lint_findings(1));
+}
+
+// behavior-alpha-14-intent-and-views: A row `initiative <name>` does not list a change called `<name>` for copy lint
+#[test]
+fn guard_a_row_of_a_child_initiative_lists_no_change() {
+    let repo = Repo::sample();
+    add_initiative(&repo, "partner-platform", &["initiative api-keys"]);
+    add_initiative(&repo, "partner-billing", &["key-rotation"]);
+    for (initiative, change) in [("partner-platform", "api-keys"), ("partner-billing", "key-rotation")] {
+        repo.write(&snapshot_of(initiative, "request.md"), COPY);
+        add_change(&repo, change, "- `snapshots/request.md`, all of it.");
+        repo.write(&format!("azimuth/changes/{change}/snapshots/request.md"), EDITED);
+    }
+    let findings = repo.lint_findings(1);
+    expect_one_at(&findings, "azimuth/changes/key-rotation/snapshots/request.md");
+}
+
+// behavior-alpha-14-intent-and-views: `azimuth lint` reports a copy in the `snapshots/` of an open child initiative that differs from the file under the same path in its parent's `snapshots/`
+#[test]
+fn a_copy_of_a_child_that_differs_from_its_parents_is_reported() {
+    let repo = Repo::sample();
+    add_initiative(&repo, "partner-platform", &["initiative partner-keys"]);
+    add_initiative(&repo, "partner-keys", &["api-keys"]);
+    repo.write(&snapshot_of("partner-platform", "terms/limits.md"), COPY);
+    repo.write(&snapshot_of("partner-keys", "terms/limits.md"), EDITED);
+    let findings = repo.lint_findings(1);
+    expect_one_kind_at(&findings, DIFFERS, &snapshot_of("partner-keys", "terms/limits.md"), None);
+}
+
+// behavior-alpha-14-intent-and-views: A copy in a child's `snapshots/` with the bytes of its origin in the parent gives no finding
+#[test]
+fn a_copy_of_a_child_with_the_bytes_of_its_origin_is_not_reported() {
+    let repo = Repo::sample();
+    add_initiative(&repo, "partner-platform", &["initiative partner-keys"]);
+    add_initiative(&repo, "partner-keys", &["api-keys"]);
+    repo.write(&snapshot_of("partner-platform", "request.md"), COPY);
+    repo.write(&snapshot_of("partner-keys", "request.md"), COPY);
+    add_control_child(&repo);
+    expect_only_the_control_child(&repo.lint_findings(1));
+}
+
+// behavior-alpha-14-intent-and-views: A child's `snapshots/initiative.md` that differs from the parent's `initiative.md` gives no finding
+#[test]
+fn a_childs_copy_of_the_initiative_is_not_compared_with_the_parents_initiative() {
+    let repo = Repo::sample();
+    add_initiative(&repo, "partner-platform", &["initiative partner-keys"]);
+    add_initiative(&repo, "partner-keys", &["api-keys"]);
+    repo.write("azimuth/initiatives/partner-platform/initiative.md", EDITED);
+    repo.write(&snapshot_of("partner-keys", "initiative.md"), COPY);
+    add_control_child(&repo);
+    expect_only_the_control_child(&repo.lint_findings(1));
+}
+
+// behavior-alpha-14-intent-and-views: A child's `snapshots/initiative.md` that differs from a `snapshots/initiative.md` in the parent gives no finding
+#[test]
+fn a_childs_copy_of_the_initiative_is_not_compared_with_a_file_of_the_same_path() {
+    let repo = Repo::sample();
+    add_initiative(&repo, "partner-platform", &["initiative partner-keys"]);
+    add_initiative(&repo, "partner-keys", &["api-keys"]);
+    repo.write(&snapshot_of("partner-platform", "initiative.md"), EDITED);
+    repo.write(&snapshot_of("partner-keys", "initiative.md"), COPY);
+    add_control_child(&repo);
+    expect_only_the_control_child(&repo.lint_findings(1));
+}
+
+// behavior-alpha-14-intent-and-views: A snapshot in a child's `snapshots/` that the parent does not hold gives no finding
+#[test]
+fn a_snapshot_of_a_child_that_the_parent_does_not_hold_is_not_reported() {
+    let repo = Repo::sample();
+    add_initiative(&repo, "partner-platform", &["initiative partner-keys"]);
+    add_initiative(&repo, "partner-keys", &["api-keys"]);
+    repo.write(&snapshot_of("partner-keys", "request.md"), COPY);
+    add_control_child(&repo);
+    expect_only_the_control_child(&repo.lint_findings(1));
+}
+
+// behavior-alpha-14-intent-and-views: A snapshot in an initiative that no map names gives no finding
+#[test]
+fn a_snapshot_of_an_initiative_that_no_map_names_is_not_reported() {
+    let repo = Repo::sample();
+    add_initiative(&repo, "partner-platform", &["api-keys"]);
+    add_initiative(&repo, "partner-keys", &["key-rotation"]);
+    repo.write(&snapshot_of("partner-platform", "request.md"), COPY);
+    repo.write(&snapshot_of("partner-keys", "request.md"), EDITED);
+    add_control_child(&repo);
+    expect_only_the_control_child(&repo.lint_findings(1));
+}
+
+// behavior-alpha-14-intent-and-views: A copy in a child under `azimuth/initiatives/finished/` is not read
+#[test]
+fn a_copy_of_a_finished_child_is_not_read() {
+    let repo = Repo::sample();
+    add_initiative(&repo, "partner-platform", &["initiative partner-keys"]);
+    add_initiative(&repo, "finished/2026-12-01-partner-keys", &["api-keys"]);
+    repo.write(&snapshot_of("partner-platform", "request.md"), COPY);
+    repo.write(&snapshot_of("finished/2026-12-01-partner-keys", "request.md"), EDITED);
+    add_control_child(&repo);
+    expect_only_the_control_child(&repo.lint_findings(1));
+}
+
+// behavior-alpha-14-intent-and-views: A copy of a change listed in a child's map is compared with the child's `snapshots/`, and not with the parent's
+#[test]
+fn guard_a_change_of_a_child_is_compared_with_the_child() {
+    let repo = Repo::sample();
+    add_initiative(&repo, "partner-platform", &["initiative partner-keys"]);
+    add_initiative(&repo, "partner-keys", &["api-keys", "key-rotation"]);
+    repo.write(&snapshot_of("partner-platform", "request.md"), EDITED);
+    repo.write(&snapshot_of("partner-keys", "request.md"), COPY);
+    for (change, held) in [("api-keys", COPY), ("key-rotation", EDITED)] {
+        add_change(&repo, change, "- `snapshots/request.md`, all of it.");
+        repo.write(&format!("azimuth/changes/{change}/snapshots/request.md"), held);
+    }
+    // The child's own copy differs from the parent's, which is another row's finding.
+    let findings: Vec<serde_json::Value> = repo
+        .lint_findings(1)
+        .into_iter()
+        .filter(|finding| finding["file"].as_str().is_some_and(|file| file.contains("azimuth/changes/")))
+        .collect();
+    expect_one_at(&findings, "azimuth/changes/key-rotation/snapshots/request.md");
+}
+
+// behavior-alpha-14-intent-and-views: `azimuth lint` reports a child initiative that rows in the maps of two open initiatives name
+#[test]
+fn a_child_that_two_maps_name_is_reported() {
+    let repo = Repo::sample();
+    add_initiative(&repo, "partner-platform", &["initiative payout-currencies"]);
+    add_initiative(&repo, "partner-billing", &["api-keys", "initiative payout-currencies"]);
+    add_initiative(&repo, "payout-currencies", &[]);
+    let findings = repo.lint_findings(1);
+    expect_one_kind_at(&findings, TWO_MAPS, &map_of("partner-billing"), Some(6));
+}
+
+// behavior-alpha-14-intent-and-views: Rows in three maps that name one child give one finding, which names the child and the three maps
+#[test]
+fn a_child_that_three_maps_name_is_one_finding() {
+    let repo = Repo::sample();
+    let parents = ["partner-platform", "partner-billing", "partner-limits"];
+    for parent in parents {
+        add_initiative(&repo, parent, &["initiative payout-currencies"]);
+    }
+    add_initiative(&repo, "payout-currencies", &[]);
+    let findings = repo.lint_findings(1);
+    expect_one_kind_at(&findings, TWO_MAPS, &map_of("partner-billing"), Some(5));
+    for name in parents.iter().chain(&["payout-currencies"]) {
+        assert!(message(&findings[0]).contains(name), "the finding does not name {name}: {findings:#?}");
+    }
+}
+
+// behavior-alpha-14-intent-and-views: The finding for a child in two maps makes `azimuth lint` end with status 1
+#[test]
+fn a_child_in_two_maps_makes_lint_end_with_status_1() {
+    let repo = Repo::sample();
+    add_initiative(&repo, "partner-platform", &["initiative payout-currencies"]);
+    add_initiative(&repo, "partner-billing", &["initiative payout-currencies"]);
+    add_initiative(&repo, "payout-currencies", &[]);
+    repo.azimuth(&["lint"]).expect_status(1);
+}
+
+// behavior-alpha-14-intent-and-views: Rows in two maps that name an initiative with no folder are reported as well
+#[test]
+fn a_child_with_no_folder_that_two_maps_name_is_reported() {
+    let repo = Repo::sample();
+    add_initiative(&repo, "partner-platform", &["initiative payout-currencies"]);
+    add_initiative(&repo, "partner-billing", &["initiative payout-currencies"]);
+    let findings = repo.lint_findings(1);
+    expect_one_kind_at(&findings, TWO_MAPS, &map_of("partner-billing"), Some(5));
+    assert!(message(&findings[0]).contains("payout-currencies"), "{findings:#?}");
+}
+
+// behavior-alpha-14-intent-and-views: A child that the row of one map names gives no finding
+#[test]
+fn a_child_that_one_map_names_is_not_reported() {
+    let repo = Repo::sample();
+    add_initiative(&repo, "partner-platform", &["initiative payout-currencies"]);
+    add_initiative(&repo, "payout-currencies", &[]);
+    add_control_two_maps(&repo);
+    expect_only_the_control_two_maps(&repo.lint_findings(1));
+}
+
+// behavior-alpha-14-intent-and-views: A row in a map under `azimuth/initiatives/finished/` and a row in an open map that name one child give no finding
+#[test]
+fn a_row_of_a_finished_map_does_not_make_a_second_parent() {
+    let repo = Repo::sample();
+    add_initiative(&repo, "finished/2026-12-01-partner-billing", &["initiative payout-currencies"]);
+    add_initiative(&repo, "partner-platform", &["initiative payout-currencies"]);
+    add_initiative(&repo, "payout-currencies", &[]);
+    add_control_two_maps(&repo);
+    expect_only_the_control_two_maps(&repo.lint_findings(1));
+}
