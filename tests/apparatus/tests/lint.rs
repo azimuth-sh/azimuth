@@ -65,6 +65,7 @@ fn lint_document_has_its_fields() {
     let finding = at_marker[0];
     assert!(finding["kind"].as_str().is_some_and(|kind| !kind.is_empty()), "{finding:#}");
     assert!(finding["message"].as_str().is_some_and(|message| !message.is_empty()), "{finding:#}");
+    assert!(finding["stops_merge"].is_boolean(), "{finding:#}");
 }
 
 // behavior: It runs no test and proves no facility
