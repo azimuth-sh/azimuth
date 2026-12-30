@@ -102,7 +102,7 @@ Rows of prose: a person reads the text, and one test compares the whole text wit
 | It says that a Check that a run here could settle is work of the Build | A Check that a run here could settle is work of the Build. |
 | Step 4 tells the agent to name what `azimuth status` still names | The agent names what is left at the hand over. |
 | Step 4 says that a declared review is still owed and is done outside Azimuth | Until increment 4 the review is done outside Azimuth, and status shows it as owed. |
-| Step 4 says what follows a commit lane that fails: after status 1 the agent repairs the code or the tests, after 2 the model, and it runs the lane again | after 1 an agent fixes the code or the tests, and after 2 it fixes the model, the command line or the installation |
+| Step 4 says what follows a commit lane that fails: after status 1 the agent repairs the code, the tests or, for a lint finding, the model, after 2 the model, and it runs the lane again | after 1 an agent fixes the code, the tests or, for a lint finding, the model, and after 2 it fixes the model, the command line or the installation |
 | Step 4 says that when the commit lane fails because a Check cannot run here, the agent names that Check, says that the commit lane of CI decides, and repairs nothing for it | The agent names that Check and says that the commit lane of CI decides. |
 
 ## The command of the skill

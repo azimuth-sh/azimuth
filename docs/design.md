@@ -2809,7 +2809,7 @@ A second run on the same content prints both Checks without running them: the fi
 | 1 | the command did its job, and the tree is not fine | a failed Check, an owed Check in the commit lane, a lint finding that stops the merge |
 | 2 | the command could not do its job | a reading error, a wrong argument, `azimuth run` under a CLI version other than the pinned one, a missing common ancestor, a missing entry for the model repository in `.azimuth/checkouts.toml` |
 
-Only `azimuth lint`, `azimuth structure lint`, `azimuth run` and `azimuth view check` judge the tree. The reading commands end with 0 whenever they could answer, also when the answer is "failed". The two failures ask for different actions: after 1 an agent fixes the code or the tests, and after 2 it fixes the model, the command line or the installation. CI needs no knowledge of this, because any value other than 0 fails the job.
+Only `azimuth lint`, `azimuth structure lint`, `azimuth run` and `azimuth view check` judge the tree. The reading commands end with 0 whenever they could answer, also when the answer is "failed". The two failures ask for different actions: after 1 an agent fixes the code, the tests or, for a lint finding, the model, and after 2 it fixes the model, the command line or the installation. CI needs no knowledge of this, because any value other than 0 fails the job.
 
 A wrong argument is anything the CLI does not know: a command, a flag, a lane, or the id of a Check or a Requirement. `azimuth run --lane commit --all` is a wrong argument too, because the commit lane judges one repository.
 
