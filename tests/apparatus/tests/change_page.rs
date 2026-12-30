@@ -242,7 +242,7 @@ fn branch() -> Repo {
 fn add_staff(repo: &Repo) {
     repo.append(
         LENDING_SPEC,
-        &format!("\n### Requirement: {STAFF}\n{STAFF_STATEMENT}\n\n#### Scenario: {STAFF_SCENARIO}\n{STAFF_SCENARIO_TEXT}\n"),
+        &format!("\n### Requirement: {STAFF}\n{STAFF_STATEMENT}\nReason: the desk treats every borrower alike.\n\n#### Scenario: {STAFF_SCENARIO}\n{STAFF_SCENARIO_TEXT}\n"),
     );
     repo.append(
         LENDING_VERIFICATION,
@@ -450,7 +450,7 @@ fn edited_pattern(uses: usize) -> Repo {
     let repo = Repo::sample();
     repo.write(
         PATTERN_INTENT,
-        &format!("### Requirement: requests-are-limited\n{PATTERN_STATEMENT}\n\n#### Scenario: request-over-the-share-is-refused\nA sender asks once too often. The request is refused.\n"),
+        &format!("### Requirement: requests-are-limited\n{PATTERN_STATEMENT}\nReason: one sender must not slow every other sender.\n\n#### Scenario: request-over-the-share-is-refused\nA sender asks once too often. The request is refused.\n"),
     );
     for (id, capability) in USES.iter().zip(["limits/loans", "limits/returns"]).take(uses) {
         repo.write(&format!("azimuth/capabilities/{capability}/intent.md"), &format!("### Requirement: {id}\nPattern: rate-limiting\n"));
@@ -706,7 +706,7 @@ fn a_code_repository_reads_the_change_folder_of_the_named_model_checkout() {
 #[test]
 fn a_reading_error_is_reported_and_no_page_is_written() {
     let repo = staff_change();
-    repo.append(LENDING_SPEC, &format!("\n### Requirement: {LOAN_LIMIT}\nA second time.\n"));
+    repo.append(LENDING_SPEC, &format!("\n### Requirement: {LOAN_LIMIT}\nA second time.\nReason: the desk must say it once.\n"));
     repo.reading_errors();
     let output = change_page(&repo, &["--open"]);
     output.expect_status(2);

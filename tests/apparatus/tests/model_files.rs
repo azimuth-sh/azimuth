@@ -63,7 +63,7 @@ fn a_capabilitys_requirements_and_scenarios_are_read_from_its_intent_file() {
     let repo = Repo::sample();
     repo.write(
         "azimuth/capabilities/catalog/intent.md",
-        "# Catalog\n\n### Requirement: catalog-lists-books\nThe catalog lists every book the desk can lend.\n\n#### Scenario: new-book-is-listed\nA book arrives at the desk and the catalog lists it.\n",
+        "# Catalog\n\n### Requirement: catalog-lists-books\nThe catalog lists every book the desk can lend.\nReason: a borrower must be able to find a book.\n\n#### Scenario: new-book-is-listed\nA book arrives at the desk and the catalog lists it.\n",
     );
     let document = status(&repo);
     let requirement = requirement_in(&document, "catalog-lists-books").unwrap_or_else(|| panic!("status does not list the Requirement: {document:#}"));
@@ -1829,7 +1829,7 @@ fn declare_under(repo: &Repo, file: &str, heading: &str, lines: &str) {
 
 /// A second Requirement in `desk/returns`, with no Scenario.
 fn add_second_requirement(repo: &Repo) {
-    repo.append(RETURNS_SPEC, "\n### Requirement: fines-are-listed\nThe desk lists the fines it recorded.\n");
+    repo.append(RETURNS_SPEC, "\n### Requirement: fines-are-listed\nThe desk lists the fines it recorded.\nReason: a borrower may ask what is owed.\n");
 }
 
 fn review_of(status: &serde_json::Value, requirement: &str) -> String {
@@ -1885,7 +1885,7 @@ fn a_top_declaration_applies_to_every_requirement_of_its_capability() {
     let repo = Repo::sample();
     add_second_requirement(&repo);
     repo.append(RETURNS_SPEC, &format!("\n#### Scenario: {REPAIR}\nA repaired book is charged.\n"));
-    repo.append(RETURNS_SPEC, "\n### Requirement: damage-is-charged\nDamage is charged.\n\n#### Scenario: torn-page-is-charged\nA torn page is charged.\n");
+    repo.append(RETURNS_SPEC, "\n### Requirement: damage-is-charged\nDamage is charged.\nReason: a damaged book must be replaced.\n\n#### Scenario: torn-page-is-charged\nA torn page is charged.\n");
     put_on_top(&repo, RETURNS_VERIFICATION, "Checks: required\nReview: required\n");
     write_roots(&repo, RETURNS_REALIZATION, &[LATE_FINE, "fines-are-listed", "damage-is-charged"]);
     let document = status(&repo);
@@ -1903,7 +1903,7 @@ fn a_top_declaration_applies_to_the_nested_capabilities() {
     repo.write(DESK_VERIFICATION, "Checks: required\nReview: required\n");
     repo.write(
         "azimuth/capabilities/desk/returns/damage/intent.md",
-        "### Requirement: damage-is-charged\nDamage is charged.\n\n#### Scenario: torn-page-is-charged\nA torn page is charged.\n",
+        "### Requirement: damage-is-charged\nDamage is charged.\nReason: a damaged book must be replaced.\n\n#### Scenario: torn-page-is-charged\nA torn page is charged.\n",
     );
     write_roots(&repo, RETURNS_REALIZATION, &[LATE_FINE]);
     write_roots(&repo, "azimuth/capabilities/desk/returns/damage/realization.md", &["damage-is-charged"]);
@@ -1954,7 +1954,7 @@ fn a_declaration_under_one_requirement_applies_to_it_alone() {
 #[test]
 fn a_verification_with_a_declaration_and_no_check_is_read() {
     let repo = Repo::sample();
-    repo.write("azimuth/capabilities/catalog/intent.md", "### Requirement: catalog-lists-books\nThe catalog lists every book.\n");
+    repo.write("azimuth/capabilities/catalog/intent.md", "### Requirement: catalog-lists-books\nThe catalog lists every book.\nReason: a borrower must be able to find a book.\n");
     repo.write("azimuth/capabilities/catalog/verification.md", "Review: required\n");
     write_roots(&repo, "azimuth/capabilities/catalog/realization.md", &["catalog-lists-books"]);
     lint_is_clean(&repo);
@@ -2009,7 +2009,7 @@ fn focus_in_a_use_may_rest_on_the_review_required_of_its_pattern() {
     let repo = Repo::sample();
     repo.write(
         "azimuth/patterns/fines/fine-is-recorded/intent.md",
-        "### Requirement: fines-are-recorded\nEvery fine is recorded.\n\n#### Scenario: fine-shows-on-the-account\nA fine shows on the account of the borrower.\n",
+        "### Requirement: fines-are-recorded\nEvery fine is recorded.\nReason: an unrecorded fine cannot be explained.\n\n#### Scenario: fine-shows-on-the-account\nA fine shows on the account of the borrower.\n",
     );
     repo.write("azimuth/patterns/fines/fine-is-recorded/verification.md", "### Requirement: fines-are-recorded\nReview: required\n");
     declare_under(&repo, RETURNS_SPEC, RETURNS_HEADING, "Pattern: fine-is-recorded");

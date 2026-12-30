@@ -970,7 +970,7 @@ fn an_empty_list_is_printed() {
     );
     gaps.append(
         LENDING_SPEC,
-        "\n### Requirement: renewals-are-limited\nA loan is renewed at most twice.\n",
+        "\n### Requirement: renewals-are-limited\nA loan is renewed at most twice.\nReason: a book must come back for the next borrower.\n",
     );
     let status = gaps.status_json();
     let returns = requirement_in(&status, LATE_FINE).unwrap();
@@ -1085,7 +1085,7 @@ const UNASSESSED_SCENARIO: &str = "third-renewal-is-refused";
 fn add_requirement_without_evidence(repo: &Repo, id: &str, scenario: &str) {
     repo.append(
         LENDING_SPEC,
-        &format!("\n### Requirement: {id}\nA loan is renewed at most twice.\n\n#### Scenario: {scenario}\nA third renewal is refused.\n"),
+        &format!("\n### Requirement: {id}\nA loan is renewed at most twice.\nReason: a book must come back for the next borrower.\n\n#### Scenario: {scenario}\nA third renewal is refused.\n"),
     );
 }
 
@@ -1103,7 +1103,7 @@ fn names_the_number(line: &str, number: usize) -> bool {
 fn a_requirement_with_no_required_evidence_and_no_check_is_not_assessed() {
     let repo = Repo::sample();
     add_requirement_without_evidence(&repo, UNASSESSED, UNASSESSED_SCENARIO);
-    repo.append(LENDING_SPEC, "\n### Requirement: loans-are-counted\nThe desk counts loans.\n");
+    repo.append(LENDING_SPEC, "\n### Requirement: loans-are-counted\nThe desk counts loans.\nReason: the limit needs the count.\n");
     let status = repo.status_json();
     for id in [UNASSESSED, "loans-are-counted"] {
         assert_eq!(state_in(&status, id), "not assessed", "{id}: {status:#}");
@@ -1176,7 +1176,7 @@ fn a_model_with_nothing_assessed_prints_one_line() {
     repo.remove("azimuth/capabilities");
     repo.write(
         LENDING_SPEC,
-        &format!("### Requirement: {UNASSESSED}\nA loan is renewed at most twice.\n\n#### Scenario: {UNASSESSED_SCENARIO}\nA third renewal is refused.\n"),
+        &format!("### Requirement: {UNASSESSED}\nA loan is renewed at most twice.\nReason: a book must come back for the next borrower.\n\n#### Scenario: {UNASSESSED_SCENARIO}\nA third renewal is refused.\n"),
     );
     let output = repo.azimuth(&["status"]);
     output.expect_status(0);

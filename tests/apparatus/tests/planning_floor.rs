@@ -277,7 +277,7 @@ impl World {
         for (file, text) in &self.files {
             repo.write(file, text);
         }
-        let mut intent = "# Payouts\n\nA payout sends money to a person.\n\n### Requirement: payouts-are-safe\nA payout is sent once.\n".to_string();
+        let mut intent = "# Payouts\n\nA payout sends money to a person.\n\n### Requirement: payouts-are-safe\nA payout is sent once.\nReason: a second payout loses money.\n".to_string();
         let mut verification = "### Requirement: payouts-are-safe\n".to_string();
         for (check, suite) in &self.checks {
             intent.push_str(&format!("\n#### Scenario: {check}\nThe payout is handled.\n"));
@@ -649,7 +649,7 @@ fn guard_an_edit_of_a_requirements_prose_in_the_model_owes_no_check() {
     World::exporting().write_into(&repo);
     // A Requirement that no Check verifies, so its prose is in no claim.
     let intent = "azimuth/capabilities/refunds/intent.md";
-    repo.write(intent, "# Refunds\n\nA refund returns a payout.\n\n### Requirement: refunds-are-recorded\nA refund is recorded.\n");
+    repo.write(intent, "# Refunds\n\nA refund returns a payout.\n\n### Requirement: refunds-are-recorded\nA refund is recorded.\nReason: an unrecorded refund cannot be explained later.\n");
     repo.commit_all("a requirement of refunds");
     run_all(&repo);
     repo.replace(intent, "A refund is recorded.", "Each refund is recorded.");

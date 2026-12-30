@@ -26,7 +26,7 @@ const SENT: &str = "payout-is-sent";
 /// The sample with a suite `probes` of the command adapter and one Check for each id.
 fn probes_with_marker(marker: &str, checks: &[&str]) -> Repo {
     let mut repo = Repo::sample();
-    let mut specification = "# Payouts\n\nMoney leaves the product when it is approved.\n\n### Requirement: payouts-follow-their-rules\nA payout follows its rules.\n".to_string();
+    let mut specification = "# Payouts\n\nMoney leaves the product when it is approved.\n\n### Requirement: payouts-follow-their-rules\nA payout follows its rules.\nReason: the rules bind the product.\n".to_string();
     let mut verification = "### Requirement: payouts-follow-their-rules\n".to_string();
     for check in checks {
         specification.push_str(&format!(

@@ -43,6 +43,7 @@ The desk keeps the count of each borrower's loans in memory, so a loan is decide
 
 ### Requirement: returned-book-is-counted-within-a-minute
 A returned book leaves the cached count within a minute.
+Reason: a borrower must not be refused for a book that is back.
 
 #### Scenario: cached-count-follows-a-return
 A borrower returns a book. A minute later the cached count is one lower.
@@ -59,6 +60,7 @@ const NESTED_INTENT_TEXT: &str = "# Mechanism: cache-fallback
 
 ### Requirement: desk-counts-loans-without-the-cache
 The desk counts loans from the records when the cache does not answer.
+Reason: a loan must be decided without the cache.
 
 #### Scenario: loans-are-counted-from-the-records
 The cache does not answer. The desk reads the records.
@@ -74,6 +76,7 @@ const NESTED_VERIFICATION_TEXT: &str = "### Requirement: desk-counts-loans-witho
 const SECOND_REQUIREMENT: &str = "
 ### Requirement: cached-count-expires
 A cached count is dropped after a minute.
+Reason: an old count refuses a loan wrongly.
 ";
 
 /// A `realization.md` with a file root for each of the Requirements.
@@ -554,7 +557,7 @@ fn a_mechanisms_requirement_that_names_a_pattern_is_a_use_of_it() {
     let repo = cache();
     repo.write(
         "azimuth/patterns/caching/expiring-value/intent.md",
-        "Term: value. what is kept\n\n### Requirement: kept-value-expires\nA kept *value* is dropped in time.\n\n#### Scenario: old-value-is-dropped\nNobody asks for a *value* for a while. It is dropped.\n",
+        "Term: value. what is kept\n\n### Requirement: kept-value-expires\nA kept *value* is dropped in time.\nReason: an old value misleads.\n\n#### Scenario: old-value-is-dropped\nNobody asks for a *value* for a while. It is dropped.\n",
     );
     repo.write(
         "azimuth/patterns/caching/expiring-value/verification.md",

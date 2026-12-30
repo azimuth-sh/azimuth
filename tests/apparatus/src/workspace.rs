@@ -88,7 +88,7 @@ impl Workspace {
         );
         self.model.append(
             PAYOUTS_MODEL_SPEC,
-            "\n### Requirement: deployment-runs-the-service\nThe deployment declares the service of payouts.\n\n#### Scenario: deployment-declares-the-service\nThe deployment names the service.\n",
+            "\n### Requirement: deployment-runs-the-service\nThe deployment declares the service of payouts.\nReason: a service that is not declared is not run.\n\n#### Scenario: deployment-declares-the-service\nThe deployment names the service.\n",
         );
         self.model.append(
             PAYOUTS_MODEL_VERIFICATION,
@@ -234,7 +234,7 @@ pub fn repository_file(model_repository: &str, name: &str, areas: &[(&str, &[&st
 pub fn specification(pairs: &[(&str, &str)]) -> String {
     let mut text = String::from("# Payouts\n");
     for (requirement, scenario) in pairs {
-        text.push_str(&format!("\n### Requirement: {requirement}\nThe product keeps this promise.\n\n#### Scenario: {scenario}\nThe promise holds in one case.\n"));
+        text.push_str(&format!("\n### Requirement: {requirement}\nThe product keeps this promise.\nReason: a person relies on this promise.\n\n#### Scenario: {scenario}\nThe promise holds in one case.\n"));
     }
     text
 }

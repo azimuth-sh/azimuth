@@ -497,6 +497,7 @@ A payout is money sent to a person.
 
 ### Requirement: payout-review-limit
 A payout above the review limit waits for a person.
+Reason: a large payout sent by mistake is hard to get back.
 
 #### Scenario: payout-waits-for-review
 A payout above the limit is held for review.
@@ -509,12 +510,14 @@ A payout of a test account is released with no review.
 
 ### Requirement: payout-amounts-are-whole-cents
 An amount is rounded down to whole cents.
+Reason: the bank moves no part of a cent.
 
 #### Scenario: payout-amounts-round-down
 A part of a cent is dropped.
 
 ### Requirement: payout-is-sent-through-components
 A payout reaches the bank through a component.
+Reason: the bank is reached in one place.
 
 #### Scenario: payout-reads-its-component
 The component reports how it was started.

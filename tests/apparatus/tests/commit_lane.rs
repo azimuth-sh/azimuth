@@ -160,7 +160,7 @@ fn with_a_condition_finding() -> Repo {
     let repo = payouts();
     repo.append(
         PAYOUTS_SPEC,
-        "\n### Requirement: payout-is-logged\nContext: payouts.speed=true\nEvery approved payout is written to the ledger.\n",
+        "\n### Requirement: payout-is-logged\nContext: payouts.speed=true\nEvery approved payout is written to the ledger.\nReason: the ledger is what finance trusts.\n",
     );
     repo
 }

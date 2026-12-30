@@ -461,7 +461,7 @@ impl World {
                 list(&suite.loads)
             ));
         }
-        let mut intent = "# Payouts\n\nMoney that a seller is owed.\n\n### Requirement: payouts-are-handled\nThe product handles a payout.\n".to_string();
+        let mut intent = "# Payouts\n\nMoney that a seller is owed.\n\n### Requirement: payouts-are-handled\nThe product handles a payout.\nReason: a seller waits for the money.\n".to_string();
         let mut verification = "### Requirement: payouts-are-handled\n".to_string();
         for case in &self.cases {
             let check = case.check;

@@ -288,7 +288,7 @@ impl World {
         for (file, text) in &self.files {
             repo.write(file, text);
         }
-        let mut intent = "# Payouts\n\nA payout sends money to a person.\n\n### Requirement: payouts-are-safe\nA payout is sent once.\n".to_string();
+        let mut intent = "# Payouts\n\nA payout sends money to a person.\n\n### Requirement: payouts-are-safe\nA payout is sent once.\nReason: a second payout loses money.\n".to_string();
         let mut verification = "### Requirement: payouts-are-safe\n".to_string();
         for (check, suite) in &self.checks {
             intent.push_str(&format!("\n#### Scenario: {check}\nThe payout is handled.\n"));

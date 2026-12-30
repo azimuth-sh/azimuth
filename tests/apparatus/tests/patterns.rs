@@ -49,6 +49,7 @@ Term: window. the span of time in which requests are counted
 
 ### Requirement: requests-are-rate-limited
 A *caller* may make up to the *limit* of requests in any *window*. A request beyond the *limit* in a *window* is refused.
+Reason: one caller must not slow every other caller.
 
 #### Scenario: request-at-the-limit-is-served
 A *caller* makes exactly the *limit* of requests in a *window*.
@@ -198,7 +199,7 @@ fn root_the_realized_pattern_and_its_uses(repo: &Repo) {
 fn add_unused_pattern(repo: &Repo) {
     repo.write(
         "azimuth/patterns/refusal/fast-refusal/intent.md",
-        "Term: share. the part of a dependency that one kind of request may hold\n\n### Requirement: requests-beyond-the-share-are-refused-at-once\nA request beyond the *share* is refused at once.\n\n#### Scenario: request-beyond-the-share-is-refused\nA request arrives while the *share* is held. It is refused at once.\n",
+        "Term: share. the part of a dependency that one kind of request may hold\n\n### Requirement: requests-beyond-the-share-are-refused-at-once\nA request beyond the *share* is refused at once.\nReason: a held dependency must not hold the other requests.\n\n#### Scenario: request-beyond-the-share-is-refused\nA request arrives while the *share* is held. It is refused at once.\n",
     );
 }
 
@@ -451,7 +452,7 @@ fn two_patterns_with_one_name_are_a_lint_finding() {
 #[test]
 fn the_name_finding_compares_the_folders_of_the_patterns_folder_alone() {
     let repo = uses();
-    repo.write("azimuth/capabilities/rate-limiting/intent.md", "### Requirement: rate-limiting-notes-are-kept\nThe notes on rate limits are kept.\n");
+    repo.write("azimuth/capabilities/rate-limiting/intent.md", "### Requirement: rate-limiting-notes-are-kept\nThe notes on rate limits are kept.\nReason: a later change needs them.\n");
     repo.write("azimuth/patterns/organizing/rate-limiting/README.md", "A folder that only organizes.\n");
     assert_lint_clean(&repo);
 }
@@ -1062,7 +1063,7 @@ fn module_that_will_become_a_use() -> Repo {
     let repo = uses();
     repo.write(
         BALANCE_SPEC,
-        "### Requirement: balance-read-is-rate-limited\nA partner may read balances 600 times in any minute.\n\n#### Scenario: request-at-the-limit-is-served\nA partner reads 600 times in a minute. Every read is served.\n\n#### Scenario: request-over-the-limit-is-refused\nA partner reads 601 times in a minute. The last read is refused.\n",
+        "### Requirement: balance-read-is-rate-limited\nA partner may read balances 600 times in any minute.\nReason: the partner contract names this number.\n\n#### Scenario: request-at-the-limit-is-served\nA partner reads 600 times in a minute. Every read is served.\n\n#### Scenario: request-over-the-limit-is-refused\nA partner reads 601 times in a minute. The last read is refused.\n",
     );
     repo.write(
         BALANCE_VERIFICATION,
@@ -2277,7 +2278,7 @@ fn a_patterns_specification_with_no_requirement_is_a_reading_error() {
 #[test]
 fn a_patterns_specification_with_two_requirements_is_a_reading_error() {
     let repo = uses();
-    repo.append(PATTERN_SPEC, "\n### Requirement: a-second-promise-is-kept\nA second promise stands in the same pattern.\n");
+    repo.append(PATTERN_SPEC, "\n### Requirement: a-second-promise-is-kept\nA second promise stands in the same pattern.\nReason: a pattern may be written wrongly.\n");
     repo.expect_reading_error(Some(PATTERN_SPEC), None);
 }
 
@@ -2647,7 +2648,7 @@ fn change_diff_json_has_patterns_with_added_changed_and_removed_as_lists_of_patt
     repo.remove("azimuth/patterns/refusal/fast-refusal/intent.md");
     repo.write(
         "azimuth/patterns/queueing/bulkhead/intent.md",
-        "Term: share. the part of a dependency that one kind of request may hold\n\n### Requirement: a-stuck-dependency-slows-nothing-else\nA stuck dependency never takes more than its *share*.\n\n#### Scenario: stuck-dependency-leaves-the-rest-running\nA dependency stops answering while it holds its *share*. The other requests are served.\n",
+        "Term: share. the part of a dependency that one kind of request may hold\n\n### Requirement: a-stuck-dependency-slows-nothing-else\nA stuck dependency never takes more than its *share*.\nReason: one dependency must not stop the others.\n\n#### Scenario: stuck-dependency-leaves-the-rest-running\nA dependency stops answering while it holds its *share*. The other requests are served.\n",
     );
     let document = diff_json(&repo);
     assert_eq!(strings_of(&document["patterns"]["added"]), vec!["bulkhead".to_string()], "{document:#}");

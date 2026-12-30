@@ -245,7 +245,7 @@ fn the_cli_reads_the_model_as_it_stands_committed_or_not() {
     assert!(!findings.is_empty());
     workspace.model.append(
         PAYOUTS_MODEL_SPEC,
-        "\n### Requirement: payout-reversal-is-shown\nThe cli shows a reversal.\n\n#### Scenario: payout-reversal-is-shown\nThe cli shows it.\n",
+        "\n### Requirement: payout-reversal-is-shown\nThe cli shows a reversal.\nReason: an operator must see that money came back.\n\n#### Scenario: payout-reversal-is-shown\nThe cli shows it.\n",
     );
     workspace.model.append(
         PAYOUTS_MODEL_VERIFICATION,

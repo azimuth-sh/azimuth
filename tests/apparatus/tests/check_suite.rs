@@ -18,12 +18,14 @@ const ABOUT: &str = "The API from its build, on a real Postgres. The bank never 
 
 const SPEC: &str = "### Requirement: payout-limits-hold
 The limit of an account holds for every payout.
+Reason: a partner contract caps the money that leaves.
 
 #### Scenario: instant-payout-over-the-limit-is-refused
 An instant payout above the limit of its account is refused and moves no money.
 
 ### Requirement: payout-service-is-deployed
 The payout service runs from its image.
+Reason: what is built is what runs.
 
 #### Scenario: api-image-starts
 The built image of the payout service answers on its health route.

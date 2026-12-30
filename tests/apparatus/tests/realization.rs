@@ -45,7 +45,7 @@ fn reviewed() -> Repo {
 fn write_cache(repo: &Repo) {
     repo.write(
         CACHE_INTENT,
-        &format!("# Mechanism: loan-count-cache\n\n### Requirement: {COUNTED}\nA returned book is counted within a minute.\n\n### Requirement: {EXPIRES}\nA cached count is dropped after a minute.\n"),
+        &format!("# Mechanism: loan-count-cache\n\n### Requirement: {COUNTED}\nA returned book is counted within a minute.\nReason: a borrower must not be refused for a book that is back.\n\n### Requirement: {EXPIRES}\nA cached count is dropped after a minute.\nReason: an old count refuses a loan wrongly.\n"),
     );
 }
 
@@ -359,7 +359,7 @@ fn a_patterns_realization_with_units_and_choices_is_read() {
     let repo = Repo::sample();
     repo.write(
         "azimuth/patterns/limits/limit-per-borrower/intent.md",
-        "### Requirement: borrower-is-limited\nA borrower holds no more than the limit.\n\n#### Scenario: request-over-the-limit-is-refused\nA borrower at the limit asks once more and is refused.\n",
+        "### Requirement: borrower-is-limited\nA borrower holds no more than the limit.\nReason: the others must find books too.\n\n#### Scenario: request-over-the-limit-is-refused\nA borrower at the limit asks once more and is refused.\n",
     );
     repo.write(
         "azimuth/patterns/limits/limit-per-borrower/realization.md",
@@ -732,7 +732,7 @@ fn a_reviewed_requirement_of_a_mechanism_that_names_an_unreviewed_one_is_a_findi
     write_mechanism(&repo, "return-queue", "");
     repo.append(
         "azimuth/mechanisms/return-queue/intent.md",
-        &format!("\n### Requirement: {QUEUED}\nA return waits in the queue.\n"),
+        &format!("\n### Requirement: {QUEUED}\nA return waits in the queue.\nReason: a return must not be lost when the desk is busy.\n"),
     );
     repo.append(CACHE, &format!("\n### Requirement: {COUNTED}\nMechanism: return-queue\n"));
     let findings = repo.lint_findings(1);

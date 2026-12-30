@@ -206,7 +206,7 @@ fn change_diff_lists_what_the_change_did_to_the_model() {
     add_check(&repo, "renewal-keeps-the-count");
     repo.append(
         LENDING_SPEC,
-        "\n### Requirement: renewals-are-limited\nA loan is renewed at most twice.\n",
+        "\n### Requirement: renewals-are-limited\nA loan is renewed at most twice.\nReason: a book must come back for the next borrower.\n",
     );
     repo.replace(
         LENDING_SPEC,
@@ -1234,7 +1234,7 @@ fn only_marked_files_present_in_the_target_are_not_compared() {
 fn plain_diff_gives_every_model_id_its_own_line_under_its_kind() {
     let repo = Repo::sample();
     let declaration = |id: &str| {
-        format!("\n### Requirement: {id}\nThe shelf keeps its order.\n\n#### Scenario: {id}-scenario\nThe shelf is read in order.\n")
+        format!("\n### Requirement: {id}\nThe shelf keeps its order.\nReason: a book must be found again.\n\n#### Scenario: {id}-scenario\nThe shelf is read in order.\n")
     };
     let verification = |id: &str| {
         format!("\n### Requirement: {id}\n#### Scenario: {id}-scenario\n- Check: {id}-check\n  Suite: desk-checks\n  The shelf is read in order.\n")
@@ -1863,7 +1863,7 @@ fn a_top_declaration_is_compared_for_each_requirement() {
     const THREE: [&str; 3] = [LATE_FINE, "fines-are-listed", "damage-is-charged"];
     fn three(repo: &Repo) {
         for id in &THREE[1..] {
-            repo.append(RETURNS_SPEC, &format!("\n### Requirement: {id}\nThe desk keeps {id}.\n"));
+            repo.append(RETURNS_SPEC, &format!("\n### Requirement: {id}\nThe desk keeps {id}.\nReason: the desk relies on it.\n"));
             repo.append(RETURNS_VERIFICATION, &format!("\n### Requirement: {id}\n"));
         }
         put_on_top(repo, RETURNS_VERIFICATION, "Checks: required\n\n");
