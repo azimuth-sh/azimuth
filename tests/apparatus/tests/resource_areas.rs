@@ -253,9 +253,9 @@ fn an_entry_that_names_an_area_with_a_profile_is_a_reading_error() {
     );
 }
 
-// behavior-alpha-14-intent-and-views: `azimuth status` ends with status 2 when a `resources` entry names an area that has a profile in the `repository.toml` of another checkout
+// behavior-alpha-14-intent-and-views: `azimuth status` and `azimuth lint` end with status 2 when a `resources` entry names an area that has a profile in the `repository.toml` of another checkout
 #[test]
-fn status_refuses_an_entry_that_names_a_profiled_area_of_another_checkout() {
+fn status_and_lint_refuse_an_entry_that_names_a_profiled_area_of_another_checkout() {
     // The area `api` stands in `payouts`, the model repository, and `cli` in `payouts-cli`.
     let workspace = Workspace::new();
     workspace.model.replace(
@@ -283,11 +283,12 @@ fn status_refuses_an_entry_that_names_a_profiled_area_of_another_checkout() {
     workspace.cli.write_graph("cli.json", &no_edges());
     workspace.cli.commit_all("a structure profile for cli");
 
-    // Without `--all`, lint holds only its own `repository.toml` against the project file.
-    let lint = workspace.model.azimuth(&["lint", "--all"]);
+    let lint_of_all = workspace.model.azimuth(&["lint", "--all"]);
     let status = workspace.model.azimuth(&["status"]);
+    // The profile stands in `payouts-cli`, and this lint runs in `payouts`.
+    let lint = workspace.model.azimuth(&["lint"]);
 
-    for output in [lint, status] {
+    for output in [lint_of_all, status, lint] {
         output.expect_status(2);
         let text = output.text();
         assert!(

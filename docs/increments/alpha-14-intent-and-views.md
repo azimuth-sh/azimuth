@@ -163,7 +163,7 @@ Rows of prose: a person reads the text, and one test for each skill compares the
 | A rule over the fact `resource` may select rows by `edge_area` in `where` | `edge_area`, which is the area where the edge was found |
 | A `resources` entry that names an undeclared area is a reading error, and every command ends with status 2 | An entry that names an undeclared area is a reading error. |
 | A `resources` entry that names an area with a structure profile is a reading error | an entry that names an area with a profile is a reading error too |
-| `azimuth status` ends with status 2 when a `resources` entry names an area that has a profile in the `repository.toml` of another checkout | an entry that names an area with a profile is a reading error too |
+| `azimuth status` and `azimuth lint` end with status 2 when a `resources` entry names an area that has a profile in the `repository.toml` of another checkout | an entry that names an area with a profile is a reading error too |
 | The core applies the mapping to `resource` rows of a `graph-1` whose builder reports every edge in the area it reads | The core applies the mapping, so a graph builder reports each edge in the area it reads and knows nothing of `resources`. |
 | A `resources` entry stands on the `[[area]]` of the project file, and the same structure profile reads two areas with different entries | The mapping stands on the `[[area]]` of the code, so one structure profile serves every project that uses it. |
 
