@@ -4486,6 +4486,10 @@ Example, with invented numbers: a `realization.md` written without this rule is 
 
 **A decision about how the system is built is a choice in the realization of the Requirement whose property it secures.** That Requirement stands in a capability, or in a mechanism that exists for its own sake. Nobody makes a mechanism only to hold a decision.
 
+**A choice may stand under a Requirement whose review is not required.** Its entry then holds choices and no roots. A choice is unguarded when no Requirement it applies to has a required review. Nothing compares an unguarded choice with the code, so it can drift from the code unnoticed, and the index of reasons marks it unguarded.
+
+Example: `payout-reaches-the-partner` declares no review. Its entry in `realization.md` holds one choice, "a payout is sent from a queue and not inside the request", and no roots. The index of reasons lists that choice as unguarded.
+
 Example: the team decides to keep payouts in PostgreSQL. A unique index there decides between two workers that pick up one payout, so the decision secures `payout-is-never-sent-twice`. The choice stands in that Requirement's entry:
 
 ```text
@@ -4634,7 +4638,7 @@ An agent moves the step that checks the role after the step that runs the endpoi
 | --- | --- |
 | A change needs a plan when a Requirement that it adds or changes has a required review | the declaration says that how the Requirement is built matters. It buys a review after the code, and it buys the person's look before the code |
 | A change with no such Requirement needs no plan | a routine change stays fast |
-| A plan covers the whole change, also what the change builds for a Requirement whose review is not required | half a plan hides the migration and the units of the other half. A choice for such a Requirement has no `realization.md` to move to, and it is archived with the plan |
+| A plan covers the whole change, also what the change builds for a Requirement whose review is not required | half a plan hides the migration and the units of the other half. A choice for such a Requirement moves to `realization.md` too, when the finished code follows it, and no review guards it there |
 | The agent writes the plan in the Intent step, after the Scenarios and the Checks, and the person reads all three at the one stop | no further wait for a person |
 | At that stop the plan holds the proposed choices, the units to add, change or delete, and the migration steps | a person can judge these before code exists. The order of the tasks is the agent's own |
 | What somebody outside the system can observe is not in the plan. It is a Scenario. The addresses and the answers between the team's own components are in the plan | a person approves what the product does in the Scenarios, and how its parts talk to each other in the plan |
@@ -5199,7 +5203,7 @@ Example: after a change adds a route, `azimuth status` prints "views: 1 stale". 
 | View | What it shows | What it reads | Slots |
 | --- | --- | --- | --- |
 | `container-map` | the components with their sides, and the links between them counted by kind, as a Mermaid diagram. It prints what it cannot draw: unread calls and areas with no structure profile | the components of the project file, the `link` rows | optional: `responsibility/<component>`, one or two lines on what each component is for |
-| `reasons`, the index of reasons | the `Reason:` lines of every Requirement, every choice with its reason and its `Rejected:` lines, and every structure rule with its `says`, by capability, mechanism and area. It is the project's index of architecture decisions | the model and the structure profiles | none |
+| `reasons`, the index of reasons | the `Reason:` lines of every Requirement, every choice with its reason and its `Rejected:` lines, and every structure rule with its `says`, by capability, mechanism and area. It marks each unguarded choice. It is the project's index of architecture decisions | the model and the structure profiles | none |
 | `capability-map` | the tree of capabilities and mechanisms, with the ids and titles of their Requirements, the counts of Scenarios and Checks, the `Mechanism:` lines and the uses of patterns | the model | none |
 | `traceability` | for each Requirement its Scenarios, their Checks with their suites and marked tests, and the declarations `Checks:`, `Review:` and `Focus:` | the model and the markers | none |
 | `rules` | for each area its structure rules with `says`, `level` and `applies_to`, its managed folders, and the core rules by role | the structure profiles | none |
@@ -5232,7 +5236,7 @@ All of them are optional. A parent may hold Requirements of its own, which is th
 | File | Says | Guarded by | Needed when |
 | --- | --- | --- | --- |
 | `intent.md` | what must hold | the approval of a person | the capability has Requirements |
-| `realization.md` | roots and choices | the review | a Requirement's review is required |
+| `realization.md` | roots and choices | the review, when one is required | a Requirement's review is required, or a Requirement keeps a choice |
 | `verification.md` | what each Check claims, and which evidence is required | the review, when one is required | a Scenario has a Check, or evidence is required |
 | `README.md` | the explanation | a staleness mark, as a view that a person writes | never |
 
@@ -5590,7 +5594,7 @@ Example: `Context: payouts.instant="true"` reads as a string but the key is bool
 
 **A Requirement whose review is required and that has no root is a finding.** The author asked for a review and gave the reviewer no place to start. It is compared in the model alone. An entry that holds only `Mechanism:` lines gets the finding for that case instead, because it says exactly what is wrong.
 
-**A Requirement whose review is not required needs no roots and no `realization.md`.** That is the routine feature. Its status reads "not reviewed", which blocks nothing. The declaration stands in `verification.md`, and removing or loosening it makes the change class D, so an agent cannot quietly lower the rigor.
+**A Requirement whose review is not required needs no roots and no `realization.md`.** That is the routine feature. It may still keep choices in its entry, with no roots, and those choices are unguarded. Its status reads "not reviewed", which blocks nothing. The declaration stands in `verification.md`, and removing or loosening it makes the change class D, so an agent cannot quietly lower the rigor.
 
 A Scenario with no Check is not a lint finding, unless `Checks: required` applies to its Requirement. A Scenario with no Check is a gap when its Requirement has at least one Check, or a `Checks:` or `Review:` declaration, and status names it. A Requirement with neither is not assessed. This holds for a Scenario that a use takes from its pattern: adopting a pattern can leave gaps, and status names each one.
 
