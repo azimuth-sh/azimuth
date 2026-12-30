@@ -104,7 +104,7 @@ Example: on the first rung the payouts team marks its component tests and runs t
 | --- | --- |
 | 1. Install | one file, the CLI. Lint and the reading commands need nothing else. Running tests needs the adapter of the stack, which the stack's own package manager installs |
 | 2. `azimuth init` | writes the project file with this repository and one area that covers all of it, lists the test projects that the adapter finds as suites, and creates `.azimuth/` with its own ignore file. The model stays empty |
-| 3. First Requirement | a person or an agent writes one Requirement with its Scenarios and runs `azimuth lint`. A team may stop there, as with a spec tool: status shows such a Requirement as not assessed, and nothing fails. Once a Requirement has a Check, or a `Checks:` or `Review:` declaration, status names each of its Scenarios with no Check as a gap. Marking a test and running `azimuth run` and `azimuth status` turns a gap into evidence, one Scenario at a time |
+| 3. First Requirement | a person or an agent writes one Requirement with its `Reason:` line and its Scenarios and runs `azimuth lint`. A team may stop there, as with a spec tool: status shows such a Requirement as not assessed, and nothing fails. Once a Requirement has a Check, or a `Checks:` or `Review:` declaration, status names each of its Scenarios with no Check as a gap. Marking a test and running `azimuth run` and `azimuth status` turns a gap into evidence, one Scenario at a time |
 | 4. CI | one job that runs `azimuth run --lane commit`. The lane lints first and fails on a finding that stops the merge, a failed Check or an owed Check. It reads no stored result, so it runs every Check |
 
 `azimuth init` writes only what it cannot get wrong. One area for the whole repository is always true, and a person splits it into real areas later. The area is named after its repository. It never changes a file that exists. It installs no process: the skills of the default process come from a separate command, `azimuth skills install`, for a named agent harness.
@@ -648,11 +648,14 @@ The Requirement above is an illustration. It declares a review, so its roots sta
 | A Requirement with no `Reason:` line is a lint finding, and the finding stops the merge | the reason is what disappears first, and nobody can read it back out of the code |
 | It holds for every Requirement, also one that a change does not touch | the model has one form, and an old Requirement does not stay without a reason |
 | A `Reason:` line under a Scenario heading is a lint finding | a reason belongs to the promise, and a Scenario is one case of it |
+| A `Reason:` line in `verification.md` or `realization.md` is a lint finding | a reason belongs to a Requirement, and a choice gives its reason in its own words |
 | Behavior found in existing code may say `Reason: unknown; the code behaved so when the baseline was taken` | the team says that nobody knows the reason, and a person approves that like any reason |
 
 The cost. Every Requirement needs one more line, and a team that adopts Azimuth on old code writes many unknown reasons. An unknown reason stays visible in the index of reasons, see Views.
 
 Example: `payout-above-the-limit-is-refused` says `Reason: a partner's contract caps the money that leaves in one payout.` A person changes it to `Reason: the bank refuses a transfer above the limit.`, and the approval of the Requirement is owed again.
+
+**`azimuth requirement show` prints the `Reason:` lines under the statement, and `requirement-2` holds them as `reasons`, a list of texts.** For a use, the list holds the pattern's lines first and then the use's own. Example: `azimuth requirement show payout-above-the-limit-is-refused` prints `Reason: a partner's contract caps the money that leaves in one payout.` under the statement, and `reasons` holds `a partner's contract caps the money that leaves in one payout.`
 
 **What the reader does with a word it does not know.**
 
@@ -5427,7 +5430,7 @@ A partner sends a creation again with the same idempotency key. The replay count
 
 **A use only adds.** It may add prose and Scenarios. It never removes, replaces or rewords one of the pattern's. A use that needs one gone shows that the pattern holds two promises, or that the capability is not a use of it.
 
-**A pattern's Requirement holds its `Reason:` lines in the pattern's `intent.md`, and every use takes them.** A use may add `Reason:` lines of its own. Lint reads the assembled Requirement, so a use whose pattern gives a reason needs none of its own.
+**A pattern's Requirement holds its `Reason:` lines in the pattern's `intent.md`, and every use takes them.** A use may add `Reason:` lines of its own. Lint reads the assembled Requirement, so a use whose pattern gives a reason needs none of its own. A pattern's own Requirement needs a `Reason:` line, as every Requirement does.
 
 Example: the pattern `rate-limiting` says `Reason: one caller must not slow every other caller.` The use `payout-creation-is-rate-limited` adds `Reason: the partner contract promises 100 creations a minute.`
 
