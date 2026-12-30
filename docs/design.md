@@ -4850,6 +4850,7 @@ Example: if the map of `partner-payouts-v2` had a row `initiative partner-platfo
 - An initiative ends when every row is finished or deleted. A line under "Not cut yet" keeps it open, until the line is cut into rows or dropped with a line in `decisions.md` that says why. The next change then moves its folder to `initiatives/finished/`, the same way as a change folder, with the date of the folder's arrival in front of its name.
 - Later: lint reports an initiative in `initiatives/finished/` whose map has a row with no change folder in the tree, or a row that names a child with no folder in `initiatives/finished/`.
 - A change with no initiative that leaves something adds its rows to an open initiative that the work belongs to. Only when none fits does it create one, with itself as the first row.
+- A change of a child initiative adds a leftover to the map of the initiative that the work belongs to: its own, another initiative in the tree of its ancestors, or an ancestor. At the hand over the agent names the map, and the person may choose another.
 - A new initiative starts `initiative.md` with a request that the agent writes for the work its rows hold, not for the change. The person reads it at the hand over, together with the initiative's name. `decisions.md` starts empty.
 - At the hand over the agent names the initiative that it chose. For a new one it proposes a name for the work that the map holds, not for the change. The person may choose another or rename it before the merge.
 
