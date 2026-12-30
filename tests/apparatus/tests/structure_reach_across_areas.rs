@@ -107,6 +107,13 @@ fn payouts(api: &serde_json::Value, website: &serde_json::Value, website_rules: 
     repo
 }
 
+/// Lists both areas in one component, as where two programs of it share code.
+fn one_component(repo: &Repo) {
+    repo.replace(PROJECT_FILE, "\n[[component]]\nname = \"website\"\nareas = [\"website\"]\n", "");
+    repo.replace(PROJECT_FILE, "areas = [\"api\"]", "areas = [\"api\", \"website\"]");
+    repo.commit_all("one component with both areas");
+}
+
 // The findings
 
 /// Each finding of `azimuth structure lint --json` as its rule, file and line, in order.
@@ -181,7 +188,9 @@ fn a_reference_reaches_into_the_area_of_another_component() {
         reached_by_a_test("website", &["shared:Caller"]),
         &[reference_into("website", "shared:Caller", &file_in("api", "shared:Schedule"), 6)],
     );
-    assert_eq!(findings(&payouts(&api, &website, ""), 1), unreached("api", &["shared:Orphan"]));
+    let mut expected = unreached("api", &["shared:Orphan"]);
+    expected.push(finding("code-references-only-its-own-component-and-libraries", "website/shared/Caller.txt", Some(7)));
+    assert_eq!(findings(&payouts(&api, &website, ""), 1), sorted(expected));
 }
 
 // behavior-alpha-14-structure: A reference into another area whose `to_line` two units of that area hold reaches both
@@ -200,6 +209,7 @@ fn a_line_that_two_units_hold_reaches_both() {
             &[reference_into("website", "shared:Caller", file, to_line)],
         );
         let repo = payouts(&api, &website, "");
+        one_component(&repo);
         assert_eq!(findings(&repo, 1), vec![finding(UNREACHED_ID, file, None)], "to_line {to_line}");
         // The three units share the file, so only the message tells which one the finding is about.
         let output = repo.azimuth(&["structure", "lint"]);
@@ -234,7 +244,9 @@ fn a_line_outside_the_lines_of_a_unit_does_not_reach_it() {
         ],
     );
     let expected = unreached("api", &["shared:Below", "shared:Above", "shared:Split"]);
-    assert_eq!(findings(&payouts(&api, &website, ""), 1), sorted(expected));
+    let repo = payouts(&api, &website, "");
+    one_component(&repo);
+    assert_eq!(findings(&repo, 1), sorted(expected));
 }
 
 // behavior-alpha-14-structure: A reference into a file of an area that no structure profile reads gives no finding
@@ -279,6 +291,7 @@ fn the_core_rule_reads_a_reference_into_another_area() {
     references.push(reference_into("website", "shared:Reader", &money, 6));
     let website = with_references(lists, &references);
     let repo = payouts(&api, &website, "");
+    one_component(&repo);
 
     let expected = may_not.iter().map(|from| finding(CORE_ID, &file_in("website", from), Some(7))).collect();
     assert_eq!(findings(&repo, 1), sorted(expected));
@@ -311,7 +324,9 @@ fn a_reference_rule_reads_only_its_own_area() {
     );
     let local = file_in("website", "slice:Local");
     let expected = [FORBIDDEN, BY_PATH, ALLOWED].iter().map(|rule| finding(rule, &local, Some(6))).collect();
-    assert_eq!(findings(&payouts(&api, &website, &rules), 0), sorted(expected));
+    let repo = payouts(&api, &website, &rules);
+    one_component(&repo);
+    assert_eq!(findings(&repo, 0), sorted(expected));
 }
 
 // The facts
@@ -396,7 +411,9 @@ fn an_implementation_that_a_reached_call_reaches_is_no_unreached_code() {
     );
     let mut expected = unreached("api", &["shared:IIdle"]);
     expected.extend(unreached("website", &["shared:Idle", "policy:Sleeper"]));
-    assert_eq!(findings(&payouts(&api, &website, ""), 1), sorted(expected));
+    let repo = payouts(&api, &website, "");
+    one_component(&repo);
+    assert_eq!(findings(&repo, 1), sorted(expected));
 }
 
 /// The kind of the units that are reached through the type argument of their interface.

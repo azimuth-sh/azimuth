@@ -170,13 +170,12 @@ fn two_components_of_an_area_with_a_profile_are_a_reading_error() {
     assert!(messages.contains("all"), "{messages}");
 }
 
-// behavior-alpha-14-structure: An area with a `profile` that no component lists is a reading error
+// behavior-library-areas: An area with a `profile` that no component lists is read with no reading error, and `azimuth lint` has no finding about it
 #[test]
-fn an_area_with_a_profile_and_no_component_is_a_reading_error() {
+fn an_area_with_a_profile_and_no_component_is_a_library_area() {
     let repo = clean_desk(PLAIN);
     repo.replace(PROJECT_FILE, COMPONENT, "");
-    let messages = repo.reading_error_messages();
-    assert!(messages.contains("all") && messages.contains("component"), "{messages}");
+    expect_clean(&repo);
 }
 
 // behavior-alpha-14-structure: A `profile` in `repository.toml` that is not a text is a reading error

@@ -1,0 +1,24 @@
+[builder]
+command = "dotnet azimuth-graph-dotnet"
+solution = "Payouts.sln"
+
+[[kind]]
+name = "client"
+role = "shared"
+match = { path = "lib/Payouts.Client/{Name}.cs" }
+unit_name = "client/{Name}"
+
+[[resource]]
+kind = "setting"
+edge = "uses"
+select = [{ call = { receiver = ["Microsoft.Extensions.Configuration.IConfiguration"], method = ["GetValue", "GetSection"] } }]
+name = "argument_text:0"
+separators = [":", "__"]
+
+[[need]]
+name = "api-by-base"
+base = "ApiUrl"
+
+[[need]]
+name = "by-client"
+receiver = "System.Net.Http.HttpClient"

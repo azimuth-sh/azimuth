@@ -370,3 +370,194 @@ fn a_base_with_the_name_of_a_resource_as_its_host_reaches_its_component() {
 fn a_call_on_a_client_with_a_service_discovery_base_gives_the_need() {
     expect_need(facts(), FORTY_TWO, "api: GET /api/payouts/42");
 }
+
+// A library that several started projects run
+
+const LIBRARY_CLIENT: &str = "lib/Payouts.Client/PayoutsClient.cs";
+const API_FILL: &str = "\"API_URL\", api.GetEndpoint";
+const STARTED_LIBRARY: &str =
+    "var client = builder.AddProject<Projects.Payouts_Client>(\"client\")";
+const STARTED_ID: &str = "a-started-project-lies-in-an-area-of-a-component";
+
+/// The sample with the library `Payouts.Client`, which `api` and `worker` run, in the library area
+/// `lib`.
+fn copy_of_library_sample() -> Repo {
+    let repo = copy_of_sample();
+    copy_tree(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/graph-dotnet-library"),
+        repo.root(),
+    );
+    repo.append(
+        PROJECT_FILE,
+        "\n[[area]]\nname = \"lib\"\nrepository = \"payouts\"\n",
+    );
+    repo.append(
+        REPOSITORY_FILE,
+        "\n[[area]]\nname = \"lib\"\nmounts = [\"lib\"]\nprofile = \"azimuth/structure/lib.toml\"\n",
+    );
+    repo.commit_all("the client library of the payouts sample");
+    repo
+}
+
+/// Restores the solution after the AppHost and its project file are as the test wants them.
+fn restored(mut repo: Repo) -> Repo {
+    let feed = feed();
+    pin_and_restore(&repo, feed);
+    for (name, value) in dotnet_folders(&feed.shared) {
+        repo.set_env(name, &value);
+    }
+    repo
+}
+
+fn expect_library_need(repo: &Repo, address: &str) {
+    let document = facts_of(repo);
+    let found: Vec<&str> = document["needs"]
+        .as_array()
+        .unwrap_or_else(|| panic!("`needs` is no list: {document:#}"))
+        .iter()
+        .filter(|need| need["area"] == "lib" && need["file"] == LIBRARY_CLIENT)
+        .filter_map(|need| need["address"].as_str())
+        .collect();
+    assert_eq!(found, [address], "needs of {LIBRARY_CLIENT}: {document:#}");
+}
+
+fn expect_library_unread(repo: &Repo) {
+    let document = facts_of(repo);
+    let of_client = |list: &str| -> Vec<&Value> {
+        document[list]
+            .as_array()
+            .unwrap_or_else(|| panic!("`{list}` is no list: {document:#}"))
+            .iter()
+            .filter(|entry| entry["area"] == "lib" && entry["file"] == LIBRARY_CLIENT)
+            .collect()
+    };
+    assert!(of_client("needs").is_empty(), "{document:#}");
+    let finders: Vec<&str> = of_client("unread")
+        .iter()
+        .filter_map(|call| call["finder"].as_str())
+        .collect();
+    assert_eq!(finders, ["api-by-base"], "{document:#}");
+}
+
+// behavior-library-areas: A call in a file of a library that two started projects run, where the AppHost fills the base of only one of them, gets the component of that fill
+#[test]
+fn a_call_in_a_library_takes_the_component_that_one_of_its_projects_is_given() {
+    expect_library_need(
+        &restored(copy_of_library_sample()),
+        "api: GET /api/payouts/{id}",
+    );
+}
+
+// behavior-library-areas: A project that runs the file and whose setting of the base the AppHost does not fill adds no component
+#[test]
+fn a_project_with_no_fill_adds_no_component_to_a_call_in_a_library() {
+    let repo = copy_of_library_sample();
+    // `api` runs the client too and fills nothing, so its own component must not count.
+    repo.replace(APP_HOST, API_FILL, "\"API_URL\", portal.GetEndpoint");
+    expect_library_need(&restored(repo), "website: GET /api/payouts/{id}");
+}
+
+// behavior-library-areas: Such a call is unread where the two projects fill the base with two different components
+#[test]
+fn a_call_in_a_library_is_unread_where_its_projects_are_given_two_components() {
+    let repo = copy_of_library_sample();
+    repo.replace(
+        APP_HOST,
+        "builder.Build().Run();",
+        "api.WithEnvironment(\"API_URL\", portal.GetEndpoint(\"http\"));\n\nbuilder.Build().Run();",
+    );
+    expect_library_unread(&restored(repo));
+}
+
+/// The library sample whose AppHost also starts `Payouts.Client`, which lies in the library area.
+fn copy_that_starts_the_library() -> Repo {
+    let repo = copy_of_library_sample();
+    repo.replace(
+        "apphost/AppHost.csproj",
+        "<ProjectReference Include=\"../api/Api.csproj\" />",
+        "<ProjectReference Include=\"../api/Api.csproj\" />\n    <ProjectReference Include=\"../lib/Payouts.Client/Payouts.Client.csproj\" />",
+    );
+    repo.replace(
+        APP_HOST,
+        "builder.Build().Run();",
+        &format!("{STARTED_LIBRARY};\n\nbuilder.Build().Run();"),
+    );
+    repo
+}
+
+/// The findings of structure lint about started projects.
+fn started_findings(repo: &Repo) -> Vec<Value> {
+    let output = repo.azimuth(&["structure", "lint", "--json"]);
+    output.expect_status(1);
+    let document = output.json();
+    document["findings"]
+        .as_array()
+        .unwrap_or_else(|| panic!("no findings list: {document:#}"))
+        .iter()
+        .filter(|finding| finding["rule"] == STARTED_ID)
+        .cloned()
+        .collect()
+}
+
+fn started_finding() -> Value {
+    let repo = restored(copy_that_starts_the_library());
+    let findings = started_findings(&repo);
+    assert_eq!(findings.len(), 1, "{findings:#?}");
+    findings[0].clone()
+}
+
+// behavior-library-areas: A project that the AppHost starts and whose folder lies in a library area is a finding of structure lint with `rule` `a-started-project-lies-in-an-area-of-a-component`, at the call of `AddProject`
+#[test]
+fn a_started_project_in_a_library_area_is_a_finding() {
+    let repo = restored(copy_that_starts_the_library());
+    let app_host = std::fs::read_to_string(repo.root().join(APP_HOST)).unwrap();
+    let line = app_host
+        .lines()
+        .position(|line| line.contains(STARTED_LIBRARY))
+        .unwrap()
+        + 1;
+    let found: Vec<(String, u64)> = started_findings(&repo)
+        .iter()
+        .map(|finding| {
+            (
+                finding["file"].as_str().unwrap().to_string(),
+                finding["line"].as_u64().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(found, [(APP_HOST.to_string(), line as u64)]);
+}
+
+// behavior-library-areas: The message of that finding names the project
+#[test]
+fn the_finding_about_a_started_library_names_the_project() {
+    let finding = started_finding();
+    assert!(
+        finding["message"]
+            .as_str()
+            .unwrap()
+            .contains("Payouts.Client"),
+        "{finding:#}"
+    );
+}
+
+// behavior-library-areas: The finding stops the merge also where the AppHost lies outside every managed folder
+#[test]
+fn a_started_library_stops_the_merge_outside_the_managed_folders() {
+    // No profile of the sample has a managed folder over `apphost`.
+    let finding = started_finding();
+    assert_eq!(finding["stops_merge"], true, "{finding:#}");
+}
+
+// behavior-library-areas: A call in that project by a base that only its wiring would fill is unread
+#[test]
+fn a_call_that_only_the_wiring_of_a_started_library_would_fill_is_unread() {
+    let repo = copy_that_starts_the_library();
+    repo.replace(
+        APP_HOST,
+        STARTED_LIBRARY,
+        &format!("{STARTED_LIBRARY}\n    .WithEnvironment(\"API_URL\", api.GetEndpoint(\"http\"))"),
+    );
+    repo.replace(APP_HOST, "    .WithEnvironment(\"API_URL\", api.GetEndpoint(\"http\"))\n    .WithEnvironment(\"WEBSITE_URL\"", "    .WithEnvironment(\"WEBSITE_URL\"");
+    expect_library_unread(&restored(repo));
+}

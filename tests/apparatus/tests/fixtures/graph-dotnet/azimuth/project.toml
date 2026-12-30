@@ -18,7 +18,7 @@ repository = "payouts"
 
 [[component]]
 name = "api"
-areas = ["api", "domain"]
+areas = ["api"]
 
 [[component]]
 name = "worker"

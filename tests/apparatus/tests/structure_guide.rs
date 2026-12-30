@@ -41,18 +41,21 @@ const EVERY_FILE_RULE: &str = "a-kind-claims-every-file";
 const REACHED_CODE_RULE: &str = "code-is-reached-or-loaded";
 const REACHED_APPARATUS_RULE: &str = "apparatus-is-reached-or-loaded";
 const MARKED_TEST_RULE: &str = "a-marked-test-stands-in-a-test-unit";
-const CORE_RULES: [&str; 6] = [
+const OFFERS_RULE: &str = "an-area-of-no-component-offers-nothing";
+const REFERENCES_RULE: &str = "code-references-only-its-own-component-and-libraries";
+const CORE_RULES: [&str; 7] = [
     OPERATION_RULE,
     SEPARATE_FILES_RULE,
     EVERY_FILE_RULE,
     REACHED_CODE_RULE,
     REACHED_APPARATUS_RULE,
     MARKED_TEST_RULE,
+    REFERENCES_RULE,
 ];
 
 /// Each core rule with its `says` and its `author_guide`, as the table of the core rules in the
 /// design gives them.
-const CORE_TEXTS: [(&str, &str, &str); 6] = [
+const CORE_TEXTS: [(&str, &str, &str); 7] = [
     (
         OPERATION_RULE,
         "Only tests, apparatus and global units reference an operation.",
@@ -82,6 +85,11 @@ const CORE_TEXTS: [(&str, &str, &str); 6] = [
         MARKED_TEST_RULE,
         "A marked test stands in a unit of the role test.",
         "Put a marker only on a test, in a file that a kind of the role test claims.",
+    ),
+    (
+        REFERENCES_RULE,
+        "Code references only areas of its own component and library areas.",
+        "Call another component over a link. Put code that several components use into a library area, which no component lists, and keep that code free of references to any component.",
     ),
 ];
 
@@ -614,6 +622,75 @@ fn the_rule_on_unreached_apparatus_stands_with_the_apparatus() {
 fn the_rule_on_marked_tests_stands_with_the_tests() {
     let guide = desk_guide("");
     guide.expect_groups(MARKED_TEST_RULE, &["role test"]);
+}
+
+// The rules about library areas
+
+/// The sample whose area `all` has a structure profile and no component.
+fn library_guide() -> Guide {
+    let repo = desk_with_files(&desk_profile(""), &[]);
+    repo.replace(PROJECT_FILE, COMPONENT, "");
+    repo.commit_all("the desk as a library area");
+    guide(&repo, &["all"])
+}
+
+// behavior-library-areas: `azimuth structure guide` of a library area prints the rule on offers in the group of the whole area
+#[test]
+fn a_library_area_is_guided_on_offers() {
+    library_guide().expect_groups(OFFERS_RULE, &[WHOLE_AREA]);
+}
+
+// behavior-library-areas: `azimuth structure guide` of an area of a component does not print the rule on offers
+#[test]
+fn an_area_of_a_component_is_not_guided_on_offers() {
+    let guide = desk_guide("");
+    guide.expect(REFERENCES_RULE);
+    guide.expect_none(OFFERS_RULE);
+}
+
+// behavior-library-areas: `azimuth structure guide` of an area of a component and of a library area prints the rule on references in the groups of the roles operation, shared, private, global and setup
+#[test]
+fn every_area_is_guided_on_references_in_the_groups_of_the_code_roles() {
+    let roles: Vec<String> = CODE_ROLES
+        .iter()
+        .map(|role| format!("role {role}"))
+        .collect();
+    let groups: Vec<&str> = roles.iter().map(String::as_str).collect();
+    for guide in [desk_guide(""), library_guide()] {
+        guide.expect_groups(REFERENCES_RULE, &groups);
+    }
+}
+
+// behavior-library-areas: The rule on offers is printed with its `says` and the `author_guide` that the core holds
+#[test]
+fn the_rule_on_offers_is_printed_with_texts_of_the_core() {
+    let guide = library_guide();
+    let block = guide.rule_block(OFFERS_RULE, &[]);
+    for text in [
+        "An area of no component offers nothing.",
+        "Map a route and write its handler in an area of the component that serves the route.",
+    ] {
+        assert!(
+            block.contains(text),
+            "{OFFERS_RULE} lacks {text:?}:\n{}",
+            guide.text
+        );
+    }
+}
+
+// behavior-library-areas: The rule on references is printed with its `says` and the `author_guide` that the core holds
+#[test]
+fn the_rule_on_references_is_printed_with_texts_of_the_core() {
+    let guide = desk_guide("");
+    let (_, says, author_guide) = CORE_TEXTS[6];
+    let block = guide.rule_block(REFERENCES_RULE, &[]);
+    for text in [says, author_guide] {
+        assert!(
+            block.contains(text),
+            "{REFERENCES_RULE} lacks {text:?}:\n{}",
+            guide.text
+        );
+    }
 }
 
 // Wrong arguments and areas with no structure profile

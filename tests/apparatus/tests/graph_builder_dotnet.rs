@@ -1713,7 +1713,7 @@ fn the_mounts_come_from_the_repository_file() {
 
 // Code across areas
 
-// behavior-graph-builder-dotnet: A call from `worker` of the .NET sample into `Payouts.Domain`, which lies in an area of `api`, gives a reference with `to_file` and `to_line` in place of `to`
+// behavior-graph-builder-dotnet: A call from `worker` of the .NET sample into `Payouts.Domain`, which lies in the library area `domain`, gives a reference with `to_file` and `to_line` in place of `to`
 #[test]
 fn a_call_into_another_area_names_a_place() {
     let found = references_into(
@@ -1845,6 +1845,133 @@ fn code_that_another_area_calls_is_not_unreached() {
         !unreached.contains(&"Payouts.Domain/PayoutSchedule.cs"),
         "{:#?}",
         findings()
+    );
+}
+
+// Library areas
+
+const REFERENCE_ID: &str = "code-references-only-its-own-component-and-libraries";
+
+/// The places of the findings of the rule on references, among these findings.
+fn reference_places(findings: &[Value]) -> Vec<(&str, u64)> {
+    findings
+        .iter()
+        .filter(|finding| finding["rule"] == REFERENCE_ID)
+        .map(|finding| {
+            (
+                text(finding, "file"),
+                finding["line"].as_u64().unwrap_or_default(),
+            )
+        })
+        .collect()
+}
+
+// behavior-library-areas: In the .NET fixture, where `domain` is a library area, structure lint gives no finding of the rule on references
+#[test]
+fn a_call_into_the_library_area_is_no_finding() {
+    let found = reference_places(findings());
+    assert!(found.is_empty(), "{found:?}");
+}
+
+// behavior-library-areas: In the .NET fixture with `domain` listed in the `areas` of `api`, the call of `PayoutSchedule.Next` in `worker` is a finding of the rule on references
+#[test]
+fn a_call_into_an_area_that_api_lists_is_a_finding() {
+    let repo = sample();
+    repo.replace(
+        PROJECT_FILE,
+        "areas = [\"api\"]",
+        "areas = [\"api\", \"domain\"]",
+    );
+    let output = repo.azimuth(&LINT);
+    output.expect_status(1);
+    let document = output.json();
+    let line = line_in_sample("worker/Program.cs", "PayoutSchedule.Next");
+    assert!(
+        reference_places(entries(&document, "findings")).contains(&("worker/Program.cs", line)),
+        "{document:#}"
+    );
+}
+
+/// The sample where `domain` holds a clock of a global kind that runs a type, which the start-up of
+/// `worker` runs too, and a kind that matches what start-up runs.
+fn sample_with_a_clock_in_the_library() -> Repo {
+    let repo = sample();
+    repo.write(
+        "Payouts.Domain/Clock/Resolver.cs",
+        "namespace Payouts.Domain;\n\npublic static class Resolver\n{\n    public static T GetService<T>() where T : new() => new();\n}\n",
+    );
+    repo.write(
+        "Payouts.Domain/Clock/PayoutHolidays.cs",
+        "namespace Payouts.Domain;\n\npublic sealed class PayoutHolidays\n{\n}\n",
+    );
+    repo.write(
+        "Payouts.Domain/Clock/PayoutClock.cs",
+        "namespace Payouts.Domain;\n\npublic static class PayoutClock\n{\n    public static void Start() => Resolver.GetService<PayoutHolidays>();\n}\n",
+    );
+    repo.append(
+        "worker/Program.cs",
+        "Payouts.Domain.Resolver.GetService<Payouts.Domain.PayoutHolidays>();\n",
+    );
+    repo.append(
+        "azimuth/structure/domain.toml",
+        "\n[[kind]]\nname = \"clock\"\nrole = \"global\"\nmatch = { path = \"Payouts.Domain/Clock/PayoutClock.cs\" }\nunit_name = \"clock\"\n\n[[kind]]\nname = \"run-at-start\"\nrole = \"shared\"\nmatch = { run_by_start_up = true }\nunit_name = \"run/{type}\"\n",
+    );
+    repo.commit_all("a clock in the library");
+    repo
+}
+
+/// The names of the units of this kind in the area.
+fn units_of_kind<'a>(document: &'a Value, area: &str, kind: &str) -> Vec<&'a str> {
+    of_area(document, "units", area)
+        .into_iter()
+        .filter(|unit| unit["kind"] == kind)
+        .map(|unit| text(unit, "name"))
+        .collect()
+}
+
+// behavior-library-areas: In a library area the .NET builder reads the files of a global kind as global units, and reports no start roots
+#[test]
+fn a_file_of_a_global_kind_in_a_library_area_is_a_global_unit() {
+    let document = document(&sample_with_a_clock_in_the_library(), &UNITS);
+    let clock = unit(&document, "domain", "clock");
+    assert_eq!(text(clock, "role"), "global", "{clock:#}");
+}
+
+// behavior-library-areas: In a library area a kind with `run_by_start_up = true` matches no type, also a type that the start-up of a component runs
+#[test]
+fn run_by_start_up_matches_nothing_in_a_library_area() {
+    let document = document(&sample_with_a_clock_in_the_library(), &UNITS);
+    assert_eq!(
+        units_of_kind(&document, "domain", "clock"),
+        ["clock"],
+        "{document:#}"
+    );
+    let run = units_of_kind(&document, "domain", "run-at-start");
+    assert!(run.is_empty(), "{run:?}");
+}
+
+// behavior-library-areas: In an area of a component a file of a global kind is still read as start-up code
+#[test]
+fn a_file_of_a_global_kind_in_a_component_area_is_start_up_code() {
+    let repo = sample();
+    repo.write(
+        "worker/Boot/NightlyCache.cs",
+        "namespace Payouts.Worker.Boot;\n\npublic sealed class NightlyCache\n{\n}\n",
+    );
+    repo.write(
+        "worker/Boot/Warmup.cs",
+        "namespace Payouts.Worker.Boot;\n\npublic static class Warmup\n{\n    public static void Start() => GetService<NightlyCache>();\n\n    static T GetService<T>() where T : new() => new();\n}\n",
+    );
+    repo.append(
+        "azimuth/structure/worker.toml",
+        "\n[[kind]]\nname = \"warm-up\"\nrole = \"global\"\nmatch = { path = \"worker/Boot/Warmup.cs\" }\nunit_name = \"warm-up\"\n\n[[kind]]\nname = \"run-at-start\"\nrole = \"shared\"\nmatch = { run_by_start_up = true }\nunit_name = \"run/{type}\"\n",
+    );
+    repo.commit_all("a warm-up in the worker");
+    let document = document(&repo, &UNITS);
+    assert_eq!(
+        units_of_kind(&document, "worker", "run-at-start"),
+        ["run/NightlyCache"],
+        "{document:#}"
     );
 }
 
