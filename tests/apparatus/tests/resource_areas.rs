@@ -253,6 +253,50 @@ fn an_entry_that_names_an_area_with_a_profile_is_a_reading_error() {
     );
 }
 
+// behavior-alpha-14-intent-and-views: `azimuth status` ends with status 2 when a `resources` entry names an area that has a profile in the `repository.toml` of another checkout
+#[test]
+fn status_refuses_an_entry_that_names_a_profiled_area_of_another_checkout() {
+    // The area `api` stands in `payouts`, the model repository, and `cli` in `payouts-cli`.
+    let workspace = Workspace::new();
+    workspace.model.replace(
+        PROJECT_FILE,
+        "[[area]]\nname = \"api\"\n",
+        "[[area]]\nname = \"api\"\nresources = { table = \"cli\" }\n",
+    );
+    workspace.model.write(
+        CHECKOUTS_FILE,
+        &format!("{CODE_REPOSITORY} = \"../{CODE_REPOSITORY}\"\n"),
+    );
+    workspace.model.commit_all("the tables of the api live in cli");
+    workspace.cli.append(
+        REPOSITORY_FILE,
+        "profile = \"azimuth/structure/cli.toml\"\n",
+    );
+    let graph = workspace.cli.beside("cli.json");
+    workspace.cli.write(
+        "azimuth/structure/cli.toml",
+        &format!(
+            "{}\n{GRAPH_KINDS}",
+            graph_builder_table(&format!("--document {}", graph.display()))
+        ),
+    );
+    workspace.cli.write_graph("cli.json", &no_edges());
+    workspace.cli.commit_all("a structure profile for cli");
+
+    // Without `--all`, lint holds only its own `repository.toml` against the project file.
+    let lint = workspace.model.azimuth(&["lint", "--all"]);
+    let status = workspace.model.azimuth(&["status"]);
+
+    for output in [lint, status] {
+        output.expect_status(2);
+        let text = output.text();
+        assert!(
+            text.contains("`resources` of the area `api`") && text.contains("`cli`"),
+            "{text}"
+        );
+    }
+}
+
 // behavior-alpha-14-intent-and-views: The core applies the mapping to `resource` rows of a `graph-1` whose builder reports every edge in the area it reads
 #[test]
 fn the_core_maps_the_edges_that_a_builder_reports_in_its_own_area() {
