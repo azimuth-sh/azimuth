@@ -225,6 +225,7 @@ The design names most of these, and a row marked "design" repeats it. The rest a
 | When another Check becomes the floor Check, the earlier floor Check is owed once too | When another Check becomes the floor Check, the part moves to that Check, and both are owed once. |
 | A Check marked on a class of three tests counts three tests for the floor | **The core counts the tests of a Check in the graph,** |
 | The files that a suite counts include the files of each library area it uses | The files a suite counts are the files of the areas it uses. |
+| An edit of a file of the area `model` or of the project file owes no floor Check | The files of the area `model` and the project file are not among them. |
 
 ## Step 31. The reading commands run the graph builder
 

@@ -1342,7 +1342,7 @@ by = "Payouts.Api.Exports.TemplateReader"
 
 **An edit to files a suite counts that owes no Check of that suite owes the suite's Check with the fewest tests. A suite the edit does not touch owes nothing.**
 
-The files a suite counts are the files of the areas it uses. The suite's floor Check is its Check with the fewest tests; between two with the same number, the one whose id sorts first. The fingerprint of the floor Check has one more part, floor: the digests of the files the suite counts that no Check of the suite has among its inputs. An edit to one of those files changes that part, so the floor Check is owed.
+The files a suite counts are the files of the areas it uses. The files of the area `model` and the project file are not among them. The suite's floor Check is its Check with the fewest tests; between two with the same number, the one whose id sorts first. The fingerprint of the floor Check has one more part, floor: the digests of the files the suite counts that no Check of the suite has among its inputs. An edit to one of those files changes that part, so the floor Check is owed.
 
 When a Check is added or removed, the floor part changes, so the floor Check is owed once.
 
@@ -1491,7 +1491,7 @@ A digest is written with its scheme, as in `text-1:9f3a`, and two digests of dif
 
 | Digest | The bytes |
 | --- | --- |
-| The parts tests, operation, helpers, global, other and floor | the line with the name of the part, then one entry for every file of the part, as in the files part. A part with no file holds only its name line. After its files, the part other holds one line: `suite`, the suite's name and the SHA-256 of the suite's `[[suite]]` table in the canonical JSON of RFC 8785, separated by one space |
+| The parts tests, operation, helpers, global, other and floor | the line with the name of the part, then one entry for every file of the part, as in the files part. A part with no file holds only its name line. After its files, the part other holds one line: `suite`, the suite's name and the SHA-256 of the suite's `[[suite]]` table in the canonical JSON of RFC 8785, separated by one space. After its files, the part floor holds one line for each Check of the suite, sorted by id: `check`, one space and the Check's id |
 | The environment part | as in `parts-1` |
 | The method part | the bytes of the method part of `parts-1`, then one line for each graph builder of the repository, sorted: `provider`, its name and its version, and the version of rust-analyzer where its graph names one. Then one line for each area with a structure profile, sorted by area: `profile`, the area, and the object ids of the structure profile and of its concern files in the order of `include` |
 | The fingerprint | one line for each part, in the order `claim`, `tests`, `operation`, `helpers`, `global`, `other`, `floor`, `environment`, `method`. Each holds the name, one space and the digest of that part. Only the floor Check has the line `floor` |
