@@ -30,7 +30,7 @@ Rows of prose: a person reads the text, and one test compares the whole text wit
 | Behavior | Quote from the design |
 | --- | --- |
 | The description of the skill says that it is for exploring an initiative: how a person and an agent work it out | one for exploring an initiative |
-| It names the skill `azimuth-initiative` for which files an initiative leaves and what a row and a note hold, and does not restate that form | A rule written in two places goes stale in one of them. |
+| It names the skill `azimuth-initiative` for which files an initiative leaves and what a row, `initiative.md` and `decisions.md` hold, and does not restate that form | A rule written in two places goes stale in one of them. |
 | It says that an exploration starts when a person asks for one, or when the person chooses it at the proposal stop of a change with no initiative | **An exploration starts when a person asks for one, or when the person chooses it at the proposal stop of a change with no initiative.** |
 
 ## The exploration skill: the request and reading first
@@ -39,10 +39,10 @@ Rows of prose: a person reads the text, and one test compares the whole text wit
 
 | Behavior | Quote from the design |
 | --- | --- |
-| It says that the first source is the request in the person's own words, written as a source in the repository before the agent asks anything | **The first source is the request in the person's own words.** |
+| It says that `initiative.md` is written first, with the request at its top, and that the agent writes the request before it asks anything and the person agrees to its words | **`initiative.md` is written first, with the request at its top.** The agent writes the request before it asks anything, and the person agrees to its words. |
 | It says that the agent takes a snapshot of every page that the request names | takes a snapshot of every page that the request names |
-| It says that later only what stands in a source written by the person, or in a note that the person approved, counts as the person's | Later, only what stands in a source written by the person, or in a note that the person approved, counts as the person's. |
-| It says that before its first question the agent reads the sources and the code that the request touches, and asks the person only what neither answers | **Before its first question, the agent reads the sources and the code that the request touches. It asks the person only what neither answers.** |
+| It says that later only what stands in `initiative.md` in words that the person agreed to counts as the person's | Later, only what stands in `initiative.md` in words that the person agreed to counts as the person's. |
+| It says that before its first question the agent reads the snapshots and the code that the request touches, and asks the person only what neither answers | **Before its first question, the agent reads the snapshots and the code that the request touches. It asks the person only what neither answers.** |
 
 ## The exploration skill: the questions
 
@@ -51,7 +51,7 @@ Rows of prose: a person reads the text, and one test compares the whole text wit
 | Behavior | Quote from the design |
 | --- | --- |
 | It carries the six questions of the design, each with what it catches | The skill for an exploration carries the list. |
-| It says that a question with an answer becomes a decision note or a row, and that a question that does not apply leaves nothing | **A question with an answer becomes a decision note or a row. A question that does not apply leaves nothing.** |
+| It says that a question with an answer becomes a section of `initiative.md`, with a line in `decisions.md`, or a row, and that a question that does not apply leaves nothing | **A question with an answer becomes a section of `initiative.md`, with a line in `decisions.md`, or a row. A question that does not apply leaves nothing.** |
 | It says that the agent asks one question at a time | **The agent asks one question at a time.** |
 | It says that when the person's own view is not known yet, the question is open and carries no example answer, and options come after the answer | **When the person's own view is not known yet, the question is open and carries no example answer.** Options come after the answer, not before it. |
 
@@ -62,10 +62,10 @@ Rows of prose: a person reads the text, and one test compares the whole text wit
 | Behavior | Quote from the design |
 | --- | --- |
 | It says that for a decision the agent lays out three real approaches and recommends one, and that when only two are real it shows two and says why there is no third | **For a decision, the agent lays out three real approaches and recommends one. When only two are real, it shows two and says why there is no third.** |
-| It says that the agent shows the exact words of the note, its cost and one example, and writes the note only after the person agrees to those words | It shows the exact words of the note, its cost and one example, and writes the note only after the person agrees to those words. |
+| It says that the agent shows the exact words of the section, its cost and one example, and writes the section only after the person agrees to those words | It shows the exact words of the section, its cost and one example, and writes the section only after the person agrees to those words. |
 | It says that before it shows a decision the agent tries it on cases that it invents: the edge of a rule, two rules at once, a thing that changes while it is in use | **Before it shows a decision, the agent tries it on cases that it invents: the edge of a rule, two rules at once, a thing that changes while it is in use.** |
 | It says that a case that the decision does not answer becomes a question | A case that the decision does not answer becomes a question. |
-| It says that a note says whose words it holds: the person's own words are quoted, and the agent's words that the person agreed to are marked as the agent's | **A note says whose words it holds.** The person's own words are quoted. The agent's words that the person agreed to are marked as the agent's. |
+| It says that `initiative.md` holds words that the person agreed to and quotes nobody: the agent words the decision, the person agrees to the words or changes them, and the heading of the day in `decisions.md` names who agreed | **`initiative.md` holds words that the person agreed to, and quotes nobody.** The agent words the decision, and the person agrees to the words or changes them. The heading of the day in `decisions.md` names who agreed. |
 
 ## The exploration skill: the cut
 
@@ -75,7 +75,7 @@ Rows of prose: a person reads the text, and one test compares the whole text wit
 | --- | --- |
 | It says that the agent cuts the work into rows, each one change: one outcome, and a proposal that will fit on one page | **The agent cuts the work into rows, each one change: one outcome, and a proposal that will fit on one page.** |
 | It says that a row is cut by what somebody can do after it, not by layer | **A row is cut by what somebody can do after it, not by layer.** |
-| It says that a row for one layer is allowed when it can be deployed alone and is useful alone, and that its decision note then says what nobody can do between it and the row that completes it | A row for one layer is allowed when it can be deployed alone and is useful alone. Its decision note then says what nobody can do between it and the row that completes it. |
+| It says that a row for one layer is allowed when it can be deployed alone and is useful alone, and that its section in `initiative.md` then says what nobody can do between it and the row that completes it | A row for one layer is allowed when it can be deployed alone and is useful alone. Its section in `initiative.md` then says what nobody can do between it and the row that completes it. |
 | It says that what is not understood yet stays uncut, named in one line in the part "Not cut yet", and is cut only when a question about it can be stated precisely | the agent cuts it only when a question about it can be stated precisely |
 | It says that the cut names its order in the column "After", and that a row waits only for the rows that it really needs | **The cut names its order in the map's column "After".** A row waits only for the rows that it really needs. |
 | It says that before the first row starts the person reads the cut: whether each row is one outcome, whether anything is missing or doubled, and whether "After" is right | **Before the first row starts, the person reads the cut: whether each row is one outcome, whether anything is missing or doubled, and whether "After" is right.** |
@@ -88,7 +88,7 @@ Rows of prose: a person reads the text, and one test compares the whole text wit
 | --- | --- |
 | It says that after the cut, and before the person reads it, a session that took no part in the talk reads each row as its change will: the row and what it names, not the whole folder | **After the cut, and before the person reads it, a session that took no part in the talk reads each row as its change will: the row and what it names, not the whole folder.** |
 | It says that the reader reports only where an agent writing that proposal would have to guess, and where a wrong guess would matter | It reports only where an agent writing that proposal would have to guess, and where a wrong guess would matter. |
-| It says that the person reads the findings together with the cut, and that a finding is repaired in the map or in a new decision note, never in the talk alone | **The person reads the findings together with the cut. A finding is repaired in the map or in a new decision note, never in the talk alone.** |
+| It says that the person reads the findings together with the cut, and that a finding is repaired in the map, or in `initiative.md` with a line in `decisions.md`, never in the talk alone | **The person reads the findings together with the cut. A finding is repaired in the map, or in `initiative.md` with a line in `decisions.md`, never in the talk alone.** |
 
 ## The change skill: the proposal
 
@@ -106,7 +106,7 @@ Rows of prose: a person reads the text, and one test compares the whole text wit
 | It says that when a proposal would not fit on one page or has two outcomes, the agent says so at the proposal stop and asks: one change, or an initiative, and does not stop earlier for it | When a proposal would not fit on one page or has two outcomes, the agent says so at that stop and asks: one change, or an initiative. It does not stop earlier for it. |
 | It says that when the person chooses one change at the proposal stop, that answer approves the proposal as it is | When the person chooses one change, that answer approves the proposal as it is. |
 | It says that when the person chooses an initiative, the agent goes on with the skill `azimuth-exploration` | or when the person chooses it at the proposal stop of a change with no initiative |
-| It says that when the person chooses an initiative, the agent moves the sources of the change folder into the initiative's `sources/`, deletes the folder with its proposal, and the initiative starts from the request | When the person chooses an initiative, the agent moves the sources of the change folder into the initiative's `sources/`, deletes the folder with its proposal, and the initiative starts from the request. |
+| It says that when the person chooses an initiative, the agent moves the snapshots of the change folder into the initiative's `snapshots/`, writes the proposal's Outcome as the request at the top of `initiative.md`, and deletes the folder with its proposal | When the person chooses an initiative, the agent moves the snapshots of the change folder into the initiative's `snapshots/`, writes the proposal's Outcome as the request at the top of `initiative.md`, and deletes the folder with its proposal. |
 
 ## The change skill: what a change finds
 
@@ -127,9 +127,9 @@ Rows of prose: a person reads the text, and one test compares the whole text wit
 | Behavior | Quote from the design |
 | --- | --- |
 | It says that when a change finds that a decision holds for several changes, the exploration opens again for that one decision, and the agent asks it as the skill `azimuth-exploration` says | **An exploration opens again for one decision when a change finds that a decision holds for several changes.** |
-| It says that the agent writes the note in the initiative's `sources/decisions/` and adds its name to every row that it bears on | It writes the note in the initiative's `sources/decisions/` and adds its name to every row that it bears on. |
+| It says that the agent writes the decision into a section of the initiative's `initiative.md`, adds a line to `decisions.md`, and adds the heading of the section to every row that it bears on | It writes the decision into a section of the initiative's `initiative.md`, adds a line to `decisions.md`, and adds the heading of the section to every row that it bears on. |
 | It says that a row that the decision makes wrong is changed or deleted in the same commit | A row that the decision makes wrong is changed or deleted in the same commit. |
-| It says that a change with no initiative writes the note into an open initiative that the work belongs to, and creates one with itself as the first row only when none fits | A change with no initiative writes the note into an open initiative that the work belongs to. Only when none fits does it create one, with itself as the first row, as it does for its leftovers. |
+| It says that a change with no initiative writes the decision into an open initiative that the work belongs to, and creates one with itself as the first row only when none fits | A change with no initiative writes the decision into an open initiative that the work belongs to. Only when none fits does it create one, with itself as the first row, as it does for its leftovers. |
 | It says that a finished row is not opened again, and what the decision asks of it becomes a new row | **A finished row is not opened again.** What the decision asks of it becomes a new row. |
 
 ## The change skill: a finished initiative
@@ -138,7 +138,7 @@ Rows of prose: a person reads the text, and one test compares the whole text wit
 
 | Behavior | Quote from the design |
 | --- | --- |
-| Step 1 moves an initiative to `azimuth/initiatives/finished/` only when nothing stands under "Not cut yet" in its map | A line under "Not cut yet" keeps it open, until the line is cut into rows or dropped with a decision note that says why. |
+| Step 1 moves an initiative to `azimuth/initiatives/finished/` only when nothing stands under "Not cut yet" in its map | A line under "Not cut yet" keeps it open, until the line is cut into rows or dropped with a line in `decisions.md` that says why. |
 
 ## The initiative skill: what is not cut yet
 
@@ -147,7 +147,7 @@ Rows of prose: a person reads the text, and one test compares the whole text wit
 | Behavior | Quote from the design |
 | --- | --- |
 | It says that the map has a part "Not cut yet", which names in one line each piece of the work that is not understood yet | The map names it in one line in a part "Not cut yet" |
-| It says that a line under "Not cut yet" keeps the initiative open, until the line is cut into rows or dropped with a decision note that says why | A line under "Not cut yet" keeps it open, until the line is cut into rows or dropped with a decision note that says why. |
+| It says that a line under "Not cut yet" keeps the initiative open, until the line is cut into rows or dropped with a line in `decisions.md` that says why | A line under "Not cut yet" keeps it open, until the line is cut into rows or dropped with a line in `decisions.md` that says why. |
 
 ## Not in this pass
 

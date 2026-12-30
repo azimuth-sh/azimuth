@@ -237,14 +237,14 @@ The examples use a `worker` that calls `api` through a client that joins each pa
 | --- | --- |
 | A `[[resource]]` entry with `select` gives a row of `resource` for each call it picks out, with the name from `name` | It picks out code with the selections of `[[fact]]` and names the argument that holds the name. |
 | A `[[resource]]` entry with `files` and `keys = "json"` gives a row for each key of the files, such as `appsettings.json` | Or it picks out files with `files` and reads their keys with `keys`. |
-| `azimuth structure facts` prints each edge under `resource`, with `kind`, `name`, `area`, `unit` and `edge` | The builder reports each edge as a row of the built-in fact `resource`. |
+| `azimuth structure facts` prints each edge under `resource`, with `kind`, `name`, `area`, `edge_area`, `unit` and `edge` | The builder reports each edge as a row of the built-in fact `resource`. |
 | The `edge` of a row is the `edge` of its entry | `edge`, which is `defines` or `uses` |
 | `GetValue("Payouts:Limits")` in a slice gives a `setting` that the slice uses | Other units use it, such as the code that reads it. |
 | With `separators = [":", "__"]` the spellings `Payouts:Limits` and `Payouts__Limits` give rows with one name | So `Payouts:Limits` and `Payouts__Limits` are one setting. |
 | A `ToTable("payouts")` call that an entry picks out gives a row that defines the table `payouts` | these entries of the payouts profile find the settings of `api` and the tables that its EF configurations map |
 | A name that the builder cannot read gives no row | A name that the builder cannot read is unread, as for a route. |
-| The `area` of a row is the area that the structure profile reads | The area of a resource is the area that the structure profile reads. |
-| A rule over the fact `resource` judges the rows that the builder reports | `kind`, `name`, `area`, `unit` and `edge`, which is `defines` or `uses` |
+| With no `resources` entry for its kind on the area, the `area` of a row is the area that the structure profile reads | A resource of a kind with no entry lives in the area that the structure profile reads. |
+| A rule over the fact `resource` judges the rows that the builder reports | `kind`, `name`, `area`, which is the area of the resource, `edge_area`, which is the area where the edge was found, `unit` and `edge`, which is `defines` or `uses` |
 | A setting read as `Payouts__Limits` is written `Payouts:Limits` when the finder's first separator is `:` | **The builder writes the name of a resource with the first separator of its finder.** |
 | With `keys = "json"`, a nested key gives the path of its names joined with the first separator | each key that holds a value is the path of its names from the top of the file, joined with that separator |
 | A row from `files` names the unit that claims the file, and has no unit where no kind claims it | A row from `files` names the unit that claims the file, and a file in no unit gives a row with no unit. |

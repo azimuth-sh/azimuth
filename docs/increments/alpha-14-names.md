@@ -155,8 +155,8 @@ Status of this list: read and accepted by a person on 2026-12-24.
 | A Scenario that a use takes from its pattern and gives no Check is no lint finding when `Checks: required` does not apply | A Scenario with no Check is not a lint finding, unless `Checks: required` applies to its Requirement. |
 | A pattern's `verification.md` holds the headings again, the declarations of the pattern's Requirement and, under each Scenario heading, its claim as plain prose | the headings again, the declarations of the pattern's Requirement, and under each Scenario heading its claim as plain prose, with no Check id and no suite |
 | A pattern whose Requirement's review is not required is read with no `realization.md` | A pattern needs `realization.md` only when its Requirement's review is required, as a capability does. |
-| `Pattern` is a declaration word | The declaration words are `Context`, `Checks`, `Review`, `Focus`, `Reuse`, `Pattern` and `Fill`. |
-| `Fill` is a declaration word | The declaration words are `Context`, `Checks`, `Review`, `Focus`, `Reuse`, `Pattern` and `Fill`. |
+| `Pattern` is a declaration word | The declaration words are `Reason`, `Context`, `Checks`, `Review`, `Focus`, `Reuse`, `Pattern` and `Fill`. |
+| `Fill` is a declaration word | The declaration words are `Reason`, `Context`, `Checks`, `Review`, `Focus`, `Reuse`, `Pattern` and `Fill`. |
 | `azimuth status` names a pattern whose Requirement's review is required, with that review owed | A pattern whose Requirement's review is required is shown with that review owed, and the reason says "this version records no reviews", as for a capability's Requirement. |
 | The reason for that pattern says "this version records no reviews" | A pattern whose Requirement's review is required is shown with that review owed, and the reason says "this version records no reviews", as for a capability's Requirement. |
 | A pattern whose Requirement's review is not required and that a capability uses is not named by `azimuth status` | Until approvals and reviews exist, status names a pattern for two reasons only. |

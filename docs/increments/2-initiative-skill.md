@@ -39,7 +39,7 @@ Rows of prose: a person reads the text, and one test compares the whole text wit
 
 | Behavior | Quote from the design |
 | --- | --- |
-| The description of the skill says that it is for the form of an initiative: which files it leaves, where they stand, and what a row of the map and a decision note hold | An initiative gets a skill of its own for its form: which files it leaves, where they stand, and what a row of the map and a decision note hold. |
+| The description of the skill says that it is for the form of an initiative: which files it leaves, where they stand, and what `initiative.md`, `decisions.md` and a row of the map hold | An initiative gets a skill of its own for its form: which files it leaves, where they stand, and what `initiative.md`, `decisions.md` and a row of the map hold. |
 | The text says nothing about how to explore | How to explore is a skill of its own, and the skill for the form says nothing about it. |
 | It says that the word names the work and not the talk, and that exploring is how a person and an agent work an initiative out | The word names the work, not the talk. |
 | It says that only work of several changes needs an initiative | only the largest needs an initiative |
@@ -53,9 +53,9 @@ Rows of prose: a person reads the text, and one test compares the whole text wit
 
 | Behavior | Quote from the design |
 | --- | --- |
-| It says that an initiative is the folder `azimuth/initiatives/<name>/` with `map.md` and `sources/` | `map.md` and `sources/`, with the decision notes |
-| It says that the shared sources and the decision notes are first written in the initiative's `sources/`, and that the initiative is the pool from which a change copies what its row names | A shared source or a decision note is first written in the initiative's `sources/`. The initiative is the pool, and the row of the map names what to copy from it. |
-| It says that a source that only one change needs is written in the folder of that change and not in the initiative | A source that only one change needs is written in the folder of that change and nowhere else. |
+| It says that an initiative is the folder `azimuth/initiatives/<name>/` with `initiative.md`, `decisions.md`, `map.md` and `snapshots/` | **An initiative is a folder with `initiative.md`, `decisions.md`, `map.md` and `snapshots/`.** |
+| It says that a snapshot that several changes need is first taken into the initiative's `snapshots/`, and that the initiative is the pool from which a change copies what its row names | A snapshot that several changes need is first taken into the initiative's `snapshots/`. The initiative is the pool, and the row of the map names what to copy from it. |
+| It says that a snapshot that only one change needs is taken into the folder of that change and not into the initiative | A snapshot that only one change needs is taken into the folder of that change and nowhere else. |
 | It says that an initiative ends when every row is finished or deleted, and that the next change moves it to `azimuth/initiatives/finished/` with the date of its arrival in front of its name | An initiative ends when every row is finished or deleted. |
 
 ## The initiative skill: sources
@@ -64,9 +64,9 @@ Rows of prose: a person reads the text, and one test compares the whole text wit
 
 | Behavior | Quote from the design |
 | --- | --- |
-| It says that one snapshot is one file in `sources/`, with its address, version and date at the top | One snapshot is one file in `sources/`, with its address, version and date at the top |
+| It says that one snapshot is one file in `snapshots/`, with its address, version and date at the top | One snapshot is one file in `snapshots/`, with its address, version and date at the top |
 | It says that a snapshot is never edited, and a newer version of the page comes in as a new snapshot | A snapshot is never edited. A newer version of the page comes in as a new snapshot |
-| It says that a source written directly in the repository goes in the same folder | A source written directly in the repository goes in the same folder |
+| It says that `snapshots/` holds only snapshots: the request stands in `initiative.md`, or in the Outcome of a change with no initiative, and the decisions stand in `initiative.md` and `decisions.md` | `snapshots/` holds only snapshots. The request stands in `initiative.md`, or in the Outcome of a change with no initiative, and the decisions stand in `initiative.md` and `decisions.md` |
 | It says that a person, or an agent with a connector, takes the snapshot, and that Azimuth downloads nothing | A person, or an agent with a connector, takes the snapshot. |
 
 ## The initiative skill: decision notes
@@ -75,12 +75,12 @@ Rows of prose: a person reads the text, and one test compares the whole text wit
 
 | Behavior | Quote from the design |
 | --- | --- |
-| It says that a decision that holds for several changes is a decision note, and that neither the map, a proposal nor the model holds it | **A decision that holds for several changes is a source.** |
-| It says that a note holds the date, who decided, and the words | A decision note is a file in the initiative's `sources/`, with the date, who decided, and the words |
-| It says that notes stand together in `sources/decisions/`, one note to a file | Decision notes stand together in `sources/decisions/`, one note to a file |
-| It says that a note's file name is the day of the decision and a short name, with an example | A note's file name is the day of the decision and a short name |
-| It says that a note is never edited, and that a later decision is a new note that names the one it replaces | It is never edited. A later decision is a new note that names the one it replaces |
-| It says that a note binds nobody by itself, and becomes binding when a person approves Scenarios that follow it | A note binds nobody by itself. It becomes binding when a person approves Scenarios that follow it |
+| It says that a decision that holds for several changes stands in a section of `initiative.md`, with its history in `decisions.md`, and not in a proposal | `initiative.md`, with their history in `decisions.md` |
+| It says that `initiative.md` starts with the request, in words that the person agreed to, and then holds the capabilities and the design in sections | **`initiative.md` starts with the request, then holds the capabilities and the design in sections.** The request says what the person wants, in words that the person agreed to. |
+| It says that each `##` or `###` heading of `initiative.md` is the short name of its section and its address, and that no two headings of the file are the same | Each `##` or `###` heading is the short name of its section and its address, and no two headings of the file are the same. |
+| It says that `decisions.md` is a log that only grows: nobody edits a line in it, and a correction is a new line | **`decisions.md` is a log that only grows.** Nobody edits a line in it. |
+| It says that `decisions.md` has one heading for each day, `## <date>, agreed by <person>`, and one line for each decision that names the section it changed, says the decision in a few words and names what it replaces, with an example | It has one heading for each day, `## <date>, agreed by <person>`, and one line for each decision under that heading. A line names the section of `initiative.md` that the decision changed, says the decision in a few words, and names what it replaces. |
+| It says that `initiative.md` binds nobody, and that when an approved Scenario differs from it the Scenario holds and nobody has to correct the initiative | `initiative.md` binds nobody. When an approved Scenario differs from it, the Scenario holds, and nobody has to correct the initiative. |
 
 ## The initiative skill: the map
 
@@ -88,7 +88,7 @@ Rows of prose: a person reads the text, and one test compares the whole text wit
 
 | Behavior | Quote from the design |
 | --- | --- |
-| It says that every row of the map has the columns "Change", "Takes from the sources" and "After", and that a row names what its change takes from the sources and which rows must be finished first | it names what the change takes from the sources and which rows must be finished first |
+| It says that every row of the map has the columns "Change", "Takes from" and "After", and that a row names the sections of `initiative.md` and the snapshots that its change takes, and which rows must be finished first | it names the sections of `initiative.md` and the snapshots that the change takes, and the rows that must be finished first |
 | It says that a row carries the name its change will get, a plain change name, and that only work under another model gets a prefixed row | A row of the map is a plain change name |
 | It says that the state of a row is never typed | Nobody types it |
 | It says how the agent reads the state of a row: finished when the folder of its change stands on the target branch, in `changes/` or in `changes/finished/` | A row is finished when the folder of its change stands there, in `changes/` or in `changes/finished/`. |
@@ -96,11 +96,11 @@ Rows of prose: a person reads the text, and one test compares the whole text wit
 | It says that the map is edited freely, in ordinary commits | The map is edited freely, in ordinary commits |
 | It says that an initiative is never approved, and a person approves each proposal at its stop, or at the Intent stop for a change of an initiative | An initiative is never approved |
 | It says that a row may exist with no change behind it for as long as needed | A row may exist with no change behind it for as long as needed |
-| It says that a row cites a decision note by its short name alone | A row of the map cites the note by the short name alone |
-| It says that whoever writes a decision note adds its short name to every row it bears on, in the same commit | Whoever writes a decision note adds its short name to every row it bears on, in the same commit |
-| It says that after its names a row may say in one line which part of a source its change takes, or what the work is when no source says it | After its names, a row may say in one line which part of a source its change takes, or what the work is when no source says it. |
+| It says that a row cites a section of `initiative.md` by its heading | A row of the map and a proposal cite a section by its heading. |
+| It says that whoever writes a section of `initiative.md` adds its heading to every row it bears on, in the same commit | Whoever writes a section of `initiative.md` adds its heading to every row it bears on, in the same commit |
+| It says that after its names a row may say in one line which part of a snapshot its change takes, or what the work is when no section says it | After its names, a row may say in one line which part of a snapshot its change takes, or what the work is when no section says it. |
 | It says that a decision is never written only in a row | A decision is never written only in a row |
-| It says that a row is deleted only in a commit that adds a decision note saying why | A row is deleted only in a commit that adds a decision note saying why |
+| It says that a row is deleted only in a commit that adds a line to `decisions.md` saying why | A row is deleted only in a commit that adds a line to `decisions.md` saying why |
 
 ## The initiative skill: leftovers
 
@@ -110,7 +110,7 @@ Rows of prose: a person reads the text, and one test compares the whole text wit
 | --- | --- |
 | It says that every leftover of a change is a row in the map, and that the model never holds a promise | **Every leftover of a change is a row in the map. The model never holds a promise.** |
 | It says that work not started, a release toggle to remove, and the contract half of an expand and contract migration are each a row | The contract half of an expand and contract migration |
-| It says that a Scenario that is wanted and not built goes into the sources and a row, and not into the model | the sources and a row. Not the model |
+| It says that a Scenario that is wanted and not built goes into `initiative.md` and a row, and not into the model | `initiative.md` and a row. Not the model |
 | It says that evidence that is weak or owed gets no row, because status already shows it | nowhere. Status already shows it |
 
 ## The change skill: a finished initiative

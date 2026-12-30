@@ -535,14 +535,14 @@ Rows of prose: a person reads the text, and one test compares the whole text wit
 | --- | --- |
 | `azimuth lint` checks the proposal of a change folder at the top of `azimuth/changes/` | **Lint reads the proposals of the open changes, the folders at the top of `azimuth/changes/`.** |
 | A proposal in `azimuth/changes/finished/` gives no finding | A finished change is not read again. |
-| `azimuth lint` reports a copy in a proposal's sources that differs from its origin | a copy in a proposal's sources that differs from its origin |
-| A copy that holds the same bytes as its origin, under the same path inside `sources/`, gives no finding | A copy is the whole file, unchanged, under the same path inside `sources/`. |
-| The copy is compared with the file under the same path in `sources/` of the initiative whose map lists the change | The origin of a copy is the file under the same path in `sources/` of the initiative whose map lists the change, in `initiatives/` or in `initiatives/finished/`. |
-| A copy that differs from its origin in an initiative under `initiatives/finished/` is reported | The origin of a copy is the file under the same path in `sources/` of the initiative whose map lists the change, in `initiatives/` or in `initiatives/finished/`. |
-| A source of a change with no initiative, which has no origin, gives no finding for a copy | A source that only one change needs is written in the folder of that change and nowhere else. |
+| `azimuth lint` reports a copy in a change's `snapshots/` that differs from its origin | a copy in a change's `snapshots/` that differs from its origin |
+| A copy that holds the same bytes as its origin, under the same path inside `snapshots/`, gives no finding | A copy is the whole file, unchanged, under the same path inside `snapshots/`. |
+| The copy is compared with the file under the same path in `snapshots/` of the initiative whose map lists the change | The origin of a copy is the file under the same path in `snapshots/` of the initiative whose map lists the change, in `initiatives/` or in `initiatives/finished/`. |
+| A copy that differs from its origin in an initiative under `initiatives/finished/` is reported | The origin of a copy is the file under the same path in `snapshots/` of the initiative whose map lists the change, in `initiatives/` or in `initiatives/finished/`. |
+| A snapshot of a change with no initiative, which has no origin, gives no finding for a copy | A snapshot that only one change needs is taken into the folder of that change and nowhere else. |
 | `azimuth lint` reports a path in the Sources part of a proposal that names no file | a path in the Sources part of a proposal that names no file |
 | The path is read from the change folder | Such a path is written in backticks, from the change folder |
-| A path in the Sources part that is not written in backticks is not checked | The Sources part is the text under the heading `Sources`, and a path there is a text in backticks that starts with `sources/`. |
-| A backticked text with no `/` in the Sources part, such as a map row's name, is not checked | The Sources part is the text under the heading `Sources`, and a path there is a text in backticks that starts with `sources/`. |
-| A path outside the text under the heading `Sources` that names no file gives no finding | The Sources part is the text under the heading `Sources`, and a path there is a text in backticks that starts with `sources/`. |
+| A path in the Sources part that is not written in backticks is not checked | The Sources part is the text under the heading `Sources`, and a path there is a text in backticks that starts with `snapshots/`. |
+| A backticked text with no `/` in the Sources part, such as a map row's name, is not checked | The Sources part is the text under the heading `Sources`, and a path there is a text in backticks that starts with `snapshots/`. |
+| A path outside the text under the heading `Sources` that names no file gives no finding | The Sources part is the text under the heading `Sources`, and a path there is a text in backticks that starts with `snapshots/`. |
 | A backticked route or address in the Sources part, such as `POST /api/payouts`, is not checked | A text such as `POST /api/payouts` or an address is no path. |

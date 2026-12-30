@@ -173,7 +173,7 @@ Status of this list: read and accepted by a person on 2026-11-30. On 2026-11-30 
 | It is not reported file by file | A folder in which no file is placed is reported once, as that folder, and not file by file. |
 | Lint in the model repository checks the suite that a Check names against the project file, without any other checkout | The topology stays in the project file, because a Check names its suite, and lint in the model repository must check that name without the other checkouts. |
 | Lint in the model repository needs no entry of another repository in `.azimuth/checkouts.toml` | optional. Without it the Checks of that repository's suites are listed as living there and not read here, and status says so, and status prints "not read here" beside each such Check |
-| `azimuth run --lane commit` in a code repository ends with status 1 when lint finds a file in no area | lint first, then every Check. Fails on a finding, a failed Check or an owed Check |
+| `azimuth run --lane commit` in a code repository ends with status 1 when lint finds a file in no area | lint first, then `azimuth view check`, then every Check. Fails on a finding that stops the merge |
 
 ## `azimuth lint --all`
 
@@ -183,7 +183,7 @@ Status of this list: read and accepted by a person on 2026-11-30. On 2026-11-30 
 | Each repository's files are checked against its own areas | `azimuth lint --all` lints, in any repository of the project, this repository and each repository named in `.azimuth/checkouts.toml`, each as its own lint would: its files against its own areas, and its markers against the model. |
 | Each repository's markers are checked against the model | `azimuth lint --all` lints, in any repository of the project, this repository and each repository named in `.azimuth/checkouts.toml`, each as its own lint would: its files against its own areas, and its markers against the model. |
 | Each finding names its repository | Each finding names its repository. |
-| The command ends with status 1 when any repository has a finding | The command ends with status 1 when any repository has a finding. |
+| The command ends with status 1 when any repository has a finding that stops the merge | The command ends with status 1 when any repository has a finding that stops the merge. |
 | A repository of the project with no entry is skipped | A repository of the project with no entry is skipped, and lint prints it as "not read here". |
 | Lint prints a repository with no entry as "not read here" | A repository of the project with no entry is skipped, and lint prints it as "not read here". |
 | Plain `azimuth lint` leaves the files of the repository that an entry names unchecked | Without `--all`, lint never checks the files of another checkout. |

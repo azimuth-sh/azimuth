@@ -164,7 +164,7 @@ The design names most of these, and a row marked "design" repeats it. The rest a
 | An edit of a test file of the Check or of apparatus it reaches changes the `tests` part | the Check's test files and the apparatus they reach |
 | An edit of a unit of the role setup that the Check holds changes the `helpers` part | the shared, private and setup units its code part reaches |
 | An edit of global code, of what it uses, or of the schema changes the `global` part | global code, what global code uses, and the database schema |
-| An edit of a file in no unit, or of a file the suite loads, changes the `other` part | files of no unit the Check owes, and the files its suite names under `loads` |
+| An edit of a file in no unit, or of a file the suite loads, changes the `other` part | files of no unit the Check owes, the files its suite names under `loads` |
 | The method part of a narrowed Check changes when the builder's version changes, and the Check is owed | **The stack and its versions are part of the fingerprint.** |
 | An edit of the structure profile changes the method part and owes every Check that the profile's builder narrows | The part holds the provider stack with its versions, the structure profile digest and the digests of the packages used. |
 | An edit of a concern file of the structure profile does so too | The part holds the provider stack with its versions, the structure profile digest and the digests of the packages used. |

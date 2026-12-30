@@ -86,7 +86,7 @@ Status of this list: read and accepted by a person on 2026-12-05.
 | A Check of a use with no prose takes the pattern's claim | A Check with no prose takes the pattern's claim. |
 | A Check of a use with prose claims its prose | A Check with prose claims its prose. |
 | `azimuth check show` for a Check with no prose names the pattern whose claim it takes | for a Check with no prose, names the pattern whose claim it takes |
-| `azimuth run` runs the Checks of a use that stand under the Scenarios it takes from its pattern | Lint, run, status and the views read that one Requirement. |
+| `azimuth run` runs the Checks of a use that stand under the Scenarios it takes from its pattern | Lint, run, status and the reading commands read that one Requirement. |
 | `azimuth check show` for a Check with no prose prints the `about` of its suite above the claim | The door of a use's Check that takes it is the one its suite's `about` says, and `azimuth check show` prints that `about` above the claim. |
 | A pattern's claim says what the test shows and names no door | **A pattern's claim names no door.** It says what the test shows. |
 | A Check with no prose in a use whose suite has no `about` is a lint finding | A Check with no prose in a use, whose suite has no `about` |

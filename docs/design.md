@@ -77,13 +77,13 @@ Example: the slice that approves a payout is `Payouts/ApprovePayout.cs`. An agen
 
 **The core rung records no decision of a person.** Identity begins at the server rung, because only a login on the server tells a person from an agent. On the core rung every actor is a name the machine typed. That is acceptable for Checks and local reviews, which can fool only that machine. It is not acceptable for "a person agreed", so status says "approval: not recorded".
 
-**What a person has on the core rung.** A local view of the change in terms of Requirements: what was added, changed or removed between two trees. And the merge itself: a protected branch on the git host that only a person can merge stands for the decision, and Azimuth records nothing about it.
+**What a person has on the core rung.** A local diff of the change in terms of Requirements: what was added, changed or removed between two trees. And the merge itself: a protected branch on the git host that only a person can merge stands for the decision, and Azimuth records nothing about it.
 
 **On the core rung Azimuth lets a person see. On the server rung it can also refuse.**
 
 |  | On the core rung | Added by the server rung |
 | --- | --- | --- |
-| Understand intent | Requirements and Scenarios, and a local view of what a change did to them | pages |
+| Understand intent | Requirements and Scenarios, and a local diff of what a change did to them | pages |
 | Understand realization | roots and choices for each Requirement, and the issues from a local review | shared records with history |
 | Understand verification | which Check proves which Scenario, what is owed or kept, loud marks on weak evidence | reference results, stability over many runs |
 | Control | lint, a CI job that fails on a failed or owed Check, a person's own merge | recorded approvals, the merge gate, overrules, grants |
@@ -105,7 +105,7 @@ Example: on the first rung the payouts team marks its component tests and runs t
 | 1. Install | one file, the CLI. Lint and the reading commands need nothing else. Running tests needs the adapter of the stack, which the stack's own package manager installs |
 | 2. `azimuth init` | writes the project file with this repository and one area that covers all of it, lists the test projects that the adapter finds as suites, and creates `.azimuth/` with its own ignore file. The model stays empty |
 | 3. First Requirement | a person or an agent writes one Requirement with its Scenarios and runs `azimuth lint`. A team may stop there, as with a spec tool: status shows such a Requirement as not assessed, and nothing fails. Once a Requirement has a Check, or a `Checks:` or `Review:` declaration, status names each of its Scenarios with no Check as a gap. Marking a test and running `azimuth run` and `azimuth status` turns a gap into evidence, one Scenario at a time |
-| 4. CI | one job that runs `azimuth run --lane commit`. The lane lints first and fails on a finding, a failed Check or an owed Check. It reads no stored result, so it runs every Check |
+| 4. CI | one job that runs `azimuth run --lane commit`. The lane lints first and fails on a finding that stops the merge, a failed Check or an owed Check. It reads no stored result, so it runs every Check |
 
 `azimuth init` writes only what it cannot get wrong. One area for the whole repository is always true, and a person splits it into real areas later. The area is named after its repository. It never changes a file that exists. It installs no process: the skills of the default process come from a separate command, `azimuth skills install`, for a named agent harness.
 
@@ -160,7 +160,7 @@ The cost. Until an input provider is added, almost any edit makes every Check ow
 | `azimuth work next`, `begin`, `update` | Checks on a running system, release and deployment status |
 | local reviews, with the independence rule on self-reported actors |  |
 | work records and authorship chains, kept locally |  |
-| the local view of a change in terms of Requirements |  |
+| the local diff of a change in terms of Requirements |  |
 | the outbox, the store and the local step of `azimuth sync` |  |
 | the default process, as a layer |  |
 
@@ -271,7 +271,7 @@ Example: a change adds the Check `unknown-currency-is-refused`. At the stop of t
 
 **A skill says the route and where to stop. It never restates a rule that the CLI checks.** A lint finding itself says what is wrong and what to do. A rule written in two places goes stale in one of them.
 
-Each later increment adds to this skill or adds one more: reviews and work records in increment 4, Challenges in increment 7. An initiative gets a skill of its own for its form: which files it leaves, where they stand, and what a row of the map and a decision note hold. The skill for a change reads that form, so the form cannot stay a habit. How to explore is a skill of its own, and the skill for the form says nothing about it.
+Each later increment adds to this skill or adds one more: reviews and work records in increment 4, Challenges in increment 7. An initiative gets a skill of its own for its form: which files it leaves, where they stand, and what `initiative.md`, `decisions.md` and a row of the map hold. The skill for a change reads that form, so the form cannot stay a habit. How to explore is a skill of its own, and the skill for the form says nothing about it.
 
 The cost. There is no separate reviewing agent in increment 1. Between the second stop and the hand over the agent works alone, and the person is the only reader of what it built. That lasts until increment 4.
 
@@ -609,6 +609,7 @@ In `intent.md`:
 ```markdown
 ### Requirement: api-admits-only-the-website
 The private API serves `website` and refuses every other caller.
+Reason: `website` checks the user's role, and a caller that goes around it would skip that check.
 
 #### Scenario: another-service-is-refused
 A caller presents a valid credential that belongs to another service.
@@ -632,13 +633,26 @@ Review: required
 | A heading holds a structure word and an id | the id is the handle, and markers and the other two files name it |
 | The text under the heading is free prose, in any language | a person approves meaning, and lint cannot judge it |
 | No required Given, When, Then | fixed keywords make every Scenario look complete, including a vague one. Whoever wants that shape writes it as prose |
-| A line that starts with a declaration word and a colon is a declaration, wherever it stands under its heading | `Context:`, `Checks:`, `Review:`, `Focus:`, `Reuse:` and `Suite:` all read the same way. Position cannot carry meaning in Markdown, because blank lines move when a file is formatted |
+| A line that starts with a declaration word and a colon is a declaration, wherever it stands under its heading | `Reason:`, `Context:`, `Checks:`, `Review:`, `Focus:`, `Reuse:` and `Suite:` all read the same way. Position cannot carry meaning in Markdown, because blank lines move when a file is formatted |
 | `realization.md` and `verification.md` repeat the heading and add their part | each file keeps its one guard |
 | Lint reads the structure word, not the heading level | a capability may nest its headings as it likes |
 
 The cost. An id is written in up to three files and in the markers, so a rename touches all of them, and lint names every place that disagrees. Free prose gives lint nothing to check inside a Scenario, so a weak Scenario is caught only by a person's reading.
 
 The Requirement above is an illustration. It declares a review, so its roots stand in `realization.md`.
+
+**Every Requirement has at least one `Reason:` line in `intent.md`, under its statement.** The line says why the system must do what the Requirement says. A Requirement may have several, one line each. A Scenario has none. The line stands inside the Requirement's content, so the person who approves the Requirement approves its reasons, and a changed reason makes the approval owed again. This holds for a Requirement in a capability and in a mechanism.
+
+| Rule | Why |
+| --- | --- |
+| A Requirement with no `Reason:` line is a lint finding, and the finding stops the merge | the reason is what disappears first, and nobody can read it back out of the code |
+| It holds for every Requirement, also one that a change does not touch | the model has one form, and an old Requirement does not stay without a reason |
+| A `Reason:` line under a Scenario heading is a lint finding | a reason belongs to the promise, and a Scenario is one case of it |
+| Behavior found in existing code may say `Reason: unknown; the code behaved so when the baseline was taken` | the team says that nobody knows the reason, and a person approves that like any reason |
+
+The cost. Every Requirement needs one more line, and a team that adopts Azimuth on old code writes many unknown reasons. An unknown reason stays visible in the index of reasons, see Views.
+
+Example: `payout-above-the-limit-is-refused` says `Reason: a partner's contract caps the money that leaves in one payout.` A person changes it to `Reason: the bank refuses a transfer above the limit.`, and the approval of the Requirement is owed again.
 
 **What the reader does with a word it does not know.**
 
@@ -648,7 +662,7 @@ The Requirement above is an illustration. It declares a review, so its roots sta
 | A model file | a line that starts with any word other than a declaration word, and a colon, is prose |
 | A model file | a line whose first word is one or two letters away from a declaration word is a lint finding |
 
-The declaration words are `Context`, `Checks`, `Review`, `Focus`, `Reuse`, `Pattern` and `Fill`. In a pattern, `Term` is one as well, and its lines stand at the top of `intent.md`, above the first heading. The project file is data, so strictness costs nothing there: a mistyped key must not be ignored silently, because a suite would then run without its proof. The finding guards the dangerous slip in a model file: `Reviw: required` would otherwise become prose, and the Requirement would quietly lose its declared review.
+The declaration words are `Reason`, `Context`, `Checks`, `Review`, `Focus`, `Reuse`, `Pattern` and `Fill`. In a pattern, `Term` is one as well, and its lines stand at the top of `intent.md`, above the first heading. The project file is data, so strictness costs nothing there: a mistyped key must not be ignored silently, because a suite would then run without its proof. The finding guards the dangerous slip in a model file: `Reviw: required` would otherwise become prose, and the Requirement would quietly lose its declared review.
 
 The cost. A sentence of prose cannot start with one of these words and a colon. And the near-miss rule is a heuristic: it catches a slip of the keyboard and misses a wrong word such as `Audit: required`.
 
@@ -669,7 +683,7 @@ The cost. A sentence of prose cannot start with one of these words and a colon. 
 | Planning | Suite, launch, lane, claim, tests, apparatus, environment, provider, enforcer | Azimuth, fixed |
 | Structure | For example slice, endpoint, shared helper, harness | A structure profile |
 
-**The terms live in one registry file in the Azimuth repository, `docs/terms.toml`, and the vocabulary tables of this document are generated from it.** Clashes with the terms of other projects stay out of the registry. The reason behind a name lives in a decision note. Example: to change what "lane" means, a person edits the registry, and the tables are generated again.
+**The terms live in one registry file in the Azimuth repository, `docs/terms.toml`, and the vocabulary tables of this document are generated from it.** Clashes with the terms of other projects stay out of the registry. The reason behind a name lives in the `decisions.md` of the initiative that chose it. Example: to change what "lane" means, a person edits the registry, and the tables are generated again.
 
 **A vocabulary table is a table whose first column is "Word" or "Role", or the table under "Three vocabularies".** Each row of a "Word" or "Role" table is one entry of `docs/terms.toml`. An entry holds the word, its meaning, the table it stands in, its vocabulary where it has one, and its example where the table has an example column. It also holds the cell of any other column of its table, such as "Answers" in the table of runners. The table under "Three vocabularies" is built from the vocabularies of the registry. A vocabulary holds its name, its words as the table shows them, and who defines it. Example: the entry for "Suite" holds the meaning "Declared. One test project by default", the table of Suite, launch, adapter, and the vocabulary Planning.
 
@@ -750,7 +764,7 @@ An area's declaration alone says what the area contains. Nothing has to be subtr
 
 The cost. The first split is real work: `azimuth init` writes one area that mounts everything, and to add a second area a person replaces that mount with explicit lists and sorts every top folder and every root file once. After that every new top folder and every new root file is a class D change. Folders that have nothing to do with the product need a home too. And the rules do not see a file in the right folder with the wrong role. That takes a rule about the code's structure, which is a structure profile's enforcer.
 
-**Without `--all`, lint checks the files of the repository it runs in, and no others.** The files are the committed ones and the new ones that git does not ignore. A committed file that is deleted in the worktree is not one of them. `azimuth/repository.toml` and the model in `azimuth/` are files of their repository like any other, so they lie under a mount too. Without `--all`, lint never checks the files of another checkout. It reads the mounts of the areas from the `repository.toml` of this repository, and the names of the areas from the project file of its model checkout. `azimuth lint --all` lints, in any repository of the project, this repository and each repository named in `.azimuth/checkouts.toml`, each as its own lint would: its files against its own areas, and its markers against the model. Each finding names its repository. The command ends with status 1 when any repository has a finding. A repository of the project with no entry is skipped, and lint prints it as "not read here". A folder in which no file is placed is reported once, as that folder, and not file by file.
+**Without `--all`, lint checks the files of the repository it runs in, and no others.** The files are the committed ones and the new ones that git does not ignore. A committed file that is deleted in the worktree is not one of them. `azimuth/repository.toml` and the model in `azimuth/` are files of their repository like any other, so they lie under a mount too. Without `--all`, lint never checks the files of another checkout. It reads the mounts of the areas from the `repository.toml` of this repository, and the names of the areas from the project file of its model checkout. `azimuth lint --all` lints, in any repository of the project, this repository and each repository named in `.azimuth/checkouts.toml`, each as its own lint would: its files against its own areas, and its markers against the model. Each finding names its repository. The command ends with status 1 when any repository has a finding that stops the merge. A repository of the project with no entry is skipped, and lint prints it as "not read here". A folder in which no file is placed is reported once, as that folder, and not file by file.
 
 Example: the `website/` folder of `payouts` has, for example, eleven folders at its top. The area `website-server` mounts some paths inside it, and `website-browser` mounts the others. An agent creates `website/services/`. Lint reports it as in no area, so the commit lane fails. The agent adds the folder to `website-browser` in the mounts of `azimuth/repository.toml`, and a person sees that change before it merges.
 
@@ -1040,7 +1054,7 @@ The cost. A reason is one line, however long.
 
 **A `never` result is bound to its run.** It closes the gate of that run. The next run on the same content runs the Check again.
 
-**Making reuse stricter is free. Making it looser always needs a person.** `Reuse:` is a rigor declaration. Removing or loosening it makes the change class D, like removing a review declaration, so no grant covers it and a person sees it on the change page. This holds whether or not the Requirement's review is required, because on the fast path no review guards `verification.md`. On the core rung the local view of the change says "rigor lowered", and the person's merge stands for it.
+**Making reuse stricter is free. Making it looser always needs a person.** `Reuse:` is a rigor declaration. Removing or loosening it makes the change class D, like removing a review declaration, so no grant covers it and a person sees it on the change page. This holds whether or not the Requirement's review is required, because on the fast path no review guards `verification.md`. On the core rung the local diff of the change says "rigor lowered", and the person's merge stands for it.
 
 **"Rigor lowered" covers every rigor declaration that a change removes.** A removed `Reuse:` line counts, and so does a removed `Checks: required` or `Review: required`. A lower count of reviewers loosens a declaration and counts too. A removed `Focus:` line counts as well, because the review no longer has to answer its question. Class D alone does not tell the person, because every edit of `intent.md` is class D, and a deleted review would hide among edits of text.
 
@@ -1147,7 +1161,7 @@ Example: a test of `ApprovePayout` needs the route `POST /api/payouts/{id}/appro
 
 **Code references only areas of its own component and library areas.** Structure lint reports a unit of a code role that references a unit in an area of a component to which the unit's own area does not belong. A library area belongs to no component, so every reference from its code into an area of a component is a finding: a library depends on no component. The finding names both areas and the referenced unit, and inside a managed folder it stops the merge. Tests and apparatus may reference another component, because a test may start several components in its process. Code that two components share belongs in a library area. Example: the project file lists `domain` in the `areas` of `api`, and `worker` calls `PayoutSchedule.Next`. Structure lint reports the call in `worker` and names the areas `worker` and `domain` and the unit `PayoutSchedule`. Taking `domain` out of the `areas` of `api` makes it a library area, and the finding goes. If `PayoutSchedule` then called `ApprovalPolicy` of `api`, structure lint would report that call and name the areas `domain` and `api`.
 
-**A reference into a file that no graph covers reaches no unit.** No graph covers a file when no structure profile reads its area, when the builder of its area failed, or when that builder could not read the file. An edit of such a file also counts as an edit of the unit that references it. Example: the area `payouts-scripts` has no structure profile, and a unit of `worker` references a helper in it. An edit of the helper owes the Checks whose code part holds that unit of `worker`.
+**A reference into a file that no graph covers reaches no unit.** No graph covers a file when no structure profile reads its area, when the builder of its area failed, or when that builder could not read the file. An edit of such a file also counts as an edit of the unit that references it. Example: the area `payouts-scripts` has no structure profile and builds no component, and a unit of `worker` references a helper in it. Today an edit of the helper owes every Check of `payouts`, because every suite uses an area that builds no component. Once a graph builder reports the areas that a suite's wiring runs, the reference keeps the Checks whose code part holds that unit of `worker` owed.
 
 **A rule of the form `reference` reads only the references between units of its own area.** Its `from` and `to` name kinds of its own structure profile. The core rules read the references across areas too. Example: a unit of `worker` calls the slice `Payouts/ApprovePayout` of `api`. The core rule reports it, because only tests, apparatus and global units reference an operation.
 
@@ -1353,7 +1367,7 @@ A fingerprint answers one question for one Check: is everything that could chang
 | operation | the operations its tests reach |
 | helpers | the shared, private and setup units its code part reaches |
 | global | global code, what global code uses, and the database schema |
-| other | files of no unit the Check owes, and the files its suite names under `loads` |
+| other | files of no unit the Check owes, the files its suite names under `loads`, and the digest of its suite's own `[[suite]]` table in the project file |
 | floor | the digests of the files the suite counts that no Check of the suite has among its inputs; only the floor Check has it |
 | environment | where the run happens |
 | method | how the measuring was done |
@@ -1377,7 +1391,7 @@ Example: an edit of the approval policy changes the helpers part of a Check of `
 
 "An input changed" names the part and, for files, the files that differ. The core rebuilds the list of the kept result from git and compares it with the current list. When the files part splits, the scheme name changes and every Check is owed once.
 
-**The wide views count the files, and `azimuth check show` names them.** In the text of `azimuth status` and `azimuth requirement show` an owed Check says how many files differ. `azimuth check show` prints the list, because it is the command that answers why a Check is in its state. The structured form keeps `files_changed` for every Check in all three, since an agent does not read it as lines.
+**The wide reading commands count the files, and `azimuth check show` names them.** In the text of `azimuth status` and `azimuth requirement show` an owed Check says how many files differ. `azimuth check show` prints the list, because it is the command that answers why a Check is in its state. The structured form keeps `files_changed` for every Check in all three, since an agent does not read it as lines.
 
 The cost. A person who wants the names runs one more command.
 
@@ -1386,6 +1400,10 @@ Example: a change edits 33 files while the fingerprint is coarse, so all 11 Chec
 **The adapter's version is recorded with each result and is not part of the fingerprint.** The core learns it only from a report, so only after a launch, and a fingerprint must be computable with nothing started. An upgrade is seen through the pin, which is a tracked file and so an input. The limit is the one below: an adapter installed outside the tree can change with no fingerprint moving, and CI restores the pinned version and runs everything. When a provider narrows the list of files, it keeps the pin an input of every Check of the suite.
 
 **The core keeps the file that pins a suite's adapter an input of every Check of the suite.** It stands in the part other. The core knows where its own adapters are pinned: the `.config/dotnet-tools.json` nearest above the suite's folder for the xUnit adapter, the `package.json` that lists the Playwright adapter, and the project file for the adapter for `cargo test` and the command adapter, which take the CLI's pin. A suite whose adapter is pinned elsewhere names that file under `loads`. Example: an agent raises `azimuth-xunit` in the `.config/dotnet-tools.json` of `payouts`, and every Check of `api-tests` is owed.
+
+**The digest of a suite's own `[[suite]]` table in the project file is an input of every Check of the suite.** It stands in the part other. An edit of another suite's entry, of an area or of any other key owes nothing through it. A suite whose adapter the project file pins keeps the whole project file as an input, by the rule above. Example: an agent adds `needs = ["docker"]` to the entry of `worker-tests`. Every Check of `worker-tests` is owed, and no Check of `api-tests` is owed through the project file.
+
+**The project file is an input of a Check only through its rules: the suite's own entry, and the pin of an adapter.** It is never a file of the role other, whatever area mounts it.
 
 The version is the one the adapter reports. The core compares it with nothing, also not with the version of the adapter's package.
 
@@ -1456,6 +1474,7 @@ Example: the test project of the payouts `api` lists no files to compile, so .NE
 | `parts-1` | which parts a fingerprint has, which files go into each, and how they combine | every fingerprint different |
 | `parts-2` | the same for a Check that no graph builder reads, and the split of the files part for one that a builder reads | every fingerprint different |
 | `record-1` | the canonical form of a record and the digest of its bytes, which names its file | every stored record unreadable |
+| `view-1` | the digests of a view: of its read log, of its method and of a slot's inputs | every view and every slot stale once |
 
 A digest is written with its scheme, as in `text-1:9f3a`, and two digests of different schemes are never equal. The hash algorithm is part of the scheme and is written nowhere else, with one exception: `file-1` uses the algorithm of the repository. One CLI version computes exactly one number of each scheme and never an older one. A result under another number is not comparable, so its Check is owed. The scheme is not a setting: it comes with the CLI version, which the project file pins, so every machine of a project uses the same numbers. The owed reason names the scheme that changed, for example "method changed: `parts-1` became `parts-2`".
 
@@ -1472,7 +1491,7 @@ A digest is written with its scheme, as in `text-1:9f3a`, and two digests of dif
 
 | Digest | The bytes |
 | --- | --- |
-| The parts tests, operation, helpers, global, other and floor | the line with the name of the part, then one entry for every file of the part, as in the files part. A part with no file holds only its name line |
+| The parts tests, operation, helpers, global, other and floor | the line with the name of the part, then one entry for every file of the part, as in the files part. A part with no file holds only its name line. After its files, the part other holds one line: `suite`, the suite's name and the SHA-256 of the suite's `[[suite]]` table in the canonical JSON of RFC 8785, separated by one space |
 | The environment part | as in `parts-1` |
 | The method part | the bytes of the method part of `parts-1`, then one line for each graph builder of the repository, sorted: `provider`, its name and its version, and the version of rust-analyzer where its graph names one. Then one line for each area with a structure profile, sorted by area: `profile`, the area, and the object ids of the structure profile and of its concern files in the order of `include` |
 | The fingerprint | one line for each part, in the order `claim`, `tests`, `operation`, `helpers`, `global`, `other`, `floor`, `environment`, `method`. Each holds the name, one space and the digest of that part. Only the floor Check has the line `floor` |
@@ -2241,10 +2260,12 @@ Measured on 2026-11-15 with Codex CLI 0.167.0: under its workspace sandbox a com
 | `azimuth/capabilities/<capability>/, with README.md, intent.md, realization.md and verification.md` | yes | Requirements, Scenarios, terms, roots, choices |
 | `azimuth/mechanisms/<name>/`, with the files of a capability | yes | mechanisms: Requirements, Scenarios, roots, choices, Checks |
 | `azimuth/patterns/<name>/`, with the files of a capability | yes | patterns: terms, Requirements, Scenarios, claims |
-| `azimuth/changes/<name>/` | yes | `proposal.md`, `sources/`, and `plan.md` when the change needs a plan. Finished ones move to `changes/finished/<date>-<name>/` |
-| `azimuth/initiatives/<name>/` | yes | `map.md` and `sources/`, with the decision notes |
+| `azimuth/changes/<name>/` | yes | `proposal.md`, `snapshots/`, and `plan.md` when the change needs a plan. Finished ones move to `changes/finished/<date>-<name>/` |
+| `azimuth/initiatives/<name>/` | yes | `initiative.md`, `decisions.md`, `map.md` and `snapshots/` |
+| `azimuth/views.toml` | yes | the views of the project, each with its name, generator and output |
+| `azimuth/views/` | yes | the committed views, each with its read log |
 | `azimuth/repository.toml`, in every repository, the model repository too | yes | `model_repository`, the name of the repository that holds the model, `name`, its own name, and the `[[area]]` entries of this repository with their mounts and their structure profiles. Nothing else |
-| `.azimuth/` in the worktree | no, ignored by git | the outbox, and `checkouts.toml`, the local paths to the other checkouts |
+| `.azimuth/` in the worktree | no, ignored by git | the outbox, `checkouts.toml`, the local paths to the other checkouts, and `views/`, the views computed on demand |
 | `azimuth/` inside the clone's shared git directory | no | the store that `azimuth sync` fills |
 | the home directory | no | the credential for the server |
 
@@ -2445,7 +2466,7 @@ The cost. Later content, such as components and reference environments, nests de
 
 **The cost.** Two folders with nearly the same name in one repository. Lint refuses a tracked file under `.azimuth/`.
 
-Example: after adoption, `azimuth/` in `payouts` holds the project file, the model, and `initiatives/instant-payouts/` with its map and sources. The first change adds `changes/<name>/proposal.md` and the first `intent.md`. Local paths to other checkouts that stood in a git-ignored file under `azimuth/` move to `.azimuth/checkouts.toml`.
+Example: after adoption, `azimuth/` in `payouts` holds the project file, the model, and `initiatives/instant-payouts/` with its `initiative.md`, `decisions.md`, map and snapshots. The first change adds `changes/<name>/proposal.md` and the first `intent.md`. Local paths to other checkouts that stood in a git-ignored file under `azimuth/` move to `.azimuth/checkouts.toml`.
 
 ### The commit record
 
@@ -2677,10 +2698,11 @@ Example: `azimuth status --json` for one Requirement whose Check is kept.
 | `requirement-2` | `azimuth requirement show` | `format`, and beside it the fields of one Requirement entry of `status-2` |
 | `check-1` | `azimuth check show` | `id`, `requirement`, `scenario`, `suite`, `claim`, `reuse`, `state`, `reason`, `detail`, `parts_changed`, `files_changed`, `failing_tests`, and `result` with `where`, `commit`, `edited_paths` and `at`. Also `markers` with `file` and `line`, `tests` with `name`, `outcome` and `duration_ms`, and `owed_by` with `reason`, `files` and `units` |
 | `change-2` | `azimuth change diff` | `target`, `base`, `class`, then `requirements`, `scenarios` and `checks`, each with `added`, `changed` and `removed`. Then `markers_removed`, `not_compared`, `rigor_lowered` and `suites_moved` |
-| `lint-1` | `azimuth lint` | `findings`, each with `kind`, `file`, `line` and `message`. Under `--all` each finding also has `repository`, the name of its repository |
+| `lint-1` | `azimuth lint` | `findings`, each with `kind`, `file`, `line`, `message` and `stops_merge`. Under `--all` each finding also has `repository`, the name of its repository |
 | `structure-lint-1` | `azimuth structure lint` | `findings`, each with `rule`, `file`, `line`, `message` and `stops_merge` |
 | `run-1` | `azimuth run` and `azimuth check run` | `lane`, `outcome`, `suites` with `name`, `launch` and `duration_ms`, `checks` with `id`, `state`, `reason`, `detail`, `failing_tests` and `duration_ms`, and `findings` in the commit lane. Under `--all` each entry of `suites` and of `checks` also has `repository`, the name of the repository that plans it |
 | `error-1` | any command, on a reading error | `errors`, each with `kind`, `file`, `line` and `message` |
+| `views-1` | `azimuth view list` | `views`, each with `name`, `output`, `blocks`, `code` and `slots`. `code` holds `state`. Each slot has `id`, `state` and `review` |
 
 **Patterns add fields to four documents, and no format number goes up.** A reader must not fail on an unknown field, so a reader of the earlier documents still works.
 
@@ -2692,6 +2714,8 @@ Example: `azimuth status --json` for one Requirement whose Check is kept.
 | `change-2` | `patterns`, with `added`, `changed` and `removed` as lists of pattern names. `uses_reached`, the Requirement ids of the uses that a changed pattern reaches. `checks_with_own_claim`, the Checks with prose of their own under a changed claim |
 
 The cost. `requirement-2` holds `text`, the only prose in any document. An agent needs the assembled Requirement, and building it from `fills` would repeat the core's assembly in every skill.
+
+**Views add `views` to `status-2`, and no format number goes up.** It counts the generated parts by state and the slots by state, and leaves out the views and slots that are current. Example: `"views": { "code": { "stale": 1 }, "slots": { "pending": 2 } }`.
 
 **In `run-1`, `suites` has one entry per launch, so a suite's name can occur more than once.** Each entry gains `condition`, `checks`, the ids requested for that launch, and `components`, the collected reads. Its `launch` and `duration_ms` describe that launch. The top-level `checks` still holds each Check's state once. Text shows the suite, condition, duration and requested Checks for each launch, including a launch that failed before the next one ran. The start and end lines name the condition too. These are added fields, and the format keeps its number.
 
@@ -2779,7 +2803,7 @@ A second run on the same content prints both Checks without running them: the fi
 | Status | Meaning | Examples |
 | --- | --- | --- |
 | 0 | the command did its job, and what it judged is fine | a lane that ends with success, lint with no finding, any reading command that could answer |
-| 1 | the command did its job, and the tree is not fine | a failed Check, an owed Check in the commit lane, a lint finding |
+| 1 | the command did its job, and the tree is not fine | a failed Check, an owed Check in the commit lane, a lint finding that stops the merge |
 | 2 | the command could not do its job | a reading error, a wrong argument, `azimuth run` under a CLI version other than the pinned one, a missing common ancestor, a missing entry for the model repository in `.azimuth/checkouts.toml` |
 
 Only `azimuth lint`, `azimuth structure lint` and `azimuth run` judge the tree. The reading commands end with 0 whenever they could answer, also when the answer is "failed". The two failures ask for different actions: after 1 an agent fixes the code or the tests, and after 2 it fixes the model, the command line or the installation. CI needs no knowledge of this, because any value other than 0 fails the job.
@@ -2832,7 +2856,7 @@ Example: an agent changes a Scenario of `payout-is-approved-only-by-finance` and
 - Stability per Check, and misses per provider and structure profile.
 - Scores for methods that run in a trial mode.
 - Requirement Status per deployment, described in the next part.
-- The view per Requirement: evidence, Challenge states, review states.
+- The page per Requirement: evidence, Challenge states, review states.
 
 The modules, pages and gates of the server are described in the part "The server".
 
@@ -3259,7 +3283,7 @@ The test class `ListPayoutsTests` calls `client.GetAsync("/api/payouts")`. The b
 | `file_units` | file | `file`, `units`, which is a count, and `roles` |
 | `package` | package of a project; in Rust the project is a Cargo package, and each of its declared dependencies is a package | `project` and `package` |
 | `link` | link | `kind`, `address`, `from_component`, `from_side`, `to_component`, `to_side` |
-| `resource` | edge between a unit and a resource | `kind`, `name`, `area`, `unit` and `edge`, which is `defines` or `uses` |
+| `resource` | edge between a unit and a resource | `kind`, `name`, `area`, which is the area of the resource, `edge_area`, which is the area where the edge was found, `unit` and `edge`, which is `defines` or `uses` |
 
 **`where` tests the columns of a row.** It tests equality, a list, a glob on a path, and a number above or below a value. Example: the payouts rule "A file holds one unit" reads as follows.
 
@@ -4121,7 +4145,7 @@ The cost. Two people can read different status for one commit, because each mach
 
 **A Requirement is not assessed when no Check and no review is required of it and none of its Scenarios has a Check.** Status shows it as neutral: it is neither proven nor incomplete, and the quiet line counts it apart. Example: a team writes the Requirement `payout-is-sent-at-once` and its Scenarios, declares nothing and writes no Check. Status shows it as not assessed.
 
-### The view per Requirement
+### The page per Requirement
 
 ```
 Requirement api-enforces-the-callers-role
@@ -4133,12 +4157,12 @@ Requirement api-enforces-the-callers-role
 
 The Check ids and the states are invented for the example.
 
-### Where each view comes from
+### Where each page comes from
 
-| View | Source |
+| Page | Source |
 | --- | --- |
 | The plan and one Check's state | The local cache, offline |
-| Stability and history | The server. When it is unreachable, the view says so |
+| Stability and history | The server. When it is unreachable, the page says so |
 | Challenge states and review states | The server |
 | Status of a deployment | The server |
 
@@ -4152,7 +4176,7 @@ The Check ids and the states are invented for the example.
 
 | A delta gave | Replacement |
 | --- | --- |
-| A view of the change in terms of Requirements | A computed view between two commits: added, changed and removed Requirements and Scenarios. It is never stored |
+| A diff of the change in terms of Requirements | A computed diff between two commits: added, changed and removed Requirements and Scenarios. It is never stored |
 | A guard against a baseline that moved | Digests. After `main` is merged in, a Requirement that changed has owed reviews by itself |
 | Detection of two changes editing one block | The same digests. A CI rule on block claims is an early warning only |
 | A record of what was approved | An approval record in the server, keyed by the content it covered |
@@ -4219,7 +4243,7 @@ Unit: folder src/Approvals, in website
 - **A name that matches nothing is a lint finding.**
 - **A long list of `Unit:` lines may become a `Kind:` line,** at the cost that every new unit of the kind makes the review stale.
 - **A Challenge selects roots.** It loses method precision. Named parts of a file can bring that back later.
-- **A reverse view is derived:** for a slice, the Requirements that name it.
+- **A reverse lookup is derived:** for a slice, the Requirements that name it.
 
 Example: all of `payouts` would need, for example, 100 root lines for 40 Requirements, and 30 of the 40 need one or two.
 
@@ -4305,7 +4329,7 @@ Example: an edit of the approval policy makes the review of `payout-is-approved-
 | A root that no Check of the Requirement depends on | The Checks never run the code said to realize it |
 | An operation the Checks depend on that is not a root | A root is probably missing |
 
-**Without Checks a missing root has no mechanical guard.** The reviewer judges whether the roots are complete, and the Requirement's view says that its evidence is a review only.
+**Without Checks a missing root has no mechanical guard.** The reviewer judges whether the roots are complete, and the Requirement's page says that its evidence is a review only.
 
 ### What the reviewer judges
 
@@ -4368,7 +4392,7 @@ Example: `payout-is-approved-only-by-finance` has a Scenario in which a support 
 
 **A Requirement may ask for N reviewers.** Each reviewer runs their own rounds and does not see another reviewer's findings before recording their own round. In the first round, all of them read the same files. The review closes when the last round of every reviewer leaves no open findings. A reviewer with no record starts with everything the review watches. Example: `payout-is-approved-only-by-finance` has `Review: required, 2 reviewers`. The first finds nothing and the second raises an issue, so the review stays open.
 
-**The record says who the reviewer was.** For an agent: its model and effort. For a person: their identity. The Requirement's view shows it.
+**The record says who the reviewer was.** For an agent: its model and effort. For a person: their identity. The Requirement's page shows it.
 
 **The reviewer names itself with `azimuth review record`.** `--reviewer` gives the name, and an agent adds `--model` and `--effort`. A record with a model is an agent's, and one without is a person's. The name tells reviewers apart, because two reviewers of one Requirement may share a model and an effort, and `azimuth review dismiss` matches on it. Example: two agents review `payout-is-approved-only-by-finance` with the same model and effort, as `--reviewer reviewer-1` and `--reviewer reviewer-2`.
 
@@ -4393,7 +4417,7 @@ Example: `api-keys-are-never-disclosed` is a Requirement where a project could d
 
 ### What `realization.md` holds
 
-**The realization is the current set of choices, links, resources, mechanism lines, searches and code lines. Nothing else.** The history of a choice stays in archived plans, decision notes and git. Example: the team stops keeping payout limits in memory and reads them from the database. `realization.md` holds only the choice to read them. The earlier choice stays in the archived plan and in git.
+**The realization is the current set of choices, links, resources, mechanism lines, searches and code lines. Nothing else.** The history of a choice stays in archived plans, in the `decisions.md` of initiatives and in git. Example: the team stops keeping payout limits in memory and reads them from the database. `realization.md` holds only the choice to read them. The earlier choice stays in the archived plan and in git.
 
 **An entry may hold choices and these lines.** The lines `Unit:` and `Kind:` are the code lines.
 
@@ -4430,9 +4454,11 @@ Unit: slice Payouts/CreatePayout, in api
 | Behavior said again | The Scenario |
 | A task for the implementer | The implementation plan |
 | A convention: every X does Y | A structure rule with an enforcer, or a Check over every unit |
+| A convention that no tool can enforce and that an agent cannot work out | The team's instruction file for agents |
+| A decision for the whole project | A choice of the Requirement whose property it secures |
 | A choice with its reason | `realization.md` |
 
-A choice is written `- Choice:` followed by what was chosen, with its reason in the lines under it. A choice has no type, no name and no id. A choice changes freely; a decision that must never change is a decision note of an initiative.
+A choice is written `- Choice:` followed by what was chosen, with its reason in the lines under it. A choice has no type, no name and no id. A choice changes freely. A decision about how the system is built is a choice too, see below.
 
 Example:
 
@@ -4441,9 +4467,36 @@ Example:
   A bank can take minutes to answer, and the request must not wait for it.
 ```
 
+**A choice may carry `Rejected:` lines.** A line `Rejected: <alternative>, <why>` under a choice names an alternative that the team turned down, and why. A choice may have several, one line each, and none is required. The review guards them as it guards the choice. A `Rejected:` line belongs to the choice above it, so it may stand in a shared part.
+
+Example:
+
+```text
+- Choice: a payout is sent from a queue and not inside the request.
+  A bank can take minutes to answer, and the request must not wait for it.
+  Rejected: a call to the bank inside the request with a long timeout, a slow bank would hold every partner's request.
+```
+
 **It is written with the code, once the code works.** It is not written before the code.
 
 Example, with invented numbers: a `realization.md` written without this rule is 40 KB for two Requirements. The estimate under this rule is 2 to 3 KB.
+
+**A decision about how the system is built is a choice in the realization of the Requirement whose property it secures.** That Requirement stands in a capability, or in a mechanism that exists for its own sake. Nobody makes a mechanism only to hold a decision.
+
+Example: the team decides to keep payouts in PostgreSQL. A unique index there decides between two workers that pick up one payout, so the decision secures `payout-is-never-sent-twice`. The choice stands in that Requirement's entry:
+
+```text
+### Requirement: payout-is-never-sent-twice
+Resource: table payouts, in payouts-db
+
+- Choice: payouts are kept in PostgreSQL, with a unique index over the payout and its attempt.
+  Two workers may pick up one payout, and only the database can decide between them.
+  Rejected: a document store, it has no unique index across documents.
+```
+
+**A convention with no property of the system is not a choice.** Where a tool can enforce it, it is a structure rule. Where no tool can and an agent cannot work it out, it stands in the team's instruction file for agents. Its history stands in the `decisions.md` of the initiative that settled it. The index of reasons, a built-in view, lists the choices with their reasons and `Rejected:` lines and the structure rules with their `says`. It is the project's index of architecture decisions.
+
+Example: "a slice holds one operation" is a structure rule of `api`, with a `says`. "Name a payout in the partner's words" is a line of the team's instruction file. Neither is a choice, and neither needs a mechanism.
 
 ### Links
 
@@ -4501,7 +4554,20 @@ select = [{ call = { method = ["ToTable"] } }]
 name = "argument_text:0"
 ```
 
-The builder reports each edge as a row of the built-in fact `resource`. A name that the builder cannot read is unread, as for a route. The area of a resource is the area that the structure profile reads.
+The builder reports each edge as a row of the built-in fact `resource`. A name that the builder cannot read is unread, as for a route. The area of a resource comes from the project file, see below.
+
+**An area in the project file may say where resources of a kind live, with `resources`.** A resource of a mapped kind lives in the mapped area. A resource of a kind with no entry lives in the area that the structure profile reads. The mapping stands on the `[[area]]` of the code, so one structure profile serves every project that uses it. An entry that names an undeclared area is a reading error.
+
+```toml
+[[area]]
+name = "api"
+repository = "payouts"
+resources = { table = "payouts-db" }
+```
+
+Example: the profile of `api` finds the table `payouts` through `ToTable`. The table lives in `payouts-db`, so an entry writes `Resource: table payouts, in payouts-db`. The kind `setting` has no entry, so the setting `Payouts:Limits` lives in `api`.
+
+**A `resource` row holds the area of the resource and the area of the edge.** `area` is the area of the resource, and it is part of the resource's identity. `edge_area` and `unit` say where the builder found the edge. Example: the row for `ToTable("payouts")` in the unit `PayoutConfiguration` of `api` holds `area` `payouts-db`, `edge_area` `api` and `unit` `PayoutConfiguration`.
 
 **The builder writes the name of a resource with the first separator of its finder.** Example: `Payouts__Limits` is written `Payouts:Limits`. With `keys = "json"`, each key that holds a value is the path of its names from the top of the file, joined with that separator. Example: `{ "Payouts": { "Limits": 5 } }` in `appsettings.json` defines `Payouts:Limits`. A row from `files` names the unit that claims the file, and a file in no unit gives a row with no unit.
 
@@ -4602,15 +4668,15 @@ Example: a plan for approval rights named the unique index that decides between 
 | Size | What it needs |
 | --- | --- |
 | A fix that changes no intent | a branch and its work records. No folder |
-| One change | a change folder with a proposal and, if needed, its own `sources/` |
-| Several changes | an initiative with shared `sources/` and a map |
+| One change | a change folder with a proposal and, if needed, its own `snapshots/` |
+| Several changes | an initiative with `initiative.md`, `decisions.md`, a map and shared `snapshots/` |
 
 **The core needs no folder at all.** The change page appears on the first sync from a branch, and an agent that fixes a failed Check under a grant writes no proposal. The change folder and the initiative belong to the process.
 
 **A change belongs to an initiative only through the map.** The link goes one way.
 
 - A change belongs to an initiative when a map lists its name. The proposal does not have to say anything.
-- A proposal names the copies it took from the initiative's sources. That is a reference to a text, not a membership.
+- A proposal names the copies it took from the initiative: `snapshots/initiative.md` and snapshots. That is a reference to a text, not a membership.
 - An initiative can be born late. Its first row is then the change that created it.
 
 **The cost.** Whether one change is too big and should have been an initiative stays a judgment. The one-page rule for a proposal, below, is the only signal.
@@ -4622,7 +4688,7 @@ Example: in `payouts` a fix for a wrong status code in `Payouts/` is a branch wi
 | Part | Content |
 | --- | --- |
 | Outcome | what somebody can do or observe after the change that they cannot now, in their words |
-| Sources | the sources and decision notes it relies on, and which part of each |
+| Sources | the sections of `snapshots/initiative.md` and the snapshots it relies on, and which part of each snapshot |
 | Boundary | what it leaves out, each item with the name of its map row |
 | Decisions | what this change settles, each with the alternative it rejects, one line each |
 | Approver | who is expected to approve the Scenarios |
@@ -4632,21 +4698,51 @@ Example: in `payouts` a fix for a wrong status code in `Payouts/` is a branch wi
 | What a proposal does not hold | Where it lives |
 | --- | --- |
 | Scenarios and the list of affected Requirements | the model. The change page computes what was added, changed and removed |
-| What was asked, and findings | sources |
-| Decisions that hold for several changes | decision notes |
+| What was asked, and findings | `initiative.md` and snapshots. For a change with no initiative, the request stands in the Outcome |
+| Decisions that hold for several changes | `initiative.md`, with their history in `decisions.md` |
 | Work left for later | rows in the map |
 | Completion conditions | the gate computes them |
 | Decisions made during implementation | Scenarios that a person approves, or code that a review reads |
 
-**A proposal that does not fit on one page, or has two outcomes, is several changes.** A proposal is not edited after approval. A later decision becomes a Scenario or a decision note, never a new paragraph.
+**A proposal that does not fit on one page, or has two outcomes, is several changes.** A proposal is not edited after approval. A later decision becomes a Scenario, or a section of `initiative.md` with a line in `decisions.md`, never a new paragraph.
 
-**A proposal is written from what its size of work gives it.** A change of an initiative is written from its row of the map. The row gives the change its name, and it names what the change takes from the sources and which rows must be finished first. The agent reads what the row names, and not the whole folder. It copies those files into the `sources/` of the change. A change with no initiative is written from the request of the person, and from `sources/` in its own folder when it has one. What the agent cannot find there, it asks the person and does not invent.
+**A proposal is written from what its size of work gives it.** A change of an initiative is written from its row of the map. The row gives the change its name, and it names the sections of `initiative.md` and the snapshots that the change takes, and the rows that must be finished first. The agent reads what the row names, and not the whole folder. It copies `initiative.md` and the snapshots that the row names into the `snapshots/` of the change, and never `decisions.md`. A change with no initiative is written from the request of the person, and from `snapshots/` in its own folder when it has one. What the agent cannot find there, it asks the person and does not invent.
+
+**A change with no initiative keeps the person's request in the Outcome of its proposal.** It has no request file. The person reads the Outcome at the proposal stop, so the request stands in words that the person agreed to. When the person chooses an initiative at that stop, the Outcome becomes the request at the top of `initiative.md`.
+
+Example: a person asks for a reason on every refused payout. The Outcome of the proposal says: a partner sees why a payout was refused, in the answer of `POST /api/payouts`. The change folder holds no file for the request.
 
 **The cost.** A one-page proposal says little about how the change will be built. A reader who wants that reads the Scenarios and the code. A proposal that describes the build becomes a second, unproven copy of the model.
 
-Example: in `payouts` a proposal for a change that removes a set-aside feature reads as follows. Outcome: the API admits a request only from `website` with a user, and the removed code is gone from the target branch. Sources: two decision notes and an earlier specification. Boundary: the old tables stay, see the map row that drops them. Decisions: a request with the removed service's credential is refused, instead of keeping the credential valid for a later service. Approver: the project owner.
+Example: in `payouts` a proposal for a change that removes a set-aside feature reads as follows. Outcome: the API admits a request only from `website` with a user, and the removed code is gone from the target branch. Sources: two sections of `snapshots/initiative.md` and the snapshot of an earlier specification. Boundary: the old tables stay, see the map row that drops them. Decisions: a request with the removed service's credential is refused, instead of keeping the credential valid for a later service. Approver: the project owner.
 
-**An initiative is a folder with shared `sources/` and one map.** The sources follow the rules of a change's sources. The map lists the candidate changes.
+**An initiative is a folder with `initiative.md`, `decisions.md`, `map.md` and `snapshots/`.** `initiative.md` holds the current analysis. `decisions.md` holds the history of the decisions. The map lists the candidate changes. `snapshots/` holds the outside pages that the work relies on.
+
+**`initiative.md` starts with the request, then holds the capabilities and the design in sections.** The request says what the person wants, in words that the person agreed to. It does not quote the person's messages. Each `##` or `###` heading is the short name of its section and its address, and no two headings of the file are the same. A row of the map and a proposal cite a section by its heading.
+
+Example: `initiative.md` of `instant-payouts` opens with the section "Request": a partner's payout reaches the card within a minute, and a payout above the partner's limit waits for a person. The sections "Partner keys", "Partner routes" and "Sending" follow.
+
+**`initiative.md` is the current analysis and never a source of truth.** The model is the only truth. `initiative.md` binds nobody. When an approved Scenario differs from it, the Scenario holds, and nobody has to correct the initiative. A section carries no line that says who agreed to it.
+
+Example: the section "Sending" says that a payout to a card is sent at once. During the change `instant-sending` the person approves a Scenario in which a payout above 10,000 waits for review. The Scenario holds, and "Sending" may stay as it was.
+
+**`decisions.md` is a log that only grows.** Nobody edits a line in it. It has one heading for each day, `## <date>, agreed by <person>`, and one line for each decision under that heading. A line names the section of `initiative.md` that the decision changed, says the decision in a few words, and names what it replaces. A correction is a new line.
+
+| Rule | Why |
+| --- | --- |
+| A decision changes a section of `initiative.md` and adds a line to `decisions.md` in the same commit | the section says what holds now, and the line says when it changed and what it replaced |
+| A change never copies `decisions.md`, and a proposal never cites it | a change takes the analysis as it stands, and the history is not part of it |
+| `decisions.md` stays with the initiative, also in `initiatives/finished/` | a reader learns how the analysis reached its current form |
+
+Example:
+
+```text
+## 2026-11-19, agreed by the project owner
+- Sending: deploy after each merge; replaces "deploy only after all changes".
+- Partner keys: a key belongs to a partner, not to a user; new.
+```
+
+The cost. A line of `decisions.md` is short. The reasons stand in `initiative.md` only as they are now, and the earlier reasons stay in git.
 
 The word names the work, not the talk. Exploring is how a person and an agent work an initiative out, and it leaves nothing in the tree of its own.
 
@@ -4655,11 +4751,11 @@ The cost. Other tools call similar things an epic or a project, and Jira's plann
 Example: `instant-payouts` in `payouts` is an initiative. The talk in which its owner and an agent split it into rows was its exploration.
 
 ```
-| Change              | Takes from the sources             | After        |
-|---------------------|------------------------------------|--------------|
-| api-keys            | proposal, "Partner keys"           |              |
-| partner-routes-v1   | proposal, "Partner routes"         | api-keys     |
-| instant-sending     | journey-requirements, sections 2-4 | api-keys     |
+| Change              | Takes from                                     | After        |
+|---------------------|------------------------------------------------|--------------|
+| api-keys            | initiative, "Partner keys"                     |              |
+| partner-routes-v1   | initiative, "Partner routes"                   | api-keys     |
+| instant-sending     | journey-requirements, sections 2-4; "Sending"  | api-keys     |
 ```
 
 The table shows the form only. It is not a split of any real work.
@@ -4671,9 +4767,9 @@ The table shows the form only. It is not a split of any real work.
 | The map is edited freely, in ordinary commits | a plan for work not yet started is wrong by design |
 | An initiative is never approved | a person approves each proposal, at its own stop or, for a change of an initiative, at the Intent stop, and that is the only decision |
 | A row may exist with no change behind it for as long as needed | that is how deferred work stays visible |
-| Whoever writes a decision note adds its short name to every row it bears on, in the same commit | the agent of a row reads what the row names and not the whole folder, so a note that no row names never reaches a change |
-| After its names, a row may say in one line which part of a source its change takes, or what the work is when no source says it. A decision is never written only in a row | the agent of the row knows what to read and why, and a decision stays in a note that is never edited |
-| A row is deleted only in a commit that adds a decision note saying why | a reader sees why planned work was dropped without reading the history of the map |
+| Whoever writes a section of `initiative.md` adds its heading to every row it bears on, in the same commit | the agent of a row reads what the row names and not the whole folder, so a section that no row names never reaches a change |
+| After its names, a row may say in one line which part of a snapshot its change takes, or what the work is when no section says it. A decision is never written only in a row | the agent of the row knows what to read and why, and a decision stays in `initiative.md`, with its history in `decisions.md` |
+| A row is deleted only in a commit that adds a line to `decisions.md` saying why | a reader sees why planned work was dropped without reading the history of the map |
 
 **Until a command computes it, the agent reads the state of a row from the target branch.** A row is finished when the folder of its change stands there, in `changes/` or in `changes/finished/`. A deleted row is gone from the map.
 
@@ -4683,15 +4779,15 @@ Example: in `payouts` the row `approval-rights` is finished, because `azimuth/ch
 
 **Why the map may change and a proposal may not.** A proposal records what was understood when one change started. A map is a plan for work not yet started.
 
-**The cost.** The map is free text that nothing verifies. A row that was split or dropped without an edit misleads the next agent. The only guard is the computed state, which shows a row whose change never appeared. Whether a note bears on a row is a judgment. A note left out of a row stays unseen by that row's change, which may then decide again what was decided. A line in a row is a second, shorter wording of a source. Where the two differ, the source holds. A row dropped for a trivial reason costs a note too.
+**The cost.** The map is free text that nothing verifies. A row that was split or dropped without an edit misleads the next agent. The only guard is the computed state, which shows a row whose change never appeared. Whether a section bears on a row is a judgment. A section left out of a row stays unseen by that row's change, which may then decide again what was decided. A line in a row is a second, shorter wording of a section. Where the two differ, the section holds. A row dropped for a trivial reason costs a line in `decisions.md` too.
 
 Example: an initiative in `payouts` lists eight candidates with a column for dependencies. When one candidate was split, a section was added under the table to explain it. Under these rules the table itself is edited: the row becomes two rows, and git keeps the earlier version.
 
-Example: in `payouts` the note `the-approvals-page-is-its-own-row` was written in the same commit that added it to two rows, `approval-rights` and `approval-rights-admin`.
+Example: in `payouts` the section "The approvals page" was written in the same commit that added it to two rows, `approval-rights` and `approval-rights-admin`.
 
-Example: in `payouts` the row `payout-date-by-the-finance-users-day` names a decision and an inventory, and adds one line: three payout operations count "today" in UTC, and the date picker of a finance user counts it in the user's own time.
+Example: in `payouts` the row `payout-date-by-the-finance-users-day` names a section and the snapshot of an inventory, and adds one line: three payout operations count "today" in UTC, and the date picker of a finance user counts it in the user's own time.
 
-Example: if the row `further-currencies` of `payouts` were dropped, the same commit would add a note such as `sources/decisions/<day>-no-further-currencies.md` with the date, who decided, and why.
+Example: if the row `further-currencies` of `payouts` were dropped, the same commit would add a line such as "- Currencies: no further currencies, because no partner pays outside the euro area; the row further-currencies is deleted." to `decisions.md`, under the heading of that day.
 
 **Every leftover of a change is a row in the map. The model never holds a promise.**
 
@@ -4700,12 +4796,12 @@ Example: if the row `further-currencies` of `payouts` were dropped, the same com
 | Work not started | a row in the map |
 | A release toggle to remove | a row in the map |
 | The contract half of an expand and contract migration | a row in the map |
-| A Scenario that is wanted and not built | the sources and a row. Not the model |
+| A Scenario that is wanted and not built | `initiative.md` and a row. Not the model |
 | Evidence that is weak or owed | nowhere. Status already shows it |
 
 - The model says only what is built. A Requirement appears with the change that builds it, so no Requirement on the target branch ever waits for code.
 - A change that leaves something adds its row before it merges. The reviewing agent of the default process asks at the end: what does this change leave undone, and does the map say so?
-- An initiative ends when every row is finished or deleted. A line under "Not cut yet" keeps it open, until the line is cut into rows or dropped with a decision note that says why. The next change then moves its folder to `initiatives/finished/`, the same way as a change folder, with the date of the folder's arrival in front of its name.
+- An initiative ends when every row is finished or deleted. A line under "Not cut yet" keeps it open, until the line is cut into rows or dropped with a line in `decisions.md` that says why. The next change then moves its folder to `initiatives/finished/`, the same way as a change folder, with the date of the folder's arrival in front of its name.
 - Later: lint reports an initiative in `initiatives/finished/` whose map has a row with no change folder in the tree.
 - A change with no initiative that leaves something adds its rows to an open initiative that the work belongs to. Only when none fits does it create one, with itself as the first row.
 - At the hand over the agent names the initiative that it chose. For a new one it proposes a name for the work that the map holds, not for the change. The person may choose another or rename it before the merge.
@@ -4736,27 +4832,27 @@ Example, with a supposed change: a change with no initiative adds a second flag 
 
 | Rule | Why |
 | --- | --- |
-| Change folders and initiatives live in the repository that holds the model | intent, sources and proposals stay in one place |
+| Change folders and initiatives live in the repository that holds the model | intent, initiatives and proposals stay in one place |
 | A change may touch code in several repositories of the project. It is still one change with one name | the unit is the intent, not the repository |
 | In the other repositories the change is only a branch. Its work records carry the change name | that label ties the branches together |
 | A row of the map is a plain change name | no repository column is needed |
 | Only work under another model gets a prefixed row | that is another project with its own approvals |
 
-**The cost.** An agent that edits code in another repository must also have the model repository checked out, because the proposal, the plan and the sources are there. A change merges in more than one place, and the merges are not atomic.
+**The cost.** An agent that edits code in another repository must also have the model repository checked out, because the proposal, the plan and the snapshots are there. A change merges in more than one place, and the merges are not atomic.
 
 Example: the change `bulk-import` has its folder in `payouts` at `azimuth/changes/bulk-import/`. It adds Scenarios in `payouts` and Rust code in the repository `payouts-cli`. There are two branches and two pull requests, and one change page.
 
 ### Exploring
 
-**An exploration starts when a person asks for one, or when the person chooses it at the proposal stop of a change with no initiative.** When a proposal would not fit on one page or has two outcomes, the agent says so at that stop and asks: one change, or an initiative. It does not stop earlier for it. When the person chooses one change, that answer approves the proposal as it is. When the person chooses an initiative, the agent moves the sources of the change folder into the initiative's `sources/`, deletes the folder with its proposal, and the initiative starts from the request.
+**An exploration starts when a person asks for one, or when the person chooses it at the proposal stop of a change with no initiative.** When a proposal would not fit on one page or has two outcomes, the agent says so at that stop and asks: one change, or an initiative. It does not stop earlier for it. When the person chooses one change, that answer approves the proposal as it is. When the person chooses an initiative, the agent moves the snapshots of the change folder into the initiative's `snapshots/`, writes the proposal's Outcome as the request at the top of `initiative.md`, and deletes the folder with its proposal. The initiative starts from that request.
 
-**The first source is the request in the person's own words.** The agent writes it as a source in the repository before it asks anything, and takes a snapshot of every page that the request names. Later, only what stands in a source written by the person, or in a note that the person approved, counts as the person's.
+**`initiative.md` is written first, with the request at its top.** The agent writes the request before it asks anything, and the person agrees to its words. The agent takes a snapshot of every page that the request names. Later, only what stands in `initiative.md` in words that the person agreed to counts as the person's.
 
 The cost. A proposal for work that turns out to be an initiative is written and then set aside. Writing the request down first slows the opening of the talk.
 
-Example: a person asks a web shop's agent for gift cards and for a store balance that refunds go to. The proposal has two outcomes: a customer can pay with a gift card, and a customer keeps a balance. At the stop the agent says so, and the person chooses an initiative. Its first file is `sources/request.md` with the person's message, then the snapshot of the pricing page that the message links.
+Example: a person asks a web shop's agent for gift cards and for a store balance that refunds go to. The proposal has two outcomes: a customer can pay with a gift card, and a customer keeps a balance. At the stop the agent says so, and the person chooses an initiative. Its first file is `initiative.md`, with the request: a customer can pay with a gift card, and a refund goes to a store balance. The next is `snapshots/pricing.md`, the snapshot of the pricing page that the message links.
 
-**Before its first question, the agent reads the sources and the code that the request touches. It asks the person only what neither answers.**
+**Before its first question, the agent reads the snapshots and the code that the request touches. It asks the person only what neither answers.**
 
 **The exploration asks its topics as questions, as the plan does.** The skill for an exploration carries the list.
 
@@ -4769,29 +4865,29 @@ Example: a person asks a web shop's agent for gift cards and for a store balance
 | What happens when two people act on the same thing at once? | a rule that only one of them can win |
 | How does it reach production? | a toggle or the second half of a migration with no row |
 
-**A question with an answer becomes a decision note or a row. A question that does not apply leaves nothing.**
+**A question with an answer becomes a section of `initiative.md`, with a line in `decisions.md`, or a row. A question that does not apply leaves nothing.**
 
 The cost. A fixed list asks some questions that do not apply, and the person answers "no" to them. It catches only what it lists.
 
-Example: for the gift cards the agent asks in which countries the shop sells. The person answers that a card bought in one country cannot be spent in another. That becomes a decision note, and nobody finds the rule only after the payment row is built.
+Example: for the gift cards the agent asks in which countries the shop sells. The person answers that a card bought in one country cannot be spent in another. That becomes the section "Countries" and a line in `decisions.md`, and nobody finds the rule only after the payment row is built.
 
 **The agent asks one question at a time.**
 
 **When the person's own view is not known yet, the question is open and carries no example answer.** Options come after the answer, not before it.
 
-**For a decision, the agent lays out three real approaches and recommends one. When only two are real, it shows two and says why there is no third.** It shows the exact words of the note, its cost and one example, and writes the note only after the person agrees to those words.
+**For a decision, the agent lays out three real approaches and recommends one. When only two are real, it shows two and says why there is no third.** It shows the exact words of the section, its cost and one example, and writes the section only after the person agrees to those words.
 
 **Before it shows a decision, the agent tries it on cases that it invents: the edge of a rule, two rules at once, a thing that changes while it is in use.** A case that the decision does not answer becomes a question.
 
-**A note says whose words it holds.** The person's own words are quoted. The agent's words that the person agreed to are marked as the agent's.
+**`initiative.md` holds words that the person agreed to, and quotes nobody.** The agent words the decision, and the person agrees to the words or changes them. The heading of the day in `decisions.md` names who agreed.
 
-The cost. The talk takes more turns than a round of many questions. A person who agrees to the agent's words still holds a decision they did not word, and the mark only shows it.
+The cost. The talk takes more turns than a round of many questions. A person who agrees to the agent's words holds a decision they did not word, and nothing in the file shows it.
 
-Example: for the gift cards the agent asks what should happen to the money on a card that expires. The person answers "It goes to the balance." The agent then tries a card bought by someone with no account. The answer does not cover it, so that becomes the next question. The note quotes "It goes to the balance" as the person's, and marks the rule for a buyer with no account as the agent's wording, agreed.
+Example: for the gift cards the agent asks what should happen to the money on a card that expires. The person answers "It goes to the balance." The agent then tries a card bought by someone with no account. The answer does not cover it, so that becomes the next question. The section "Expiry" then says that the money on an expired card goes to the balance, and gives the rule for a buyer with no account, in words that the person agreed to.
 
 **The agent cuts the work into rows, each one change: one outcome, and a proposal that will fit on one page.**
 
-**A row is cut by what somebody can do after it, not by layer.** A row for one layer is allowed when it can be deployed alone and is useful alone. Its decision note then says what nobody can do between it and the row that completes it.
+**A row is cut by what somebody can do after it, not by layer.** A row for one layer is allowed when it can be deployed alone and is useful alone. Its section in `initiative.md` then says what nobody can do between it and the row that completes it.
 
 **What is not understood yet stays uncut.** The map names it in one line in a part "Not cut yet", and the agent cuts it only when a question about it can be stated precisely.
 
@@ -4805,76 +4901,62 @@ Example: the gift-card initiative is cut into `gift-card-sale`, `gift-card-payme
 
 **After the cut, and before the person reads it, a session that took no part in the talk reads each row as its change will: the row and what it names, not the whole folder.** It reports only where an agent writing that proposal would have to guess, and where a wrong guess would matter.
 
-**The person reads the findings together with the cut. A finding is repaired in the map or in a new decision note, never in the talk alone.**
+**The person reads the findings together with the cut. A finding is repaired in the map, or in `initiative.md` with a line in `decisions.md`, never in the talk alone.**
 
 The cost. One more session per initiative, and its findings add turns before any change starts. The reader finds only gaps that a row leaves open. A wrong decision that is clearly written passes.
 
-Example: the reader takes the row `gift-card-payment` and the files it names. They say that a card pays, but not whether a card and the balance can pay one order together. A wrong guess would change the checkout, so the reader reports it. The person decides it in a new note, and the row then names that note.
+Example: the reader takes the row `gift-card-payment` and the files it names. They say that a card pays, but not whether a card and the balance can pay one order together. A wrong guess would change the checkout, so the reader reports it. The person decides it. The agent writes the section "A card and the balance on one order" and a line in `decisions.md`, and the row then names that section.
 
-**An exploration opens again for one decision when a change finds that a decision holds for several changes.** The agent of the change asks it as the exploration asks: one question at a time, with real approaches, invented cases, and a note that says whose words it holds. It writes the note in the initiative's `sources/decisions/` and adds its name to every row that it bears on. A row that the decision makes wrong is changed or deleted in the same commit. A change with no initiative writes the note into an open initiative that the work belongs to. Only when none fits does it create one, with itself as the first row, as it does for its leftovers.
+**An exploration opens again for one decision when a change finds that a decision holds for several changes.** The agent of the change asks it as the exploration asks: one question at a time, with real approaches and invented cases. It writes the decision into a section of the initiative's `initiative.md`, adds a line to `decisions.md`, and adds the heading of the section to every row that it bears on. A row that the decision makes wrong is changed or deleted in the same commit. A change with no initiative writes the decision into an open initiative that the work belongs to. Only when none fits does it create one, with itself as the first row, as it does for its leftovers.
 
 **A finished row is not opened again.** What the decision asks of it becomes a new row.
 
 The cost. The change waits for the person's decision. A row that the decision changes may already be running in another change.
 
-Example: while it builds `gift-card-sale`, the agent finds that the shop must keep the buyer's country for every card. That holds for the payment and the balance too. The agent asks, writes the note `a-card-keeps-its-country`, and adds that name to the rows `gift-card-payment` and `store-balance`.
+Example: while it builds `gift-card-sale`, the agent finds that the shop must keep the buyer's country for every card. That holds for the payment and the balance too. The agent asks, writes the section "A card keeps its country" and a line in `decisions.md`, and adds that heading to the rows `gift-card-payment` and `store-balance`.
 
 **Later, at the server rung: scheduling becomes an act of a person recorded on the server, and the column "After" leaves the map.** A scheduling record names a row of a map on the target branch, the row's owner and approver, and the changes it waits for. Coordinators then take the ready changes of several initiatives in the order they were scheduled, each in its own worktree, and never more at once than one approver may hold. The agent's questions and the person's answers become records on the change, each keyed by the content it covered, as an approval of Scenarios is. The change folder and the initiative become content, so a person with no checkout reads them on the pages.
 
 The cost. Until then a developer picks the next ready row, nothing but a pushed branch shows that it is taken, and the order lives in a column that nothing verifies.
 
-### Sources
+### Snapshots
 
-**A source says what was asked for.** It is written before the work, by an analyst, a product owner or whoever asked, in whatever form they use. The model says what is built, and it is written increment by increment. The proposal names its sources.
+**A source is what a proposal relies on: a section of `initiative.md` or a snapshot of an outside page.** The model says what is built, and it is written increment by increment. The proposal names its sources in its part Sources.
 
-**Sources live in `sources/` inside the change folder.**
+**A snapshot is a copy of an outside page, and it lives in `snapshots/`.** An initiative and a change folder each have that folder.
 
 | Rule | Why |
 | --- | --- |
-| One snapshot is one file in `sources/`, with its address, version and date at the top | the agents and the approver compare against a fixed text |
+| One snapshot is one file in `snapshots/`, with its address, version and date at the top | the agents and the approver compare against a fixed text |
 | A snapshot is never edited. A newer version of the page comes in as a new snapshot | the diff between the two shows what moved |
-| A source written directly in the repository goes in the same folder | one place to look, whoever wrote it |
-| A change of an initiative copies what it takes from the initiative's `sources/` into its own `sources/` | the change folder is whole by itself, and it moves to `finished/` as one piece |
+| `snapshots/` holds only snapshots. The request stands in `initiative.md`, or in the Outcome of a change with no initiative, and the decisions stand in `initiative.md` and `decisions.md` | a file in `snapshots/` is always a fixed outside text |
+| A change of an initiative copies `initiative.md` and the snapshots that its row names into its own `snapshots/`, and never `decisions.md` | the change folder is whole by itself, and it moves to `finished/` as one piece |
 
 **Every change folder holds what its proposal relies on, and the proposal names each source by its path from that folder.** A proposal and what it cites then share one fate, and the path survives the move to `finished/`.
 
-- A copy is the whole file, unchanged, under the same path inside `sources/`. An excerpt would be an edited snapshot. The proposal says which part it takes.
-- A shared source or a decision note is first written in the initiative's `sources/`. The initiative is the pool, and the row of the map names what to copy from it.
-- A source that only one change needs is written in the folder of that change and nowhere else.
-- A copy is not touched when a later source replaces it. The folder shows what was understood when the change started.
+- A copy is the whole file, unchanged, under the same path inside `snapshots/`. An excerpt would be an edited snapshot. The proposal says which part it takes.
+- `snapshots/initiative.md` is the initiative as it stood when the change started. The proposal cites its sections by their headings.
+- A snapshot that several changes need is first taken into the initiative's `snapshots/`. The initiative is the pool, and the row of the map names what to copy from it.
+- A snapshot that only one change needs is taken into the folder of that change and nowhere else.
+- A copy is not touched when the initiative changes later or a newer snapshot comes in. The folder shows what was understood when the change started.
 
 The cost. A document that ten changes rely on stands ten times in the tree. Git stores equal content once, so only the checkout grows. Nothing verifies yet that a copy equals its origin, or that a path in a proposal names a file. Lint reports both from increment 3 on.
 
-Example: suppose the 60 decision notes of the initiative `instant-payouts` are 100 KB together, and its largest document is 90 KB. A change that relies on five notes and one document copies six files, and its proposal names `sources/decisions/2026-11-19-an-approver-is-a-user-or-a-team.md`.
+Example: suppose `initiative.md` of `instant-payouts` is 40 KB, and its largest snapshot is 90 KB. A change that relies on three sections and on that snapshot copies two files. Its proposal names `snapshots/initiative.md` with the sections "Partner keys", "Partner routes" and "Sending", and `snapshots/journey-requirements.md`.
 
-**Lint reads the proposals of the open changes, the folders at the top of `azimuth/changes/`.** A finished change is not read again. The Sources part is the text under the heading `Sources`, and a path there is a text in backticks that starts with `sources/`. A text such as `POST /api/payouts` or an address is no path. The origin of a copy is the file under the same path in `sources/` of the initiative whose map lists the change, in `initiatives/` or in `initiatives/finished/`. Example: the proposal of `instant-sending` names `sources/journey-requirements.md` and the row `api-keys`. Lint checks the first and not the second.
+**Lint reads the proposals of the open changes, the folders at the top of `azimuth/changes/`.** A finished change is not read again. The Sources part is the text under the heading `Sources`, and a path there is a text in backticks that starts with `snapshots/`. A text such as `POST /api/payouts` or an address is no path. The origin of a copy is the file under the same path in `snapshots/` of the initiative whose map lists the change, in `initiatives/` or in `initiatives/finished/`. `snapshots/initiative.md` has no origin to compare with, because the initiative changes after the change starts. Example: the proposal of `instant-sending` names `snapshots/journey-requirements.md` and the row `api-keys`. Lint checks the first and not the second.
 
 **Azimuth ships no downloader, and the core never parses the folder.** A person, or an agent with a connector, takes the snapshot. The default process tells the author and the reviewing agent to read it.
 
-**A decision that holds for several changes is a source.** It says what was asked, so it follows the rules of a source. The map is edited freely, a proposal belongs to one change, and the model describes behavior, so none of them can hold it.
-
-| Rule | Why |
-| --- | --- |
-| A decision note is a file in the initiative's `sources/`, with the date, who decided, and the words | it needs no new kind of artifact |
-| It is never edited. A later decision is a new note that names the one it replaces | the history of the thinking stays readable |
-| A proposal cites the notes it relies on | the approver sees which decisions shaped the change |
-| A note binds nobody by itself. It becomes binding when a person approves Scenarios that follow it | approval stays the only act that commits a person |
-| Decision notes stand together in `sources/decisions/`, one note to a file | a reader finds every decision in one folder, and a change's copy keeps the same path |
-| A note's file name is the day of the decision and a short name, as `2026-11-19-the-approvals-page-is-its-own-row.md`. A row of the map cites the note by the short name alone | the map stays readable, and the folder lists the decisions in the order they were made |
-
-**The cost.** To know what holds now, a reader goes through the notes in order. If that hurts, the map may carry a short list of the notes in force, which is only a pointer. The folder is a convention that the core does not read. A note written elsewhere in `sources/` is still a note, and nothing reports it. A short name must be unique in the initiative, and nothing verifies it.
-
-Example: while the work on instant payouts was being split, its owner first decided to deploy only after all changes, and an hour later to deploy after each merge, to see problems early. That is one note with the final decision and its reason. The proposal of the first change cites it, because the note explains why that change already removes a service from the deployment chart.
-
-**Why the tree and not the server.** In the tree a source works on the core rung, and an agent with no network can read it.
+**Why the tree and not the server.** In the tree a snapshot works on the core rung, and an agent with no network can read it.
 
 **Three costs.**
 
 - Conversion loses content. A requirement that exists only in a diagram is invisible to the agents.
 - The copy is readable by everyone with access to the repository.
-- An author could edit a snapshot to fit its Scenarios. The guard is the authorship record per file, so the change page can show who changed a source.
+- An author could edit a snapshot to fit its Scenarios. The guard is the authorship record per file, so the change page can show who changed a snapshot.
 
-Example: in `payouts` the folder of the `instant-sending` change holds, for example, 14 entries. Its `proposal.md` links to seven of them, such as `journey-requirements.md`. Under this rule those seven sit in `sources/`, and working files such as a plan stay outside it.
+Example: in `payouts` the folder of the `instant-sending` change holds, for example, 14 entries. Its `proposal.md` links to seven of them, such as `journey-requirements.md`. Under this rule those seven sit in `snapshots/`, and working files such as a plan stay outside it.
 
 ### Increments
 
@@ -4929,8 +5011,8 @@ Requirements, Scenarios, roots and choices are not always enough to understand a
 | Kind | Test | Where it lives | What keeps it true |
 | --- | --- | --- | --- |
 | A claim | It can be false, and that would be a defect | Inside a Requirement in `intent.md`, as text | The approval and the reviews cover it by digest. Checks prove the Scenarios beside it |
-| A structure | It can be read from the code | Nowhere. A tool computes it | It is computed from the code and the model |
-| An explanation | It helps a reader. A wrong one misleads but is not a defect | A separate file that names what it describes | It is marked stale when what it describes changes |
+| A structure | It can be read from the code | Nowhere by hand. A command or a generated view computes it | It is computed from the code and the model |
+| An explanation | It helps a reader. A wrong one misleads but is not a defect | A view: a `README.md` that a person writes, or a slot of a generated view that an agent writes | It is marked stale when what it describes changes |
 
 **Only a claim enters the intent file.**
 
@@ -4938,11 +5020,11 @@ Requirements, Scenarios, roots and choices are not always enough to understand a
 
 **A structure is never written by hand.** Units, dependencies, entity diagrams and the roots a Requirement rests on are derived views.
 
-**A stale explanation is shown and does not block.** A project may make it block.
+**A stale explanation is shown and never blocks.** A project may make the generated part of a view block, see Views.
 
 **Diagrams are text.** Mermaid or a similar notation. Text can be compared, hashed and written by an agent. The server or the editor draws it.
 
-**Free documents stay outside Azimuth.** `docs/`, notes and wiki pages are never read by the core.
+**Free documents stay outside Azimuth.** `docs/`, notes and wiki pages are never read by status, lint, a gate or an owed computation.
 
 Example: `PayoutState` has seven states. The machine with its transitions is a claim and belongs to a Requirement. The list of the seven states is a structure, derived from the enum. How a payout travels from `payouts-cli` through `api` and `worker` to the bank crosses several Requirements, so it is a sequence diagram in an explanation.
 
@@ -4968,6 +5050,163 @@ Example: a Requirement titled «Поиск в выбранном городе» 
 
 Open: which languages the pages of the server and the documentation are translated into. English, Russian and Kazakh are being considered. CLI output stays English.
 
+## Views
+
+**A view is a document that code generates for people, and that an agent sometimes completes.** It shows what Azimuth knows in a form that a person reads quickly, such as a diagram of the components or a list of reasons. It can go stale, and Azimuth says when it is. A view judges nothing.
+
+Example: the view `container-map` of `payouts` draws `website`, `api`, `worker`, `postgres` and `bank`, and the routes between them. It is built from the project file and the `link` rows, so it goes stale when a route is added.
+
+### What a view reads
+
+**Nothing reads a view.** No status, gate, owed computation, lint finding about anything else, or other view takes anything from the content of a view. Only the checks of the view itself read its file, to say whether it is current. A view may link to another view.
+
+Example: `capability-map` links to `traceability`. A wrong line in `traceability` changes no status and no other view.
+
+**A generator may read all the truth that Azimuth has.** That is the facts; the model with its Requirements, reasons, Scenarios, Checks, realization and terms; status and evidence; the maps and the `decisions.md` of initiatives; history; measurements; and the other checkouts of the project. Nothing reads a view, so a view that shows status or cost cannot carry it into status.
+
+Example: a team's generator lists each Requirement under `money/payouts` with its `Reason:` lines and the commits that changed it.
+
+**A generator asks the core questions, and the core records each question with a digest of its answer.** The core starts the generator as a command at the root of the repository, with no shell. The generator writes each question as one line of JSON on its standard output, and the core writes each answer as one line on the generator's standard input. The questions use words that Azimuth already has: facts with the `where` tests of structure rules, units, model elements by id, the capability tree, the text of a file, records, and the commits that touched a model element. The generator's last line names the format `view-output-1` and holds the text, the slots and the blind spots. The questions with the digests of their answers are the view's read log.
+
+Example: `container-map` asks for the `link` rows with the columns `kind`, `from_component` and `to_component`, counted. The answer holds no addresses, so a renamed path changes nothing in the read log.
+
+**A view goes stale only when an answer that it used changes.** To find out, the core asks the questions of the read log again against the current tree and compares the digests. No generator runs for that. The digests follow the scheme `view-1`. The inputs digest is SHA-256 over the read log in the canonical form of RFC 8785. The method digest covers the generator's name and version, or the object ids of the files of a team's generator, and the scheme names. A new version of a generator makes each of its views stale once.
+
+Example: an agent adds a Scenario to `payout-above-the-limit-is-refused`. `container-map` asked nothing about Scenarios, so it stays current. `capability-map` counted Scenarios, so it goes stale.
+
+The cost. The core needs a vocabulary of questions, and a replay costs as much as the questions. A question about facts needs a graph builder, as every reading command does.
+
+**A generator reads nothing but the answers.** The conformance kit runs it in an empty folder with no repository, so a generator that opens a file by itself fails there. The kit also runs the generator twice and compares the bytes.
+
+Example: a team's generator reads `azimuth/capabilities/money/payouts/intent.md` from disk instead of asking for it. The kit fails it, and the team changes it to ask for the Requirements of `money/payouts`.
+
+### Slots
+
+**A generator may name slots, which an agent writes.** A slot has an id, its inputs, which are questions of the read log, its instructions for the agent, and `max_lines`. The generator owns everything outside the slots. No generator calls an LLM, and CI never writes a slot.
+
+Example: `container-map` names the slot `responsibility/worker`. Its inputs are the Requirements rooted in `worker` and the README of each of their capabilities. Its instructions ask for two lines on what `worker` does for the product.
+
+**The developer's agent writes a slot in its own session, as it does a review.** `azimuth view brief <view> <slot>` prints what the agent needs: the instructions, the answers of the slot's inputs, the text around the slot, `max_lines`, and what changed since the last record. `azimuth view record <view> <slot> --writer <name>` takes the text on standard input. An agent adds `--model` and `--effort`, as for a review.
+
+Example: an agent runs `azimuth view brief container-map responsibility/worker`, writes two lines, and pipes them into `azimuth view record container-map responsibility/worker --writer agent-1 --model <model> --effort high`.
+
+**`azimuth view record` checks the text before it writes it.** Every name in code format must name something in the answers of the slot's inputs: a component, a side, a Requirement id, a unit, a resource, a term or a file. The text must fit in `max_lines`. A name that names nothing, or a text that is too long, makes the command refuse, and the command names the problem.
+
+Example: the text says that `worker` calls `ledger`. No answer holds `ledger`, so the command refuses and names `ledger`.
+
+The cost. The check finds invented names and misses a wrong relation between real names. A name written without code format escapes it, so the shipped instructions ask for code format on every name.
+
+**The slot's text stands in the committed view file between two markers, and a record says who wrote it.** The opening marker holds the digest of the slot's inputs and the digest of its text. The record has the format `view-slot-1` and holds the view, the slot, the writer, the model, the effort and both digests. It goes to the outbox, the store and the server, as a review round does.
+
+Example:
+
+```markdown
+<!-- azimuth slot responsibility/worker inputs view-1:c41d… text text-1:a8f2… -->
+`worker` sends approved payouts to `bank` and sends again a payout that the bank did not answer.
+<!-- azimuth slot end -->
+```
+
+**A slot is in one of five states.**
+
+| State | When |
+| --- | --- |
+| pending | nobody has written it |
+| current | the answers of its inputs give the digest in its marker, and its text gives the text digest |
+| stale | an answer of its inputs changed |
+| edited | its text differs from the text digest in its marker |
+| unknown | an answer cannot be computed, for example because a graph builder failed or a checkout is missing |
+
+**An edit of a generator's instructions leaves its slots current.** Better guidance does not make a text that is already written wrong. Example: the team rewrites the instructions for `responsibility/<component>`. The slot `responsibility/worker` stays current until a Requirement rooted in `worker` changes.
+
+**A slot is reviewed with the review kind `view-grounding`, which the default process ships.** Its subject is one slot, and its parts are the slot's text and its inputs, each with a digest. The reviewer is an agent in a fresh session that did not write the slot, or a person. The kind asks four questions.
+
+1. Does each sentence follow from the inputs?
+2. Does the text state a call, a dependency or a flow that the inputs do not hold?
+3. Does it give a reason that no `Reason:` line and no choice gives?
+4. Does it repeat what the generated part already shows?
+
+No gate waits for it by default. A project may make the merge gate wait for it.
+
+Example: the slot `actors` of `context` says that the finance team approves payouts by email. No input holds email, so the reviewer raises an issue under question 2.
+
+### Where views stand
+
+**Views are declared in `azimuth/views.toml`.** Each `[[view]]` has a `name` and a `generator`, and may have `output`, `blocks` and `params`. A built-in generator is written `builtin:<name>`. A team's generator is a path in the repository. `views.toml` is class A, as is every file in `azimuth/views/`, because a view judges nothing.
+
+```toml
+[[view]]
+name = "container-map"
+generator = "builtin:container-map"
+output = "azimuth/views/container-map.md"
+blocks = true
+
+[[view]]
+name = "payout-lifecycle"
+generator = "tools/views/payout-lifecycle"
+output = "azimuth/views/payout-lifecycle.md"
+params = { capability = "money/payouts" }
+```
+
+**A view with `output` is committed, and its read log stands beside it.** The output is a file in `azimuth/views/`. The read log is the file with the same name and the extension `.reads`, and only `azimuth view build` and `azimuth view record` write it. A view with no `output` is computed on demand into `.azimuth/views/`, which git ignores.
+
+Example: `azimuth view build container-map` writes `azimuth/views/container-map.md` and `azimuth/views/container-map.reads`.
+
+**A view that reads status, evidence or measurements is never committed.** Status depends on the machine that computes it, and measurements have their own access rules. The core sees such questions in the read log, and `azimuth view build` refuses an `output` for that view.
+
+Example: a view of the Checks owed on this machine has no `output`, and `azimuth view build` writes it to `.azimuth/views/owed-checks.md`.
+
+**A generated part starts with a digest line.** The line names the view and holds the inputs digest, the method digest and the digest of the generated text.
+
+```markdown
+<!-- azimuth view container-map inputs view-1:5c1e… method view-1:e8a1… text text-1:77b0… -->
+```
+
+**A generated part edited by hand is shown as edited, and lint warns.** The warning names the file and the way out: `azimuth view build <view>` writes the generated part again, and a text that a person wants to keep goes into a slot or a README. A view declared `blocks = true` stops the merge when its generated part is edited or stale. A slot never stops the merge, because only an agent can write it again.
+
+Example: `container-map` declares `blocks = true`. An agent adds a route from `worker` to `api` and does not build the view. `azimuth view check` fails in CI. The agent runs `azimuth view build container-map`, and the check passes.
+
+**A view reads the other checkouts of the project through `.azimuth/checkouts.toml`.** Where a checkout is missing, its answers are unknown, and so is the state of the view.
+
+Example: `container-map` asks for the links of `payouts-cli`. On a machine with no checkout of `payouts-cli`, `azimuth view list` shows `container-map` as unknown and names the missing checkout.
+
+**A capability's or a mechanism's `README.md` is a view that a person writes.** It has no generator, see The README of a capability.
+
+### The commands of views
+
+| Command | Does |
+| --- | --- |
+| `azimuth view build [<view>...]` | runs the generators and writes the generated parts, their read logs, and the parts that READMEs embed. It never touches the text of a slot |
+| `azimuth view list` | shows each view with the state of its generated part, `current`, `stale`, `edited` or `unknown`, and the state of each slot. Each line ends with the command that fixes it. `--json` prints `views-1` |
+| `azimuth view check` | builds each generated part in memory and compares it with the file, and asks the questions of each slot again. It writes nothing. It ends with status 1 only for a view with `blocks = true` whose generated part is stale or edited |
+| `azimuth view brief <view> <slot>` | prints what an agent needs to write a slot |
+| `azimuth view record <view> <slot>` | takes the slot's text on standard input, checks it, writes it between the slot's markers and writes a `view-slot-1` record |
+
+**The commit lane runs `azimuth view check` after lint,** so a CI job stays one command.
+
+**`azimuth status` prints one quiet line for views,** such as "views: 1 stale, 2 slots pending". The line never changes the exit status. `status-2` gains `views` with the same counts.
+
+Example: after a change adds a route, `azimuth status` prints "views: 1 stale". `azimuth view list` names `container-map` and the command `azimuth view build container-map`.
+
+### Built-in views
+
+**Azimuth ships seven views.** A project declares the ones it wants in `views.toml`, and `azimuth init` declares none.
+
+| View | What it shows | What it reads | Slots |
+| --- | --- | --- | --- |
+| `container-map` | the components with their sides, and the links between them counted by kind, as a Mermaid diagram and a table of addresses. It prints what it cannot draw: unread calls and areas with no structure profile | the components of the project file, the `link` rows | optional: `responsibility/<component>`, one or two lines on what each component is for |
+| `reasons`, the index of reasons | the `Reason:` lines of every Requirement, every choice with its reason and its `Rejected:` lines, and every structure rule with its `says`, by capability, mechanism and area. It is the project's index of architecture decisions | the model and the structure profiles | none |
+| `capability-map` | the tree of capabilities and mechanisms, with the ids and titles of their Requirements, the counts of Scenarios and Checks, the `Mechanism:` lines and the uses of patterns | the model | none |
+| `traceability` | for each Requirement its Scenarios, their Checks with their suites and marked tests, and the declarations `Checks:`, `Review:` and `Focus:` | the model and the markers | none |
+| `rules` | for each area its structure rules with `says`, `level` and `applies_to`, its managed folders, and the core rules by role | the structure profiles | none |
+| `resource-map` | each resource with its kind and area, the units that define it, the units that use it, and the `Resource:` lines that name it | the `resource` rows and `realization.md` | none |
+| `context` | who uses the system and what lies outside it. The generated part draws the external components and the outside ends of links, and an agent writes the words | the project file, the `link` rows and the texts of Requirements | `actors` and `outside-systems`, reviewed with `view-grounding` |
+
+Example: `reasons` of `payouts` lists `payout-above-the-limit-is-refused` with its `Reason:` line, and under `limit-cache` the choice to keep limits in memory for a minute, with its reason.
+
+**`context` is the example of a view that an agent writes.** It shows slots, the brief, the check in `azimuth view record` and the review on the view where invention is most likely. A team copies its form for its own views.
+
+Later: views that read status, evidence or measurements, a page for each view on the server, and the change page showing how each committed view changes.
+
 ## Capabilities
 
 **A capability is a folder under `azimuth/capabilities/`, at any depth.** The tree is organized by what the system does. It does not follow areas, which are declared ownership of code. A capability's Requirements may have roots in several areas.
@@ -4990,7 +5229,7 @@ All of them are optional. A parent may hold Requirements of its own, which is th
 | `intent.md` | what must hold | the approval of a person | the capability has Requirements |
 | `realization.md` | roots and choices | the review | a Requirement's review is required |
 | `verification.md` | what each Check claims, and which evidence is required | the review, when one is required | a Scenario has a Check, or evidence is required |
-| `README.md` | the explanation | a staleness mark | never |
+| `README.md` | the explanation | a staleness mark, as a view that a person writes | never |
 
 **Why a Check is not declared inside the Requirement.** An approval is keyed by the Requirement's content. If a Check's claim were part of it, every Check that an agent adds or splits would make the approval of a person owed again. A Check is how a Scenario is proven. It is not what must hold.
 
@@ -5021,7 +5260,7 @@ Focus: can a support agent approve a payout by any other path?
 
 **A Requirement may have Checks and no `Review: required`.** The Checks run and pass, nobody reviews whether they are adequate, and status reads "not reviewed". This is the fast path.
 
-**The cost.** A Scenario and its Checks sit in two files. A reader who wants to know how a Scenario is proven opens the second file or reads the computed view.
+**The cost.** A Scenario and its Checks sit in two files. A reader who wants to know how a Scenario is proven opens the second file, runs `azimuth requirement show`, or reads the view `traceability`.
 
 Example: `intent.md` has the Scenario "a user without the finance role gets 404 on the approvals page". `verification.md` has one line under that Scenario id: a Check and its claim. An agent adds a second Check for a signed-out visitor by editing only `verification.md` and the test file. No approval is owed.
 
@@ -5058,7 +5297,15 @@ Example: two Requirements each have a Scenario `signed-out-visitor-is-refused`. 
 | Code inside a root changes | Still current |
 | Anything changes deeper in the tree | Still current |
 
-The reviewing agent of the increment that changed the shape looks at a stale README. It is shown and does not block. Its size is about one screen, and the reviewer enforces that.
+**The README is a view that a person writes.** It has no generator. Its inputs are its shape: the Requirement ids and titles, the root names and the direct children that the table above names. A digest line at its top holds the digest of those inputs, written `<!-- azimuth readme inputs view-1:<hex> -->`. `azimuth view list` shows the README stale when its shape no longer gives that digest. After a writer has read the README against the new shape and fixed it, `azimuth view record readme:<path>` writes the new digest line and a `view-slot-1` record. For a README the command reads no standard input, because the README is its own text. The reviewing agent of the increment that changed the shape looks at a stale README. It is shown and never blocks. Its size is about one screen, and the reviewer enforces that.
+
+Example: a change adds the Requirement `payout-is-sent-at-once` to `money/payouts/sending`, so its README goes stale. The agent adds one sentence about instant payouts and runs `azimuth view record readme:money/payouts/sending --writer agent-1`. The README is current again.
+
+**A README may embed a generated view.** It holds the line `<!-- azimuth embed <view> inputs view-1:<hex> text text-1:<hex> -->` and, below it, the line `<!-- azimuth embed end -->`. `azimuth view build` writes the generated part of that view between the two lines. It runs the view's generator for that and never copies the view's own file. The embedded part follows the rules of a generated part, so an edit by hand shows as edited.
+
+Example: the README of `money/payouts` embeds `capability-map`. A new child capability changes the embedded part at the next `azimuth view build`, and it also makes the README's own digest line stale.
+
+**A mechanism's README is the same kind of view.** Its shape is the shape of its mechanism.
 
 ### Terms and shared choices
 
@@ -5114,6 +5361,8 @@ Resource: table limits, in payouts-db
 **Mechanisms nest exactly as capabilities do.** A declaration made for a mechanism applies to every Requirement of that mechanism and of the mechanisms nested in it, and a nested mechanism cannot turn it off.
 
 **A mechanism exists only for a promise worth its own evidence.** Using one is a `Mechanism:` line, with a choice where needed, in the user's realization. No mechanism is made per service only to prove wiring: the review guards the wiring, and an enforced structure rule where wanted. Hard cases are proven once, under the shared mechanism. Example: every payout slice reads limits through `limit-cache`. The case where the cache is down is a Scenario of `limit-cache`, proven once, and no mechanism says only that one slice is wired to it.
+
+**A mechanism is never made to hold a decision.** A mechanism has Requirements of its own, with Scenarios and evidence. A decision with no Requirement of its own is a choice of the Requirement whose property it secures, see What `realization.md` holds. Example: a mechanism `use-postgres` with no Requirement and no use would hold one choice and prove nothing. The choice belongs to `payout-is-never-sent-twice`.
 
 **A Requirement names a mechanism it relies on with a `Mechanism:` line.** The line stands in the Requirement's entry or in the realization of a mechanism, so lines may chain. They must not form a cycle. Where a structure profile exists, lint holds each line against the graph. A mechanism line has no effect on the status of the Requirement that holds it.
 
@@ -5178,6 +5427,10 @@ A partner sends a creation again with the same idempotency key. The replay count
 
 **A use only adds.** It may add prose and Scenarios. It never removes, replaces or rewords one of the pattern's. A use that needs one gone shows that the pattern holds two promises, or that the capability is not a use of it.
 
+**A pattern's Requirement holds its `Reason:` lines in the pattern's `intent.md`, and every use takes them.** A use may add `Reason:` lines of its own. Lint reads the assembled Requirement, so a use whose pattern gives a reason needs none of its own.
+
+Example: the pattern `rate-limiting` says `Reason: one caller must not slow every other caller.` The use `payout-creation-is-rate-limited` adds `Reason: the partner contract promises 100 creations a minute.`
+
 **Each Scenario of the pattern gets a Check of the use's own,** with its own id and its own `Suite:`. A Check with no prose takes the pattern's claim. A Check with prose claims its prose. Markers name the use's Check ids, so a Requirement that becomes a use keeps the markers of its tests.
 
 ```markdown
@@ -5199,7 +5452,7 @@ The cost. A person who opens the use's `intent.md` sees the fillings without the
 
 ### How the core reads a use
 
-**The core assembles each use into one Requirement:** the pattern's statement and Scenarios, each term followed by the use's filling, then the use's own prose and Scenarios, then the use's Checks. Lint, run, status and the views read that one Requirement. Nothing assembled is written to the tree.
+**The core assembles each use into one Requirement:** the pattern's statement and Scenarios, each term followed by the use's filling, then the use's own prose and Scenarios, then the use's Checks. Lint, run, status and the reading commands read that one Requirement. Nothing assembled is written to the tree.
 
 Example: `azimuth requirement show payout-creation-is-rate-limited` prints "A caller (a partner, known by its API key) may make up to the limit (100 payout creations) of requests in any window (one minute)." A term is followed by its filling and never replaced by it, so the sentence stays the pattern's.
 
@@ -5264,6 +5517,7 @@ The cost. A fix the publisher makes reaches no team that does not notice it.
 | A Check with marked tests in two suites | The model with the markers in source |
 | A marker that names an unknown Check | The markers in source with the model |
 | A line whose first word is one or two letters away from a declaration word | The model files with the declaration words |
+| A Requirement with no `Reason:` line, or a `Reason:` line under a Scenario heading | `intent.md` alone, and for a use the assembled Requirement |
 | A root that matches nothing | `realization.md` with the structure profile's units |
 | Roots that disagree with the operations of the Requirement's Checks | `realization.md` with the Checks' inputs |
 | A Requirement that names roots and whose Checks' tests enter a component where it names none | `realization.md` with the needs and references of the Checks' tests |
@@ -5292,6 +5546,7 @@ The cost. A fix the publisher makes reaches no team that does not notice it.
 | A Check whose condition has a key that no started component with a `report` is listed for | The condition, key declaration and suite's `starts` |
 | A file of this repository under no mount of an area that names it, or a mount of an area of this repository that matches no file in it | The files of this repository with the areas in `project.toml` |
 | A tracked file under `.azimuth/` | The tracked files of this repository alone |
+| A generated part of a view that differs from its digest line, which an edit by hand does. It only warns, and names the file and `azimuth view build <view>` | The view's file with its digest lines |
 | A `Pattern:` that names no pattern | The use with the folders of `azimuth/patterns/` |
 | A term of the pattern that a use leaves unfilled, or a use's filling for a term the pattern does not have | The use's fillings with the pattern's `Term:` lines |
 | A heading in a use's `verification.md` that its assembled Requirement does not have | The use's `verification.md` with the pattern and the use |
@@ -5317,8 +5572,10 @@ The cost. A fix the publisher makes reaches no team that does not notice it.
 | A term that a child capability defines again, once approvals are built | The terms of a capability with those of the capabilities above it |
 | A change that removes an anchor and does not deal with what is anchored there | The change with the anchors of its deferred issues and open remarks |
 | A change name that already exists on the target branch, with a date in front of it or without | The change folders with those of the target branch |
-| From increment 3 on, a copy in a proposal's sources that differs from its origin, or a path in the Sources part of a proposal that names no file. Such a path is written in backticks, from the change folder | The proposal and its sources with the files they name |
+| From increment 3 on, a copy in a change's `snapshots/` that differs from its origin, or a path in the Sources part of a proposal that names no file. Such a path is written in backticks, from the change folder. `snapshots/initiative.md` is not compared | The proposal and its snapshots with the files they name |
 | Later, a finished initiative whose map has a row with no change folder in the tree | The maps in `initiatives/finished/` with the change folders |
+
+**A finding about a view only warns.** It fails no lane. Its line in the text ends with `(warns only)`, as in structure lint, and each finding of `lint-1` gains `stops_merge`, which is `false` only for it. A view declared `blocks = true` stops the merge through `azimuth view check`, not through lint. Example: a person fixes a typo inside the generated table of `resource-map`. Lint prints the file, `(warns only)` and the command `azimuth view build resource-map`.
 
 **An unreadable condition is a reading error; a readable condition that disagrees with declarations is lint.** `Context:` without exactly one `key=value` assignment, an invalid key spelling, an unfinished JSON string or malformed number is a reading error. An unknown key, a well-formed value of the wrong declared type, a one-of value not listed, and contradicting assignments are findings. Both running commands leave affected Checks owed with "context not applied" until their condition can be applied. Checks without the faulty condition can still run.
 
@@ -5334,7 +5591,7 @@ A Scenario with no Check is not a lint finding, unless `Checks: required` applie
 
 **Lint knows no language.** It compares the account with the markers it finds in source by each suite's marker form, and with the answers of the stack contracts that need no build.
 
-**When it runs.** Agents run it after each edit of the account. It is the first step of the commit lane, and a finding blocks that lane.
+**When it runs.** Agents run it after each edit of the account. It is the first step of the commit lane, and a finding that stops the merge blocks that lane.
 
 **The commit lane contains lint, so a CI job is one command.**
 
@@ -5342,13 +5599,13 @@ A Scenario with no Check is not a lint finding, unless `Checks: required` applie
 | --- | --- |
 | `azimuth lint` | lint alone. Agents run it after each edit of the model, because it needs no build |
 | `azimuth run` | the local lane. No lint, apart from stopping on a reading error |
-| `azimuth run --lane commit` | lint first, then every Check. Fails on a finding, a failed Check or an owed Check |
+| `azimuth run --lane commit` | lint first, then `azimuth view check`, then every Check. Fails on a finding that stops the merge, a view that fails `view check`, a failed Check or an owed Check |
 
 The cost. Someone who reads the CI file sees one command and must know that it lints. The output of the lane names lint as its first step.
 
 **The commit lane reads no stored result.** A known fail and a Check with `Reuse: never` run like any other. A Check with no marked test is owed with the reason `no result`.
 
-**A reading error stops every command. A finding fails only lint and the commit lane.** The two are told apart by one test: can the model still be read without guessing?
+**A reading error stops every command. A finding fails only lint and the commit lane.** A finding that only warns fails nothing. The two are told apart by one test: can the model still be read without guessing?
 
 |  | A reading error | A finding |
 | --- | --- | --- |
@@ -5370,7 +5627,7 @@ The cost. One reading error anywhere blinds every command for the whole project,
 | `intent.md` | a Scenario heading with no Requirement heading above it. A Scenario id used twice in one Requirement. A Requirement id used twice in the project |
 | `verification.md` | `Checks:` with a value other than `required`. `Review:` with a value other than `required` or `required, <n> reviewers` with n of 2 or more; `Review: required, 1 reviewer` is one too. A Check that stands under no Scenario heading. A second `Reuse:` line on one Check. A Check id used twice in the project. A Check with no `Suite:` line, or with two. A `Suite:` that names no suite of the project file |
 | A pattern and its uses | an `intent.md` in a pattern with no Requirement, or with two. A `- Check:` or `Suite:` line in a pattern's `verification.md`. A Requirement id of a pattern that is also the id of another Requirement in the project, in a capability, a mechanism or a pattern. Two `Pattern:` lines under one Requirement. A Check with no prose under a Scenario whose pattern gives it no claim. A Scenario of a use with the id of one of its pattern's Scenarios. A `verification.md` or `realization.md` in a folder under `azimuth/patterns/` with no `intent.md`. Two `Fill:` lines for one term under one Requirement |
-| The project file | a missing required key. A suite that names an area no entry declares. An area that names no declared repository. A repository declared twice. The single table `[repository]`. A marker form that does not hold `<id>` exactly once. Two entries of one table with the same name. A suite path outside the repository. `mounts` in the project file. A field of a `[[suite]]` of the wrong TOML type, including `about` other than a string |
+| The project file | a missing required key. A suite that names an area no entry declares. An area that names no declared repository. A repository declared twice. The single table `[repository]`. A marker form that does not hold `<id>` exactly once. Two entries of one table with the same name. A suite path outside the repository. `mounts` in the project file. A field of a `[[suite]]` of the wrong TOML type, including `about` other than a string. A `resources` entry on an `[[area]]` that names an undeclared area |
 | `azimuth/repository.toml` and the project file together | a project file in a repository that is not the model repository. A model repository with no project file. A `model_repository` that names no declared repository. `repository.toml` with a missing key, a key besides the two or a table besides `[[area]]`, or text that is not TOML. An area in a repository's `repository.toml` that the project file does not declare for that repository. An area that the project file declares for a repository, with no entry in its `repository.toml`. Two mounts of one repository that are the same or one inside the other. A suite whose `path` lies outside the mounts of its area. A `profile` that is not a text, or that names no file. An area with a `profile` that two components list |
 | The model read from a checkout | a checkout whose `repository.toml` names another `model_repository`, or whose project file does not list this repository. An entry of `.azimuth/checkouts.toml` whose folder's `repository.toml` names another repository, or another model repository. The message names both. The status is 2 |
 | The project file's components and `starts` | a missing component `name` or `areas`; an undeclared area; a report path that does not start with `/`; a field of the wrong TOML type, including `starts` other than a list of names |
@@ -5422,7 +5679,7 @@ The model says what should be true. Records say what somebody observed. A review
 
 | Kind | What it is | Examples | Does it change |
 | --- | --- | --- | --- |
-| Record | a statement that somebody observed or decided something about named content | Check result, review, answer to an issue, approval, acceptance, overrule, deferral, grant, work record, commit record, build record, release record | never. Its id is its own digest |
+| Record | a statement that somebody observed or decided something about named content | Check result, review, answer to an issue, approval, acceptance, overrule, deferral, grant, work record, commit record, build record, release record, view slot record | never. Its id is its own digest |
 | Content | a copy of model parts, stored by digest | the Scenarios, terms, roots and Check declarations of a branch | never. The repository stays the source |
 | Status | something computed from records and content | Requirement status, stability, "ready to merge", "contradicted" | recomputed, never used as input |
 
@@ -5636,7 +5893,7 @@ Open: the name of the review kind for the early look.
 
 **A change has no status of its own.** "Ready to merge" is computed from the rows.
 
-**The release page is the same view with another pair of trees:** what runs now against the candidate. A Requirement has its own page, which shows it on any tree.
+**The release page is the change page with another pair of trees:** what runs now against the candidate. A Requirement has its own page, which shows it on any tree.
 
 ### Pages by audience
 
@@ -5774,6 +6031,7 @@ Example: a grant covers `Partners/` in `payouts` with ceiling A. A fix to `ApiKe
 | `realization.md` | B | the path |
 | A structure profile, and the files of its planted cases | C | the `profile` of an area, and the `planted` of its rules |
 | A concern file of a structure profile | C | the `include` of the structure profile |
+| `azimuth/views.toml`, a file in `azimuth/views/` | A | the path |
 | Everything else | A | it is what remains |
 
 Every file inside a suite's folder is part of the judge, with or without a marker. The reference graph only adds to this: it finds apparatus that lives outside the suite's folder and raises those files to class C. It never lowers a file.
@@ -6107,7 +6365,7 @@ Example, with a supposed issue: a reviewer of `api-keys-are-never-disclosed` in 
 
 **A behavior defect that no Scenario covers becomes a Scenario.** The Scenario is added, which is a change of intent that a person sees, and its Check does not pass yet. Azimuth already shows that as owed, and it closes by itself when the Check passes. So the list of remarks holds only what has no Scenario form.
 
-**An issue can be deferred: true, and not now.** That is a fourth outcome, beside fixed, withdrawn and overruled, and its record is a deferral record. An overrule says that the reviewer was wrong. A deferral says that the reviewer was right and that the Requirement is merged with a known break. So only a person decides it, and the view of the change shows it before the merge.
+**An issue can be deferred: true, and not now.** That is a fourth outcome, beside fixed, withdrawn and overruled, and its record is a deferral record. An overrule says that the reviewer was wrong. A deferral says that the reviewer was right and that the Requirement is merged with a known break. So only a person decides it, and the change page shows it before the merge.
 
 **Every issue and every remark has an anchor, and the anchor decides when it comes back.**
 
@@ -6157,6 +6415,8 @@ Example: a reviewer of `api-keys-are-never-disclosed` finds that a rotation writ
 | The change class that touches its subject | A, B and C |
 
 **A further kind is declared as data.** The declaration gives its subject, its questions, who may review, the gate that waits for it and its guidance. A review of a whole capability is an example. Declared kinds share everything with the built-in one: the loop, issues and their outcomes, local and reference reviews, and validity by content.
+
+**The default process ships the kind `view-grounding`.** It judges one slot of a view, see Views. No gate waits for it by default, and a project may make the merge gate wait for it in its own declaration of the kind. Example: a team that shows `context` to its partners makes the merge gate wait for `view-grounding` on the slots of `context`.
 
 Example: for `payout-is-approved-only-by-finance` an edit of the approval policy makes the review stale, and so does an edit of the test file of its Check. An edit of the money type keeps it current.
 

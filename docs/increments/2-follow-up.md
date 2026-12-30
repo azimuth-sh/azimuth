@@ -28,7 +28,7 @@ Rows of prose: a person reads the text, and one test compares the whole text wit
 | Behavior | Quote from the design |
 | --- | --- |
 | Step 1 says what the Outcome holds: what somebody can do or observe after the change that they cannot now, in their words | what somebody can do or observe after the change that they cannot now, in their words |
-| It says what the Sources hold: the sources and decision notes that the proposal relies on, and which part of each | the sources and decision notes it relies on, and which part of each |
+| It says what the Sources hold: the sections of `snapshots/initiative.md` and the snapshots that the proposal relies on, and which part of each snapshot | the sections of `snapshots/initiative.md` and the snapshots it relies on, and which part of each snapshot |
 | It says what the Boundary holds: what the change leaves out, each item with the name of its map row | what it leaves out, each item with the name of its map row |
 | It says what the Decisions hold: what this change settles, each with the alternative it rejects, one line each | what this change settles, each with the alternative it rejects, one line each |
 | It says what the Approver is: who is expected to approve the Scenarios | who is expected to approve the Scenarios |
@@ -36,13 +36,13 @@ Rows of prose: a person reads the text, and one test compares the whole text wit
 | It says that a proposal that does not fit on one page, or has two outcomes, is several changes | A proposal that does not fit on one page, or has two outcomes, is several changes. |
 | It says that a proposal is not edited after approval | A proposal is not edited after approval. |
 | It says that a change of an initiative is written from its row of the map, and takes its name from the row | A change of an initiative is written from its row of the map. The row gives the change its name |
-| It says that a change with no initiative is written from the request of the person, and from `sources/` in its own folder when it has one | A change with no initiative is written from the request of the person, and from `sources/` in its own folder when it has one. |
+| It says that a change with no initiative is written from the request of the person, and from `snapshots/` in its own folder when it has one | A change with no initiative is written from the request of the person, and from `snapshots/` in its own folder when it has one. |
 | It says that the agent asks the person for what it cannot find there, and does not invent it | What the agent cannot find there, it asks the person and does not invent. |
-| It says that a change of an initiative copies the files that its row names into `azimuth/changes/<name>/sources/` | It copies those files into the `sources/` of the change. |
-| It says that a copy is the whole file, unchanged, under the same path inside `sources/` | A copy is the whole file, unchanged, under the same path inside `sources/`. |
+| It says that a change of an initiative copies `initiative.md` and the snapshots that its row names into `azimuth/changes/<name>/snapshots/`, and never `decisions.md` | It copies `initiative.md` and the snapshots that the row names into the `snapshots/` of the change, and never `decisions.md`. |
+| It says that a copy is the whole file, unchanged, under the same path inside `snapshots/` | A copy is the whole file, unchanged, under the same path inside `snapshots/`. |
 | It says that the Sources part names each source by its path from the change folder | the proposal names each source by its path from that folder |
-| It says that a source that only this change needs is written in the folder of this change and nowhere else | A source that only one change needs is written in the folder of that change and nowhere else. |
-| It says that a copy is not touched when a later source replaces it | A copy is not touched when a later source replaces it. |
+| It says that a snapshot that only this change needs is taken into the folder of this change and nowhere else | A snapshot that only one change needs is taken into the folder of that change and nowhere else. |
+| It says that a copy is not touched when the initiative changes later or a newer snapshot comes in | A copy is not touched when the initiative changes later or a newer snapshot comes in. |
 | The stop of step 1 and the stop of step 2 each end with the approval of the person, and after a request for a change the agent makes the change and stops again | a person approves each proposal, at its own stop or, for a change of an initiative, at the Intent stop, and that is the only decision |
 
 ## The skill: Scenarios
