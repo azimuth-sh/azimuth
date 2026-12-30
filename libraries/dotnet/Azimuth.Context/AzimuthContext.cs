@@ -23,7 +23,7 @@ public sealed class AzimuthContext
         applying = applyingWhen();
         var launch = applying ? ReadLaunch() : new Dictionary<string, string>();
 
-        var source = new AppliedValuesSource();
+        var source = new AppliedValuesSource(component);
         ((IConfigurationBuilder)configuration).Add(source);
         var mapping = new ContextMap(path => new ConfigurationValueSource(configuration, source.Provider, path));
         map(mapping);
@@ -112,11 +112,18 @@ public static class AzimuthContextRegistration
     /// <summary>
     /// Registers the component, evaluates <paramref name="applyingWhen"/> once, adds the source that
     /// applies Azimuth's values last among the configuration's sources and, when the condition held,
-    /// applies the values <c>AZIMUTH_CONTEXT</c> names for the mapped keys.
+    /// applies the values <c>AZIMUTH_CONTEXT</c> names for the mapped keys. Under an adapter that
+    /// names a folder in <c>AZIMUTH_READS</c>, it also records the links that a host in the test
+    /// process serves during a test.
     /// </summary>
     public static AzimuthContext AddAzimuthContext(
         this ConfigurationManager configuration,
         string name,
         Func<bool> applyingWhen,
-        Action<ContextMap> map) => new(configuration, name, applyingWhen, map);
+        Action<ContextMap> map)
+    {
+        var context = new AzimuthContext(configuration, name, applyingWhen, map);
+        HarnessLog.Start();
+        return context;
+    }
 }

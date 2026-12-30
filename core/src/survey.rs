@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::commands::structure;
 use crate::fingerprint::{self, Fingerprint, OfSuite, Providers};
 use crate::git::Git;
+use crate::harness::SuiteLog;
 use crate::graph::{self, Fault, Graph, OfRepository};
 use crate::markers::{self, Marker};
 use crate::model::Check;
@@ -19,7 +20,7 @@ use crate::structure::{self as profile, StructureProfile};
 use crate::state::{Evaluation, Evaluator, OwedBy, State, Why};
 use crate::store::{Records, Store};
 use crate::tree::Tree;
-use crate::verdicts::{CodeParts, Inputs};
+use crate::verdicts::{CodeParts, Inputs, TestPlace};
 use crate::workspace::{Checkout, Workspace};
 
 /// One repository read: its tree, its markers and its local records.
@@ -104,6 +105,8 @@ impl<'w> Survey<'w> {
             providers.push(Providers::new(graphs[index].iter().copied(), profile_ids(profiles[index], home).map_err(Fault::Builder)?));
         }
         let mut planned = Vec::new();
+        // The tests of each suite that reached a link which no need finder read.
+        let mut unread: BTreeMap<&str, BTreeSet<TestPlace>> = BTreeMap::new();
         for check in &workspace.model.checks {
             let place = survey.place(&check.id);
             let index = survey.home_index_of(&check.id).unwrap_or(0);
@@ -116,11 +119,22 @@ impl<'w> Survey<'w> {
                 .filter(|marker| marker.check == check.id && read_suite.is_some_and(|suite| marker.suite == suite.name))
                 .collect();
             let mut unnarrowed = BTreeSet::new();
-            let inputs: Option<Inputs<'_, '_>> = read_suite.and_then(|suite| {
-                let disk = Disk { root: home.git.root() };
+            let disk = Disk { root: home.git.root() };
+            let mut inputs: Option<Inputs<'_, '_>> = read_suite.and_then(|suite| {
                 let pin = runners::pin_file(&suite.adapter, &suite.path, &|path| home.tree.files.contains_key(path), &|path| disk.read_text(path));
                 parts[index].of_check(suite, &markers, pin).map_err(|causes| unnarrowed = causes).ok()
             });
+            if let Some(suite) = read_suite {
+                let places = unread.entry(&suite.name).or_insert_with(|| {
+                    let log = SuiteLog::of(suite, &workspace.model.checks, &home.markers, &home.records);
+                    let links = parts[index].unread_links(suite, &log.checks, &|path| disk.read_text(path));
+                    links.into_iter().map(|link| link.at).collect()
+                });
+                if parts[index].enrolls_any(&markers, places) {
+                    inputs = None;
+                    unnarrowed.insert(Why::UnseenCall);
+                }
+            }
             let tests = parts[index].count_tests(&markers);
             planned.push(Planned { check, place, index, suite, read_suite, inputs, unnarrowed, tests });
         }

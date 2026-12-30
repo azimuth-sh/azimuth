@@ -39,6 +39,7 @@ pub enum Why {
     NoOffer,
     BuilderFailed,
     UnreadTest,
+    UnseenCall,
     NoBuilder,
 }
 
@@ -58,6 +59,7 @@ impl Why {
             Why::NoOffer => "unnarrowed, no offer",
             Why::BuilderFailed => "unnarrowed, builder failed",
             Why::UnreadTest => "unnarrowed, unread test",
+            Why::UnseenCall => "unnarrowed, unseen call",
             Why::NoBuilder => "no builder reads this suite",
         }
     }

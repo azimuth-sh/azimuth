@@ -20,7 +20,10 @@ use crate::project::{Project, Suite, PROJECT_FILE};
 use crate::repository::{covers, RepositoryFile};
 use crate::structure::{Level, Reads, StructureProfile};
 
+mod harness;
 mod owed;
+
+pub use harness::{Logged, TestPlace};
 
 const GLOBAL_ROLE: &str = "global";
 const SETUP_ROLE: &str = "setup";

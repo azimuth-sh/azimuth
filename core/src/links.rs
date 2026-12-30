@@ -38,7 +38,7 @@ pub fn between<'g>(graphs: &[&'g Graph]) -> Vec<Link<'g>> {
 }
 
 /// Both addresses have the component in front, so equal addresses name one component.
-fn meets(need: &Value, offer: &Value) -> bool {
+pub fn meets(need: &Value, offer: &Value) -> bool {
     let (Some(kind), Some(needed), Some(offered)) = (
         need["kind"].as_str(),
         need["address"].as_str(),

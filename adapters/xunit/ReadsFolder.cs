@@ -7,11 +7,13 @@ namespace Azimuth.Xunit;
 /// <summary>
 /// The folder one launch gives the code of the tests for its reads: empty at the start, described
 /// by <c>components.json</c>, and emptied of its files into the report's <c>components</c> at the end.
+/// Its subfolder <c>links/</c> holds the records of the harness log, which go into <c>links</c>.
 /// </summary>
 public sealed class ReadsFolder : IDisposable
 {
     public const string EnvironmentVariable = "AZIMUTH_READS";
     private const string ComponentsFile = "components.json";
+    private const string LinksFolder = "links";
 
     private static readonly UTF8Encoding Strict = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
@@ -63,6 +65,51 @@ public sealed class ReadsFolder : IDisposable
         }
         return entries;
     }
+
+    /// <summary>
+    /// The links of the harness log, one entry for each test. A file that is no record of a link
+    /// is passed over.
+    /// </summary>
+    public JsonArray Links()
+    {
+        var folder = new DirectoryInfo(System.IO.Path.Combine(Path, LinksFolder));
+        var found = new List<(string Test, string Kind, string Address)>();
+        foreach (var file in folder.Exists ? folder.EnumerateFiles() : [])
+        {
+            if (Link(file) is { } link)
+            {
+                found.Add(link);
+            }
+        }
+
+        var entries = new JsonArray();
+        foreach (var test in found.GroupBy(link => link.Test).OrderBy(group => group.Key, StringComparer.Ordinal))
+        {
+            var links = test.Select(link => (link.Kind, link.Address)).Distinct()
+                .OrderBy(link => link.Kind, StringComparer.Ordinal).ThenBy(link => link.Address, StringComparer.Ordinal)
+                .Select(link => (JsonNode?)new JsonObject { ["kind"] = link.Kind, ["address"] = link.Address });
+            entries.Add(new JsonObject { ["test"] = test.Key, ["links"] = new JsonArray(links.ToArray()) });
+        }
+        return entries;
+    }
+
+    private static (string Test, string Kind, string Address)? Link(FileInfo file)
+    {
+        try
+        {
+            var document = JsonNode.Parse(Strict.GetString(File.ReadAllBytes(file.FullName))) as JsonObject;
+            return Text(document, "test") is { } test && Text(document, "kind") is { } kind && Text(document, "address") is { } address
+                ? (test, kind, address)
+                : null;
+        }
+        catch (Exception error) when (error is JsonException or DecoderFallbackException)
+        {
+            return null;
+        }
+    }
+
+    private static string? Text(JsonObject? document, string field) =>
+        document?[field] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
 
     private static (string Name, JsonObject Read) Read(FileInfo file)
     {

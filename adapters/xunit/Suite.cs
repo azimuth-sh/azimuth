@@ -42,6 +42,12 @@ public static class Suite
                 ["duration_ms"] = outcome.DurationMs,
             });
         }
-        return new JsonObject { ["build"] = "ok", ["tests"] = entries, ["components"] = reads.Collect() };
+        var report = new JsonObject { ["build"] = "ok", ["tests"] = entries, ["components"] = reads.Collect() };
+        // Absent links say that no harness log arrived, which an empty list would not.
+        if (reads.Links() is { Count: > 0 } links)
+        {
+            report["links"] = links;
+        }
+        return report;
     }
 }

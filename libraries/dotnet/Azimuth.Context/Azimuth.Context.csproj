@@ -24,6 +24,10 @@
 
   <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="/" />
+    <!-- Compiled by the test projects that use the package, not by the library. -->
+    <Compile Remove="buildTransitive/**" />
+    <None Include="build/**" Pack="true" PackagePath="build/" />
+    <None Include="buildTransitive/**" Pack="true" PackagePath="buildTransitive/" />
   </ItemGroup>
 
 </Project>

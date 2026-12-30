@@ -338,6 +338,7 @@ pub fn run(selection: Selection, json: bool, all: bool) -> i32 {
                         at: &clock::now(),
                         condition: json!(condition.texts),
                         components: components.clone(),
+                        links: report.links.as_deref(),
                     }
                     .to_record();
                     written_homes.insert(home.repository);
@@ -521,9 +522,10 @@ fn structure_step(survey: &Survey, json: bool) -> Result<Vec<structure::Finding>
     if !survey.code.faults.is_empty() {
         return Err(Fault::Builder(survey.code.faults.join("\nazimuth: ")));
     }
-    let findings = structure::judge(workspace, &survey.code.graphs)?;
+    let structure::Judged { findings, notes } = structure::judge(workspace, &survey.code.graphs)?;
     let mut lines = vec![structure::summary(&findings)];
     lines.extend(findings.iter().map(structure::Finding::to_text));
+    lines.extend(notes);
     print_step(&lines, json);
     Ok(findings)
 }

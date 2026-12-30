@@ -11,6 +11,7 @@ mod digest;
 mod fingerprint;
 mod git;
 mod graph;
+mod harness;
 mod launch;
 mod links;
 mod lint;

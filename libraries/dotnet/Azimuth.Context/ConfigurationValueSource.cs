@@ -38,19 +38,22 @@ internal sealed class ConfigurationValueSource : IContextSource
     public void Apply(string text) => applied.Set(path, text);
 }
 
-internal sealed class AppliedValuesSource : IConfigurationSource
+internal sealed class AppliedValuesSource(string component) : IConfigurationSource
 {
-    public AppliedValuesProvider Provider { get; } = new();
+    public AppliedValuesProvider Provider { get; } = new(component);
 
     public IConfigurationProvider Build(IConfigurationBuilder builder) => Provider;
 }
 
-internal sealed class AppliedValuesProvider : IConfigurationProvider
+internal sealed class AppliedValuesProvider(string component) : IConfigurationProvider
 {
     public const string Name = "azimuth";
 
     private readonly Dictionary<string, string?> values = new(StringComparer.OrdinalIgnoreCase);
     private CancellationTokenSource reload = new();
+
+    // A host's configuration holds this provider, which is how a request is traced to its component.
+    public string Component { get; } = component;
 
     public bool TryGet(string key, out string? value) => values.TryGetValue(key, out value);
 

@@ -1,0 +1,9 @@
+<Project>
+
+  <Target Name="AzimuthNameRunningTest" BeforeTargets="CoreCompile" DependsOnTargets="ResolveAssemblyReferences">
+    <ItemGroup Condition="'$(Language)' == 'C#' And @(ReferencePath->AnyHaveMetadataValue('Filename', 'xunit.core'))">
+      <Compile Include="$(MSBuildThisFileDirectory)NameRunningTest.cs" />
+    </ItemGroup>
+  </Target>
+
+</Project>

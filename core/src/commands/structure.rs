@@ -9,6 +9,7 @@ use serde_json::{json, Map, Value};
 use crate::checkouts::CHECKOUTS_FILE;
 use crate::git::Entry;
 use crate::graph::{self, Fault, Graph};
+use crate::harness::SuiteLog;
 use crate::links;
 use crate::markers::{self, Marker};
 use crate::output::{self, status};
@@ -16,12 +17,13 @@ use crate::planted::{self, Case, Planted, Refusal};
 use crate::project::{Area, Suite, PROJECT_FILE};
 use crate::reading::ReadingError;
 use crate::repository::{self, REPOSITORY_FILE};
-use crate::source::Disk;
+use crate::source::{Disk, Source};
+use crate::store::Store;
 use crate::structure::{
     self, from_root, Kind, Level, Reads, Rule, StructureProfile, CORE_RULES, ROLES,
 };
 use crate::tree::Tree;
-use crate::verdicts::{self, Broken};
+use crate::verdicts::{self, Broken, CodeParts};
 use crate::workspace::{Checkout, Workspace};
 
 pub fn guide(names: &[String]) -> i32 {
@@ -345,6 +347,7 @@ const CASE_UNREPORTED: &str = "a-planted-case-is-reported";
 const CASE_UNWRITTEN: &str = "a-planted-case-is-written";
 const PATTERN_WITHOUT_FILE: &str = "a-reads-pattern-matches-a-file";
 const READER_NO_UNIT: &str = "a-reader-is-a-unit";
+const UNREAD_LINK: &str = "a-link-is-read-by-a-need-finder";
 const STARTED_LIBRARY: &str = "a-started-project-lies-in-an-area-of-a-component";
 
 impl Finding {
@@ -407,8 +410,8 @@ pub fn lint(json: bool) -> i32 {
         Ok(read) => read,
         Err(status) => return status,
     };
-    let findings = match judge(&workspace, &graphs) {
-        Ok(findings) => findings,
+    let Judged { findings, notes } = match judge(&workspace, &graphs) {
+        Ok(judged) => judged,
         Err(Fault::Reading(errors)) => return output::reading_errors(&errors, json),
         Err(Fault::Builder(message)) => return output::could_not(&message),
     };
@@ -418,9 +421,15 @@ pub fn lint(json: bool) -> i32 {
             "format": "structure-lint-1",
             "findings": findings.iter().map(Finding::to_json).collect::<Vec<_>>(),
         }));
+        for note in &notes {
+            eprintln!("{note}");
+        }
     } else {
         for finding in &findings {
             println!("{}", finding.to_text());
+        }
+        for note in &notes {
+            println!("{note}");
         }
         println!("{}", summary(&findings));
     }
@@ -431,7 +440,13 @@ pub fn lint(json: bool) -> i32 {
     }
 }
 
-pub fn judge(workspace: &Workspace, graphs: &[Graph]) -> Result<Vec<Finding>, Fault> {
+/// What structure lint says: its findings, and what it could not compare, which is no finding.
+pub struct Judged {
+    pub findings: Vec<Finding>,
+    pub notes: Vec<String>,
+}
+
+pub fn judge(workspace: &Workspace, graphs: &[Graph]) -> Result<Judged, Fault> {
     let mut findings = BTreeSet::new();
     let suites: Vec<&Suite> = workspace
         .project
@@ -491,8 +506,75 @@ pub fn judge(workspace: &Workspace, graphs: &[Graph]) -> Result<Vec<Finding>, Fa
     }
     findings.extend(graphs.iter().flat_map(|graph| started_libraries(graph)));
     findings.extend(judge_reads(workspace, &graphs, files));
+    let (unread, notes) = judge_harness_log(workspace, &areas, &suites, &markers)?;
+    findings.extend(unread);
     findings.extend(prove(workspace, &graphs)?);
-    Ok(findings.into_iter().collect())
+    Ok(Judged {
+        findings: findings.into_iter().collect(),
+        notes,
+    })
+}
+
+/// The links of the harness log that no need finder read, and one note for each suite that gave no
+/// log.
+fn judge_harness_log(
+    workspace: &Workspace,
+    areas: &[verdicts::Area],
+    suites: &[&Suite],
+    markers: &[Marker],
+) -> Result<(Vec<Finding>, Vec<String>), Fault> {
+    let mut findings = Vec::new();
+    let mut notes = Vec::new();
+    if areas.is_empty() {
+        return Ok((findings, notes));
+    }
+    let common = workspace.git.common_dir().map_err(Fault::Builder)?;
+    let records = Store::new(workspace.git.root(), &common).read();
+    // A failed builder ends structure lint before this, so no area has failed here.
+    let read = graph::Read::default();
+    let parts = CodeParts::new(
+        &workspace.project,
+        &workspace.repository,
+        &workspace.structure_profiles,
+        &read,
+        areas,
+    );
+    let disk = Disk {
+        root: workspace.git.root(),
+    };
+    for &suite in suites.iter().filter(|suite| parts.reads(suite)) {
+        let log = SuiteLog::of(suite, &workspace.model.checks, markers, &records);
+        if log.is_missing() {
+            notes.push(format!(
+                "suite `{}`: no harness log arrived, so the links that its tests reach are not compared with the needs",
+                suite.name
+            ));
+        }
+        let unread = parts.unread_links(suite, &log.checks, &|path| disk.read_text(path));
+        findings.extend(unread.into_iter().map(|unread| {
+            let kind = &unread.link.kind;
+            let has_finder = workspace
+                .structure_profiles
+                .iter()
+                .any(|profile| profile.needs.iter().any(|need| need.link_kind == *kind));
+            let remedy = if has_finder {
+                "Make a `[[need]]` entry read the call".to_string()
+            } else {
+                format!("No `[[need]]` entry has the kind `{kind}`, so add a need finder of that kind")
+            };
+            Finding {
+                stops_merge: parts.is_managed(&unread.at),
+                message: format!(
+                    "the test `{}` reached the {kind} link `{}`, which no need finder read from the test or its apparatus, so its Checks do not narrow. {remedy}",
+                    unread.test, unread.link.address
+                ),
+                line: Some(unread.at.2),
+                file: unread.at.1,
+                rule: UNREAD_LINK.to_string(),
+            }
+        }));
+    }
+    Ok((findings, notes))
 }
 
 /// The projects that the wiring starts from a library area. Several builders may read one AppHost,

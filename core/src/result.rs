@@ -4,6 +4,7 @@ use serde_json::{json, Value};
 
 use crate::digest::FINGERPRINT_SCHEMES;
 use crate::fingerprint::{Fingerprint, Parts};
+use crate::harness::TestLinks;
 use crate::tree::Edit;
 
 pub const FORMAT: &str = "result-1";
@@ -56,6 +57,8 @@ pub struct NewResult<'a> {
     pub at: &'a str,
     pub condition: Value,
     pub components: Value,
+    /// The links of the report, `None` when it has none.
+    pub links: Option<&'a [TestLinks]>,
 }
 
 impl NewResult<'_> {
@@ -82,6 +85,10 @@ impl NewResult<'_> {
         });
         if !self.edits.is_empty() {
             body["tree"]["edits"] = self.edits.iter().map(Edit::to_json).collect();
+        }
+        if let Some(links) = self.links {
+            let of_check = links.iter().filter(|entry| self.tests.iter().any(|test| test.name == entry.test));
+            body["links"] = of_check.map(TestLinks::to_json).collect();
         }
         if let Some(commit) = self.commit {
             body["commit"] = Value::String(commit.to_string());
@@ -113,6 +120,7 @@ pub struct StoredResult {
     pub commit: Option<String>,
     pub condition: Value,
     pub components: Value,
+    pub links: Option<Vec<TestLinks>>,
 }
 
 impl StoredResult {
@@ -165,6 +173,7 @@ impl StoredResult {
             commit: text(&body["commit"]),
             condition: body.get("condition").filter(|condition| condition.is_object()).cloned().unwrap_or_else(|| json!({})),
             components: body.get("components").filter(|components| components.is_array()).cloned().unwrap_or_else(|| json!([])),
+            links: body.get("links").and_then(TestLinks::list_from_json),
         })
     }
 

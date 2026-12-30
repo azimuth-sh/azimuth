@@ -15,6 +15,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
+use crate::harness::TestLinks;
 use crate::model::Condition;
 use crate::project::{Project, Suite};
 use crate::runners;
@@ -307,6 +308,8 @@ pub struct Report {
     pub tests: Vec<ReportedTest>,
     /// `None` when the report has no `components`, as the report of an adapter that predates them.
     pub components: Option<Vec<ComponentEntry>>,
+    /// `None` when the report has no `links`, so no harness log arrived.
+    pub links: Option<Vec<TestLinks>>,
 }
 
 #[derive(Debug)]
@@ -701,7 +704,14 @@ fn parse_report(stdout: &str) -> Launch {
         Some(Value::Array(items)) => Some(items.iter().filter_map(read_component).collect()),
         Some(_) => return crashed("a report whose `components` is not a list"),
     };
-    Launch::Ran(Report { adapter_name: name.to_string(), adapter_version: version.to_string(), tests, components })
+    let links = match report.get("links") {
+        None => None,
+        Some(list) => match TestLinks::list_from_json(list) {
+            Some(links) => Some(links),
+            None => return crashed("a report whose `links` is not a list of `test` and `links`, each link with `kind` and `address`"),
+        },
+    };
+    Launch::Ran(Report { adapter_name: name.to_string(), adapter_version: version.to_string(), tests, components, links })
 }
 
 /// An entry that names no component is dropped, so the component it was meant for has no read.
