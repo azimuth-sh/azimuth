@@ -45,11 +45,11 @@ fn facts_json_holds_the_columns_of_each_edge() {
     assert_eq!(rows.len(), 2, "{rows:#?}");
     assert_eq!(
         named(&rows, "Loans:Limit")["columns"],
-        json!({ "kind": "setting", "name": "Loans:Limit", "area": "all", "unit": "Loans/Lend", "edge": "uses" })
+        json!({ "kind": "setting", "name": "Loans:Limit", "area": "all", "edge_area": "all", "unit": "Loans/Lend", "edge": "uses" })
     );
     assert_eq!(
         named(&rows, "Loans:Days")["columns"],
-        json!({ "kind": "setting", "name": "Loans:Days", "area": "all", "edge": "defines" })
+        json!({ "kind": "setting", "name": "Loans:Days", "area": "all", "edge_area": "all", "edge": "defines" })
     );
 }
 
@@ -66,7 +66,7 @@ fn facts_text_prints_each_edge() {
         .lines()
         .find(|line| line.contains("Loans:Limit"))
         .unwrap_or_else(|| panic!("no line of the edge:\n{}", output.text()));
-    for word in ["kind = setting", "area = all", "Loans/Lend", "edge = uses"] {
+    for word in ["kind = setting", "area = all", "edge_area = all", "Loans/Lend", "edge = uses"] {
         assert!(line.contains(word), "no {word:?} in {line:?}");
     }
 }

@@ -369,8 +369,13 @@ fn a_row_has_the_area_of_its_profile() {
         .iter()
         .map(|row| column(row, "area"))
         .collect();
+    let edge_areas: BTreeSet<&str> = rows(facts())
+        .iter()
+        .map(|row| column(row, "edge_area"))
+        .collect();
 
     assert_eq!(areas, BTreeSet::from(["api"]));
+    assert_eq!(edge_areas, BTreeSet::from(["api"]));
 }
 
 // behavior-graph-builder-dotnet: A row from `files` names the unit that claims the file, and has no unit where no kind claims it
