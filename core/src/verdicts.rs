@@ -9,11 +9,12 @@ use toml::{Table, Value};
 use crate::graph::Graph;
 use crate::links::Link;
 use crate::markers::Marker;
+use crate::project::Component;
 use crate::structure::{CoreRule, Effect, Form, Rule, Selector, StructureProfile, CORE_RULES};
 
 mod reach;
 
-pub use reach::{of_areas as reach_of_areas, Reached};
+pub use reach::{components_reaching, of_areas as reach_of_areas, Reached, Reaching};
 
 /// The structure profile of one area with the document of its graph builder.
 pub type Area<'w> = (&'w StructureProfile, &'w Graph);
@@ -24,6 +25,7 @@ const APPARATUS_ROLE: &str = "apparatus";
 const CODE_ROLES: [&str; 5] = [OPERATION_ROLE, "setup", "shared", "private", "global"];
 const TEST_CODE_ROLES: [&str; 2] = [TEST_ROLE, APPARATUS_ROLE];
 const ROLES_THAT_REFERENCE_OPERATIONS: [&str; 3] = ["test", "apparatus", "global"];
+pub const UNDECLARED_SIDE_ID: &str = "a-library-link-end-has-a-declared-side";
 
 /// A place in the code that breaks a rule.
 pub struct Broken {
@@ -156,7 +158,7 @@ pub fn core_rules(
     reached: &Reached,
     areas: &[Area],
 ) -> Vec<(&'static CoreRule, Broken)> {
-    let [operations, mixed, unclaimed, unreached, apparatus, _] = &CORE_RULES;
+    let [operations, mixed, unclaimed, unreached, apparatus, _, offers, across] = &CORE_RULES;
     let units = units(graph);
     let mut found = Vec::new();
 
@@ -219,6 +221,69 @@ pub fn core_rules(
             found.push(breaks(apparatus, file, None, &what));
         }
     }
+
+    for offer in &graph.library_offers {
+        let what = format!(
+            "`{}` of the area `{}` offers `{}`",
+            offer["unit"].as_str().unwrap_or_default(),
+            graph.area,
+            offer["address"].as_str().unwrap_or_default()
+        );
+        let file = offer["file"].as_str().unwrap_or_default();
+        found.push(breaks(offers, file, offer["line"].as_u64(), &what));
+    }
+
+    for ((file, line, from, area), reached) in into_other_components(graph, &units, areas, &others)
+    {
+        let reached: Vec<String> = reached.iter().map(|unit| format!("`{unit}`")).collect();
+        let what = format!(
+            "`{from}` of the area `{}` references {} of the area `{area}`",
+            graph.area,
+            reached.join(", ")
+        );
+        found.push(breaks(across, file, line, &what));
+    }
+    found
+}
+
+/// The file and line of a reference, the referencing unit and the referenced area.
+type Crossing<'g> = (&'g str, Option<u64>, &'g str, &'g str);
+
+/// The units that code of a code role references in an area of a component that is not its own.
+/// A reference whose line two units hold names both.
+fn into_other_components<'g>(
+    graph: &'g Graph,
+    units: &[Unit<'g>],
+    areas: &[Area<'g>],
+    others: &[Vec<Unit<'g>>],
+) -> BTreeMap<Crossing<'g>, BTreeSet<&'g str>> {
+    let mut found: BTreeMap<Crossing, BTreeSet<&str>> = BTreeMap::new();
+    for (area, held) in areas.iter().zip(others) {
+        let other = area.1;
+        if other.component.is_none() || other.component == graph.component {
+            continue;
+        }
+        let into = references_across(
+            graph,
+            units,
+            std::slice::from_ref(area),
+            std::slice::from_ref(held),
+        );
+        for reference in into {
+            if !CODE_ROLES.contains(&reference.from.role) {
+                continue;
+            }
+            found
+                .entry((
+                    reference.file,
+                    reference.line,
+                    reference.from.name,
+                    other.area.as_str(),
+                ))
+                .or_default()
+                .insert(reference.to.name);
+        }
+    }
     found
 }
 
@@ -227,7 +292,7 @@ pub fn markers_outside_tests(
     graph: &Graph,
     markers: &[Marker],
 ) -> Vec<(&'static CoreRule, Broken)> {
-    let [.., marked] = &CORE_RULES;
+    let [_, _, _, _, _, marked, ..] = &CORE_RULES;
     let units = units(graph);
     let read: BTreeSet<&str> = units
         .iter()
@@ -409,6 +474,8 @@ pub struct Row {
     /// The roles of the units that the row is about, which `in_roles` reads.
     roles: BTreeSet<String>,
     columns: Map<String, Json>,
+    /// The kind of the unit that has the need, in a row of `link`.
+    need_kind: Option<String>,
 }
 
 impl Row {
@@ -426,8 +493,9 @@ impl Row {
 }
 
 /// The rows of the fact `link` whose need stands in the area at this position. A row stands at its
-/// need, and `in_roles` reads the role of the unit that has the need.
-pub fn link_rows(areas: &[Area], links: &[Link], area: usize) -> Vec<Row> {
+/// need, and `in_roles` reads the role of the unit that has the need. A need in a library area gives
+/// one row for each component that reaches its unit.
+pub fn link_rows(areas: &[Area], links: &[Link], reaching: &Reaching, area: usize) -> Vec<Row> {
     let end = |position: usize, unit: &Json| {
         let (profile, graph) = areas[position];
         let unit = units(graph).into_iter().find(|known| unit == known.name)?;
@@ -436,38 +504,66 @@ pub fn link_rows(areas: &[Area], links: &[Link], area: usize) -> Vec<Row> {
             .iter()
             .find(|kind| kind.name == unit.kind)
             .and_then(|kind| kind.side.clone());
-        Some((unit.role.to_string(), side))
+        Some((unit.role.to_string(), unit.kind.to_string(), side))
     };
     links
         .iter()
         .filter(|link| link.from == area)
-        .map(|link| {
+        .flat_map(|link| {
             let from = end(link.from, &link.need["unit"]);
             let to = end(link.to, &link.offer["unit"]);
+            let from_components: Vec<&str> = match &areas[link.from].1.component {
+                Some(component) => vec![component],
+                None => reaching.of(link.from, &link.need["unit"]),
+            };
             let mut columns = Map::new();
             columns.insert("kind".to_string(), link.offer["kind"].clone());
             // The offer's address, so one route has one address whatever its callers write.
             columns.insert("address".to_string(), link.offer["address"].clone());
             columns.insert(
-                "from_component".to_string(),
-                json!(areas[link.from].1.component),
-            );
-            columns.insert(
                 "to_component".to_string(),
                 json!(areas[link.to].1.component),
             );
-            if let Some(side) = from.as_ref().and_then(|(_, side)| side.as_ref()) {
+            if let Some(side) = from.as_ref().and_then(|(.., side)| side.as_ref()) {
                 columns.insert("from_side".to_string(), json!(side));
             }
-            if let Some(side) = to.and_then(|(_, side)| side) {
+            if let Some((.., Some(side))) = to {
                 columns.insert("to_side".to_string(), json!(side));
             }
-            Row {
-                file: link.need["file"].as_str().unwrap_or_default().to_string(),
-                line: link.need["line"].as_u64(),
-                roles: from.map(|(role, _)| role).into_iter().collect(),
-                columns,
+            from_components.into_iter().map(move |component| {
+                let mut columns = columns.clone();
+                columns.insert("from_component".to_string(), json!(component));
+                Row {
+                    file: link.need["file"].as_str().unwrap_or_default().to_string(),
+                    line: link.need["line"].as_u64(),
+                    roles: from.iter().map(|(role, ..)| role.clone()).collect(),
+                    need_kind: from.as_ref().map(|(_, kind, _)| kind.clone()),
+                    columns,
+                }
+            })
+        })
+        .collect()
+}
+
+/// The rows of `link` whose `from_component` does not declare their `from_side`. A library area
+/// reads no component, so nothing else holds the sides of its kinds against one.
+pub fn undeclared_sides(rows: &[Row], components: &[Component]) -> Vec<Broken> {
+    rows.iter()
+        .filter_map(|row| {
+            let side = row.columns.get("from_side")?.as_str()?;
+            let name = row.columns.get("from_component")?.as_str()?;
+            let component = components.iter().find(|component| component.name == name)?;
+            if component.sides.iter().any(|declared| declared == side) {
+                return None;
             }
+            Some(Broken {
+                file: row.file.clone(),
+                line: row.line,
+                message: format!(
+                    "the kind `{}` declares the side `{side}`, and the component `{name}`, which reaches this need, does not. Add the side to its `sides`, or do not reach this code from it",
+                    row.need_kind.as_deref().unwrap_or_default()
+                ),
+            })
         })
         .collect()
 }
@@ -496,6 +592,7 @@ fn rows(name: &str, graph: &Graph, units: &[Unit]) -> Vec<Row> {
             }
             Row {
                 line: row["line"].as_u64(),
+                need_kind: None,
                 roles: unit
                     .and_then(|unit| named.get(unit))
                     .map(|unit| unit.role.to_string())
@@ -527,6 +624,7 @@ fn file_units(units: &[Unit]) -> Vec<Row> {
             Row {
                 file: file.to_string(),
                 line: None,
+                need_kind: None,
                 roles,
                 columns,
             }

@@ -12,7 +12,10 @@ sealed record StartedProject(string[] Compiles, Fill[] Settings, Fill[] Names);
 /// <summary>The digests of the code that states the wiring.</summary>
 sealed record AppHost(string Project, string[] Outside, Dictionary<string, string> Files);
 
-sealed record Wiring(AppHost[] AppHosts, StartedProject[] Started);
+/// <summary>A started project whose folder lies in a library area, with the place of its `AddProject`.</summary>
+sealed record LibraryProject(string Project, string Folder, string File, int Line);
+
+sealed record Wiring(AppHost[] AppHosts, StartedProject[] Started, LibraryProject[] Libraries);
 
 /// <summary>An AppHost project as MSBuild evaluates it. `Projects` is each referenced project by the name of its type in `Projects`.</summary>
 sealed record AppHostProject(string Path, List<string> Compile, Dictionary<string, string> Projects, string[] Outside);
@@ -22,8 +25,10 @@ sealed record AppHostProject(string Path, List<string> Compile, Dictionary<strin
 /// </summary>
 static class WiringReading
 {
-    sealed class Started(string name, string? project)
+    sealed class Started(string name, string? project, string file, int line)
     {
+        public string File { get; } = file;
+        public int Line { get; } = line;
         public string Name { get; } = name;
         public string? Project { get; } = project;
         public List<(string Name, Started From)> Settings { get; } = [];
@@ -34,6 +39,7 @@ static class WiringReading
     {
         var files = new List<AppHost>();
         var started = new List<StartedProject>();
+        var libraries = new List<LibraryProject>();
         foreach (var appHost in appHosts)
         {
             var code = appHost.Compile.Where(File.Exists).ToList();
@@ -44,13 +50,21 @@ static class WiringReading
             string? ComponentOf(Started resource) => repository.Relative(resource.Project) is { } project ? repository.ComponentAt(project) : null;
             foreach (var resource in resources)
                 if (resource.Project is { } project)
-                    started.Add(new StartedProject(
-                        Closure(project, references),
-                        resource.Settings.Select(fill => new Fill(fill.Name, ComponentOf(fill.From))).ToArray(),
-                        resource.Referenced.Select(from => new Fill(from.Name, ComponentOf(from))).ToArray()));
+                {
+                    // A library runs as no component, so nothing that the AppHost gives it is read.
+                    if (repository.Relative(project) is { } path && repository.LiesInLibrary(path))
+                        libraries.Add(new LibraryProject(
+                            Path.GetFileNameWithoutExtension(project), path[..Math.Max(path.LastIndexOf('/'), 0)],
+                            repository.Relative(resource.File) ?? resource.File, resource.Line));
+                    else
+                        started.Add(new StartedProject(
+                            Closure(project, references),
+                            resource.Settings.Select(fill => new Fill(fill.Name, ComponentOf(fill.From))).ToArray(),
+                            resource.Referenced.Select(from => new Fill(from.Name, ComponentOf(from))).ToArray()));
+                }
         }
 
-        return new Wiring(files.ToArray(), started.ToArray());
+        return new Wiring(files.ToArray(), started.ToArray(), libraries.ToArray());
     }
 
     static string[] Closure(string project, Func<string, List<string>> references)
@@ -108,7 +122,7 @@ static class WiringReading
                 access.Name.Identifier.ValueText != "AddProject" ? Resource(access.Expression)
                 : resources.TryGetValue(call, out var known) ? known
                 : call.ArgumentList.Arguments is [var first, ..] && Text(first.Expression) is { } name
-                    ? resources[call] = new Started(name, ProjectOf(call, access.Name))
+                    ? resources[call] = new Started(name, ProjectOf(call, access.Name), file, access.Name.GetLocation().GetLineSpan().StartLinePosition.Line + 1)
                     : null,
             _ => null,
         };

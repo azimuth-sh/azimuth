@@ -52,7 +52,7 @@ static class Cache
 
     /// <summary>The parts of the profile that decide what is read from a file. Kinds are matched again on every pass.</summary>
     public static string DigestOfProfile(Repository repository, Profile profile) =>
-        Digest(Encoding.UTF8.GetBytes(string.Join('\n', profile.Extracting.Concat(repository.Mounts).Concat(repository.Components).Append(profile.Solution))));
+        Digest(Encoding.UTF8.GetBytes(string.Join('\n', profile.Extracting.Concat(repository.Mounts).Concat(repository.Components).Concat(repository.LibraryAreas).Append(profile.Solution))));
 
     /// <summary>Null with the reason when the folder holds no cache that this pass can start from.</summary>
     public static Cached? Load(string folder, CacheMeta current, out string reason)

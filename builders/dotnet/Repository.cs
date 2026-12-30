@@ -9,6 +9,7 @@ sealed class Repository
 {
     readonly List<(string Area, string Mount)> mounts = [];
     readonly List<(string Name, string[] Areas)> components = [];
+    readonly HashSet<string> profiled = new(StringComparer.Ordinal);
 
     public string Root { get; }
     public string Area { get; }
@@ -20,8 +21,12 @@ sealed class Repository
         Area = options.Area;
         var repository = Toml.Read(Path.Combine(Root, "azimuth", "repository.toml"));
         foreach (var area in Toml.Tables(repository, "area"))
+        {
+            if (area.ContainsKey("profile")) profiled.Add((string)area["name"]);
             foreach (var mount in Toml.Strings(area.GetValueOrDefault("mounts")))
                 mounts.Add(((string)area["name"], mount.Trim('/')));
+        }
+
         var project = Toml.Read(options.ProjectFile);
         foreach (var component in Toml.Tables(project, "component"))
             components.Add(((string)component["name"], Toml.Strings(component.GetValueOrDefault("areas"))));
@@ -44,6 +49,15 @@ sealed class Repository
     public IEnumerable<string> Mounts => mounts.Select(mount => mount.Area + " " + mount.Mount);
 
     public IEnumerable<string> Components => components.Select(component => component.Name + " " + string.Join(' ', component.Areas));
+
+    /// <summary>A library area has a profile and no component.</summary>
+    bool IsLibrary(string? area) => area is not null && profiled.Contains(area) && !components.Any(component => component.Areas.Contains(area));
+
+    public bool AreaIsLibrary => IsLibrary(Area);
+
+    public bool LiesInLibrary(string file) => IsLibrary(AreaOf(file));
+
+    public IEnumerable<string> LibraryAreas => profiled.Where(IsLibrary).Order(StringComparer.Ordinal);
 
     /// <summary>The one component whose area holds the file, or null.</summary>
     public string? ComponentAt(string file)

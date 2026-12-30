@@ -34,12 +34,15 @@ sealed class StartUp
     readonly HashSet<string> options = [];
     readonly Dictionary<string, List<string>> implementations = [];
 
-    /// <summary>A file of a `global` kind, a file of top-level statements and a `Main` method are the entry points.</summary>
+    /// <summary>
+    /// A file of a `global` kind, a file of top-level statements and a `Main` method are the entry points.
+    /// A library area has none, because only a component starts.
+    /// </summary>
     public StartUp(Profile profile, Repository repository, List<FileRecord> files, Members members)
     {
         var global = profile.Kinds.Where(kind => kind.Role == "global" && kind.MatchesByPathAlone).ToList();
         var queue = new Queue<(FileRecord File, int Start, int Length)>();
-        foreach (var file in files.Where(file => repository.InArea(file.Path)))
+        foreach (var file in files.Where(file => !repository.AreaIsLibrary && repository.InArea(file.Path)))
             if (file.TopLevelStatements || global.Any(kind => kind.TryMatchPath(file.Path, out _))) queue.Enqueue((file, 0, int.MaxValue));
             else foreach (var main in file.MainMethods) queue.Enqueue((file, main.Start, main.Length));
 

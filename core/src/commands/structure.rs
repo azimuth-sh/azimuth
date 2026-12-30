@@ -80,7 +80,14 @@ pub fn guide(names: &[String]) -> i32 {
             .chain(&profiles_of_checkouts)
             .find(|profile| profile.area == area.name);
         match profile {
-            Some(profile) => print_profile(profile),
+            Some(profile) => {
+                let library = !workspace
+                    .project
+                    .components
+                    .iter()
+                    .any(|component| component.areas.contains(&area.name));
+                print_profile(profile, library);
+            }
             None => println!("the area `{}` has no structure profile", area.name),
         }
     }
@@ -127,7 +134,7 @@ fn read_checkouts(
     }
 }
 
-fn print_profile(profile: &StructureProfile) {
+fn print_profile(profile: &StructureProfile, library: bool) {
     println!("# area `{}`", profile.area);
     if !profile.kinds.is_empty() {
         println!("\n## kinds\n");
@@ -136,7 +143,7 @@ fn print_profile(profile: &StructureProfile) {
         }
     }
     println!("\n## rules");
-    for group in groups(profile) {
+    for group in groups(profile, library) {
         println!("\n### {}", group.heading);
         for rule in group.rules {
             println!("\n{}: {}", rule.id, indented(rule.says));
@@ -194,7 +201,7 @@ struct Group<'p> {
 }
 
 /// The groups that hold a rule. A rule stands in each group that it names.
-fn groups(profile: &StructureProfile) -> Vec<Group<'_>> {
+fn groups(profile: &StructureProfile, library: bool) -> Vec<Group<'_>> {
     let mut groups: Vec<Group> = Vec::new();
     for kind in &profile.kinds {
         groups.push(Group {
@@ -210,7 +217,10 @@ fn groups(profile: &StructureProfile) -> Vec<Group<'_>> {
             rules: Vec::new(),
         });
     }
-    for core in &CORE_RULES {
+    for core in CORE_RULES
+        .iter()
+        .filter(|core| library || !core.only_library_areas)
+    {
         let rule = GuidedRule {
             id: core.id,
             says: core.says,
@@ -335,6 +345,7 @@ const CASE_UNREPORTED: &str = "a-planted-case-is-reported";
 const CASE_UNWRITTEN: &str = "a-planted-case-is-written";
 const PATTERN_WITHOUT_FILE: &str = "a-reads-pattern-matches-a-file";
 const READER_NO_UNIT: &str = "a-reader-is-a-unit";
+const STARTED_LIBRARY: &str = "a-started-project-lies-in-an-area-of-a-component";
 
 impl Finding {
     fn about(rule: &Rule, id: &str, message: String) -> Finding {
@@ -452,6 +463,8 @@ fn judge(workspace: &Workspace, graphs: &[Graph]) -> Result<Vec<Finding>, Fault>
     let areas = areas_of(workspace, &graphs);
     let links = links::between(&graphs);
     let reached = verdicts::reach_of_areas(&areas, &links, &suites);
+    let components = &workspace.project.components;
+    let reaching = verdicts::components_reaching(&areas, components);
     for (position, (&(profile, graph), reached)) in areas.iter().zip(&reached).enumerate() {
         findings.extend(
             verdicts::core_rules(profile, graph, reached, &areas)
@@ -459,7 +472,21 @@ fn judge(workspace: &Workspace, graphs: &[Graph]) -> Result<Vec<Finding>, Fault>
                 .chain(verdicts::markers_outside_tests(graph, &markers))
                 .map(|(rule, broken)| in_code(profile, rule.id, Level::Enforced, broken)),
         );
-        let link_rows = verdicts::link_rows(&areas, &links, position);
+        let link_rows = verdicts::link_rows(&areas, &links, &reaching, position);
+        if graph.component.is_none() {
+            findings.extend(
+                verdicts::undeclared_sides(&link_rows, components)
+                    .into_iter()
+                    .map(|broken| {
+                        in_code(
+                            profile,
+                            verdicts::UNDECLARED_SIDE_ID,
+                            Level::Enforced,
+                            broken,
+                        )
+                    }),
+            );
+        }
         for rule in &profile.rules {
             findings.extend(
                 verdicts::rule(profile, rule, graph, &link_rows)
@@ -468,9 +495,31 @@ fn judge(workspace: &Workspace, graphs: &[Graph]) -> Result<Vec<Finding>, Fault>
             );
         }
     }
+    findings.extend(graphs.iter().flat_map(|graph| started_libraries(graph)));
     findings.extend(judge_reads(workspace, &graphs, files));
     findings.extend(prove(workspace, &graphs)?);
     Ok(findings.into_iter().collect())
+}
+
+/// The projects that the wiring starts from a library area. Several builders may read one AppHost,
+/// so the message names nothing of the area whose graph reports the project.
+fn started_libraries(graph: &Graph) -> impl Iterator<Item = Finding> + '_ {
+    graph.entries("library_projects").iter().map(|entry| {
+        let folder = entry["folder"]
+            .as_str()
+            .map(|folder| format!(" in the folder `{folder}`"))
+            .unwrap_or_default();
+        let message = format!(
+            "the AppHost starts the project `{}`{folder}, which lies in a library area. A project that runs is a component: list its area in the `areas` of a component, or do not start it",
+            entry["project"].as_str().unwrap_or_default()
+        );
+        Finding::at_entry(
+            entry["file"].as_str().unwrap_or_default(),
+            entry["line"].as_u64().unwrap_or(1),
+            STARTED_LIBRARY,
+            message,
+        )
+    })
 }
 
 /// Each graph with the structure profile of its area.
@@ -689,6 +738,7 @@ fn prove(workspace: &Workspace, graphs: &[&Graph]) -> Result<Vec<Finding>, Fault
         .collect();
     let areas = areas_of(workspace, &with_cases);
     let links = links::between(&with_cases);
+    let reaching = verdicts::components_reaching(&areas, &workspace.project.components);
 
     for (proven, case, path) in awaited {
         let reported = proven.profiles.iter().any(|profile| {
@@ -697,7 +747,7 @@ fn prove(workspace: &Workspace, graphs: &[&Graph]) -> Result<Vec<Finding>, Fault
                 .enumerate()
                 .filter(|(_, (_, graph))| graph.area == profile.area)
                 .any(|(position, &(_, graph))| {
-                    let link_rows = verdicts::link_rows(&areas, &links, position);
+                    let link_rows = verdicts::link_rows(&areas, &links, &reaching, position);
                     verdicts::rule(profile, proven.rule, graph, &link_rows)
                         .iter()
                         .any(|broken| broken.file == from_root(&path))

@@ -209,44 +209,66 @@ pub struct CoreRule {
     pub author_guide: &'static str,
     /// The roles that the rule judges. None means the whole area.
     pub roles: &'static [&'static str],
+    /// Whether the rule judges only an area that no component lists.
+    pub only_library_areas: bool,
 }
 
-pub const CORE_RULES: [CoreRule; 6] = [
+pub const CORE_RULES: [CoreRule; 8] = [
     CoreRule {
         id: "only-tests-apparatus-and-global-units-reference-an-operation",
         says: "Only tests, apparatus and global units reference an operation.",
         author_guide: "Do not call another operation. Move what both need into shared code.",
         roles: &["operation", "setup", "shared", "private"],
+        only_library_areas: false,
     },
     CoreRule {
         id: "code-and-tests-stand-in-separate-files",
         says: "A file holds no units of a code role together with units of the role test or apparatus.",
         author_guide: "Write tests and test helpers in files of their own. In Rust, write `#[cfg(test)] mod tests;` and put the tests in `tests.rs` in the folder of the module.",
         roles: &["operation", "shared", "private", "global", "setup", "test", "apparatus"],
+        only_library_areas: false,
     },
     CoreRule {
         id: "a-kind-claims-every-file",
         says: "A kind claims every file that the graph builder reads in a managed folder.",
         author_guide: "Put a new file where a kind of this area matches it. When no kind fits, ask for a new kind before you write the file.",
         roles: &[],
+        only_library_areas: false,
     },
     CoreRule {
         id: "code-is-reached-or-loaded",
         says: "Unreached code is a finding.",
         author_guide: "Reference new code from the code that uses it, or delete it. Code that a suite loads by path needs a `loads` entry on that suite.",
         roles: &["operation", "shared", "private"],
+        only_library_areas: false,
     },
     CoreRule {
         id: "apparatus-is-reached-or-loaded",
         says: "Apparatus that nothing reaches and no suite loads is a finding.",
         author_guide: "Delete test helpers that no test uses. A helper that a runner loads by path needs a `loads` entry on its suite.",
         roles: &["apparatus"],
+        only_library_areas: false,
     },
     CoreRule {
         id: "a-marked-test-stands-in-a-test-unit",
         says: "A marked test stands in a unit of the role test.",
         author_guide: "Put a marker only on a test, in a file that a kind of the role test claims.",
         roles: &["test"],
+        only_library_areas: false,
+    },
+    CoreRule {
+        id: "an-area-of-no-component-offers-nothing",
+        says: "An area of no component offers nothing.",
+        author_guide: "Map a route and write its handler in an area of the component that serves the route.",
+        roles: &[],
+        only_library_areas: true,
+    },
+    CoreRule {
+        id: "code-references-only-its-own-component-and-libraries",
+        says: "Code references only areas of its own component and library areas.",
+        author_guide: "Call another component over a link. Put code that several components use into a library area, which no component lists, and keep that code free of references to any component.",
+        roles: &["operation", "shared", "private", "global", "setup"],
+        only_library_areas: false,
     },
 ];
 

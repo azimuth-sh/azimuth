@@ -14,7 +14,7 @@ use crate::structure::StructureProfile;
 use crate::workspace::Workspace;
 
 const FORMAT: &str = "graph-1";
-const LISTS: [&str; 10] = [
+const LISTS: [&str; 11] = [
     "errors",
     "units",
     "unclaimed",
@@ -25,13 +25,18 @@ const LISTS: [&str; 10] = [
     "offers",
     "tests",
     "unread",
+    "library_projects",
 ];
 
-/// The document of the builder of one area, with the component in front of every address.
+/// The document of the builder of one area, with the component in front of the address of every
+/// offer.
 pub struct Graph {
     pub area: String,
-    /// The component that the area is part of.
-    pub component: String,
+    /// The component that the area is part of. `None` for a library area.
+    pub component: Option<String>,
+    /// The offers of a library area. No component can offer them, so they are no part of the
+    /// document that links and printed facts are read from.
+    pub library_offers: Vec<Value>,
     document: Value,
 }
 
@@ -167,10 +172,20 @@ fn read_one(
         .components
         .iter()
         .find(|component| component.areas.contains(&profile.area))
-        .expect("an area with a profile belongs to a component");
-    for offer in document["offers"].as_array_mut().into_iter().flatten() {
-        if let Some(address) = offer["address"].as_str() {
-            offer["address"] = Value::String(format!("{}: {address}", component.name));
+        .map(|component| component.name.clone());
+    let mut library_offers = Vec::new();
+    match &component {
+        Some(component) => {
+            for offer in document["offers"].as_array_mut().into_iter().flatten() {
+                if let Some(address) = offer["address"].as_str() {
+                    offer["address"] = Value::String(format!("{component}: {address}"));
+                }
+            }
+        }
+        None => {
+            if let Some(offers) = document.get_mut("offers").and_then(Value::as_array_mut) {
+                library_offers = std::mem::take(offers);
+            }
         }
     }
     // A rule tests the area and the unit of an edge as columns, and no builder writes them.
@@ -189,7 +204,8 @@ fn read_one(
     }
     Ok(Graph {
         area: profile.area.clone(),
-        component: component.name.clone(),
+        component,
+        library_offers,
         document,
     })
 }

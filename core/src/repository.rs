@@ -161,8 +161,8 @@ pub fn check_against_project(file: &RepositoryFile, project: &Project, label: &s
     errors
 }
 
-/// A profile finds routes and other offers, and only one component can be the one that offers
-/// them.
+/// A profile finds routes and other offers, and at most one component can be the one that offers
+/// them. An area that no component lists is a library area.
 fn profiled_area_error(area: &MountedArea, project: &Project, label: &str) -> Option<ReadingError> {
     area.profile.as_ref()?;
     let listing: Vec<String> = project
@@ -171,15 +171,14 @@ fn profiled_area_error(area: &MountedArea, project: &Project, label: &str) -> Op
         .filter(|component| component.areas.contains(&area.name))
         .map(|component| format!("`{}`", component.name))
         .collect();
-    let problem = match listing.len() {
-        1 => return None,
-        0 => "no component lists it. List it in the `areas` of one [[component]] of the project file, or remove `profile`".to_string(),
-        _ => format!(
-            "the components {} list it. An area with a `profile` belongs to one component; take it out of the others",
-            listing.join(" and ")
-        ),
-    };
-    let message = format!("the area `{}` has a `profile` in {label}, and {problem}", area.name);
+    if listing.len() < 2 {
+        return None;
+    }
+    let message = format!(
+        "the area `{}` has a `profile` in {label}, and the components {} list it. An area with a `profile` belongs to at most one component; take it out of the others",
+        area.name,
+        listing.join(" and ")
+    );
     Some(ReadingError::new(KIND, REPOSITORY_FILE, area.line, message))
 }
 

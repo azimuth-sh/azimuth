@@ -11,7 +11,7 @@ use super::{
 };
 use crate::graph::Graph;
 use crate::links::Link;
-use crate::project::Suite;
+use crate::project::{Component, Suite};
 use crate::structure::StructureProfile;
 
 /// The positions of two units: the one a step leaves and the one it reaches.
@@ -107,9 +107,7 @@ pub fn of_areas(areas: &[Area], links: &[Link], suites: &[&Suite]) -> Vec<Reache
         }
     }
 
-    let implementations = implementations(&units);
-    let mut steps = references(&units, &implementations);
-    steps.extend(type_arguments(&units));
+    let mut steps = code_steps(&units);
     steps.extend(links.iter().filter_map(|link| {
         Some((
             units.named(link.from, &link.need["unit"])?,
@@ -129,6 +127,67 @@ pub fn of_areas(areas: &[Area], links: &[Link], suites: &[&Suite]) -> Vec<Reache
             apparatus: apparatus[first..end].to_vec(),
         })
         .collect()
+}
+
+/// The components that reach each unit of the library areas.
+pub struct Reaching<'a> {
+    /// By area, then by unit name, in the order of the components in the project file.
+    areas: Vec<BTreeMap<&'a str, Vec<&'a str>>>,
+}
+
+impl<'a> Reaching<'a> {
+    pub fn of(&self, area: usize, unit: &Json) -> Vec<&'a str> {
+        unit.as_str()
+            .and_then(|unit| self.areas[area].get(unit))
+            .cloned()
+            .unwrap_or_default()
+    }
+}
+
+/// A component reaches a unit of a library area when a unit of one of its areas reaches it by
+/// references, through units of any area.
+pub fn components_reaching<'a>(areas: &[Area<'a>], components: &'a [Component]) -> Reaching<'a> {
+    let units = Units::new(areas);
+    let mut found = vec![BTreeMap::<&str, Vec<&str>>::new(); areas.len()];
+    if areas.iter().all(|(_, graph)| graph.component.is_some()) {
+        return Reaching { areas: found };
+    }
+    let steps = code_steps(&units);
+    for component in components {
+        let starts = areas
+            .iter()
+            .flat_map(|&(_, graph)| {
+                let own = graph.component.as_deref() == Some(component.name.as_str());
+                std::iter::repeat_n(own, graph.entries("units").len())
+            })
+            .collect();
+        let reached = reached(&steps, starts);
+        for (area, (&(_, graph), &first)) in areas.iter().zip(&units.firsts).enumerate() {
+            if graph.component.is_some() {
+                continue;
+            }
+            let held = first..first + graph.entries("units").len();
+            for (unit, _) in units.all[held.clone()]
+                .iter()
+                .zip(&reached[held])
+                .filter(|(_, &reached)| reached)
+            {
+                found[area]
+                    .entry(unit.name)
+                    .or_default()
+                    .push(component.name.as_str());
+            }
+        }
+    }
+    Reaching { areas: found }
+}
+
+/// The steps that the code itself gives, with no link.
+fn code_steps(units: &Units) -> Vec<Step> {
+    let implementations = implementations(units);
+    let mut steps = references(units, &implementations);
+    steps.extend(type_arguments(units));
+    steps
 }
 
 fn implementations<'g>(units: &Units<'_, 'g>) -> Implementations<'g> {

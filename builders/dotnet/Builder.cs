@@ -68,6 +68,8 @@ static class Builder
         })));
         document["offers"] = Array(routes.Offers.Distinct().OrderBy(offer => offer.File, StringComparer.Ordinal).ThenBy(offer => offer.Line).ThenBy(offer => offer.Route, StringComparer.Ordinal)
             .Select(offer => new JsonObject { ["unit"] = offer.Unit.Name, ["kind"] = "route", ["address"] = offer.Route, ["file"] = offer.File, ["line"] = offer.Line }));
+        document["library_projects"] = Array(compile.Wiring.Libraries.OrderBy(library => library.File, StringComparer.Ordinal).ThenBy(library => library.Line)
+            .Select(library => new JsonObject { ["project"] = library.Project, ["folder"] = library.Folder, ["file"] = library.File, ["line"] = library.Line }));
         document["tests"] = Array(new Tests(units, references, members).Read(area).Select(test => TestJson(test, needs)));
 
         var facts = new JsonObject();
