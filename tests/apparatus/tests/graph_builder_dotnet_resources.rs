@@ -362,7 +362,7 @@ fn a_call_with_an_unreadable_name_is_listed_as_unread() {
 
 // Areas and units
 
-// behavior-graph-builder-dotnet: The `area` of a row is the area that the structure profile reads
+// behavior-graph-builder-dotnet: With no `resources` entry for its kind on the area, the `area` of a row is the area that the structure profile reads
 #[test]
 fn a_row_has_the_area_of_its_profile() {
     let areas: BTreeSet<&str> = rows(facts())

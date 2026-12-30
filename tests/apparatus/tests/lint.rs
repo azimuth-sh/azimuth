@@ -18,7 +18,7 @@ fn unknown_marker(repo: &Repo) -> u64 {
     repo.line_of(LOAN_LIMIT_TESTS, "renewal-counts-as-one-loan")
 }
 
-// behavior: It reports reading errors and findings, and ends with failure on either
+// behavior: It reports reading errors and findings, and ends with failure on a reading error or on a finding that stops the merge
 #[test]
 fn lint_fails_on_a_finding() {
     let repo = Repo::sample();
@@ -27,7 +27,7 @@ fn lint_fails_on_a_finding() {
     assert!(!findings.is_empty());
 }
 
-// behavior: It reports reading errors and findings, and ends with failure on either
+// behavior: It reports reading errors and findings, and ends with failure on a reading error or on a finding that stops the merge
 #[test]
 fn lint_fails_on_a_reading_error() {
     let repo = Repo::sample();
@@ -39,7 +39,7 @@ fn lint_fails_on_a_reading_error() {
     assert_eq!(document["errors"][0]["line"].as_u64(), Some(repo.line_of(LENDING_SPEC, "loan_limit_holds")));
 }
 
-// behavior: With no finding it ends with status 0, with a finding with 1, and on a reading error with 2
+// behavior: With no finding that stops the merge it ends with status 0, with such a finding with 1, and on a reading error with 2
 #[test]
 fn lint_ends_with_one_of_three_statuses() {
     let clean = Repo::sample();
@@ -332,7 +332,7 @@ fn every_finding_carries_a_message_that_names_its_subject() {
     }
 }
 
-// behavior: It ends with a failure status when there is a finding
+// behavior: It ends with a failure status when there is a finding that stops the merge
 #[test]
 fn lint_ends_with_status_one_on_a_finding() {
     let repo = Repo::sample();

@@ -37,7 +37,7 @@ fn named<'a>(rows: &'a [serde_json::Value], name: &str) -> &'a serde_json::Value
         .unwrap_or_else(|| panic!("no row of `{name}`: {rows:#?}"))
 }
 
-// behavior-graph-builder-dotnet: `azimuth structure facts` prints each edge under `resource`, with `kind`, `name`, `area`, `unit` and `edge`
+// behavior-graph-builder-dotnet: `azimuth structure facts` prints each edge under `resource`, with `kind`, `name`, `area`, `edge_area`, `unit` and `edge`
 #[test]
 fn facts_json_holds_the_columns_of_each_edge() {
     let rows = printed_rows(&Repo::desk_with_graph(&document()));
@@ -53,7 +53,7 @@ fn facts_json_holds_the_columns_of_each_edge() {
     );
 }
 
-// behavior-graph-builder-dotnet: `azimuth structure facts` prints each edge under `resource`, with `kind`, `name`, `area`, `unit` and `edge`
+// behavior-graph-builder-dotnet: `azimuth structure facts` prints each edge under `resource`, with `kind`, `name`, `area`, `edge_area`, `unit` and `edge`
 #[test]
 fn facts_text_prints_each_edge() {
     let repo = Repo::desk_with_graph(&document());
@@ -71,7 +71,7 @@ fn facts_text_prints_each_edge() {
     }
 }
 
-// behavior-graph-builder-dotnet: The `area` of a row is the area that the structure profile reads
+// behavior-graph-builder-dotnet: With no `resources` entry for its kind on the area, the `area` of a row is the area that the structure profile reads
 #[test]
 fn each_row_has_the_area_of_the_profile_that_read_it() {
     let row = |name: &str| {

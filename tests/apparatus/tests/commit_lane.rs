@@ -95,7 +95,7 @@ fn with_a_finding() -> Repo {
     repo
 }
 
-// behavior: It ends with failure on a finding
+// behavior: It ends with failure on a finding that stops the merge
 #[test]
 fn the_commit_lane_fails_on_a_finding() {
     let repo = with_a_finding();
@@ -129,7 +129,7 @@ fn the_commit_lane_fails_on_an_owed_check() {
     assert_eq!(local["outcome"], "success", "the same state passes the local lane");
 }
 
-// behavior: With a finding it still runs every Check, and ends with failure
+// behavior: With a finding that stops the merge it still runs every Check, and ends with failure
 #[test]
 fn a_finding_does_not_stop_the_checks_of_the_commit_lane() {
     let repo = with_a_finding();

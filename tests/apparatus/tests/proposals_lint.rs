@@ -60,7 +60,7 @@ fn a_finished_proposal_is_not_read_again() {
     expect_one_missing_path(&findings, "key-rotation", "sources/absent.md");
 }
 
-// behavior-alpha-14-structure: `azimuth lint` reports a copy in a proposal's sources that differs from its origin
+// behavior-alpha-14-structure: `azimuth lint` reports a copy in a change's `snapshots/` that differs from its origin
 #[test]
 fn a_copy_that_differs_from_its_origin_is_reported() {
     let repo = Repo::sample();
@@ -72,7 +72,7 @@ fn a_copy_that_differs_from_its_origin_is_reported() {
     expect_one_at(&findings, "azimuth/changes/api-keys/sources/request.md");
 }
 
-// behavior-alpha-14-structure: A copy that holds the same bytes as its origin, under the same path inside `sources/`, gives no finding
+// behavior-alpha-14-structure: A copy that holds the same bytes as its origin, under the same path inside `snapshots/`, gives no finding
 #[test]
 fn a_copy_with_the_bytes_of_its_origin_is_not_reported() {
     let repo = Repo::sample();
@@ -89,7 +89,7 @@ fn a_copy_with_the_bytes_of_its_origin_is_not_reported() {
     expect_one_at(&findings, "azimuth/changes/api-keys/sources/decisions/one-key.md");
 }
 
-// behavior-alpha-14-structure: The copy is compared with the file under the same path in `sources/` of the initiative whose map lists the change
+// behavior-alpha-14-structure: The copy is compared with the file under the same path in `snapshots/` of the initiative whose map lists the change
 #[test]
 fn the_origin_is_in_the_initiative_whose_map_lists_the_change() {
     let repo = Repo::sample();
@@ -117,7 +117,7 @@ fn a_copy_is_compared_with_an_origin_in_a_finished_initiative() {
     expect_one_at(&findings, "azimuth/changes/api-keys/sources/request.md");
 }
 
-// behavior-alpha-14-structure: A source of a change with no initiative, which has no origin, gives no finding for a copy
+// behavior-alpha-14-structure: A snapshot of a change with no initiative, which has no origin, gives no finding for a copy
 #[test]
 fn a_source_of_a_change_with_no_initiative_is_not_compared() {
     let repo = Repo::sample();
