@@ -170,6 +170,18 @@ fn lint_reports_a_reason_in_realization() {
     expect_one(&repo, LENDING_REALIZATION, line, "reason outside intent");
 }
 
+// behavior-alpha-14-intent-and-views: `azimuth lint` reports a `Reason:` line indented under a `- Choice:` in `realization.md`
+#[test]
+fn lint_reports_a_reason_indented_under_a_choice() {
+    let repo = Repo::sample();
+    repo.write(
+        LENDING_REALIZATION,
+        "### Requirement: loan-limit-holds\nUnit: file desk/lending.txt, in all\n- Choice: a loan is counted at the desk.\n  A count taken later could miss a loan.\n  Reason: the desk sees each loan as it is made.\n",
+    );
+    let line = repo.line_of(LENDING_REALIZATION, "Reason:");
+    expect_one(&repo, LENDING_REALIZATION, line, "reason outside intent");
+}
+
 // behavior-alpha-14-intent-and-views: `Reason: unknown; the code behaved so when the baseline was taken` gives no finding
 #[test]
 fn guard_an_unknown_reason_is_clean() {
