@@ -24,6 +24,7 @@
 //! The Rust graph builder uses `// behavior-graph-builder-rust:` for its list.
 //! The .NET graph builder uses `// behavior-graph-builder-dotnet:` for its list.
 //! Library areas use `// behavior-library-areas:` for their accepted list.
+//! Planning with facts in alpha.14 uses `// behavior-alpha-14-planning:` for its list.
 //! Rows of prose need no annotation, and an annotation naming one is an error.
 
 use std::collections::BTreeSet;
@@ -66,6 +67,7 @@ fn every_behavior_of_the_increment_has_a_test() {
                     || line.trim_start().starts_with("// behavior-graph-builder-rust:")
                     || line.trim_start().starts_with("// behavior-graph-builder-dotnet:")
                     || line.trim_start().starts_with("// behavior-library-areas:")
+                    || line.trim_start().starts_with("// behavior-alpha-14-planning:")
                     || line.trim_start().starts_with("// behavior-contexts-keys:")
                     || line.trim_start().starts_with("// behavior-contexts-conditions:")
                     || line.trim_start().starts_with("// behavior-contexts-components:")
@@ -121,6 +123,9 @@ fn every_behavior_of_the_increment_has_a_test() {
                             || lines[next]
                                 .trim_start()
                                 .starts_with("// behavior-graph-builder-dotnet:")
+                            || lines[next]
+                                .trim_start()
+                                .starts_with("// behavior-alpha-14-planning:")
                             || lines[next]
                                 .trim_start()
                                 .starts_with("// behavior-library-areas:")
@@ -284,6 +289,12 @@ fn every_behavior_of_the_increment_has_a_test() {
                 {
                     named.insert((
                         "increments/graph-builder-dotnet.md".to_string(),
+                        behavior.trim_end().to_string(),
+                    ));
+                } else if let Some(behavior) = line.trim_start().strip_prefix("// behavior-alpha-14-planning: ")
+                {
+                    named.insert((
+                        "increments/alpha-14-planning.md".to_string(),
                         behavior.trim_end().to_string(),
                     ));
                 } else if let Some(behavior) = line.trim_start().strip_prefix("// behavior-library-areas: ")
