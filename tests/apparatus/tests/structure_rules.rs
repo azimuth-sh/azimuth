@@ -847,7 +847,7 @@ fn a_need_value_of_the_wrong_type_is_a_reading_error() {
         ("spread_has_no_method", "true", "\"yes\""),
     ];
     let lines: String = keys.iter().map(|(key, value, _)| format!("{key} = {value}\n")).collect();
-    let sound = format!("link_kinds = [\"grpc\"]\n{}", entry("need", &[&lines]));
+    let sound = format!("link_kinds = [\"grpc\"]\n{}\n[[need]]\n{lines}", warn_rule());
     let words: Vec<String> = keys.iter().map(|(key, _, _)| format!("`{key}`")).collect();
     let mut faults = Vec::new();
     for ((key, value, wrong), word) in keys.iter().zip(&words) {
