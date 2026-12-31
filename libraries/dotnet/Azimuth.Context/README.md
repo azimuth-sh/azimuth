@@ -53,6 +53,11 @@ component itself, gets nothing. The library itself depends on no test framework.
 When `AZIMUTH_READS` is set, the library also sets `PreserveExecutionContext` on each `TestServer`,
 so that a request runs where the name of the test can be read.
 
+The harness log does not yet cover three cases: a test project on xUnit v3, a project that
+references the library as a project rather than as the package, and a host in the test process
+that serves requests over a socket, such as Kestrel. When no test of a suite records a link,
+`azimuth structure lint` says that no harness log arrived.
+
 ## Status
 
 Azimuth is an early alpha. Formats and commands still change between versions.
