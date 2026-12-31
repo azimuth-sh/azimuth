@@ -160,5 +160,4 @@ Step 1 of the skill gives one git command. A test takes it out of the installed 
 | Lint reports a path in a proposal that names no file, and a copy of a source that differs from its origin | increment 3 | the design says so, and lint learns to read files of a change there |
 | A second run of the site job can fail, because the upload of the first run is still there | a later pass | it is older than this pass. Until then a person starts the workflow again and does not run the job again |
 | The sentence about the profile that calls a journey Check the marked exception to the rule of one endpoint | increment 6 | a journey is a test that several Checks share. The profile is built there, and nothing reads the sentence before |
-| The brief of each review carries the six questions | increment 4 | the reviews are built there. Until then a person writes the brief |
 | The suites of this repository run under `cargo-nextest`, CI runs in three jobs, and the tests of the launch limits are split | after this pass | they change how this repository is tested and no behavior of the product |
