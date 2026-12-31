@@ -32,6 +32,11 @@ impl CodeParts<'_> {
         !self.units.areas[self.area_of(unit)].0.manages(path)
     }
 
+    fn is_of_failed_area(&self, path: &str) -> bool {
+        self.area_holding(path)
+            .is_some_and(|area| self.failed_areas.iter().any(|failed| failed == area))
+    }
+
     fn is_schema(&self, unit: usize) -> bool {
         let (profile, _) = self.units.areas[self.area_of(unit)];
         profile
@@ -64,11 +69,19 @@ impl Inputs<'_, '_> {
         if !of_part.is_empty() {
             return of_part;
         }
-        if self.global_files.contains(path) {
-            return of_all(Why::Global);
-        }
-        if self.files.contains(path) {
-            return of_all(Why::Reached);
+        let referenced = if self.global_files.contains(path) {
+            Some(Why::Global)
+        } else {
+            self.files.contains(path).then_some(Why::Reached)
+        };
+        if let Some(why) = referenced {
+            let mut reasons = of_all(why);
+            // The file has no graph, so it takes the fallback beside the reason of the unit that
+            // references it.
+            if parts.is_of_failed_area(path) {
+                reasons.extend(of_all(Why::Fallback));
+            }
+            return reasons;
         }
         // The suite's adapter loads the file that pins it.
         if self.pin.as_deref() == Some(path) {
@@ -81,14 +94,7 @@ impl Inputs<'_, '_> {
         {
             return of_all(Why::ReadBy);
         }
-        let failed = parts
-            .area_holding(path)
-            .is_some_and(|area| parts.failed_areas.iter().any(|held| held == area));
-        of_all(if failed {
-            Why::BuilderFailed
-        } else {
-            Why::Fallback
-        })
+        of_all(Why::Fallback)
     }
 
     fn why_of_unit(&self, unit: usize) -> Why {
