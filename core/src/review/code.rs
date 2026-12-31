@@ -88,7 +88,7 @@ impl<'w> Reading<'w> {
         for checkout in &workspace.checkouts {
             checkout_profiles.insert(checkout.repository.as_str(), survey::checkout_profiles(checkout)?);
         }
-        let needed = self.needed(&wanted, markers, &checkout_profiles).map_err(Fault::Builder)?;
+        let needed = self.needed(&wanted, &self.started_areas(requirement), markers, &checkout_profiles).map_err(Fault::Builder)?;
 
         let mut asked = Vec::new();
         for repository in &needed {
@@ -115,10 +115,28 @@ impl<'w> Reading<'w> {
         Ok(facts)
     }
 
+    /// The areas of every component that a suite of a Check starts. A setup, an implementation or
+    /// the unit that offers a route can stand in any of them, and a failed builder hides it.
+    fn started_areas(&self, requirement: &Requirement) -> BTreeSet<&'w str> {
+        let workspace = self.workspace;
+        let project = &workspace.project;
+        workspace
+            .model
+            .checks
+            .iter()
+            .filter(|check| check.requirement == requirement.id)
+            .filter_map(|check| check.suite.as_ref().and_then(|declared| project.suite(&declared.name)))
+            .flat_map(|suite| &suite.starts)
+            .filter_map(|started| project.component(started))
+            .flat_map(|component| component.areas.iter().map(String::as_str))
+            .collect()
+    }
+
     /// The repositories whose builders can find something that the review watches.
     fn needed(
         &mut self,
         wanted: &Wanted,
+        started: &BTreeSet<&str>,
         markers: &BTreeMap<String, Vec<Marker>>,
         checkout_profiles: &BTreeMap<&str, Vec<StructureProfile>>,
     ) -> Result<BTreeSet<String>, String> {
@@ -129,7 +147,7 @@ impl<'w> Reading<'w> {
         let resource_areas = project.areas.iter().filter(|area| {
             wanted.resources.iter().any(|&(kind, _, lives)| area.name == lives || area.resources.get(kind).is_some_and(|mapped| mapped == lives))
         });
-        let named = wanted.code_areas().filter_map(|name| project.area(name)).chain(resource_areas);
+        let named = wanted.code_areas().chain(started.iter().copied()).filter_map(|name| project.area(name)).chain(resource_areas);
         for area in named {
             if self.read(&area.repository)?.mounts.area(&area.name).is_some_and(|mounted| mounted.profile.is_some()) {
                 needed.insert(area.repository.clone());
@@ -279,6 +297,7 @@ impl<'w> Reading<'w> {
             || declares_fact
             || measures && runs_the_tests
             || referenced
+            || self.started_areas(requirement).contains(area)
     }
 }
 
