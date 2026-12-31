@@ -700,6 +700,160 @@ fn a_code_repository_reads_the_change_folder_of_the_named_model_checkout() {
     assert!(!model.path(PAGE).exists(), "the page is in the model checkout");
 }
 
+// The initiative whose map lists the change
+
+const UNLISTED: &str = "no initiative's map lists this change";
+const TAKES: &str = "the section on loans to staff";
+const AFTER: &str = "loan-renewal";
+
+/// The map of the initiative folder, a path under `azimuth/initiatives/`. A row is its first
+/// cell, what it takes from the sources and what it comes after.
+fn add_map(repo: &Repo, initiative: &str, rows: &[(&str, &str, &str)]) {
+    let rows: String = rows.iter().map(|(change, takes, after)| format!("| {change} | {takes} | {after} |\n")).collect();
+    repo.write(
+        &format!("azimuth/initiatives/{initiative}/map.md"),
+        &format!("# Map\n\n| Change | Takes from the sources | After |\n| --- | --- | --- |\n{rows}"),
+    );
+}
+
+/// What a reader sees from the words of the proposal to the new Requirement, or to the end of a
+/// page that does not show it.
+#[track_caller]
+fn under_proposal(page: &Page, proposal: &str) -> String {
+    let start = page.body.find(proposal).unwrap_or_else(|| panic!("no {proposal:?}:\n{}", page.body));
+    let end = headings(&page.body)
+        .into_iter()
+        .find(|(at, words)| *at > start && names(words, STAFF))
+        .map_or(page.body.len(), |(at, _)| at);
+    seen(&page.body[start..end])
+}
+
+// behavior-alpha-14-mechanisms: The page names, under the proposal, the initiative whose map lists the change, and shows that row
+#[test]
+fn the_initiative_and_its_row_stand_under_the_proposal() {
+    let repo = staff_change();
+    add_map(&repo, "partner-platform", &[("coin-fines", "the section on coins", ""), ("staff-loans", TAKES, AFTER)]);
+    let part = under_proposal(&page(&repo, &[]), PROPOSAL);
+    for words in ["partner-platform", TAKES, AFTER] {
+        assert!(part.contains(words), "{words:?}:\n{part}");
+    }
+    assert!(!part.contains("the section on coins"), "{part}");
+}
+
+// behavior-alpha-14-mechanisms: A map under `azimuth/initiatives/finished/` that lists the change names its initiative on the page as well
+#[test]
+fn a_finished_map_names_its_initiative() {
+    let repo = staff_change();
+    add_map(&repo, "finished/2026-12-18-partner-onboarding", &[("staff-loans", TAKES, AFTER)]);
+    let part = under_proposal(&page(&repo, &[]), PROPOSAL);
+    for words in ["partner-onboarding", TAKES] {
+        assert!(part.contains(words), "{words:?}:\n{part}");
+    }
+}
+
+// behavior-alpha-14-mechanisms: The page names an open initiative by its bare name, such as `partner-platform`
+#[test]
+fn an_open_initiative_is_named_by_its_bare_name() {
+    let repo = staff_change();
+    add_map(&repo, "partner-platform", &[("staff-loans", TAKES, AFTER)]);
+    let part = under_proposal(&page(&repo, &[]), PROPOSAL);
+    assert!(names(&part, "partner-platform"), "{part}");
+    for path in ["initiatives/partner-platform", "partner-platform/"] {
+        assert!(!part.contains(path), "{path:?}:\n{part}");
+    }
+}
+
+// behavior-alpha-14-mechanisms: The page names a finished initiative by its folder as it stands under `azimuth/initiatives/`, such as `finished/2026-12-18-partner-onboarding`
+#[test]
+fn a_finished_initiative_is_named_by_its_folder() {
+    let repo = staff_change();
+    add_map(&repo, "finished/2026-12-18-partner-onboarding", &[("staff-loans", TAKES, AFTER)]);
+    let part = under_proposal(&page(&repo, &[]), PROPOSAL);
+    assert!(part.contains("finished/2026-12-18-partner-onboarding"), "{part}");
+    assert!(!part.contains("initiatives/finished"), "{part}");
+}
+
+// behavior-alpha-14-mechanisms: A row that the working tree adds to a map, not committed yet, names its initiative on the page
+#[test]
+fn a_row_that_is_not_committed_names_its_initiative() {
+    let repo = staff_change();
+    let other = ("coin-fines", "the section on coins", "");
+    add_map(&repo, "partner-platform", &[other]);
+    repo.commit_all("the map before the change");
+    add_map(&repo, "partner-platform", &[other, ("staff-loans", TAKES, AFTER)]);
+    let part = under_proposal(&page(&repo, &[]), PROPOSAL);
+    for words in ["partner-platform", TAKES] {
+        assert!(part.contains(words), "{words:?}:\n{part}");
+    }
+}
+
+// behavior-alpha-14-mechanisms: With no map that lists the change, the page says "no initiative's map lists this change"
+#[test]
+fn a_change_that_no_map_lists_is_said_to_be_so() {
+    let repo = staff_change();
+    add_map(&repo, "partner-platform", &[("coin-fines", "the section on coins", "")]);
+    let part = under_proposal(&page(&repo, &[]), PROPOSAL);
+    assert!(part.contains(UNLISTED), "{part}");
+}
+
+// behavior-alpha-14-mechanisms: When the maps of two initiatives list the change, the page names both, each with its row
+#[test]
+fn two_initiatives_that_list_the_change_are_both_named_with_their_rows() {
+    let repo = staff_change();
+    add_map(&repo, "instant-payouts", &[("staff-loans", "the section on instant loans", "")]);
+    add_map(&repo, "partner-platform", &[("staff-loans", TAKES, AFTER)]);
+    let part = under_proposal(&page(&repo, &[]), PROPOSAL);
+    for words in ["instant-payouts", "the section on instant loans", "partner-platform", TAKES, AFTER] {
+        assert!(part.contains(words), "{words:?}:\n{part}");
+    }
+}
+
+// behavior-alpha-14-mechanisms: A row `initiative <name>` does not make the page name an initiative for a change called `<name>`
+#[test]
+fn a_row_of_a_child_initiative_names_no_initiative_on_the_page() {
+    let repo = staff_change();
+    add_map(&repo, "partner-platform", &[("initiative staff-loans", TAKES, AFTER)]);
+    let part = under_proposal(&page(&repo, &[]), PROPOSAL);
+    assert!(part.contains(UNLISTED), "{part}");
+    assert!(!part.contains("partner-platform"), "{part}");
+}
+
+// behavior-alpha-14-mechanisms: With no proposal, the page names no initiative
+#[test]
+fn guard_a_page_with_no_proposal_names_no_initiative() {
+    let repo = Repo::sample();
+    add_proposal(&repo, "coin-fines", SECOND_PROPOSAL);
+    add_map(&repo, "partner-platform", &[("coin-fines", TAKES, AFTER)]);
+    repo.commit_all("a change that the target already has");
+    on_branch(&repo);
+    add_staff(&repo);
+    let text = page(&repo, &[]).text();
+    assert!(text.to_lowercase().contains("no proposal"), "{text}");
+    for words in ["partner-platform", TAKES, UNLISTED] {
+        assert!(!text.contains(words), "{words:?}:\n{text}");
+    }
+}
+
+// behavior-alpha-14-mechanisms: In a code repository, the maps are read from the model checkout that `.azimuth/checkouts.toml` names
+#[test]
+fn a_code_repository_reads_the_maps_of_the_named_model_checkout() {
+    let workspace = Workspace::new();
+    let model = workspace.model.worktree_beside("change/payouts", "cli-reversal");
+    let cli = workspace.cli.worktree_beside("change/payouts-cli", "cli-reversal");
+    cli.write(CHECKOUTS_FILE, "payouts = \"../payouts\"\n");
+    add_proposal(&model, "cli-reversal", "The cli is to show a reversed payout.");
+    add_map(&model, "payout-reversals", &[("cli-reversal", "the section on the cli", "")]);
+    model.commit_all("the proposal of the reversal");
+    // The main clone of the model is not the checkout that the worktree names.
+    add_map(&workspace.model, "payout-paging", &[("cli-reversal", "the section on pages", "")]);
+    cli.append("cli/main.txt", "the command shows a reversal\n");
+    let part = under_proposal(&page(&cli, &[]), "The cli is to show a reversed payout.");
+    for words in ["payout-reversals", "the section on the cli"] {
+        assert!(part.contains(words), "{words:?}:\n{part}");
+    }
+    assert!(!part.contains("payout-paging"), "{part}");
+}
+
 // A reading error
 
 // behavior-alpha-14-mechanisms: On a reading error `azimuth change page` reports it and does not do its job
