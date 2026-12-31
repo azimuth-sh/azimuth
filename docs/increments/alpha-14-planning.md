@@ -257,6 +257,8 @@ The design names most of these, and a row marked "design" repeats it. The rest a
 | Status in one repository starts the graph builder of a checkout that `.azimuth/checkouts.toml` names, for the Checks of that repository | **Status and `azimuth run --all` compute a Check of another repository as that repository would, with its graph builders.** |
 | `azimuth change diff` starts the graph builder | `azimuth status`, the other reading commands, `azimuth lint` and `azimuth structure lint` run it |
 | An edit of apparatus outside a suite's folder makes the change class C | it finds apparatus that lives outside the suite's folder and raises those files to class C |
+| When the builder of an area fails, an edit of a file of that area makes the change at least class C | a doubt counts as the judge |
+| An edit of a file that a builder could not read makes the change at least class C | a doubt counts as the judge |
 
 | Replaces | In |
 | --- | --- |

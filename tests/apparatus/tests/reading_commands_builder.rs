@@ -652,3 +652,50 @@ fn an_edit_of_apparatus_outside_the_suite_folder_is_class_c() {
 fn guard_an_edit_of_a_slice_stays_class_a() {
     assert_eq!(class_of_a_change(APPROVE_SLICE), "A");
 }
+
+// The class of a file in doubt
+
+/// The payouts whose builder of `api` names one file as one it could not read.
+fn payouts_with_an_unreadable_file(file: &str) -> Repo {
+    let repo = payouts();
+    let mut document = api_document();
+    document["unreadable"] = json!([{ "file": file, "reason": "the file ends in the middle of a type" }]);
+    repo.write_graph("api.json", &document);
+    repo
+}
+
+fn class_of_a_change_in(repo: Repo, file: &str) -> String {
+    let repo = payouts_with_a_change_of(repo, file);
+    let output = ran(&repo, &["change", "diff", "--json"]);
+    output.json()["class"].as_str().unwrap_or_default().to_string()
+}
+
+// behavior-alpha-14-planning: When the builder of an area fails, an edit of a file of that area makes the change at least class C
+#[test]
+fn an_edit_of_a_slice_of_an_area_whose_builder_fails_is_class_c() {
+    let repo = payouts_with_a_change_of(payouts_with_a_failing_builder(), APPROVE_SLICE);
+    let output = repo.azimuth(&["change", "diff", "--json"]);
+    output.expect_status(0);
+    expect_the_fault_of_the_builder(&output);
+    assert_eq!(output.json()["class"], "C", "{}", output.text());
+}
+
+// behavior-alpha-14-planning: When the builder of an area fails, an edit of a file of that area makes the change at least class C
+#[test]
+fn guard_an_edit_of_a_slice_stays_class_a_when_the_builder_of_another_area_fails() {
+    let repo = payouts_with(&[("worker", true)]);
+    fs::remove_file(repo.beside("worker.json")).unwrap();
+    assert_eq!(class_of_a_change_in(repo, APPROVE_SLICE), "A");
+}
+
+// behavior-alpha-14-planning: An edit of a file that a builder could not read makes the change at least class C
+#[test]
+fn an_edit_of_a_slice_that_the_builder_could_not_read_is_class_c() {
+    assert_eq!(class_of_a_change_in(payouts_with_an_unreadable_file(APPROVE_SLICE), APPROVE_SLICE), "C");
+}
+
+// behavior-alpha-14-planning: An edit of a file that a builder could not read makes the change at least class C
+#[test]
+fn guard_an_edit_of_a_slice_stays_class_a_when_the_builder_could_not_read_another_file() {
+    assert_eq!(class_of_a_change_in(payouts_with_an_unreadable_file(REFUND_SLICE), APPROVE_SLICE), "A");
+}
