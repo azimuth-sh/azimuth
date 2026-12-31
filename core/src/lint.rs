@@ -540,7 +540,7 @@ pub fn tracked_findings(repository: &str, tracked_in_worktree_folder: &[String])
         .collect()
 }
 
-/// A copy in the snapshots of an open change or child initiative that differs from its origin, and
+/// A copy in the sources of an open change or child initiative that differs from its origin, and
 /// a path in the Sources part of an open proposal that names no file.
 pub fn proposal_findings(
     repository: &str,
@@ -558,7 +558,7 @@ pub fn proposal_findings(
             {
                 findings.push(Finding {
                     repository: repository.to_string(),
-                    kind: "proposal snapshot names no file",
+                    kind: "proposal source names no file",
                     stops_merge: true,
                     file: proposal_file.clone(),
                     line: Some(named.line),
@@ -587,7 +587,7 @@ pub fn proposal_findings(
     findings
 }
 
-/// The copies in a folder's snapshots that differ from the file under the same path in every one
+/// The copies in a folder's sources that differ from the file under the same path in every one
 /// of the initiatives that holds it.
 fn copy_findings(
     repository: &str,
@@ -597,11 +597,16 @@ fn copy_findings(
     initiatives: &[&str],
     findings: &mut Vec<Finding>,
 ) {
-    let snapshots = format!("{folder}/snapshots/");
-    // The initiative changes after a change or a child starts, so its copy is a record and has no
-    // origin.
-    let initiative_copy = format!("{snapshots}initiative.md");
-    for copy in files.keys().filter(|path| path.starts_with(&snapshots) && **path != initiative_copy) {
+    let sources = format!("{folder}/sources/");
+    // The initiative changes after a change starts, so the change's copy of it is a record and has
+    // no origin. A child keeps no such copy.
+    let initiative_copy = folder
+        .starts_with(CHANGES_FOLDER)
+        .then(|| format!("{sources}initiative.md"));
+    for copy in files
+        .keys()
+        .filter(|path| path.starts_with(&sources) && Some(*path) != initiative_copy.as_ref())
+    {
         let path = &copy[folder.len() + 1..];
         let origins: Vec<(String, Vec<u8>)> = initiatives
             .iter()
@@ -634,8 +639,9 @@ fn copy_findings(
     }
 }
 
-/// A cycle of open initiatives through the rows of their maps, and a child initiative that rows in
-/// two of those maps name. Each is at the row in the map of the initiative whose name sorts first.
+/// A cycle of open initiatives through the rows of their maps, and a child initiative or a change
+/// that rows in two of those maps name. Each is at the row in the map of the initiative whose name
+/// sorts first.
 pub fn initiative_findings(
     repository: &str,
     source: &dyn Source,
@@ -643,9 +649,9 @@ pub fn initiative_findings(
 ) -> Vec<Finding> {
     let rows = proposals::child_rows(source, files);
     let map_of = |initiative: &str| format!("{INITIATIVES_FOLDER}/{initiative}/map.md");
-    let finding = |kind, parent: &str, child: &str, message| Finding {
+    let finding = |kind, initiative: &str, line, message| Finding {
         repository: repository.to_string(),
-        ..line_finding(kind, &map_of(parent), rows[parent][child], message)
+        ..line_finding(kind, &map_of(initiative), line, message)
     };
     let mut findings = Vec::new();
     for start in rows.keys() {
@@ -654,7 +660,7 @@ pub fn initiative_findings(
             findings.push(finding(
                 "initiative cycle",
                 start,
-                next,
+                rows[start][*next],
                 format!(
                     "rows `initiative <name>` of maps form a cycle: {} → {start}. Remove one of these rows",
                     cycle.join(" → ")
@@ -673,9 +679,24 @@ pub fn initiative_findings(
         findings.push(finding(
             "child in two maps",
             parents[0],
-            child,
+            rows[parents[0]][child],
             format!(
                 "rows of {} name the child initiative `{child}`, and a child has one parent. Keep one of these rows",
+                maps.join(", ")
+            ),
+        ));
+    }
+    for (change, initiatives) in proposals::open_change_rows(source, files) {
+        let Some((first, line)) = initiatives.first_key_value().filter(|_| initiatives.len() > 1) else {
+            continue;
+        };
+        let maps: Vec<String> = initiatives.keys().map(|initiative| map_of(initiative)).collect();
+        findings.push(finding(
+            "change in two maps",
+            first,
+            *line,
+            format!(
+                "rows of {} list the change `{change}`, and a change copies from one initiative. Keep one of these rows",
                 maps.join(", ")
             ),
         ));

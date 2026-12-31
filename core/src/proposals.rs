@@ -1,6 +1,6 @@
 //! The open changes and initiatives of the model repository, as far as lint reads them: the paths
-//! the Sources part of a proposal names, the copies in `snapshots/`, and the rows of a map that
-//! name a child initiative.
+//! the Sources part of a proposal names, the copies in `sources/`, and the rows of a map that
+//! name a change or a child initiative.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -34,26 +34,110 @@ pub fn open_changes(files: &BTreeMap<String, Entry>) -> BTreeSet<&str> {
         .collect()
 }
 
+/// A row of a map that lists a change.
+pub struct ListingRow<'f> {
+    /// The initiative folder, from the root of the repository.
+    pub folder: &'f str,
+    pub takes_from: String,
+    pub after: String,
+}
+
+/// The rows that list the change, in the maps of the initiatives, open and finished.
+pub fn rows_listing<'f>(
+    source: &dyn Source,
+    files: &'f BTreeMap<String, Entry>,
+    change: &str,
+) -> Vec<ListingRow<'f>> {
+    let mut rows = Vec::new();
+    for path in files.keys() {
+        let Some(folder) = path.strip_suffix("/map.md") else {
+            continue;
+        };
+        let Some(name) = initiative_name(folder) else {
+            continue;
+        };
+        let is_initiative = match name.split_once('/') {
+            Some((parent, name)) => parent == FINISHED && !name.contains('/'),
+            None => true,
+        };
+        let Some(map) = is_initiative.then(|| source.read_text(path)).flatten() else {
+            continue;
+        };
+        for line in map.lines().filter(|line| row_name(line) == Some(change)) {
+            let mut cells = line.trim().split('|').skip(2).map(str::trim);
+            rows.push(ListingRow {
+                folder,
+                takes_from: cells.next().unwrap_or_default().to_string(),
+                after: cells.next().unwrap_or_default().to_string(),
+            });
+        }
+    }
+    rows
+}
+
 /// The initiative folders, open and finished, whose map has a row for the change.
 pub fn initiatives_listing<'f>(
     source: &dyn Source,
     files: &'f BTreeMap<String, Entry>,
     change: &str,
 ) -> Vec<&'f str> {
-    files
-        .keys()
-        .filter_map(|path| {
-            let folder = path.strip_suffix("/map.md")?;
-            let name = folder.strip_prefix(INITIATIVES_FOLDER)?.strip_prefix('/')?;
-            let is_initiative = match name.split_once('/') {
-                Some((parent, name)) => parent == FINISHED && !name.contains('/'),
-                None => true,
+    let mut folders: Vec<&str> = rows_listing(source, files, change)
+        .into_iter()
+        .map(|row| row.folder)
+        .collect();
+    folders.dedup();
+    folders
+}
+
+/// The name of an initiative folder as it stands under the initiatives folder.
+pub fn initiative_name(folder: &str) -> Option<&str> {
+    folder.strip_prefix(INITIATIVES_FOLDER)?.strip_prefix('/')
+}
+
+/// The name and the text of the map of each open initiative.
+fn open_maps<'a>(
+    source: &'a dyn Source,
+    files: &'a BTreeMap<String, Entry>,
+) -> impl Iterator<Item = (&'a str, String)> {
+    files.keys().filter_map(|path| {
+        let name = initiative_name(path.strip_suffix("/map.md")?)?;
+        if name.contains('/') || name == FINISHED {
+            return None;
+        }
+        Some((name, source.read_text(path)?))
+    })
+}
+
+/// For each change that rows in the maps of open initiatives list, those initiatives with the
+/// line of the first row in each.
+pub fn open_change_rows(
+    source: &dyn Source,
+    files: &BTreeMap<String, Entry>,
+) -> BTreeMap<String, BTreeMap<String, u64>> {
+    let mut changes: BTreeMap<String, BTreeMap<String, u64>> = BTreeMap::new();
+    for (initiative, map) in open_maps(source, files) {
+        // Every map has the same header row, so only the rows below a separator list anything.
+        let mut below_separator = false;
+        for (index, line) in map.lines().enumerate() {
+            let Some(name) = row_name(line) else {
+                below_separator = false;
+                continue;
             };
-            let map = source.read_text(path)?;
-            (is_initiative && map.lines().any(|line| row_name(line) == Some(change)))
-                .then_some(folder)
-        })
-        .collect()
+            if !name.is_empty() && name.chars().all(|c| c == '-' || c == ':') {
+                below_separator = true;
+                continue;
+            }
+            // A change name is one word, which a row `initiative <name>` is not.
+            if below_separator && !name.is_empty() && !name.contains(char::is_whitespace) {
+                changes
+                    .entry(name.to_string())
+                    .or_default()
+                    .entry(initiative.to_string())
+                    .or_insert(index as u64 + 1);
+            }
+        }
+    }
+    changes
 }
 
 /// For each open initiative whose map names a child initiative, the children with the line of the
@@ -63,17 +147,7 @@ pub fn child_rows(
     files: &BTreeMap<String, Entry>,
 ) -> BTreeMap<String, BTreeMap<String, u64>> {
     let mut parents = BTreeMap::new();
-    for path in files.keys() {
-        let Some(parent) = path
-            .strip_prefix(INITIATIVES_FOLDER)
-            .and_then(|rest| rest.strip_prefix('/')?.strip_suffix("/map.md"))
-            .filter(|name| !name.contains('/'))
-        else {
-            continue;
-        };
-        let Some(map) = source.read_text(path) else {
-            continue;
-        };
+    for (parent, map) in open_maps(source, files) {
         let mut children = BTreeMap::new();
         for (index, line) in map.lines().enumerate() {
             let child = row_name(line)
@@ -99,7 +173,7 @@ fn row_name(line: &str) -> Option<&str> {
     Some(first.trim().trim_matches('`'))
 }
 
-/// Every text in backticks that starts with `snapshots/` under the heading `Sources`. A route or an
+/// Every text in backticks that starts with `sources/` under the heading `Sources`. A route or an
 /// address also holds a `/` and is no path.
 pub fn named_paths(proposal: &str) -> Vec<NamedPath> {
     let mut paths = Vec::new();
@@ -148,7 +222,7 @@ fn read_spans(paragraph: &str, first_line: u64, paths: &mut Vec<NamedPath>) {
     let mut line = first_line;
     for (index, part) in parts.iter().enumerate() {
         // An odd part with no part after it follows a backtick that nothing closes.
-        if index % 2 == 1 && index + 1 < parts.len() && part.starts_with("snapshots/") {
+        if index % 2 == 1 && index + 1 < parts.len() && part.starts_with("sources/") {
             paths.push(NamedPath {
                 path: part.to_string(),
                 line,

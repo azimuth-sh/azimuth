@@ -115,6 +115,9 @@ fn page(workspace: &Workspace, chosen: Option<&str>) -> Result<String, String> {
                 body.push_str(MARK);
             }
             body.push_str(&block(text));
+            if let Some(change) = &folder {
+                body.push_str(&initiative_body(&Disk { root: git.root() }, &now.files, change));
+            }
         }
         _ => body.push_str("<p>no proposal</p>\n"),
     }
@@ -146,6 +149,26 @@ fn page(workspace: &Workspace, chosen: Option<&str>) -> Result<String, String> {
     Ok(format!(
         "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Change in progress</title>\n<style>{STYLE}</style>\n</head>\n<body>\n{body}</body>\n</html>\n"
     ))
+}
+
+/// The initiative whose map lists the change, with that row. The proposal names none, so the maps
+/// are where the link stands.
+fn initiative_body(source: &dyn Source, files: &BTreeMap<String, Entry>, change: &str) -> String {
+    let rows = proposals::rows_listing(source, files, change);
+    if rows.is_empty() {
+        return "<p>no initiative's map lists this change</p>\n".to_string();
+    }
+    rows.iter()
+        .map(|row| {
+            let name = proposals::initiative_name(row.folder).unwrap_or(row.folder);
+            format!(
+                "<p>Initiative <code>{}</code></p>\n<dl>\n<dt>Takes from</dt><dd>{}</dd>\n<dt>After</dt><dd>{}</dd>\n</dl>\n",
+                escape(name),
+                escape(&row.takes_from),
+                escape(&row.after)
+            )
+        })
+        .collect()
 }
 
 /// The change folder of the change in progress: one that the base does not have.
