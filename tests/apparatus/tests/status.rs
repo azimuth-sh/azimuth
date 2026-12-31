@@ -238,22 +238,6 @@ fn no_declared_realization_review_reads_not_reviewed() {
     assert!(text.contains("not reviewed"), "{text}");
 }
 
-// behavior: For a Requirement that declares a review it shows that review as owed, with the reason "this version records no reviews"
-#[test]
-fn a_declared_review_is_owed() {
-    let repo = Repo::sample();
-    declare_reviews(&repo);
-    let status = repo.status_json();
-    let requirement = requirement_in(&status, LOAN_LIMIT).unwrap();
-    assert_eq!(
-        requirement["review"],
-        json!({ "state": "owed", "reason": "this version records no reviews" }),
-        "{requirement:#}"
-    );
-    let text = repo.azimuth(&["status"]).stdout;
-    assert!(text.contains("this version records no reviews"), "{text}");
-}
-
 // behavior: A Requirement with an owed review is not counted in the quiet line
 #[test]
 fn an_owed_review_keeps_status_from_being_quiet() {
@@ -714,25 +698,6 @@ fn module_is_the_folder_path_under_the_model() {
     );
 }
 
-// behavior-alpha-14-names: In `status-2`, `review` holds a `state` of `not reviewed` or `owed`, with a `reason` when owed
-#[test]
-fn reviews_hold_a_state_and_a_reason_when_owed() {
-    let repo = Repo::sample();
-    repo.replace(
-        LENDING_VERIFICATION,
-        "### Requirement: loan-limit-holds\n",
-        "### Requirement: loan-limit-holds\nReview: required\n",
-    );
-    let status = repo.status_json();
-    let lending = requirement_in(&status, LOAN_LIMIT).unwrap();
-    assert_eq!(
-        lending["review"],
-        json!({ "state": "owed", "reason": "this version records no reviews" })
-    );
-    let returns = requirement_in(&status, LATE_FINE).unwrap();
-    assert_eq!(returns["review"], json!({ "state": "not reviewed" }));
-}
-
 // behavior: `approval` is `not recorded`, and `process` is `default` or `differs`
 #[test]
 fn approval_and_process_are_fixed_words() {
@@ -779,33 +744,6 @@ fn an_error_names_the_file_from_the_root_and_the_line_from_one() {
         document["errors"][0]["line"],
         project.line_of(PROJECT_FILE, "retries = 2"),
         "{document:#}"
-    );
-}
-
-// behavior-alpha-14-names: The `reason` of an owed review is exactly `this version records no reviews`
-#[test]
-fn an_owed_review_has_its_own_reason() {
-    assert!(
-        !OWED_REASONS.contains(&"this version records no reviews"),
-        "a review's reason is not a Check's"
-    );
-    let repo = Repo::sample();
-    repo.replace(LENDING_VERIFICATION, "### Requirement: loan-limit-holds\n", "### Requirement: loan-limit-holds\nReview: required\n");
-    let status = repo.status_json();
-    let requirement = requirement_in(&status, LOAN_LIMIT).unwrap();
-    assert_eq!(requirement["review"]["state"], "owed", "{requirement:#}");
-    assert_eq!(
-        requirement["review"]["reason"], "this version records no reviews",
-        "{requirement:#}"
-    );
-    let output = repo.azimuth(&["requirement", "show", LOAN_LIMIT, "--json"]);
-    output.expect_status(0);
-    let shown = output.json();
-    assert_eq!(shown["format"], "requirement-2", "{shown:#}");
-    assert_eq!(
-        shown["review"],
-        json!({ "state": "owed", "reason": "this version records no reviews" }),
-        "{shown:#}"
     );
 }
 

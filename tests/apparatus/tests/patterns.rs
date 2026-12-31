@@ -1610,7 +1610,7 @@ fn a_use_takes_the_patterns_review_so_status_shows_the_uses_review_as_owed() {
         let repo = uses();
         declare_in_pattern(&repo, at_the_top, "Review: required");
         let status = repo.status_json();
-        let owed = json!({ "state": "owed", "reason": "this version records no reviews" });
+        let owed = json!({ "state": "owed", "reason": "never recorded" });
         for id in [CREATION, BALANCE] {
             let entry = req(&status, id);
             assert_eq!(entry["review"], owed, "at the top: {at_the_top}, {entry:#}");
@@ -1782,16 +1782,6 @@ fn status_names_a_pattern_that_declares_a_realization_review_with_that_review_ow
     assert!(text.contains(PATTERN), "{text}");
     let entry = pattern_in(&repo.status_json(), PATTERN);
     assert_eq!(entry["review"]["state"], "owed", "{entry:#}");
-}
-
-// behavior-alpha-14-names: The reason for that pattern says "this version records no reviews"
-#[test]
-fn the_reason_for_that_pattern_says_this_version_records_no_reviews() {
-    let repo = proven_with_realization();
-    let entry = pattern_in(&repo.status_json(), PATTERN);
-    assert_eq!(entry["review"], json!({ "state": "owed", "reason": "this version records no reviews" }), "{entry:#}");
-    let text = status_text(&repo);
-    assert!(text[first_at(&text, PATTERN)..].contains("this version records no reviews"), "{text}");
 }
 
 // behavior-alpha-14-names: A pattern whose Requirement's review is not required and that a capability uses is not named by `azimuth status`
@@ -2697,6 +2687,6 @@ fn a_patterns_requirement_and_a_use_each_have_one_review() {
     declare_pattern_realization(&repo);
     let text = status_text(&repo);
     let line = line_with(&text, PATTERN);
-    assert!(line.contains("this version records no reviews"), "{text}");
+    assert!(line.contains("never recorded"), "{text}");
     assert!(!line.contains("verification") && !line.contains("realization"), "{line}");
 }

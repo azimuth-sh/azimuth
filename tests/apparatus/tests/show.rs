@@ -1156,8 +1156,8 @@ fn a_requirement_has_one_review() {
         ("", json!({ "state": "not reviewed" }), "not reviewed"),
         (
             "Review: required\n",
-            json!({ "state": "owed", "reason": "this version records no reviews" }),
-            "this version records no reviews",
+            json!({ "state": "owed", "reason": "never recorded" }),
+            "never recorded",
         ),
     ] {
         let repo = Repo::sample();
