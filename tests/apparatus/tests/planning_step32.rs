@@ -951,6 +951,81 @@ fn every_check_of_a_suite_in_a_failed_area_takes_builder_failed() {
     );
 }
 
+/// `api-tests` starts `worker` beside `api`, its tests need no address of `worker`, and the builder
+/// of `worker` fails.
+fn with_a_failed_worker() -> World {
+    let mut world = payouts();
+    world.suite("api-tests").starts = vec!["api", "worker"];
+    world.area("worker").fails = true;
+    world
+}
+
+const WORKER_SLICE: &str = "worker/Payouts/SendPayouts.txt";
+
+/// The reasons and files of each Check of `api-tests` after one edit.
+fn of_the_api_suite(world: World, file: &str) -> [(Vec<String>, Vec<String>); 3] {
+    let repo = world.kept();
+    edit(&repo, file);
+    [API_FLOOR, APPROVAL, REFUND].map(|check| reasons_and_files(&repo, check))
+}
+
+fn fallback_alone(file: &str) -> [(Vec<String>, Vec<String>); 3] {
+    std::array::from_fn(|_| (vec!["fallback".to_string()], vec![file.to_string()]))
+}
+
+// behavior-alpha-14-planning: When the builder of another area that a suite uses fails, an edit of a file of that area gives the suite's Checks `fallback`, not `unnarrowed, builder failed`
+#[test]
+fn a_failed_builder_of_another_component_gives_fallback() {
+    assert_eq!(of_the_api_suite(with_a_failed_worker(), WORKER_SLICE), fallback_alone(WORKER_SLICE));
+}
+
+// behavior-alpha-14-planning: When the builder of another area that a suite uses fails, an edit of a file of that area gives the suite's Checks `fallback`, not `unnarrowed, builder failed`
+#[test]
+fn a_failed_builder_of_a_library_gives_fallback() {
+    let mut world = with_domain();
+    world.area("domain").fails = true;
+    assert_eq!(of_the_api_suite(world, HOLIDAYS), fallback_alone(HOLIDAYS));
+}
+
+// behavior-alpha-14-planning: When the builder of another area that a suite uses fails, an edit of a file of that area gives the suite's Checks `fallback`, not `unnarrowed, builder failed`
+#[test]
+fn a_referenced_file_of_a_failed_library_gives_fallback() {
+    let mut world = with_domain();
+    world.area("domain").fails = true;
+    let money = "domain/Shared/Money.txt";
+    // The refund references the file, which no graph covers, so it is also an edit of its own unit.
+    // `entries_of` sorts the entries by reason.
+    let [floor, approval, _] = fallback_alone(money);
+    let refund = (vec!["fallback".to_string(), "reached".to_string()], vec![money.to_string(); 2]);
+    assert_eq!(of_the_api_suite(world, money), [floor, approval, refund]);
+}
+
+// behavior-alpha-14-planning: When the builder of another area that a suite uses fails, an edit of a file of that area gives the suite's Checks `fallback`, not `unnarrowed, builder failed`
+#[test]
+fn guard_a_failed_builder_of_another_area_leaves_the_check_narrowed() {
+    let repo = with_a_failed_worker().kept();
+    edit(&repo, OTHER_SLICE);
+    let document = repo.check_show(APPROVAL);
+    assert_eq!(
+        (document["state"].clone(), document["owed_by"].as_array().is_none_or(Vec::is_empty)),
+        (json!("kept"), true),
+        "{document:#}"
+    );
+}
+
+// behavior-alpha-14-planning: When the builder of another area that a suite uses fails, an edit of a file of that area gives the suite's Checks `fallback`, not `unnarrowed, builder failed`
+#[test]
+fn guard_a_need_on_the_failed_component_gives_builder_failed() {
+    let mut world = with_a_failed_worker();
+    world.case(APPROVAL).needs.push("worker: GET /status");
+    let repo = world.kept();
+    edit(&repo, WORKER_SLICE);
+    assert_eq!(
+        reasons_and_files(&repo, APPROVAL),
+        (vec!["unnarrowed, builder failed".to_string()], vec![WORKER_SLICE.to_string()])
+    );
+}
+
 // behavior-alpha-14-planning: An edit while a marker of the Check enrolls no test that the graph holds gives `unnarrowed, unread test`
 #[test]
 fn a_marker_with_no_test_gives_unnarrowed_unread_test() {

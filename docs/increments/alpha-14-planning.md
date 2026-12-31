@@ -297,6 +297,7 @@ The design names most of these, and a row marked "design" repeats it. The rest a
 | `reason` of an owed Check whose input changed stays `an input changed`, and the words of the table stand in `owed_by` | **Reasons for owed:** an input changed |
 | An edit while a marker of the Check enrolls no test that the graph holds gives `unnarrowed, unread test` | a marker of the Check enrolls no test that the graph holds |
 | When the builder of the area that holds a suite fails, an edit gives its Checks `unnarrowed, builder failed` | When the builder of the area that holds the suite fails, the Checks of the suite take the reason `unnarrowed, builder failed`. |
+| When the builder of another area that a suite uses fails, an edit of a file of that area gives the suite's Checks `fallback`, not `unnarrowed, builder failed` | When the builder fails, every file of its area takes the global fallback |
 | An edit of a file in no unit of a library area gives `fallback` for the Checks of a suite that starts a component that reaches it | so an edit of `holidays.json` owes every Check of `api-tests` and of `worker-tests` |
 | An edit of a global unit of a library area gives `global` for those Checks | An edit of `PayoutClock` owes every Check of `api-tests` and of `worker-tests`, and no Check of a suite that starts only `website`. |
 | An edit of a schema unit of a library area gives `schema` for those Checks | An edit of one of them gives the reason schema. |
