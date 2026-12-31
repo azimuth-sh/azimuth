@@ -330,6 +330,8 @@ pub struct Kind {
     pub side: Option<String>,
     /// Whether a unit is reached through the type argument of its interface, and not through it.
     pub reached_through_type_argument: bool,
+    /// Whether the kind's apparatus decides what a test observes, so reviews watch it.
+    pub measuring: bool,
     /// Whether the units of this kind are the database schema.
     pub schema: bool,
 }
@@ -1054,6 +1056,7 @@ impl Reader {
             discovered_through: texts_of(table.get("discovered_through")),
             side,
             reached_through_type_argument: table.contains_key("reached_with"),
+            measuring: flag_of(table, "measuring"),
             schema: flag_of(table, "schema"),
         });
         if name.is_empty() {

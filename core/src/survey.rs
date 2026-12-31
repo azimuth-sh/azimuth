@@ -322,21 +322,28 @@ fn floors<'w>(planned: &[Planned<'w, '_, '_, '_>]) -> BTreeMap<&'w str, Floor<'w
         .collect()
 }
 
-/// The builders of a checkout run over its own profiles, and their faults name the checkout.
-fn read_checkout(workspace: &Workspace, checkout: &Checkout) -> Result<(graph::Read, Vec<StructureProfile>), Fault> {
-    let in_checkout = |file: &str| format!("{}/{file}", checkout.written);
-    let prefixed = |mut errors: Vec<ReadingError>| {
-        for error in &mut errors {
-            error.file = in_checkout(&error.file);
-        }
-        Fault::Reading(errors)
-    };
-    let (profiles, errors) = profile::read(&Disk { root: checkout.git.root() }, &checkout.file);
-    if !errors.is_empty() {
-        return Err(prefixed(errors));
+fn in_checkout_folder(checkout: &Checkout, mut errors: Vec<ReadingError>) -> Fault {
+    for error in &mut errors {
+        error.file = format!("{}/{}", checkout.written, error.file);
     }
+    Fault::Reading(errors)
+}
+
+pub fn checkout_profiles(checkout: &Checkout) -> Result<Vec<StructureProfile>, Fault> {
+    let (profiles, errors) = profile::read(&Disk { root: checkout.git.root() }, &checkout.file);
+    if errors.is_empty() {
+        Ok(profiles)
+    } else {
+        Err(in_checkout_folder(checkout, errors))
+    }
+}
+
+/// The builders of a checkout run over its own profiles, and their faults name the checkout.
+pub fn read_checkout(workspace: &Workspace, checkout: &Checkout) -> Result<(graph::Read, Vec<StructureProfile>), Fault> {
+    let in_checkout = |file: &str| format!("{}/{file}", checkout.written);
+    let profiles = checkout_profiles(checkout)?;
     let mut read = graph::read_each(&OfRepository::checkout(workspace, checkout, &profiles)).map_err(|fault| match fault {
-        Fault::Reading(errors) => prefixed(errors),
+        Fault::Reading(errors) => in_checkout_folder(checkout, errors),
         Fault::Builder(message) => Fault::Builder(in_checkout(&message)),
     })?;
     read.faults = read.faults.iter().map(|message| in_checkout(message)).collect();

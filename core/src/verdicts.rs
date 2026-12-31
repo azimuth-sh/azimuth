@@ -15,7 +15,7 @@ use crate::structure::{CoreRule, Effect, Form, Rule, Selector, StructureProfile,
 mod inputs;
 mod reach;
 
-pub use inputs::{CodeParts, Inputs, Logged, TestPlace};
+pub use inputs::{CodeParts, Inputs, Logged, TestPlace, UnitFacts};
 pub use reach::{components_reaching, of_areas as reach_of_areas, Reached, Reaching};
 
 /// The structure profile of one area with the document of its graph builder.

@@ -1,11 +1,16 @@
 //! What the review of a Requirement watches: the sections of model files, the code that its lines
 //! name, its searches and the marked test files of its Checks.
 
+mod code;
+
 use std::collections::{BTreeMap, BTreeSet};
 
+use serde_json::Value;
+
 use crate::git::Git;
+use crate::graph::Fault;
 use crate::lint::written_unit;
-use crate::markers;
+use crate::markers::{self, Marker};
 use crate::model::{
     self, FolderKind, Home, LineWord, Lines, Model, ModelFolder, Realization, RealizationLine, Requirement, Scope, Search,
 };
@@ -15,6 +20,8 @@ use crate::source::{Disk, Source};
 use crate::tree::Tree;
 use crate::verdicts::glob;
 use crate::workspace::Workspace;
+
+pub use code::{Guided, Units};
 
 #[derive(Debug)]
 pub struct Section {
@@ -26,7 +33,8 @@ pub struct Section {
 pub struct Searched {
     /// As its `Search:` line writes it.
     pub search: String,
-    pub result: Vec<String>,
+    /// Text for a text or lines search, and a row without its line for a fact.
+    pub result: Vec<Value>,
 }
 
 /// A file of a repository other than the model's is named after its repository, in every list.
@@ -35,8 +43,15 @@ pub struct Watched {
     pub requirement: Vec<Section>,
     pub entry: Vec<Section>,
     pub shared: Vec<Section>,
+    /// The files of owned code that stand in no unit of `owned_units`.
     pub owned: BTreeSet<String>,
+    pub owned_units: Units,
     pub mechanisms: Vec<Section>,
+    /// Which units are found is watched, not what they hold.
+    pub resources: Units,
+    pub measuring: Units,
+    /// The rules with a `reviewer_guide` over a watched unit.
+    pub rules: Vec<Guided>,
     pub searches: Vec<Searched>,
     pub tests: BTreeSet<String>,
     pub verification: Vec<Section>,
@@ -54,6 +69,7 @@ impl Watched {
             .flatten()
             .map(|section| section.file.as_str())
             .chain(self.owned.iter().chain(&self.tests).chain(&self.searched_files).map(String::as_str))
+            .chain(self.owned_units.values().chain(self.measuring.values()).flatten().map(String::as_str))
             .collect()
     }
 }
@@ -73,7 +89,7 @@ struct Reading<'w> {
     trees: BTreeMap<String, Read<'w>>,
 }
 
-pub fn watched(workspace: &Workspace, requirement: &Requirement) -> Result<Watched, String> {
+pub fn watched(workspace: &Workspace, requirement: &Requirement) -> Result<Watched, Fault> {
     let model_git = workspace.model_checkout().map_or(&workspace.git, |checkout| &checkout.git);
     let mut reading = Reading { workspace, model: &workspace.model, disk: Disk { root: model_git.root() }, trees: BTreeMap::new() };
     let mut watched = Watched::default();
@@ -105,18 +121,26 @@ pub fn watched(workspace: &Workspace, requirement: &Requirement) -> Result<Watch
         }
     }
 
+    let markers = reading.markers(requirement).map_err(Fault::Builder)?;
+    watched.tests = markers
+        .iter()
+        .flat_map(|(repository, marked)| marked.iter().map(|marker| reading.name_of(repository, &marker.file)))
+        .collect();
+    let facts = reading.code_parts(requirement, &lines, &markers, &mut watched)?;
     for line in lines {
         match line.word {
-            LineWord::Unit => reading.own(&line.value, &mut watched.owned)?,
             LineWord::Mechanism => watched.mechanisms.extend(reading.mechanism(&line.value)),
             LineWord::Search => {
-                let searched = reading.search(&line.value, &mut watched.searched_files)?;
+                let searched = reading.search(&line.value, &facts, &mut watched.searched_files).map_err(Fault::Builder)?;
                 watched.searches.push(searched);
             }
+            LineWord::Unit => reading.own(&line.value, &mut watched.owned).map_err(Fault::Builder)?,
             LineWord::Kind | LineWord::Link | LineWord::Resource => {}
         }
     }
-    watched.tests = reading.marked_tests(requirement)?;
+    // A file of a unit is listed with its unit.
+    let held: BTreeSet<&String> = watched.owned_units.values().flatten().collect();
+    watched.owned.retain(|file| !held.contains(file));
     watched.pattern = reading.pattern_sections(requirement);
     Ok(watched)
 }
@@ -243,14 +267,14 @@ impl<'w> Reading<'w> {
         Ok(())
     }
 
-    fn search(&mut self, value: &str, files: &mut BTreeSet<String>) -> Result<Searched, String> {
+    fn search(&mut self, value: &str, facts: &BTreeMap<String, Vec<Value>>, files: &mut BTreeSet<String>) -> Result<Searched, String> {
         let mut result = Vec::new();
         match Search::read(value)? {
             Search::Text(scope) => {
                 for (name, lines) in self.matching(&scope)? {
                     if !lines.is_empty() {
                         files.insert(name.clone());
-                        result.push(name);
+                        result.push(Value::String(name));
                     }
                 }
             }
@@ -259,11 +283,10 @@ impl<'w> Reading<'w> {
                     if !lines.is_empty() {
                         files.insert(name.clone());
                     }
-                    result.extend(lines.iter().map(|line| format!("{name}: {line}")));
+                    result.extend(lines.iter().map(|line| Value::String(format!("{name}: {line}"))));
                 }
             }
-            // A fact comes from a graph builder, which no part here starts.
-            Search::Fact => {}
+            Search::Fact(name) => result = facts.get(&name).cloned().unwrap_or_default(),
         }
         Ok(Searched { search: value.to_string(), result })
     }
@@ -289,8 +312,9 @@ impl<'w> Reading<'w> {
         Ok(found)
     }
 
-    /// The files that hold a marker of a Check of the Requirement, in the Check's own suite.
-    fn marked_tests(&mut self, requirement: &Requirement) -> Result<BTreeSet<String>, String> {
+    /// The markers of the Checks of the Requirement, each in the Check's own suite, by the
+    /// repository of that suite.
+    fn markers(&mut self, requirement: &Requirement) -> Result<BTreeMap<String, Vec<Marker>>, String> {
         let mut checks: BTreeMap<String, BTreeSet<(&str, &str)>> = BTreeMap::new();
         for check in self.model.checks.iter().filter(|check| check.requirement == requirement.id) {
             let Some(suite) = check.suite.as_ref().and_then(|declared| self.workspace.project.suite(&declared.name)) else {
@@ -301,13 +325,13 @@ impl<'w> Reading<'w> {
             };
             checks.entry(area.repository.clone()).or_default().insert((&check.id, &suite.name));
         }
-        let mut found = BTreeSet::new();
+        let mut found = BTreeMap::new();
         for (repository, wanted) in checks {
             let project = &self.workspace.project;
             let read = self.read(&repository)?;
             let markers = markers::scan(&Disk { root: read.git.root() }, project, &repository, &read.tree.files);
-            let marked = markers.iter().filter(|marker| wanted.contains(&(marker.check.as_str(), marker.suite.as_str())));
-            found.extend(marked.map(|marker| self.name_of(&repository, &marker.file)));
+            let marked: Vec<Marker> = markers.into_iter().filter(|marker| wanted.contains(&(marker.check.as_str(), marker.suite.as_str()))).collect();
+            found.insert(repository, marked);
         }
         Ok(found)
     }

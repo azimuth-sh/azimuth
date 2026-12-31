@@ -3,7 +3,7 @@
 use serde_json::{json, Value};
 
 use crate::output::{self, status};
-use crate::review::{self, Section, Watched};
+use crate::review::{self, Section, Units, Watched};
 
 /// The four questions of the code part, then the question of the Checks part.
 const QUESTIONS: [&str; 5] = [
@@ -36,7 +36,7 @@ pub fn brief(id: &str, reviewer: Option<&str>, json: bool) -> i32 {
     }
     let watched = match review::watched(&workspace, requirement) {
         Ok(watched) => watched,
-        Err(message) => return output::could_not(&message),
+        Err(fault) => return output::fault(fault, json),
     };
     let focus = &requirement.evidence.focus;
     if json {
@@ -48,7 +48,7 @@ pub fn brief(id: &str, reviewer: Option<&str>, json: bool) -> i32 {
             "read": watched.files().into_iter().map(|file| json!({ "file": file, "why": ["changed"] })).collect::<Vec<_>>(),
             "questions": QUESTIONS,
             "focus": focus,
-            "rules": [],
+            "rules": watched.rules.iter().map(|rule| json!({ "id": rule.id, "says": rule.says, "reviewer_guide": rule.reviewer_guide })).collect::<Vec<_>>(),
         });
         output::set_present(&mut document, "reviewer", reviewer);
         output::document(&document);
@@ -76,17 +76,25 @@ fn parts(watched: &Watched) -> Vec<Value> {
         part(name, "sections", items)
     };
     let files = |name: &str, files: &std::collections::BTreeSet<String>| part(name, "files", files.iter().map(|file| json!(file)).collect());
+    let units = |name: &str, units: &Units| {
+        let items = units.iter().map(|((area, unit), files)| json!({ "area": area, "unit": unit, "files": files })).collect();
+        part(name, "units", items)
+    };
+    let mut owned = units("owned", &watched.owned_units);
+    if !watched.owned.is_empty() {
+        owned["files"] = json!(watched.owned);
+    }
     let searches = watched.searches.iter().map(|searched| json!({ "search": searched.search, "result": searched.result })).collect();
     let mut parts = vec![
         sections("requirement", &watched.requirement),
         sections("entry", &watched.entry),
         sections("shared", &watched.shared),
-        files("owned", &watched.owned),
+        owned,
         sections("mechanisms", &watched.mechanisms),
-        json!({ "part": "resources" }),
+        units("resources", &watched.resources),
         part("searches", "searches", searches),
         files("tests", &watched.tests),
-        json!({ "part": "measuring" }),
+        units("measuring", &watched.measuring),
         sections("verification", &watched.verification),
     ];
     if !watched.pattern.is_empty() {
@@ -112,8 +120,17 @@ fn text(id: &str, watched: &Watched, focus: &[String]) -> String {
         }
     }
     let joined = |files: &std::collections::BTreeSet<String>| files.iter().map(String::as_str).collect::<Vec<_>>().join(", ");
-    if !watched.owned.is_empty() {
-        row("owned code", &joined(&watched.owned));
+    let files_of = |units: &Units| units.values().flatten().cloned().collect::<std::collections::BTreeSet<_>>();
+    let owned: std::collections::BTreeSet<String> = files_of(&watched.owned_units).union(&watched.owned).cloned().collect();
+    if !owned.is_empty() {
+        row("owned code", &joined(&owned));
+    }
+    if !watched.resources.is_empty() {
+        let found: Vec<String> = watched.resources.keys().map(|(area, unit)| format!("{unit}, in {area}")).collect();
+        row("units of its resources", &found.join("; "));
+    }
+    if !watched.measuring.is_empty() {
+        row("measuring apparatus", &joined(&files_of(&watched.measuring)));
     }
     if !watched.tests.is_empty() {
         row("marked tests", &joined(&watched.tests));
@@ -121,6 +138,7 @@ fn text(id: &str, watched: &Watched, focus: &[String]) -> String {
     for searched in &watched.searches {
         text.push_str(&format!("  search {}\n", searched.search));
         for found in &searched.result {
+            let found = found.as_str().map_or_else(|| found.to_string(), str::to_string);
             text.push_str(&format!("    {found}\n"));
         }
         if searched.result.is_empty() {
@@ -133,6 +151,13 @@ fn text(id: &str, watched: &Watched, focus: &[String]) -> String {
     }
     for question in focus {
         text.push_str(&format!("  Focus: {question}\n"));
+    }
+    if !watched.rules.is_empty() {
+        text.push_str("rules over watched units\n");
+        for rule in &watched.rules {
+            text.push_str(&format!("  {}: {}\n", rule.id, rule.says.trim_end().replace('\n', "\n  ")));
+            text.push_str(&format!("    {}\n", rule.reviewer_guide.trim_end().replace('\n', "\n    ")));
+        }
     }
     text
 }

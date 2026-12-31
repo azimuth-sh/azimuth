@@ -7,7 +7,7 @@ pub enum Search {
     Text(Scope),
     Lines(Scope),
     /// The rows of a fact that a structure profile declares.
-    Fact,
+    Fact(String),
 }
 
 /// What a text or lines search looks for, and where.
@@ -28,7 +28,7 @@ impl Search {
         let (form, rest) = value.split_once([' ', '\t']).ok_or_else(wrong)?;
         let rest = rest.trim();
         match form {
-            "fact" if !rest.is_empty() && !rest.contains(char::is_whitespace) => Ok(Search::Fact),
+            "fact" if !rest.is_empty() && !rest.contains(char::is_whitespace) => Ok(Search::Fact(rest.to_string())),
             "text" | "lines" => {
                 let (written, rest) = quoted(rest).ok_or_else(wrong)?;
                 let place = rest.trim_start().strip_prefix("in ").ok_or_else(wrong)?.trim();
@@ -50,7 +50,7 @@ impl Search {
     pub fn area(&self) -> Option<&str> {
         match self {
             Search::Text(scope) | Search::Lines(scope) => scope.area.as_deref(),
-            Search::Fact => None,
+            Search::Fact(_) => None,
         }
     }
 }
