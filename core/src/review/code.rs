@@ -28,12 +28,34 @@ pub struct Guided {
     pub reviewer_guide: String,
 }
 
+/// The graphs of each repository that a command has read, so that no builder is started twice.
+#[derive(Default)]
+pub struct Builds<'g> {
+    given: BTreeMap<String, &'g graph::Read>,
+    made: BTreeMap<String, graph::Read>,
+}
+
+impl<'g> Builds<'g> {
+    pub fn give(&mut self, repository: &str, read: &'g graph::Read) {
+        self.given.insert(repository.to_string(), read);
+    }
+
+    fn read(&self, repository: &str) -> Option<&graph::Read> {
+        self.given.get(repository).copied().or_else(|| self.made.get(repository))
+    }
+
+    /// What the builders that this value started did wrong.
+    pub fn faults(&self) -> impl Iterator<Item = &String> {
+        self.made.values().flat_map(|read| &read.faults)
+    }
+}
+
 /// One repository whose builders this review asks.
 struct Asked<'w> {
     repository: String,
     file: &'w RepositoryFile,
     profiles: &'w [StructureProfile],
-    read: graph::Read,
+    read: &'w graph::Read,
 }
 
 /// What the lines of the entry ask of the code.
@@ -81,6 +103,7 @@ impl<'w> Reading<'w> {
         lines: &[&RealizationLine],
         markers: &BTreeMap<String, Vec<Marker>>,
         watched: &mut Watched,
+        builds: &mut Builds,
     ) -> Result<BTreeMap<String, Vec<Value>>, Fault> {
         let workspace = self.workspace;
         let wanted = Wanted::of(lines);
@@ -90,17 +113,26 @@ impl<'w> Reading<'w> {
         }
         let needed = self.needed(&wanted, &self.started_areas(requirement), markers, &checkout_profiles).map_err(Fault::Builder)?;
 
-        let mut asked = Vec::new();
         for repository in &needed {
+            if builds.read(repository).is_some() {
+                continue;
+            }
             if *repository == workspace.repository.name {
-                asked.push(Asked {
-                    repository: repository.clone(),
-                    file: &workspace.repository,
-                    profiles: &workspace.structure_profiles,
-                    read: graph::read_each(&OfRepository::here(workspace))?,
-                });
+                let read = graph::read_each(&OfRepository::here(workspace))?;
+                builds.made.insert(repository.clone(), read);
             } else if let Some(checkout) = workspace.checkouts.iter().find(|checkout| checkout.repository == *repository) {
                 let (read, _) = survey::read_checkout(workspace, checkout)?;
+                builds.made.insert(repository.clone(), read);
+            }
+        }
+        let mut asked = Vec::new();
+        for repository in &needed {
+            let Some(read) = builds.read(repository) else {
+                continue;
+            };
+            if *repository == workspace.repository.name {
+                asked.push(Asked { repository: repository.clone(), file: &workspace.repository, profiles: &workspace.structure_profiles, read });
+            } else if let Some(checkout) = workspace.checkouts.iter().find(|checkout| checkout.repository == *repository) {
                 asked.push(Asked { repository: repository.clone(), file: &checkout.file, profiles: &checkout_profiles[repository.as_str()], read });
             }
         }
@@ -180,7 +212,7 @@ impl<'w> Reading<'w> {
     }
 
     fn of_repository(
-        &self,
+        &mut self,
         requirement: &Requirement,
         wanted: &Wanted,
         markers: &[Marker],
@@ -191,7 +223,7 @@ impl<'w> Reading<'w> {
         let project = &self.workspace.project;
         let graphs: Vec<&Graph> = asked.read.graphs.iter().collect();
         let areas: Vec<Area> = areas_of(asked.profiles, &graphs);
-        let parts = CodeParts::new(project, asked.file, asked.profiles, &asked.read, &areas);
+        let parts = CodeParts::new(project, asked.file, asked.profiles, asked.read, &areas);
 
         let mut roots = BTreeSet::new();
         for &(kind, name, area) in &wanted.units {
@@ -254,6 +286,7 @@ impl<'w> Reading<'w> {
         let crossed = parts.referenced_files(&owned.union(&reached).copied().collect());
         for (area, fault) in asked.read.failed_areas.iter().zip(&asked.read.faults) {
             if self.watches(requirement, wanted, asked, area, &crossed) {
+                self.failed_area = Some(area.clone());
                 return Err(Fault::Builder(fault.clone()));
             }
         }

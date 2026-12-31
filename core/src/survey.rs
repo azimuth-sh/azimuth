@@ -14,6 +14,7 @@ use crate::model::Check;
 use crate::project::Suite;
 use crate::reading::ReadingError;
 use crate::repository::RepositoryFile;
+use crate::review::standing::{self, Review};
 use crate::runners;
 use crate::source::{Disk, Source};
 use crate::structure::{self as profile, StructureProfile};
@@ -54,6 +55,10 @@ pub struct Survey<'w> {
     pub evaluations: BTreeMap<String, Evaluation>,
     /// What the graph builders of this repository report.
     pub code: graph::Read,
+    /// The graphs of each checkout whose builders were started.
+    pub checkout_code: BTreeMap<&'w str, graph::Read>,
+    /// The review of each Requirement that requires one, once `judge_reviews` filled it.
+    pub reviews: BTreeMap<String, Review>,
     /// The failed builders, of this repository and of each checkout read.
     pub faults: Vec<String>,
 }
@@ -74,13 +79,17 @@ impl<'w> Survey<'w> {
             fingerprints: BTreeMap::new(),
             evaluations: BTreeMap::new(),
             code: graph::Read::default(),
+            checkout_code: BTreeMap::new(),
+            reviews: BTreeMap::new(),
             faults: Vec::new(),
         };
         // Both lists follow the order of the homes.
         let mut reads = vec![graph::read_each(&OfRepository::here(workspace))?];
         let mut checkout_profiles = Vec::new();
+        let mut built = Vec::new();
         for checkout in &workspace.checkouts {
             let holds_checks = workspace.model.checks.iter().any(|check| survey.suite_repository_of(&check.id) == Some(&checkout.repository));
+            built.push(holds_checks && builds(&checkout.repository));
             let (read, profiles) = if holds_checks && builds(&checkout.repository) {
                 read_checkout(workspace, checkout)?
             } else {
@@ -227,12 +236,29 @@ impl<'w> Survey<'w> {
         drop(providers);
         drop(graphs);
         survey.faults = reads.iter().flat_map(|read| read.faults.iter().cloned()).collect();
-        survey.code = reads.swap_remove(0);
+        let mut reads = reads.into_iter();
+        survey.code = reads.next().unwrap_or_default();
+        survey.checkout_code = workspace
+            .checkouts
+            .iter()
+            .zip(reads)
+            .zip(built)
+            .filter(|&(_, built)| built)
+            .map(|((checkout, read), _)| (checkout.repository.as_str(), read))
+            .collect();
         for (check, fingerprint, evaluation) in computed {
             survey.fingerprints.insert(check.clone(), fingerprint);
             survey.evaluations.insert(check, evaluation);
         }
         Ok(survey)
+    }
+
+    /// Judges each required review. It starts the graph builders that a recorded review needs
+    /// and that have not run, and gives what those did wrong.
+    pub fn judge_reviews(&mut self) -> Result<Vec<String>, Fault> {
+        let (reviews, faults) = standing::judge(self)?;
+        self.reviews = reviews;
+        Ok(faults)
     }
 
     pub fn here(&self) -> &Home<'w> {

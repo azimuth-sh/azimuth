@@ -11,6 +11,7 @@ use serde_json::Value;
 use crate::canonical::canonical_json;
 use crate::digest::sha256_hex;
 use crate::result::StoredResult;
+use crate::review::record::Round;
 
 /// The folder of the worktree that ignores itself.
 pub const WORKTREE_FOLDER: &str = ".azimuth";
@@ -35,6 +36,8 @@ pub fn ensure_worktree_folder(folder: &Path) -> Result<bool, String> {
 
 pub struct Records {
     pub results: Vec<StoredResult>,
+    /// The rounds of reviews.
+    pub rounds: Vec<Round>,
     /// Files this version did not use: a format it cannot read, or bytes that do not match the name.
     pub skipped: usize,
 }
@@ -83,8 +86,9 @@ impl Store {
             return Err(());
         }
         let record: Value = serde_json::from_slice(&bytes).map_err(|_| ())?;
-        let folder = match record["subjects"][0]["name"].as_str() {
-            Some(check) if crate::model::is_valid_id(check) => self.store.join("cache/results").join(check),
+        let subject = &record["subjects"][0];
+        let folder = match subject["name"].as_str() {
+            Some(check) if subject["kind"] == "check" && crate::model::is_valid_id(check) => self.store.join("cache/results").join(check),
             _ => self.store.join("cache/records"),
         };
         fs::create_dir_all(&folder).map_err(|_| ())?;
@@ -97,10 +101,11 @@ impl Store {
         fs::remove_file(file).map_err(|_| ())
     }
 
-    /// Every result in the store and the outbox. A file counts once, wherever it lies.
+    /// Every result and round in the store and the outbox. A file counts once, wherever it lies.
     pub fn read(&self) -> Records {
         let mut seen = BTreeSet::new();
         let mut results = Vec::new();
+        let mut rounds = Vec::new();
         let mut skipped = 0;
         for file in json_files(&self.store).into_iter().chain(json_files(&self.outbox)) {
             let name = file.file_name().map(|name| name.to_string_lossy().to_string()).unwrap_or_default();
@@ -111,16 +116,16 @@ impl Store {
                 skipped += 1;
                 continue;
             };
-            let result = (name == record_name(&bytes))
-                .then(|| serde_json::from_slice::<Value>(&bytes).ok())
-                .flatten()
-                .and_then(|record| StoredResult::from_record(&name, &record));
-            match result {
-                Some(result) => results.push(result),
-                None => skipped += 1,
+            let record = (name == record_name(&bytes)).then(|| serde_json::from_slice::<Value>(&bytes).ok()).flatten();
+            if let Some(result) = record.as_ref().and_then(|record| StoredResult::from_record(&name, record)) {
+                results.push(result);
+            } else if let Some(round) = record.as_ref().and_then(|record| Round::from_record(&name, record)) {
+                rounds.push(round);
+            } else {
+                skipped += 1;
             }
         }
-        Records { results, skipped }
+        Records { results, rounds, skipped }
     }
 }
 

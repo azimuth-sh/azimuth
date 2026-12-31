@@ -1,6 +1,8 @@
 //! The Requirement and Check views that the reading commands print, as a document and as text
 //! with the same content.
 
+use std::collections::BTreeMap;
+
 use serde_json::{json, Value};
 
 use crate::clock;
@@ -8,11 +10,11 @@ use crate::fingerprint;
 use crate::model::{prose, FolderKind, ModelFolder, Pattern, Requirement};
 use crate::output;
 use crate::result::EnrolledTest;
+use crate::review::record::{Reviewer, Round};
+use crate::review::standing;
 use crate::state::{reason, Evaluation, State};
 use crate::survey::Survey;
 
-/// The one reason a review has while this version records no reviews.
-pub const NO_REVIEWS_RECORDED: &str = "this version records no reviews";
 pub const APPROVAL_NOT_RECORDED: &str = "not recorded";
 pub const PROVEN: &str = "proven";
 pub const INCOMPLETE: &str = "incomplete";
@@ -27,7 +29,8 @@ pub fn requirement_state(survey: &Survey, requirement: &Requirement) -> &'static
     if unassessed {
         return NOT_ASSESSED;
     }
-    let proven = requirement.evidence.reviewers.is_none()
+    let reviewed = requirement.evidence.reviewers.is_none() || survey.reviews.get(&requirement.id).is_some_and(|review| review.reason.is_none());
+    let proven = reviewed
         && !requirement.scenarios.is_empty()
         && requirement.scenarios.iter().all(|scenario| {
             let mut checks = survey.workspace.model.checks_of(&requirement.id, &scenario.id).peekable();
@@ -40,21 +43,69 @@ pub fn requirement_state(survey: &Survey, requirement: &Requirement) -> &'static
     }
 }
 
-/// Until there are review records, every required review is owed.
-fn review(declared: bool) -> Value {
-    if declared {
-        json!({ "state": "owed", "reason": NO_REVIEWS_RECORDED })
-    } else {
-        json!({ "state": "not reviewed" })
+/// The `review` object of one Requirement. A pattern's Requirement can have no round yet.
+fn review(survey: &Survey, id: &str, declared: bool) -> Value {
+    if !declared {
+        return json!({ "state": "not reviewed" });
     }
+    let Some(review) = survey.reviews.get(id) else {
+        return json!({ "state": "owed", "reason": standing::NEVER_RECORDED });
+    };
+    let mut entry = json!({ "state": if review.reason.is_none() { "current" } else { "owed" } });
+    output::set_present(&mut entry, "reason", review.reason);
+    output::set_present(&mut entry, "detail", review.detail.clone());
+    if !review.rounds.is_empty() {
+        entry["independence"] = "not checked".into();
+        entry["reviewers"] = reviewers(&review.rounds).into();
+    }
+    entry
 }
 
-fn review_text(declared: bool) -> String {
-    if declared {
-        format!("owed: {NO_REVIEWS_RECORDED}")
-    } else {
-        "not reviewed".to_string()
+/// One entry for each name, with the model and the effort of its newest round.
+fn reviewers(rounds: &[Round]) -> Vec<Value> {
+    let mut by_name: BTreeMap<&str, (usize, &Reviewer)> = BTreeMap::new();
+    for round in rounds {
+        let entry = by_name.entry(&round.reviewer.name).or_insert((0, &round.reviewer));
+        *entry = (entry.0 + 1, &round.reviewer);
     }
+    by_name
+        .into_values()
+        .map(|(rounds, reviewer)| {
+            let mut entry = json!({ "name": reviewer.name, "rounds": rounds });
+            output::set_present(&mut entry, "model", reviewer.model.clone());
+            output::set_present(&mut entry, "effort", reviewer.effort.clone());
+            entry
+        })
+        .collect()
+}
+
+fn review_text(survey: &Survey, id: &str, declared: bool) -> String {
+    let review = review(survey, id, declared);
+    let state = review["state"].as_str().unwrap_or_default();
+    let mut text = state.to_string();
+    if let Some(reason) = review["reason"].as_str() {
+        text.push_str(&format!(": {reason}"));
+    }
+    if let Some(detail) = review["detail"].as_str() {
+        text.push_str(&format!(" ({detail})"));
+    }
+    text
+}
+
+/// One line for each recorded round, the oldest first.
+fn round_lines(survey: &Survey, id: &str) -> String {
+    let rounds = survey.reviews.get(id).map_or(&[][..], |review| review.rounds.as_slice());
+    rounds
+        .iter()
+        .map(|round| {
+            let reviewer = &round.reviewer;
+            let who = match &reviewer.model {
+                Some(model) => format!("agent, model {model}, effort {}", reviewer.effort.as_deref().unwrap_or("not given")),
+                None => "person".to_string(),
+            };
+            format!("    {}, {who}, round {}\n", reviewer.name, round.number)
+        })
+        .collect()
 }
 
 /// One Requirement entry of `status-2`, which is also the body of `requirement-2`.
@@ -83,7 +134,7 @@ pub fn requirement_entry(survey: &Survey, requirement: &Requirement) -> Value {
         "id": requirement.id,
         (requirement.folder.kind.field()): requirement.folder.path,
         "state": requirement_state(survey, requirement),
-        "review": review(requirement.evidence.reviewers.is_some()),
+        "review": review(survey, &requirement.id, requirement.evidence.reviewers.is_some()),
         "approval": APPROVAL_NOT_RECORDED,
         "scenarios": scenarios,
         "reasons": requirement.reasons,
@@ -99,7 +150,7 @@ pub fn pattern_entry(survey: &Survey, pattern: &Pattern) -> Value {
         "name": pattern.name,
         "folder": pattern.folder,
         "requirement": pattern.requirement.id,
-        "review": review(pattern.requirement.evidence.reviewers.is_some()),
+        "review": review(survey, &pattern.requirement.id, pattern.requirement.evidence.reviewers.is_some()),
         "uses": survey.workspace.model.uses_of(pattern).map(|requirement| requirement.id.clone()).collect::<Vec<_>>(),
     })
 }
@@ -108,7 +159,7 @@ pub fn pattern_entry(survey: &Survey, pattern: &Pattern) -> Value {
 pub fn pattern_reasons(survey: &Survey, pattern: &Pattern) -> Vec<String> {
     let mut reasons = Vec::new();
     if pattern.requirement.evidence.reviewers.is_some() {
-        reasons.push(format!("review owed: {NO_REVIEWS_RECORDED}"));
+        reasons.push(format!("review {}", review_text(survey, &pattern.requirement.id, true)));
     }
     if survey.workspace.model.uses_of(pattern).next().is_none() {
         reasons.push("used by nothing".to_string());
@@ -120,7 +171,7 @@ pub fn pattern_reasons(survey: &Survey, pattern: &Pattern) -> Vec<String> {
 pub fn pattern_text(survey: &Survey, pattern: &Pattern) -> String {
     let requirement = &pattern.requirement;
     let mut text = format!("Pattern {} ({})\n  Requirement {}\n", pattern.name, pattern.folder, requirement.id);
-    text.push_str(&format!("  review: {}\n", review_text(requirement.evidence.reviewers.is_some())));
+    text.push_str(&format!("  review: {}\n", review_text(survey, &requirement.id, requirement.evidence.reviewers.is_some())));
     push_lines(&mut text, "  ", &prose(&requirement.text));
     push_reasons(&mut text, &requirement.reasons);
     for scenario in &requirement.scenarios {
@@ -156,11 +207,11 @@ fn push_lines(text: &mut String, indent: &str, lines: &[String]) {
 /// What `azimuth requirement show` prints: for a use, the assembled Requirement; for any other,
 /// what `requirement_text` prints.
 pub fn requirement_show_text(survey: &Survey, requirement: &Requirement) -> String {
-    render(survey, requirement, survey.workspace.model.pattern_used_by(requirement).is_some())
+    render(survey, requirement, survey.workspace.model.pattern_used_by(requirement).is_some(), true)
 }
 
 pub fn requirement_text(survey: &Survey, requirement: &Requirement) -> String {
-    render(survey, requirement, false)
+    render(survey, requirement, false, false)
 }
 
 /// A capability is named by its path alone, and a mechanism says what it is, so two folders with
@@ -176,7 +227,7 @@ fn folder_text(folder: &ModelFolder) -> String {
 /// With `assembled`, the statement of the pattern and the text of each Scenario stand in the
 /// output, each term followed by its filling, and the use's own prose stands after the pattern's
 /// Scenarios and before its own.
-fn render(survey: &Survey, requirement: &Requirement, assembled: bool) -> String {
+fn render(survey: &Survey, requirement: &Requirement, assembled: bool, with_rounds: bool) -> String {
     let mut text = format!(
         "Requirement {} ({}): {}\n",
         requirement.id,
@@ -226,7 +277,10 @@ fn render(survey: &Survey, requirement: &Requirement, assembled: bool) -> String
             text.push('\n');
         }
     }
-    text.push_str(&format!("  review: {}\n", review_text(requirement.evidence.reviewers.is_some())));
+    text.push_str(&format!("  review: {}\n", review_text(survey, &requirement.id, requirement.evidence.reviewers.is_some())));
+    if with_rounds {
+        text.push_str(&round_lines(survey, &requirement.id));
+    }
     text.push_str(&format!("  approval: {APPROVAL_NOT_RECORDED}\n"));
     text
 }

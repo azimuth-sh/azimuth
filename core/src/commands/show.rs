@@ -19,11 +19,15 @@ pub fn requirement(id: &str, json: bool) -> i32 {
     if requirement.is_none() && pattern.is_none() {
         return output::could_not(&format!("no Requirement has the id `{id}`"));
     }
-    let survey = match Survey::take(&workspace, &|_| true) {
+    let mut survey = match Survey::take(&workspace, &|_| true) {
         Ok(survey) => survey,
         Err(fault) => return output::fault(fault, json),
     };
     graph::print_faults(&survey.faults);
+    match survey.judge_reviews() {
+        Ok(faults) => graph::print_faults(&faults),
+        Err(fault) => return output::fault(fault, json),
+    }
     let (mut document, text) = match (requirement, pattern) {
         (Some(requirement), _) => {
             let text = views::requirement_show_text(&survey, requirement);

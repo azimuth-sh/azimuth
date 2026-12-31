@@ -7,7 +7,7 @@ use crate::git::Entry;
 use crate::project::Project;
 use crate::source::Source;
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Marker {
     /// The repository whose suite holds the marker, and whose root `file` is counted from.
     pub repository: String,

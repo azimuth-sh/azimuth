@@ -16,11 +16,15 @@ pub fn run(json: bool) -> i32 {
     output::warn_on_other_version(&workspace);
     let lines = workspace.all_lines();
     output::print_lines(&lines);
-    let survey = match Survey::take(&workspace, &|_| true) {
+    let mut survey = match Survey::take(&workspace, &|_| true) {
         Ok(survey) => survey,
         Err(fault) => return output::fault(fault, json),
     };
     graph::print_faults(&survey.faults);
+    match survey.judge_reviews() {
+        Ok(faults) => graph::print_faults(&faults),
+        Err(fault) => return output::fault(fault, json),
+    }
     let requirements = &workspace.model.requirements;
     let edited_skills = skills::edited_files(workspace.git.root());
     let process = if edited_skills.is_empty() { "default" } else { "differs" };

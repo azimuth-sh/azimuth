@@ -7,6 +7,7 @@ use unicode_normalization::UnicodeNormalization;
 pub const TEXT_SCHEME: &str = "text-1";
 pub const FILE_SCHEME: &str = "file-1";
 pub const PARTS_SCHEME: &str = "parts-2";
+pub const WATCH_SCHEME: &str = "watch-1";
 
 /// The schemes that produce a fingerprint, sorted by name. `record-1` is not among them, because
 /// it says how a record is stored, not how a result was measured.

@@ -69,6 +69,10 @@ fn dispatch(command: Command) -> i32 {
         Command::RequirementShow { id, json } => commands::show::requirement(&id, json),
         Command::Status { json } => commands::status::run(json),
         Command::ReviewBrief { id, reviewer, json } => commands::review::brief(&id, reviewer.as_deref(), json),
+        Command::ReviewRecord { id, reviewer, agent } => {
+            let (model, effort) = agent.unzip();
+            commands::review::record(&id, review::record::Reviewer { name: reviewer, model, effort })
+        }
         Command::Lint { json, all } => commands::lint::run(json, all),
         Command::ChangeDiff { target, json } => commands::change::run(target, json),
         Command::ChangePage { change, open } => commands::page::run(change, open),

@@ -2,6 +2,9 @@
 //! name, its searches and the marked test files of its Checks.
 
 mod code;
+pub mod record;
+pub mod standing;
+pub mod watch;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -21,12 +24,14 @@ use crate::tree::Tree;
 use crate::verdicts::glob;
 use crate::workspace::Workspace;
 
-pub use code::{Guided, Units};
+pub use code::{Builds, Guided, Units};
 
 #[derive(Debug)]
 pub struct Section {
     pub file: String,
     pub lines: Lines,
+    /// As the file holds them, line endings included.
+    pub bytes: Vec<u8>,
 }
 
 #[derive(Debug)]
@@ -57,10 +62,46 @@ pub struct Watched {
     pub verification: Vec<Section>,
     /// Empty for a Requirement that is no use.
     pub pattern: Vec<Section>,
+    /// The object id of every file of `files`.
+    pub ids: BTreeMap<String, String>,
+    /// The files of `files` that differ from the commit they stand on.
+    pub uncommitted: BTreeSet<String>,
     searched_files: BTreeSet<String>,
 }
 
+/// What one part of a review holds.
+pub enum Holds<'w> {
+    Sections(&'w [Section]),
+    /// The units, and the files that stand in none of them.
+    Owned(&'w Units, &'w BTreeSet<String>),
+    /// Which units are found, and not what they hold.
+    Membership(&'w Units),
+    Units(&'w Units),
+    Searches(&'w [Searched]),
+    Files(&'w BTreeSet<String>),
+}
+
 impl Watched {
+    /// The parts in their order. Only a use has the part of a pattern.
+    pub fn parts(&self) -> Vec<(&'static str, Holds<'_>)> {
+        let mut parts = vec![
+            ("requirement", Holds::Sections(&self.requirement)),
+            ("entry", Holds::Sections(&self.entry)),
+            ("shared", Holds::Sections(&self.shared)),
+            ("owned", Holds::Owned(&self.owned_units, &self.owned)),
+            ("mechanisms", Holds::Sections(&self.mechanisms)),
+            ("resources", Holds::Membership(&self.resources)),
+            ("searches", Holds::Searches(&self.searches)),
+            ("tests", Holds::Files(&self.tests)),
+            ("measuring", Holds::Units(&self.measuring)),
+            ("verification", Holds::Sections(&self.verification)),
+        ];
+        if !self.pattern.is_empty() {
+            parts.push(("pattern", Holds::Sections(&self.pattern)));
+        }
+        parts
+    }
+
     /// Every file that the review watches, whole or in part.
     pub fn files(&self) -> BTreeSet<&str> {
         let sections = [&self.requirement, &self.entry, &self.shared, &self.mechanisms, &self.verification, &self.pattern];
@@ -81,84 +122,128 @@ struct Read<'w> {
     tree: Tree,
 }
 
-struct Reading<'w> {
+/// One command's reading of what reviews watch. Each tree is listed, and each tree's markers are
+/// scanned, once for all the reviews of the command.
+pub struct Reading<'w> {
     workspace: &'w Workspace,
     model: &'w Model,
     /// The files of the model repository.
     disk: Disk<'w>,
     trees: BTreeMap<String, Read<'w>>,
+    scanned: BTreeMap<String, Vec<Marker>>,
+    /// Whether what the review watches lies partly in a repository with no checkout.
+    unread: bool,
+    failed_area: Option<String>,
 }
 
-pub fn watched(workspace: &Workspace, requirement: &Requirement) -> Result<Watched, Fault> {
-    let model_git = workspace.model_checkout().map_or(&workspace.git, |checkout| &checkout.git);
-    let mut reading = Reading { workspace, model: &workspace.model, disk: Disk { root: model_git.root() }, trees: BTreeMap::new() };
-    let mut watched = Watched::default();
-    let folder = &requirement.folder;
-    let file_of = |folder: &ModelFolder, name: &str| format!("{}/{name}", folder.location());
-
-    watched.requirement = reading.requirement_sections(&requirement.file, &requirement.id);
-    watched.verification = reading.requirement_sections(&file_of(folder, "verification.md"), &requirement.id);
-
-    let mut lines: Vec<&RealizationLine> = Vec::new();
-    for realization in &reading.model.realizations {
-        let Home::Folder(home) = &realization.home else {
-            continue;
-        };
-        if !home.holds(folder) {
-            continue;
-        }
-        watched.shared.extend(reading.shared_section(realization));
-        if home != folder {
-            continue;
-        }
-        if home.kind == FolderKind::Mechanism {
-            lines.extend(&realization.shared);
-        }
-        for entry in realization.entries.iter().filter(|entry| entry.requirement == requirement.id) {
-            lines.extend(&entry.lines);
-            let section = reading.section(&realization.file, entry.line, entry.line + entry.text.len() as u64);
-            watched.entry.extend(section);
-        }
-    }
-
-    let markers = reading.markers(requirement).map_err(Fault::Builder)?;
-    watched.tests = markers
-        .iter()
-        .flat_map(|(repository, marked)| marked.iter().map(|marker| reading.name_of(repository, &marker.file)))
-        .collect();
-    let facts = reading.code_parts(requirement, &lines, &markers, &mut watched)?;
-    for line in lines {
-        match line.word {
-            LineWord::Mechanism => watched.mechanisms.extend(reading.mechanism(&line.value)),
-            LineWord::Search => {
-                let searched = reading.search(&line.value, &facts, &mut watched.searched_files).map_err(Fault::Builder)?;
-                watched.searches.push(searched);
-            }
-            LineWord::Unit => reading.own(&line.value, &mut watched.owned).map_err(Fault::Builder)?,
-            LineWord::Kind | LineWord::Link | LineWord::Resource => {}
-        }
-    }
-    // A file of a unit is listed with its unit.
-    let held: BTreeSet<&String> = watched.owned_units.values().flatten().collect();
-    watched.owned.retain(|file| !held.contains(file));
-    watched.pattern = reading.pattern_sections(requirement);
-    Ok(watched)
+/// Why what a review watches could not be computed.
+pub struct Stopped {
+    pub fault: Fault,
+    /// The area whose graph builder failed, when the review watches it.
+    pub failed_area: Option<String>,
+    pub unread: bool,
 }
 
 impl<'w> Reading<'w> {
+    pub fn new(workspace: &'w Workspace) -> Reading<'w> {
+        let model_git = workspace.model_checkout().map_or(&workspace.git, |checkout| &checkout.git);
+        Reading {
+            workspace,
+            model: &workspace.model,
+            disk: Disk { root: model_git.root() },
+            trees: BTreeMap::new(),
+            scanned: BTreeMap::new(),
+            unread: false,
+            failed_area: None,
+        }
+    }
+
+    pub fn watched(&mut self, requirement: &Requirement, builds: &mut Builds) -> Result<Watched, Stopped> {
+        self.unread = false;
+        self.failed_area = None;
+        self.compute(requirement, builds).map_err(|fault| Stopped { fault, failed_area: self.failed_area.take(), unread: self.unread })
+    }
+
+    fn compute(&mut self, requirement: &Requirement, builds: &mut Builds) -> Result<Watched, Fault> {
+        let mut watched = Watched::default();
+        let folder = &requirement.folder;
+        let file_of = |folder: &ModelFolder, name: &str| format!("{}/{name}", folder.location());
+
+        watched.requirement = self.requirement_sections(&requirement.file, &requirement.id);
+        watched.verification = self.requirement_sections(&file_of(folder, "verification.md"), &requirement.id);
+
+        let mut lines: Vec<&RealizationLine> = Vec::new();
+        for realization in &self.model.realizations {
+            let Home::Folder(home) = &realization.home else {
+                continue;
+            };
+            if !home.holds(folder) {
+                continue;
+            }
+            watched.shared.extend(self.shared_section(realization));
+            if home != folder {
+                continue;
+            }
+            if home.kind == FolderKind::Mechanism {
+                lines.extend(&realization.shared);
+            }
+            for entry in realization.entries.iter().filter(|entry| entry.requirement == requirement.id) {
+                lines.extend(&entry.lines);
+                let section = self.section(&realization.file, entry.line, entry.line + entry.text.len() as u64);
+                watched.entry.extend(section);
+            }
+        }
+
+        let markers = self.markers(requirement).map_err(Fault::Builder)?;
+        watched.tests = markers
+            .iter()
+            .flat_map(|(repository, marked)| marked.iter().map(|marker| self.name_of(repository, &marker.file)))
+            .collect();
+        let facts = self.code_parts(requirement, &lines, &markers, &mut watched, builds)?;
+        for line in lines {
+            match line.word {
+                LineWord::Mechanism => watched.mechanisms.extend(self.mechanism(&line.value)),
+                LineWord::Search => {
+                    let searched = self.search(&line.value, &facts, &mut watched.searched_files).map_err(Fault::Builder)?;
+                    watched.searches.push(searched);
+                }
+                LineWord::Unit => self.own(&line.value, &mut watched.owned).map_err(Fault::Builder)?,
+                LineWord::Kind | LineWord::Link | LineWord::Resource => {}
+            }
+        }
+        // A file of a unit is listed with its unit.
+        let held: BTreeSet<&String> = watched.owned_units.values().flatten().collect();
+        watched.owned.retain(|file| !held.contains(file));
+        watched.pattern = self.pattern_sections(requirement);
+        self.identify(&mut watched).map_err(Fault::Builder)?;
+        Ok(watched)
+    }
+
     fn text(&self, file: &str) -> String {
         self.disk.read_text(file).unwrap_or_default()
     }
 
     fn section(&self, file: &str, first: u64, last: u64) -> Option<Section> {
         let lines = model::trimmed_section(&self.text(file), first, last)?;
-        Some(Section { file: file.to_string(), lines })
+        Some(self.held(file, lines))
+    }
+
+    fn held(&self, file: &str, lines: Lines) -> Section {
+        let whole = self.disk.read(file).unwrap_or_default();
+        let bytes = whole
+            .split_inclusive(|&byte| byte == b'\n')
+            .skip(lines.first.saturating_sub(1) as usize)
+            .take((lines.last + 1).saturating_sub(lines.first) as usize)
+            .flatten()
+            .copied()
+            .collect();
+        Section { file: file.to_string(), lines, bytes }
     }
 
     fn requirement_sections(&self, file: &str, id: &str) -> Vec<Section> {
         model::requirement_sections(&self.text(file), id)
             .into_iter()
-            .map(|lines| Section { file: file.to_string(), lines })
+            .map(|lines| self.held(file, lines))
             .collect()
     }
 
@@ -192,7 +277,7 @@ impl<'w> Reading<'w> {
         };
         let mut sections = Vec::new();
         if let Some(lines) = model::scenarios_section(&self.text(&pattern.file)) {
-            sections.push(Section { file: pattern.file.clone(), lines });
+            sections.push(self.held(&pattern.file, lines));
         }
         let taken: BTreeSet<&str> = self
             .model
@@ -203,7 +288,7 @@ impl<'w> Reading<'w> {
             .collect();
         for claim in pattern.claims.iter().filter(|claim| taken.contains(claim.scenario.as_str())) {
             if let Some(lines) = model::claim_section(&self.text(&claim.file), claim.line) {
-                sections.push(Section { file: claim.file.clone(), lines });
+                sections.push(self.held(&claim.file, lines));
             }
         }
         sections
@@ -215,9 +300,10 @@ impl<'w> Reading<'w> {
             let (git, mounts) = if repository == workspace.repository.name {
                 (&workspace.git, &workspace.repository)
             } else {
-                let checkout = workspace.checkouts.iter().find(|checkout| checkout.repository == repository).ok_or_else(|| {
-                    format!("what the review watches lies partly in the repository `{repository}`, which is not read here. Name its checkout in .azimuth/checkouts.toml")
-                })?;
+                let Some(checkout) = workspace.checkouts.iter().find(|checkout| checkout.repository == repository) else {
+                    self.unread = true;
+                    return Err(format!("what the review watches lies partly in the repository `{repository}`, which is not read here. Name its checkout in .azimuth/checkouts.toml"));
+                };
                 (&checkout.git, &checkout.file)
             };
             self.trees.insert(repository.to_string(), Read { git, mounts, tree: Tree::current(git)? });
@@ -231,6 +317,29 @@ impl<'w> Reading<'w> {
         } else {
             format!("{repository}: {path}")
         }
+    }
+
+    fn identify(&mut self, watched: &mut Watched) -> Result<(), String> {
+        let workspace = self.workspace;
+        let model_repository = workspace.repository.model_repository.as_str();
+        let names: Vec<String> = watched.files().into_iter().map(str::to_string).collect();
+        for name in names {
+            let (repository, path) = name
+                .split_once(": ")
+                .filter(|(repository, _)| workspace.project.repositories.iter().any(|known| known.name == *repository))
+                .unwrap_or((model_repository, name.as_str()));
+            let read = self.read(repository)?;
+            let id = match read.tree.files.get(path) {
+                Some(entry) => entry.id.clone(),
+                // An ignored file is in no tree, and nobody can commit it.
+                None => read.git.hash_files(&[path.to_string()])?.concat(),
+            };
+            if read.tree.edits.iter().any(|edit| edit.path() == path) {
+                watched.uncommitted.insert(name.clone());
+            }
+            watched.ids.insert(name, id);
+        }
+        Ok(())
     }
 
     /// The files of one repository that lie in a mount of the area, or all of them without one.
@@ -327,10 +436,17 @@ impl<'w> Reading<'w> {
         }
         let mut found = BTreeMap::new();
         for (repository, wanted) in checks {
-            let project = &self.workspace.project;
-            let read = self.read(&repository)?;
-            let markers = markers::scan(&Disk { root: read.git.root() }, project, &repository, &read.tree.files);
-            let marked: Vec<Marker> = markers.into_iter().filter(|marker| wanted.contains(&(marker.check.as_str(), marker.suite.as_str()))).collect();
+            if !self.scanned.contains_key(&repository) {
+                let project = &self.workspace.project;
+                let read = self.read(&repository)?;
+                let markers = markers::scan(&Disk { root: read.git.root() }, project, &repository, &read.tree.files);
+                self.scanned.insert(repository.clone(), markers);
+            }
+            let marked: Vec<Marker> = self.scanned[&repository]
+                .iter()
+                .filter(|marker| wanted.contains(&(marker.check.as_str(), marker.suite.as_str())))
+                .cloned()
+                .collect();
             found.insert(repository, marked);
         }
         Ok(found)
