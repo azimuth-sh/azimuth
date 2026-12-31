@@ -8,8 +8,8 @@ use serde_json::Value as Json;
 
 use super::reach::{implementations, type_arguments, Implementations, Units};
 use super::{
-    components_reaching, link_rows, place_in_another_area, rule, Area, Reaching, APPARATUS_ROLE,
-    TEST_ROLE,
+    components_reaching, link_rows, place_in_another_area, reach_of_areas, rule, Area, Reaching,
+    APPARATUS_ROLE, TEST_ROLE,
 };
 use crate::fingerprint;
 use crate::graph::{Graph, Read};
@@ -64,6 +64,9 @@ pub struct CodeParts<'a> {
     units: Units<'a, 'a>,
     graphs: Vec<&'a Graph>,
     failed_areas: &'a [String],
+    /// The units of tests, and of the apparatus that a test reaches or a suite loads. They take no
+    /// fallback outside managed folders.
+    test_code: BTreeSet<usize>,
     steps: Vec<Step<'a>>,
     /// The position in `steps` of the steps that leave each unit.
     leaving: Vec<Vec<usize>>,
@@ -119,6 +122,17 @@ impl<'a> CodeParts<'a> {
             }
         }
         let narrowing = narrowing_finders(areas, &links, &found);
+        let suites: Vec<&Suite> = project.suites_of(&repository.name).collect();
+        let reached = reach_of_areas(areas, &links, &suites);
+        let test_code = (reached.iter().flat_map(|area| &area.apparatus))
+            .enumerate()
+            .filter(|&(unit, &reached)| match units.all[unit].role {
+                TEST_ROLE => true,
+                APPARATUS_ROLE => reached,
+                _ => false,
+            })
+            .map(|(unit, _)| unit)
+            .collect();
         Self {
             project,
             repository,
@@ -131,6 +145,7 @@ impl<'a> CodeParts<'a> {
             links,
             reaching,
             narrowing,
+            test_code,
         }
     }
 
@@ -305,6 +320,11 @@ impl<'a> CodeParts<'a> {
 
     fn area_of(&self, unit: usize) -> usize {
         self.units.firsts.partition_point(|&first| first <= unit) - 1
+    }
+
+    /// Whether planning treats the unit's file as one in a managed folder.
+    fn is_planned_as_managed(&self, unit: usize, path: &str) -> bool {
+        self.test_code.contains(&unit) || self.units.areas[self.area_of(unit)].0.manages(path)
     }
 
     fn entry_of(&self, unit: usize) -> &'a Json {
@@ -680,7 +700,7 @@ impl<'a> CodeParts<'a> {
     /// managed folder.
     fn owed_as_a_unit(&self, path: &str, all_managed: bool) -> bool {
         let mut held = false;
-        for (position, &(profile, graph)) in self.units.areas.iter().enumerate() {
+        for (position, &(_, graph)) in self.units.areas.iter().enumerate() {
             let listed = |list: &str| {
                 graph
                     .entries(list)
@@ -691,9 +711,12 @@ impl<'a> CodeParts<'a> {
                 return false;
             }
             let first = self.units.firsts[position];
-            for unit in &self.units.all[first..first + graph.entries("units").len()] {
+            for index in first..first + graph.entries("units").len() {
+                let unit = &self.units.all[index];
                 if unit.files.contains(&path) {
-                    if unit.role == OTHER_ROLE || !(all_managed || profile.manages(path)) {
+                    if unit.role == OTHER_ROLE
+                        || !(all_managed || self.is_planned_as_managed(index, path))
+                    {
                         return false;
                     }
                     held = true;
@@ -760,8 +783,8 @@ impl Inputs<'_, '_> {
                 return true;
             }
             let managed = all_managed || readers.iter().all(|&reader| {
-                let (profile, _) = parts.units.areas[parts.area_of(reader)];
-                parts.units.all[reader].files.iter().all(|file| profile.manages(file))
+                let mut files = parts.units.all[reader].files.iter();
+                files.all(|file| parts.is_planned_as_managed(reader, file))
             });
             if managed {
                 return false;

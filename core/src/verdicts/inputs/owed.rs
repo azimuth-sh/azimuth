@@ -28,10 +28,6 @@ impl CodeParts<'_> {
             .collect()
     }
 
-    fn is_outside_managed(&self, unit: usize, path: &str) -> bool {
-        !self.units.areas[self.area_of(unit)].0.manages(path)
-    }
-
     fn is_of_failed_area(&self, path: &str) -> bool {
         self.area_holding(path)
             .is_some_and(|area| self.failed_areas.iter().any(|failed| failed == area))
@@ -57,7 +53,7 @@ impl Inputs<'_, '_> {
         }
         if holding
             .iter()
-            .any(|&unit| parts.is_outside_managed(unit, path))
+            .any(|&unit| !parts.is_planned_as_managed(unit, path))
         {
             return of_all(Why::Fallback);
         }
