@@ -8,6 +8,7 @@ mod clock;
 mod commands;
 mod contexts;
 mod digest;
+mod expression;
 mod fingerprint;
 mod git;
 mod graph;
@@ -24,6 +25,7 @@ mod proposals;
 mod reading;
 mod repository;
 mod result;
+mod review;
 mod runners;
 mod skills;
 mod source;
@@ -66,6 +68,7 @@ fn dispatch(command: Command) -> i32 {
         Command::CheckShow { id, json } => commands::show::check(&id, json),
         Command::RequirementShow { id, json } => commands::show::requirement(&id, json),
         Command::Status { json } => commands::status::run(json),
+        Command::ReviewBrief { id, reviewer, json } => commands::review::brief(&id, reviewer.as_deref(), json),
         Command::Lint { json, all } => commands::lint::run(json, all),
         Command::ChangeDiff { target, json } => commands::change::run(target, json),
         Command::ChangePage { change, open } => commands::page::run(change, open),

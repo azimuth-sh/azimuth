@@ -636,6 +636,11 @@ fn across_repositories(lines: &str) -> Workspace {
         "azimuth/capabilities/payouts/realization.md",
         &format!("### Requirement: payouts-are-listed\nUnit: file api/payouts.txt, in api\n{lines}"),
     );
+    workspace.model.replace(
+        "azimuth/capabilities/payouts/verification.md",
+        "### Requirement: payouts-are-listed\n",
+        "### Requirement: payouts-are-listed\nReview: required\n",
+    );
     workspace.model.commit_all("the search of the token");
     workspace
 }

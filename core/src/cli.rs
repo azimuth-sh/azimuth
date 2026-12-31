@@ -7,6 +7,7 @@ pub enum Command {
     CheckRun { id: String, json: bool },
     CheckShow { id: String, json: bool },
     RequirementShow { id: String, json: bool },
+    ReviewBrief { id: String, reviewer: Option<String>, json: bool },
     Status { json: bool },
     Lint { json: bool, all: bool },
     ChangeDiff { target: Option<String>, json: bool },
@@ -42,6 +43,7 @@ const USAGE: &str = "usage: azimuth <command>\n\
   check run <id> [--json]         run one named Check\n\
   check show <id> [--json]        why is this Check in this state?\n\
   requirement show <id> [--json]  how does this Requirement stand?\n\
+  review brief <id> [--reviewer <name>] [--json]  what does a round of this review read and judge?\n\
   status [--json]                 where does the project tree stand?\n\
   lint [--all] [--json]           is the description consistent with itself and with the code?\n\
   change diff [--target <ref>] [--json]  what did this change do to the model?\n\
@@ -71,12 +73,14 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
     let mut target: Option<&str> = None;
     let mut change: Option<&str> = None;
     let mut open = false;
+    let mut reviewer: Option<&str> = None;
     let mut rest = args.iter().map(String::as_str);
     while let Some(arg) = rest.next() {
         match arg {
             "--json" => json = true,
             "--all" => all = true,
             "--open" => open = true,
+            "--reviewer" => reviewer = Some(rest.next().ok_or("`--reviewer` needs the name of a reviewer")?),
             "--change" => change = Some(rest.next().ok_or("`--change` needs the name of a change folder")?),
             "--model" => model = Some(rest.next().ok_or("`--model` needs the folder of a checkout of the model repository")?),
             "--lane" => lane = Some(rest.next().ok_or("`--lane` needs the name of a lane")?),
@@ -87,6 +91,9 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
     }
     if (change.is_some() || open) && words != ["change", "page"] {
         return Err("`--change` and `--open` belong to `azimuth change page`".to_string());
+    }
+    if reviewer.is_some() && !matches!(words.as_slice(), ["review", "brief", _]) {
+        return Err("`--reviewer` belongs to `azimuth review brief`".to_string());
     }
     let command = match words.as_slice() {
         ["change", "page"] if json => return Err("`azimuth change page` writes a page, so it takes no `--json`".to_string()),
@@ -108,6 +115,8 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
         ["check", "show", id] => Command::CheckShow { id: id.to_string(), json },
         ["requirement", "show", id] => Command::RequirementShow { id: id.to_string(), json },
         ["status"] => Command::Status { json },
+        ["review", "brief", id] => Command::ReviewBrief { id: id.to_string(), reviewer: reviewer.map(str::to_string), json },
+        ["review", "brief"] => return Err("`azimuth review brief` needs the id of one Requirement".to_string()),
         ["lint"] if model.is_none() => return Ok(Command::Lint { json, all }),
         ["sync"] if json => return Err("`azimuth sync` prints no document, so it takes no `--json`".to_string()),
         ["structure", "guide", ..] if json => return Err("`azimuth structure guide` prints no document, so it takes no `--json`".to_string()),

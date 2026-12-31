@@ -5,6 +5,7 @@ pub mod command_adapter;
 pub mod init;
 pub mod lint;
 pub mod page;
+pub mod review;
 pub mod run;
 pub mod show;
 pub mod skills;

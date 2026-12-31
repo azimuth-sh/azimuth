@@ -9,12 +9,16 @@ mod markdown;
 mod patterns;
 mod reader;
 mod realization;
+mod search;
+mod sections;
 
 pub use condition::{read_reported, Condition, ContextLine, Literal};
 pub use markdown::is_valid_id;
 pub use patterns::{fill_block, marks, prose};
 pub use reader::read;
 pub use realization::{Home, LineWord, Realization, RealizationLine};
+pub use search::{Scope, Search};
+pub use sections::{claim_section, requirement_sections, scenarios_section, trimmed_section, Lines};
 
 pub const CAPABILITIES_FOLDER: &str = "azimuth/capabilities";
 pub const MECHANISMS_FOLDER: &str = "azimuth/mechanisms";

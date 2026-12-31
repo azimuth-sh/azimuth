@@ -4,12 +4,12 @@
 
 use super::condition;
 use super::markdown::{self, StructureWord};
-use super::realization::{self, Home, MisplacedLine};
+use super::realization::{self, Home, LineWord, MisplacedLine};
 use super::{
     Check, Claim, ContextLine, DeclaredSuite, Evidence, Fill, FolderKind, Model, ModelFolder,
     Pattern, PatternLine, Requirement, Reuse, ReuseValue, ReviewLine, Scenario, Slip, StrayPlace, StrayReason, Term,
     VerificationHeading, DECLARATION_WORDS, EVIDENCE_WORDS, PATTERNS_FOLDER,
-    PATTERN_DECLARATION_WORDS,
+    PATTERN_DECLARATION_WORDS, Search,
 };
 use crate::reading::ReadingError;
 use crate::source::Source;
@@ -532,6 +532,12 @@ impl Reader {
         let (realization, misplaced) = realization::parse(&text, home, &file);
         for entry in &realization.entries {
             self.id("Requirement", &entry.requirement, &file, entry.line);
+        }
+        let lines = realization.shared.iter().chain(realization.entries.iter().flat_map(|entry| &entry.lines));
+        for line in lines.filter(|line| line.word == LineWord::Search) {
+            if let Err(message) = Search::read(&line.value) {
+                self.error("search", &file, line.line, message);
+            }
         }
         let in_pattern = matches!(realization.home, Home::Pattern(_));
         for line in misplaced {

@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 use crate::checkouts::{self, CHECKOUTS_FILE};
 use crate::git::Git;
 use crate::markers::{self, Marker};
-use crate::model::{self, Model};
+use crate::model::{self, LineWord, Model, Search};
 use crate::output;
 use crate::project::{self, Project, PROJECT_FILE};
 use crate::reading::ReadingError;
@@ -171,6 +171,7 @@ impl Workspace {
                 }
                 errors.extend(structure_errors);
                 errors.extend(model_errors);
+                errors.extend(search_area_errors(&model, &project));
                 errors.extend(suite_errors(&model, &project, &repository.name, &git, &checkouts));
                 if errors.is_empty() {
                     Ok(Workspace { git, repository, project, model, structure_profiles, checkouts })
@@ -230,6 +231,23 @@ impl Workspace {
 
 /// A Check whose `Suite:` is missing or names no suite of the project file. The message of a
 /// missing line names the suites that mark the Check, so the line can be written from it.
+fn search_area_errors(model: &Model, project: &Project) -> Vec<ReadingError> {
+    let mut errors = Vec::new();
+    for realization in &model.realizations {
+        let lines = realization.shared.iter().chain(realization.entries.iter().flat_map(|entry| &entry.lines));
+        for line in lines.filter(|line| line.word == LineWord::Search) {
+            let Ok(search) = Search::read(&line.value) else {
+                continue;
+            };
+            if let Some(area) = search.area().filter(|area| project.area(area).is_none()) {
+                let message = format!("`Search: {}` names the area `{area}`, which no [[area]] of {PROJECT_FILE} declares. Correct the area, or declare it", line.value);
+                errors.push(ReadingError::new("search", &realization.file, line.line, message));
+            }
+        }
+    }
+    errors
+}
+
 fn suite_errors(model: &Model, project: &Project, own: &str, git: &Git, checkouts: &[Checkout]) -> Vec<ReadingError> {
     let mut errors = Vec::new();
     let mut markers: Option<Vec<Marker>> = None;

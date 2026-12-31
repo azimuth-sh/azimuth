@@ -885,7 +885,7 @@ fn code_line_finding(project: &Project, reach: &Reach, file: &str, line: &Realiz
 }
 
 /// The kind, name and area of the value of a `Unit:` line.
-fn written_unit(value: &str) -> Option<(&str, &str, &str)> {
+pub(crate) fn written_unit(value: &str) -> Option<(&str, &str, &str)> {
     let (unit, area) = value.rsplit_once(", in ")?;
     let (kind, name) = unit.trim().split_once([' ', '\t'])?;
     Some((kind, name.trim(), area.trim()))
