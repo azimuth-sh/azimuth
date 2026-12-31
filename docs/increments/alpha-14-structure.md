@@ -236,8 +236,7 @@ Paths start at the root of the repository. The core reads an absent list as empt
 | Behavior | Quote from the design |
 | --- | --- |
 | `azimuth structure units` starts the program that `command` under `[builder]` names | **The core starts a graph builder as a command and reads one document from its output.** |
-| The builder is started with the root of the repository as its working folder | **The core starts a graph builder at the root of the repository, with no shell.** |
-| The command line of the builder reaches no shell, so a shell sign in it is passed to the program as text | **The core starts a graph builder at the root of the repository, with no shell.** |
+| The command line of the builder reaches no shell, so a shell sign in it is passed to the program as text | **The core starts a graph builder in the folder of its area, with no shell.** |
 | The command line of the builder is split on spaces into the program and its arguments | It splits the command line on spaces, as it does for an adapter. |
 | The builder is started with `--root`, the root of the repository | It passes the root of the repository with `--root`, the profile with `--profile` |
 | The builder is started with `--profile`, the structure profile of the area | the profile with `--profile`, the project file with `--project-file` |

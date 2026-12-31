@@ -41,7 +41,7 @@ Azimuth lets people direct and review software work at the level of intent, and 
 
 Example: the slice that approves a payout is `Payouts/ApprovePayout.cs`. An agent that adds refunds is told to write a slice `Payouts/RefundPayout.cs`. A Requirement names the unit `slice Payouts/ApprovePayout`, so an edit of that file owes the Checks that reach it, and the Requirement's review reads it.
 
-**"Proven" is a status and not a claim about the code.** A Requirement is proven when each of its Scenarios has a Check, every one of those Checks has a pass that stands for this content, and every review it declares is recorded. The word says that the evidence asked for exists and is current. It never says that the code is correct, so no text of Azimuth says that Azimuth proves the code.
+**"Proven" is a status and not a claim about the code.** A Requirement is proven when each of its Scenarios has a Check, every one of those Checks has a pass that stands for this content, and every review it declares is current. The word says that the evidence asked for exists and is current. It never says that the code is correct, so no text of Azimuth says that Azimuth proves the code.
 
 ### Purpose
 
@@ -418,6 +418,8 @@ The cost. The sums file sits beside the binaries. It catches a broken download a
 **The same release path packs and publishes both context libraries with the release's version.** `Azimuth.Context` goes to NuGet beside the .NET adapter and step library. `@azimuth-sh/context` goes to npm beside the Playwright package. Every npm package is staged in step 1 with `latest` and awaits its own approval at npm. Every NuGet package is pushed in step 3, before the draft is published. The workflow keeps its staging-only identity at npm, its one job after GitHub approval, and the rule that a tag is never moved.
 
 **The same release path packs and pushes the .NET graph builder.** `Azimuth.Graph.DotNet` is packed with the release's version and pushed to NuGet in step 3, beside `Azimuth.Xunit`. Like each adapter package, it names its license, the project's site and the source repository, and carries a short readme. Example: the release 0.3.0 pushes `Azimuth.Graph.DotNet` 0.3.0 together with `Azimuth.Xunit` 0.3.0.
+
+**The same release path packs and stages the TypeScript graph builder.** `@azimuth-sh/graph-typescript` is packed with the release's version and staged at npm in step 1, beside `@azimuth-sh/playwright`. Like each adapter package, it names its license, the project's site and the source repository, and carries a short readme. A person makes its first publication at npm before trusted publishing is bound to it. Example: the release 0.3.0 stages `@azimuth-sh/graph-typescript` 0.3.0 together with `@azimuth-sh/playwright` 0.3.0.
 
 **Retries are per package.** At NuGet the retry skips each version already present and pushes each missing package. At npm each package is staged by a job of its own, so a run of the failed jobs stages only the packages that failed. That job reads the package's published version without credentials: one with the packed file's integrity is kept, and a different one stops the release. A version that is not published is staged. The workflow's identity cannot read what is staged, so when npm refuses a version as already staged, the job stops and names it, and a person compares its shasum at npm with the one the job printed, then approves or rejects it. The job does not replace a staged version or publish it itself. A person makes the first publication of `@azimuth-sh/context` at npm, then binds trusted publishing to that existing package, as for every new package under the scope.
 
@@ -1478,6 +1480,7 @@ Example: the test project of the payouts `api` lists no files to compile, so .NE
 | `parts-2` | the same for a Check that no graph builder reads, and the split of the files part for one that a builder reads | every fingerprint different |
 | `record-1` | the canonical form of a record and the digest of its bytes, which names its file | every stored record unreadable |
 | `view-1` | the digests of a view: of its read log, of its method and of a slot's inputs | every view and every slot stale once |
+| `watch-1` | which parts a review watches, what goes into each, and how they combine | every review stale once |
 
 A digest is written with its scheme, as in `text-1:9f3a`, and two digests of different schemes are never equal. The hash algorithm is part of the scheme and is written nowhere else, with one exception: `file-1` uses the algorithm of the repository. One CLI version computes exactly one number of each scheme and never an older one. A result under another number is not comparable, so its Check is owed. The scheme is not a setting: it comes with the CLI version, which the project file pins, so every machine of a project uses the same numbers. The owed reason names the scheme that changed, for example "method changed: `parts-1` became `parts-2`".
 
@@ -1681,13 +1684,15 @@ Example: the builder reports that a test of `ApprovePayout` needs a route, that 
 
 Example: `Payouts/ApprovePayout.cs` is saved half written, and the builder cannot read it. The builder returns the facts of the files as they are and names this file with the reason. An edit of it owes every Check of the suites that use its area.
 
-**The core starts a graph builder as a command and reads one document from its output.** It passes the root of the repository with `--root`, the profile with `--profile`, the project file with `--project-file` and the cache folder with `--cache`. Each concern file of the profile gets its own `--profile` after it, in the order of `include`, and the builder reads them as one profile. The document names its format, `graph-1`. A document of another format stops the command with exit status 2. Example: for the area `api`, the core passes `--profile azimuth/structure/api.toml` and `--cache .azimuth/graph/api/`.
+**The core starts a graph builder as a command and reads one document from its output.** It passes the root of the repository with `--root`, the profile with `--profile`, the project file with `--project-file` and the cache folder with `--cache`. Each concern file of the profile gets its own `--profile` after it, in the order of `include`, and the builder reads them as one profile. The document names its format, `graph-1`. A document of another format stops the command with exit status 2. The paths of `--profile`, `--project-file` and `--cache` are absolute, because the builder starts in the folder of its area. Example: in a worktree at `/work/payouts`, the core passes `--profile /work/payouts/azimuth/structure/api.toml` and `--cache /work/payouts/.azimuth/graph/api/` to the builder of the area `api`.
 
 **The core also passes the name of the area with `--area`.** The graph builder reads the mounts of the areas from `azimuth/repository.toml` at the root. It may compile code of other areas and take wiring from it, and it reports nothing of that code. A reference into any other file of the repository names that file with `to_file` and `to_line`. `to_line` is the line of the name in the declaration that the reference names. The reference keeps its `member` and `registers` as any reference does. Example: the core passes `--area worker` to the builder of `worker`. A call of `PayoutSchedule.Next` in `worker` gives `to_file` `Payouts.Domain/PayoutSchedule.cs` and the line that declares `Next`, because that file lies under a mount of the library area `domain`.
 
 **A reference into code of the repository whose place the builder cannot find makes its file unreadable.** Such code could lie in any unit. Example: the crate of the area `cli` depends by path on the crate in `tools/`, and rust-analyzer gives no place for an item of that crate. The builder names the file of `cli` that calls the item as unreadable.
 
-**The core starts a graph builder at the root of the repository, with no shell.** It splits the command line on spaces, as it does for an adapter. A `structure` command ends with status 2 when a builder is missing, ends with a failure or prints no document. It names the structure profile and the fault. The CLI knows the install lines of its own builders, and for any other command it names only the missing program. Example: `dotnet azimuth-graph-dotnet` ends with a failure, and `azimuth structure units` names `azimuth/structure/api.toml` with the message of dotnet and ends with 2.
+**The core starts a graph builder in the folder of its area, with no shell.** It splits the command line on spaces, as it does for an adapter. The folder is the first mount of the area, in the order of `mounts` in `repository.toml`. For a mount that is a single file, the folder is the one that holds the file. A builder starts there for the reason that an adapter starts in its suite's folder: each stack finds its own pin. Example: the area `website` mounts `["website"]`, so `npx --no @azimuth-sh/graph-typescript` starts in `website/` and runs the version that `website/package.json` pins.
+
+A `structure` command ends with status 2 when a builder is missing, ends with a failure or prints no document. It names the structure profile and the fault. The CLI knows the install lines of its own builders, and for any other command it names only the missing program. Example: `dotnet azimuth-graph-dotnet` ends with a failure, and `azimuth structure units` names `azimuth/structure/api.toml` with the message of dotnet and ends with 2.
 
 **The cache of a graph builder lives in the worktree, in `.azimuth/graph/<area>/`.** A builder rewrites its cache files whole, so two worktrees writing one cache at once would spoil it. Example: two worktrees of `payouts` each keep their own `.azimuth/graph/api/`, and the first pass in a new worktree is a cold pass.
 
@@ -2558,7 +2563,7 @@ Example: an agent adds `Payouts/RefundPayout.cs` and runs `azimuth structure uni
 | Command | Does |
 | --- | --- |
 | `azimuth status` | shows, for each Requirement, whether its review is current, and why it is owed |
-| `azimuth review brief <requirement>` | prints what the review watches and what the reviewer reads and judges in a round. With `--json` it prints `review-brief-1` |
+| `azimuth review brief <requirement> [--reviewer <name>]` | prints what the review watches and what the reviewer reads and judges in a round. With `--json` it prints `review-brief-1`. With `--reviewer` it prints that reviewer's next round |
 | `azimuth review record <requirement> --reviewer <name> [--model <model> --effort <effort>]` | records one round of one reviewer. It reads the findings as JSON on standard input, and an empty list means accepted. It refuses when a file the review watches is not committed, and after the round limit |
 | `azimuth review reopen <requirement> --reason <text>` | opens a current review, or one that the round limit stopped, again, so that its reviewers record another round. A Challenge finding that arrives later reopens it too |
 | `azimuth review dismiss <issue> --reviewer <name> --reason <text>` | records an outcome without a fix for one open issue: withdrawn, by the reviewer who raised it, with the reason. It refuses another reviewer. An issue is named by the digest of its record and its number, such as `9f3a#1`. An overrule and a deferral are a person's decisions, recorded from the server rung, see The review loop |
@@ -2574,7 +2579,11 @@ Example: the reviewer of `payout-is-approved-only-by-finance` runs `azimuth revi
 | `Focus:` | the question that the Requirement adds |
 | Rules over the units the review watches | each rule that has a `reviewer_guide`, by its id, its `says` and its `reviewer_guide` |
 
-In a later round it lists only the rules over units that changed since the round before. It also lists the files that changed since the round before and the files of open findings. A finding may name a rule id. The reviewer is not asked to answer every question in writing. An edit of the `author_guide` or the `reviewer_guide` of a rule makes no review stale.
+In a later round it lists only the rules over units that changed since the round before. It also lists the files that changed since the round before and the files of open findings. A finding may name a rule id. The reviewer is not asked to answer the five questions in writing. Each `Focus:` question gets a written answer. An edit of the `author_guide` or the `reviewer_guide` of a rule makes no review stale.
+
+**With `--reviewer <name>`, the round before and the open findings are that reviewer's own.** Without `--reviewer`, the brief is a first round: it lists everything the review watches. Example: `reviewer-1` and `reviewer-2` have each recorded a round, and `reviewer-1` raised an issue in `ApprovePayout.cs`. The brief for `--reviewer reviewer-1` lists `ApprovePayout.cs` as the file of an open finding. The brief for `--reviewer reviewer-2` does not list it, unless it changed since that reviewer's round.
+
+**What a review watches cannot be computed while the graph builder of an area it watches fails.** `azimuth review brief` and `azimuth review record` then stop with status 2 and name the fault, as a `structure` command does. `azimuth status` shows the review owed with the reason `builder failed`. Example: `dotnet azimuth-graph-dotnet` ends with a failure, and `azimuth review brief payout-is-approved-only-by-finance` names `azimuth/structure/api.toml` with the message of dotnet and ends with 2.
 
 Example: the second round on `payout-is-approved-only-by-finance`, after the author fixed one finding in `ApprovePayout.cs`. The money type is shared code, so the review does not watch it.
 
@@ -2772,8 +2781,10 @@ Names are lowercase with underscores. Ids and states are this document's own wor
 | --- | --- |
 | `this version records no reviews` | always, in increments 1 to 3 |
 | `never recorded` | no round is recorded |
+| `builder failed` | the graph builder of an area that the review watches failed. `detail` names the area |
 | `stale, Checks failing` | a watched file or section changed, and a Check of the Requirement has failed on these inputs |
 | `stale` | a watched file or section changed, and no Check of the Requirement has failed on these inputs |
+| `reopened` | a person reopened the review, and no reviewer has recorded a round since. `detail` holds the text of `--reason` |
 | `round limit reached, a person decides` | a reviewer has recorded the round limit, three by default, and the last round left an open finding. `azimuth review reopen` starts a new count |
 | `open findings` | the last round of a reviewer left an open finding |
 | `waits for more reviewers` | the review asks for `<n> reviewers`, and fewer than n have recorded a round |
@@ -3935,7 +3946,7 @@ The project file names the command of each suite's adapter. The core starts that
 
 A missing adapter is a named state. `azimuth run` says which command is missing and how to install it, and `azimuth init` prints the same line for each stack it found.
 
-**A graph builder is installed and pinned like an adapter.** The .NET builder is the dotnet tool `Azimuth.Graph.DotNet` with the command `azimuth-graph-dotnet`, pinned in `.config/dotnet-tools.json`. The TypeScript builder is the npm package `@azimuth-sh/graph-typescript`, a development dependency. The Rust builder is the binary `azimuth-graph-rust`, which comes with the CLI, as `azimuth-cargo` does, and the core finds it first in its own version's folder. It reads the code through `rust-analyzer scip` of the repository's own toolchain. So a repository pins rust-analyzer by listing `"rust-analyzer"` and `"rust-src"` in the `components` of `rust-toolchain.toml`, and that file is a source of the builder's report. The builder reports its own version and the version of rust-analyzer, and it refuses a rust-analyzer outside the range it was tested with, naming the version and the range. The `[builder]` table of a structure profile names the command, as `adapter` does for a suite. A missing builder is a named state: the command says which program is missing and how to install it. Example: the profile of the area `api` of `payouts` holds `command = "dotnet azimuth-graph-dotnet"` under `[builder]`.
+**A graph builder is installed and pinned like an adapter.** The .NET builder is the dotnet tool `Azimuth.Graph.DotNet` with the command `azimuth-graph-dotnet`, pinned in `.config/dotnet-tools.json`. The TypeScript builder is the npm package `@azimuth-sh/graph-typescript`, a development dependency. Its command is `npx --no @azimuth-sh/graph-typescript`. The Rust builder is the binary `azimuth-graph-rust`, which comes with the CLI, as `azimuth-cargo` does, and the core finds it first in its own version's folder. It reads the code through `rust-analyzer scip` of the repository's own toolchain. So a repository pins rust-analyzer by listing `"rust-analyzer"` and `"rust-src"` in the `components` of `rust-toolchain.toml`, and that file is a source of the builder's report. The builder reports its own version and the version of rust-analyzer, and it refuses a rust-analyzer outside the range it was tested with, naming the version and the range. The `[builder]` table of a structure profile names the command, as `adapter` does for a suite. A missing builder is a named state: the command says which program is missing and how to install it. Example: the profile of the area `api` of `payouts` holds `command = "dotnet azimuth-graph-dotnet"` under `[builder]`.
 
 **`not started` means that the program on the command line could not be started.** An adapter that is started through a host program, such as `dotnet azimuth-xunit`, cannot be told from a crashed one when it is missing: the host starts, ends with a failure and prints a text, and reading that text would be a guess. Such a launch is `crashed`. The host's own message goes to standard error and names the fix.
 
@@ -4052,6 +4063,8 @@ Example: the payouts product has three stacks in one project.
 **Each code tree has one structure profile and one graph builder.** A project with several code trees has several graph builders, and links join their graphs. Example: the payouts product has a .NET graph builder for `api` and `worker`, and a TypeScript graph builder for `website`. A link joins a page of `website` to the slice of `api` whose route it calls.
 
 **A TypeScript library area has no `app`.** The TypeScript graph builder requires `app` only in an area of a component. In a library area it finds no pages and no route handlers, and `app` there is a reading error. Example: the area `ui` mounts `packages/ui`, a package of React components that `website` imports. Its structure profile names the TypeScript graph builder under `[builder]` and has no `app`.
+
+**The TypeScript graph builder reads the routes of a Next.js `app` folder as Next.js resolves them.** Example: `website/app/(admin)/payouts/[id]/page.tsx` offers `GET /payouts/{id}`, because a folder in parentheses adds no segment and `[id]` is a parameter.
 
 **A rule id stands in one file.** The same rule id in two files is refused. A concern file that several structure profiles include counts once, so its rules keep their ids. Example: `api.toml` and `worker.toml` both include `validation.toml`, and its rule ids are no reading error. A rule runs only against the document of its own builder. Example: a rule of the .NET profile about slices never reads what the TypeScript builder reports.
 
@@ -4309,7 +4322,7 @@ Example: `ApprovePayout` calls `IPayoutStore.Approve`, and `PgPayoutStore` imple
 | The units that its `Resource:` lines find | A unit starts or stops defining or using the resource |
 | Its searches | The result of a search changes |
 | The marked test files of its Checks | A marked test file changes |
-| The apparatus with `measuring = true` | Such apparatus changes |
+| The apparatus with `measuring = true` that the tests of its Checks reach | Such apparatus changes |
 | Its section of `verification.md`: its Checks with their claims, suites and `Reuse:`, and its `Focus:` | Their text changes |
 | For a use of a pattern, the Scenarios and claims that the use takes from the pattern | Their text changes |
 
@@ -4321,7 +4334,7 @@ Example: `ApprovePayout` calls `IPayoutStore.Approve`, and `PgPayoutStore` imple
 
 **Validity follows content.** The review stores a digest per part. Equal digests mean the review is current, on any branch and after any revert. A stale review names the part that changed, and the next round reads what changed, see The review loop.
 
-**Reads never affect validity.** What a review watches does not depend on which files its reviewer opened. With a structure profile, owned code and measuring apparatus are computed, and leaving code out is justified only by enforced rules. Without a structure profile, a review watches path patterns and text searches, and status marks cross-cutting reviews as weak. Example: in a payouts project with no structure profile, the reviewer of `payout-is-approved-only-by-finance` opens the money type to understand the slice, and a later edit of it keeps the review current.
+**Reads never affect validity.** What a review watches does not depend on which files its reviewer opened. With a structure profile, owned code and measuring apparatus are computed, and leaving code out is justified only by enforced rules. Without a structure profile, a review watches path patterns and text searches, and status marks cross-cutting reviews as weak. A review is cross-cutting when its entry has a `Search: text` or `Search: lines` line and no structure profile reads the areas it watches. Example: in a payouts project with no structure profile, the reviewer of `payout-is-approved-only-by-finance` opens the money type to understand the slice, and a later edit of it keeps the review current.
 
 **Checks guard behaviour. The review guards a judgment.** A fingerprint already covers every file a test depends on. The review says that this is the right place, that the choices were followed and that the Checks are adequate. It does not watch the whole closure a second time.
 
@@ -4343,6 +4356,10 @@ Example: an edit of the approval policy makes the review of `payout-is-approved-
 | --- | --- |
 | A root that no Check of the Requirement depends on | The Checks never run the code said to realize it |
 | An operation the Checks depend on that is not a root | A root is probably missing |
+
+**The operations that a Requirement's Checks depend on are those whose offers the tests' own needs meet, and those that the tests reference directly.** An operation that only apparatus reaches is not counted. Example: a test of `payout-above-the-limit-is-refused` sends `POST /api/payouts`, which the slice `Payouts/CreatePayout` offers, so its Checks depend on that slice. A seeding helper of the tests calls `Payouts/ApprovePayout`, and that slice does not count, because only apparatus reaches it.
+
+**A root counts as depended on when it is anywhere in the code part of a Check of the Requirement.** A `Kind:` root counts when any unit of its kind is there. Example: `Kind: endpoint, in api` counts when the code part of a Check of the Requirement holds any endpoint of `api`.
 
 **Without Checks a missing root has no mechanical guard.** The reviewer judges whether the roots are complete, and the Requirement's page says that its evidence is a review only.
 
@@ -4389,7 +4406,11 @@ Example: `payout-is-approved-only-by-finance` has a Scenario in which a support 
 
 **A round may be recorded only when the files it watches are committed.** Example: a reviewer finishes a round while `ApprovePayout.cs` still has an uncommitted edit. The round is recorded after the edit is committed.
 
+**Every round answers every `Focus:` question.** `azimuth review record` refuses a round whose input leaves a `Focus:` question of the Requirement without an answer. It ends with status 2 and names each missing question. Example: `payout-is-approved-only-by-finance` has `Focus: can a support agent approve a payout by any other path?`, and a second round whose input holds no answer to it is refused.
+
 **The reviewer may add roots and searches to the entry during the review.** The record holds them as the reviewer's own additions. Removing a root stays with the author. Example: the reviewer finds that the slice `Payouts/ImportPayouts` also approves a payout, and adds `Unit: slice Payouts/ImportPayouts, in api`.
+
+**The reviewer lists each added line in the input of `azimuth review record`, as `{"kind": "addition", "line": "..."}`.** The command refuses a round when a listed line is not in the committed entry. Example: the reviewer lists `Unit: slice Payouts/ImportPayouts, in api`, and the round is recorded only after the entry with that line is committed.
 
 **In an area that a structure profile reads, a reviewer may not add a `Unit:` line naming a `file` or `folder` unit.** The reviewer adds the unit that the structure profile's kind gives instead, or a search. In an area that no structure profile reads, a reviewer may add `file` and `folder` units.
 
@@ -4588,6 +4609,8 @@ Example: the profile of `api` finds the table `payouts` through `ToTable`. The t
 
 **A `resource` row holds the area of the resource and the area of the edge.** `area` is the area of the resource, and it is part of the resource's identity. `edge_area` and `unit` say where the builder found the edge. Example: the row for `ToTable("payouts")` in the unit `PayoutConfiguration` of `api` holds `area` `payouts-db`, `edge_area` `api` and `unit` `PayoutConfiguration`.
 
+**A resource name that a builder could not read leaves the `Resource:` lines it could match without a lint finding.** When the builder of an area whose `resources` maps a kind reports a name of that kind that it could not read, the `Resource:` lines of that kind and of the mapped area give no finding. Example: a unit of `api` calls `ToTable(tableName)` with a variable, so lint reports no `Resource: table` line that names `payouts-db`.
+
 **The builder writes the name of a resource with the first separator of its finder.** Example: `Payouts__Limits` is written `Payouts:Limits`. With `keys = "json"`, each key that holds a value is the path of its names from the top of the file, joined with that separator. Example: `{ "Payouts": { "Limits": 5 } }` in `appsettings.json` defines `Payouts:Limits`. A row from `files` names the unit that claims the file, and a file in no unit gives a row with no unit.
 
 **A resource is not limited to infrastructure, and a code unit is never a resource.** A resource has a kind, a name and an area, and a path relative to its area only where the path is part of its identity. It is written `Resource: <kind> <name>, in <area>`, as in `Resource: table payouts, in payouts-db`. A Requirement measured over time may name its objective.
@@ -4605,6 +4628,8 @@ Example: the profile of `api` finds the table `payouts` through `ToTable`. The t
 | graph | the result that the graph gives | `Search: fact pipeline_step` |
 
 **A lines search is preferred over a `file` root for a shared file.** An edit of another line of the file then keeps the review current.
+
+**A text or lines search may end with `, in <area>`.** With it, the core searches the repository of that area from its root and keeps only the files of that area. Without it, the core searches the repository that holds the model. Example: `Search: text "PAYOUTS_TOKEN" in src/**, in cli` searches `payouts-cli` from its root and keeps the files of the area `cli`.
 
 **A graph search over a declared fact is written as a `Search:` line.** The review record keeps its rows with their columns and without their line numbers, so a row that only moves changes nothing.
 
@@ -5639,7 +5664,7 @@ The cost. A fix the publisher makes reaches no team that does not notice it.
 | An entry whose review is required and that holds only `Mechanism:` lines | The entry with the Requirement's declaration |
 | A `Unit:` line naming a unit that a named mechanism already names | The entry with the mechanism's `realization.md` |
 | A Requirement whose review is required and that names a mechanism with no review of its own | The entry with the declarations of both |
-| A `Link:` or `Resource:` line that names no real link or resource, where a structure profile reads the area and, for a published link kind, has a finder of that kind | `realization.md` with the graph |
+| A `Link:` or `Resource:` line that names no real link or resource, where a structure profile reads the area and, for a published link kind, has a finder of that kind. A `Resource:` line is also held where a structure profile reads an area whose `resources` maps the line's kind to the line's area | `realization.md` with the graph |
 | A link end that names a component or a component side that the project file does not declare | `realization.md` with `project.toml` |
 | A component side that the structure profile reading the component does not publish | `project.toml` with the structure profile |
 | A `file` or `folder` unit, in an area that a structure profile reads, for a file that a kind of the structure profile claims | `realization.md` with the structure profile's kinds |
@@ -5705,6 +5730,7 @@ The cost. One reading error anywhere blinds every command for the whole project,
 | A structure profile | a rule without `level = "review"` that has two of `forbidden`, `required` and `allowed`, or none. A rule with `level = "review"` that has one of them, or `planted`. Text that is not TOML. An unknown key, selection form or value form. A missing required key. A field of the wrong TOML type. A `level` other than `warn` or `review`. An `edge` other than `defines` or `uses`. An `address` other than `path`, `glob` or `regex`. A role that is not one of the eight. `measuring = true` outside the role apparatus. `discovered_through` outside the roles operation and setup. Two rules with one id. A `[[fact]]` named `file_units`, `package`, `link` or `resource`. A `link_kinds` entry that is `route` or `message`. A path of `planted` or `reads` that leaves the repository. The same rule id in two files of one repository. An `include` path that names no file. Two kinds with one name in one structure profile, in one file or in two. Two facts with one name in one structure profile, in one file or in two. A key of the other form of a verdict, such as `column` beside `reference`. A selection with two forms, or a column with two value forms or two tests. A column in `where` or `column` that the fact does not have. A `fact` that names neither a declared fact nor a built-in fact. An `applies_to` that names a kind the structure profile does not have, a role other than the eight, or a folder that is not managed. `managed`, `[builder]` or `include` in a concern file |
 | `intent.md` | a Scenario heading with no Requirement heading above it. A Scenario id used twice in one Requirement. A Requirement id used twice in the project |
 | `verification.md` | `Checks:` with a value other than `required`. `Review:` with a value other than `required` or `required, <n> reviewers` with n of 2 or more; `Review: required, 1 reviewer` is one too. A Check that stands under no Scenario heading. A second `Reuse:` line on one Check. A Check id used twice in the project. A Check with no `Suite:` line, or with two. A `Suite:` that names no suite of the project file |
+| `realization.md` | a `Search:` line in none of the three forms of Searches, such as `Search: ApprovePayout`. The message names the file and the line |
 | A pattern and its uses | an `intent.md` in a pattern with no Requirement, or with two. A `- Check:` or `Suite:` line in a pattern's `verification.md`. A Requirement id of a pattern that is also the id of another Requirement in the project, in a capability, a mechanism or a pattern. Two `Pattern:` lines under one Requirement. A Check with no prose under a Scenario whose pattern gives it no claim. A Scenario of a use with the id of one of its pattern's Scenarios. A `verification.md` or `realization.md` in a folder under `azimuth/patterns/` with no `intent.md`. Two `Fill:` lines for one term under one Requirement |
 | The project file | a missing required key. A suite that names an area no entry declares. An area that names no declared repository. A repository declared twice. The single table `[repository]`. A marker form that does not hold `<id>` exactly once. Two entries of one table with the same name. A suite path outside the repository. `mounts` in the project file. A field of a `[[suite]]` of the wrong TOML type, including `about` other than a string. A `resources` entry on an `[[area]]` that names an undeclared area |
 | `azimuth/repository.toml` and the project file together | a project file in a repository that is not the model repository. A model repository with no project file. A `model_repository` that names no declared repository. `repository.toml` with a missing key, a key besides the two or a table besides `[[area]]`, or text that is not TOML. An area in a repository's `repository.toml` that the project file does not declare for that repository. An area that the project file declares for a repository, with no entry in its `repository.toml`. Two mounts of one repository that are the same or one inside the other. A suite whose `path` lies outside the mounts of its area. A `profile` that is not a text, or that names no file. An area with a `profile` that two components list |
@@ -6425,6 +6451,8 @@ Example: the first round on `payout-is-approved-only-by-finance` raises one issu
 | One answer, then a person. The reviewer withdraws the issue or keeps it. If it is kept, a person decides | agents do not argue in circles |
 | A round limit, three by default. Then the loop stops and a person is called | usually the plan was wrong, and more fixing will not repair it |
 
+**The count of a reviewer's rounds starts again after `azimuth review reopen` and after a round of that reviewer that leaves no open finding.** That round closes the loop, and the next change opens a new one. Example: the second round of `reviewer-1` leaves nothing open, a later edit makes the review stale, and the next round of `reviewer-1` is the first of a new count.
+
 **When an owed review is closed.**
 
 | Rule | Why |
@@ -6458,6 +6486,8 @@ Example, with a supposed issue: a reviewer of `api-keys-are-never-disclosed` in 
 
 It takes the narrowest anchor it is about, and a reviewer cannot raise one without an anchor. At the first stop of a change, before any code exists, the CLI shows the deferred issues and the open remarks of the anchors that the change touches. They are paid in this change or confirmed again, and the review of the change gives each of them an outcome. A change that removes an anchor has to deal with what is anchored there, and lint reports it. Everywhere else remarks are shown as a count, and `azimuth requirement show` lists the deferred issues of its Requirement.
 
+**Until anchors are built, a remark is tied to the files it names.** Example: a remark that a name in `ApprovePayout.cs` misleads is tied to `ApprovePayout.cs`.
+
 **No agent sorts through the list by the calendar.** While the content of an anchor has the same digest, what is anchored there is as true as on the day it was raised, and where the content changed, the work brings it back. Later: a filter that merges duplicates when a review is recorded. Later: an agent that groups the remarks of one capability and turns a recurring remark into one proposal, a missing Scenario, a decision or an enforcer. Such an agent may order, group and propose, and it never gives an outcome.
 
 The cost. A real defect can sit among the remarks, when the reviewer could not name the Scenario that it breaks. The anchor only makes sure that it is read again at the right place. A remark on code that nobody touches stays forever. And a person now has one more thing to decide, though only for an issue that was kept after the author's answer.
@@ -6476,6 +6506,8 @@ Example: a reviewer of `overview-lists-the-payouts` raises one issue and two rem
 | It is fixed | the next review record says so | a reviewer, on the new content |
 | It is withdrawn | a withdrawal record | the reviewer who raised it |
 | It is overruled | an overrule record | a person |
+
+**A round marks an issue fixed with the input entry `{"kind": "fixed", "issue": "9f3a#1"}`.** The record stores the name of the issue under `fixed`. A reviewer may fix only issues that they raised, and `azimuth review record` refuses a round that fixes another reviewer's issue. Example: `reviewer-1` raised `9f3a#1`, so a round of `reviewer-2` that lists it as fixed is refused.
 
 **An overrule and a deferral are recorded only from the server rung,** because each is a decision of a person. On the core rung a kept issue stays open in the status, and the person's merge stands for the ruling.
 
