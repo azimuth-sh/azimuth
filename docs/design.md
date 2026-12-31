@@ -525,6 +525,12 @@ Agents write the core, and plain tests written by the author of the code are the
 | The fingerprint is still coarse | every file is an input, so nothing can keep a result wrongly. Increments 5 and 6 narrow it, and they are then built under proof |
 | Challenges can come later | a Challenge runs against a Check that exists. When increment 7 arrives, the Checks of the server owe their Challenges, like every earlier Check |
 
+**The first changes of the server are judged by a local build of the core, until the core they need is released.** The first real work on the server finds faults in the core, and a release for each fix would stall that work. The maintainer builds the CLI, the graph builders and the packages from the core's branch and installs them from local folders. The server's project file pins the version that this build prints. A fault found in the server's work is fixed on the core's branch and used at once. After the release, the project file pins the released CLI, and the judge is again never the code being written.
+
+The cost. The judge changes during the work. A result recorded under one build may not hold under the next, so after a fix a Check runs again or the local store is emptied. Results recorded before the release are feedback for the work, not evidence about the server.
+
+Example: a run of the server's Checks plans the wrong Checks after an edit of a migration. The fix lands on the core's branch, the maintainer rebuilds the CLI into `~/.azimuth/bin`, and the next run of the server's Checks uses it.
+
 **Nothing is migrated.** The lists of increments 1 to 4 stay lists, and their plain tests keep running. Azimuth's own model starts empty and grows by changes. A behavior of an old list becomes a Requirement only when a change touches it.
 
 The cost. The core and the server need the adapter for `cargo test`, because both are written in Rust. It is built before increment 3 for other real work, and is proven by then. Two ways of working live side by side in one repository until old behaviors are touched. And the server is built before Challenges, so a weak Check of the server is caught only by the Checks part of the review or by a person until increment 7.
