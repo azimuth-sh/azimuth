@@ -7,7 +7,8 @@ description: "The form of an initiative: which files it leaves, where they stand
 
 The word "initiative" names the work, not the talk.
 Exploring is how a person and an agent work an initiative out, and it leaves nothing in the tree of its own.
-Only work of several changes needs an initiative.
+Only work of several changes, or work whose size is not known yet, needs an initiative.
+An initiative whose cut gives one row stays an initiative, and ends when that row finishes.
 A change belongs to an initiative only when its map lists the change's name.
 The proposal does not have to say anything about that membership.
 An initiative can be born late.

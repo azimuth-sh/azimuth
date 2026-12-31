@@ -58,9 +58,10 @@ fi
 
 From here on, `<name>` means the name of this change, rather than the name of an old folder.
 The skill `azimuth-initiative` says what a row of the map holds.
-An initiative is a folder for work that needs several changes. A change belongs to it when
-its map has a row with the change's name. A row whose first column holds `initiative <name>` is no
-change. It names a child initiative, which `azimuth-initiative` describes.
+An initiative is a folder for work that needs several changes, or whose size is not known yet.
+A change belongs to it when its map has a row with the change's name.
+A row whose first column holds `initiative <name>` is no change.
+It names a child initiative, which `azimuth-initiative` describes.
 For a change of an initiative, read its row in
 `azimuth/initiatives/<initiative>/map.md`, take the name from the row, and look at the rows
 it names as to be finished first. For another change, take the request of the person and propose

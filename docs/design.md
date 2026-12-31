@@ -4713,13 +4713,14 @@ Example: a plan for approval rights named the unique index that decides between 
 
 ### Sizes of work
 
-**Work comes in three sizes, and only the largest needs an initiative.**
+**Work comes in three sizes. Only the largest needs an initiative, and so does work whose size is not known yet.**
 
 | Size | What it needs |
 | --- | --- |
 | A fix that changes no intent | a branch and its work records. No folder |
 | One change | a change folder with a proposal and, if needed, its own `snapshots/` |
 | Several changes | an initiative with `initiative.md`, `decisions.md`, a map and shared `snapshots/` |
+| Not known yet | an initiative from the start of the exploration, as for several changes |
 
 **The core needs no folder at all.** The change page appears on the first sync from a branch, and an agent that fixes a failed Check under a grant writes no proposal. The change folder and the initiative belong to the process.
 
@@ -4728,6 +4729,8 @@ Example: a plan for approval rights named the unique index that decides between 
 - A change belongs to an initiative when a map lists its name. The proposal does not have to say anything.
 - A proposal names the copies it took from the initiative: `snapshots/initiative.md` and snapshots. That is a reference to a text, not a membership.
 - An initiative can be born late. Its first row is then the change that created it.
+
+**An initiative whose cut gives one row stays an initiative.** It ends when that row finishes, as every initiative ends. A leftover of that row becomes a new row of the same map. Example: a person asks to explore partner payouts in a second currency. The cut gives one row, `payout-currency`, and the initiative finishes with it.
 
 **The cost.** Whether one change is too big and should have been an initiative stays a judgment. The one-page rule for a proposal, below, is the only signal.
 

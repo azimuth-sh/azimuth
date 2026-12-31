@@ -42,7 +42,8 @@ Rows of prose: a person reads the text, and one test compares the whole text wit
 | The description of the skill says that it is for the form of an initiative: which files it leaves, where they stand, and what `initiative.md`, `decisions.md` and a row of the map hold | An initiative gets a skill of its own for its form: which files it leaves, where they stand, and what `initiative.md`, `decisions.md` and a row of the map hold. |
 | The text says nothing about how to explore | How to explore is a skill of its own, and the skill for the form says nothing about it. |
 | It says that the word names the work and not the talk, and that exploring is how a person and an agent work an initiative out | The word names the work, not the talk. |
-| It says that only work of several changes needs an initiative | only the largest needs an initiative |
+| It says that only work of several changes, or work whose size is not known yet, needs an initiative | Only the largest needs an initiative, and so does work whose size is not known yet. |
+| It says that an initiative whose cut gives one row stays an initiative, and ends when that row finishes | **An initiative whose cut gives one row stays an initiative.** |
 | It says that a change belongs to an initiative only when a map lists its name, and the proposal does not have to say anything | A change belongs to an initiative when a map lists its name. The proposal does not have to say anything. |
 | It says that an initiative can be born late, and its first row is then the change that created it | An initiative can be born late. Its first row is then the change that created it. |
 | It says that initiatives live in the repository that holds the model | Change folders and initiatives live in the repository that holds the model |
