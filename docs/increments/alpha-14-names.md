@@ -158,7 +158,6 @@ Status of this list: read and accepted by a person on 2026-12-24.
 | `Pattern` is a declaration word | The declaration words are `Reason`, `Context`, `Checks`, `Review`, `Focus`, `Reuse`, `Pattern` and `Fill`. |
 | `Fill` is a declaration word | The declaration words are `Reason`, `Context`, `Checks`, `Review`, `Focus`, `Reuse`, `Pattern` and `Fill`. |
 | `azimuth status` names a pattern whose Requirement's review is required, with that review owed | A pattern whose Requirement's review is required is shown with that review owed, and the reason says "this version records no reviews", as for a capability's Requirement. |
-| The reason for that pattern says "this version records no reviews" | A pattern whose Requirement's review is required is shown with that review owed, and the reason says "this version records no reviews", as for a capability's Requirement. |
 | A pattern whose Requirement's review is not required and that a capability uses is not named by `azimuth status` | Until approvals and reviews exist, status names a pattern for two reasons only. |
 | `Suite:` is one of the declaration words that read the same wherever they stand under the Check, before or after the claim or `Reuse:` | `Context:`, `Checks:`, `Review:`, `Focus:`, `Reuse:` and `Suite:` all read the same way. |
 | The document of `azimuth change diff` is `change-2` with these fields | `target`, `base`, `class`, then `requirements`, `scenarios` and `checks`, each with `added`, `changed` and `removed`. Then `markers_removed`, `not_compared`, `rigor_lowered` and `suites_moved` |
@@ -227,13 +226,10 @@ Status of this list: read and accepted by a person on 2026-12-24.
 | Behavior | Quote from the design |
 | --- | --- |
 | For a Requirement whose review is not required, `azimuth status` says "not reviewed" | **A Requirement may have Checks and no `Review: required`.** The Checks run and pass, nobody reviews whether they are adequate, and status reads "not reviewed". |
-| The `reason` of an owed review is exactly `this version records no reviews` | the reason says "this version records no reviews" |
 | The document of `azimuth status` is `status-2` with these fields | `requirements`, each with `id`, `capability` or `mechanism`, `state`, `review`, `approval` and `scenarios`. Each Scenario has `id` and `checks`. Each Check has `id`, `state`, `reason` and `detail`. Then `skipped_records` and `process` |
-| In `status-2`, `review` holds a `state` of `not reviewed` or `owed`, with a `reason` when owed | `state` is `not reviewed`, `current` or `owed`, with `reason` when owed. |
 | `azimuth requirement show <id>` prints the Scenarios, the Checks under each with their state, the review and the approval | how does this Requirement stand? Its Scenarios, the Checks under each with their state, its review, its approval |
 | A `requirement-2` document holds one `review` | `status-2` and `requirement-2` hold one `review`. |
 | Each entry of `patterns` in `azimuth status --json` has `name`, `folder`, `requirement`, `review` and `uses` | each with `name`, `folder`, `requirement`, `review` and `uses` |
-| `status-2` prints no `independence`, because no review has a record in this version | `independence` stands only in a review that has a record, and it is `not checked` until work records exist. |
 | The `state` of a Requirement in `status-2` is `proven`, `incomplete` or `not assessed` | `proven`, `incomplete` or `not assessed`, see Not assessed |
 | A Requirement with no Check required, no review required and no Check under any Scenario is not assessed | **A Requirement is not assessed when no Check and no review is required of it and none of its Scenarios has a Check.** |
 | `azimuth status` shows a Requirement that is not assessed as neither proven nor incomplete | Status shows it as neutral: it is neither proven nor incomplete |

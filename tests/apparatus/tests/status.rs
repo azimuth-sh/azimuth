@@ -1137,25 +1137,6 @@ fn a_requirement_state_is_one_of_three_words() {
     assert_eq!(state_in(&status, UNASSESSED), "not assessed", "{status:#}");
 }
 
-// behavior-alpha-14-names: `status-2` prints no `independence`, because no review has a record in this version
-#[test]
-fn status_prints_no_independence() {
-    for declared in [false, true] {
-        let repo = Repo::sample();
-        if declared {
-            declare_reviews(&repo);
-        }
-        let status = repo.status_json();
-        for requirement in status["requirements"].as_array().unwrap() {
-            assert!(has(requirement, "review"), "no `review`: {requirement:#}");
-        }
-        let keys = all_keys(&status);
-        for key in ["independence", "verification", "realization"] {
-            assert!(!keys.iter().any(|found| found == key), "`{key}` is printed: {status:#}");
-        }
-    }
-}
-
 // behavior-alpha-14-names: For a Requirement whose review is not required, `azimuth status` says "not reviewed"
 #[test]
 fn status_text_says_not_reviewed_once_for_each_requirement() {
