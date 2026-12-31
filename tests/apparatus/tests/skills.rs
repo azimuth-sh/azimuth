@@ -102,9 +102,9 @@ fn installed_initiative_skill_matches_the_text_a_person_accepted() {
 
 #[test]
 fn installed_exploration_skill_matches_the_text_a_person_accepted() {
-    // A person accepted the whole skill text on 2026-11-22 and its changes on 2026-12-30.
+    // A person accepted the whole skill text on 2026-11-22 and its changes on 2026-12-30 and 2026-12-31.
     const ACCEPTED_SKILL_SHA256: &str =
-        "dc28be461558e8e8a66d5e0d41b0c17eebd53ceb80c52bac3a0fb5097c8dcd95";
+        "789b94375a53b7a3a66d34d2f72e49421933fba8096859b4577f5c70b035e93f";
 
     let repo = Repo::sample();
     install(&repo, "codex");

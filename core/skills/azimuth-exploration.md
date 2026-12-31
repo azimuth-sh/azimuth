@@ -32,15 +32,18 @@ Ask the person only what neither answers.
 
 | Question | What it catches |
 | --- | --- |
-| Who uses it, and in which roles? | a role found after the rows are cut |
-| Who sees what, and who may not? | a page or a field shown to the wrong person |
-| In which languages, and for which countries? | text and formats that only one market can read |
-| What exists today that it replaces, changes or must leave as it is? | a row that breaks a promise of the running product |
-| What happens when two people act on the same thing at once? | a rule that only one of them can win |
-| How does it reach production? | a toggle or the second half of a migration with no row |
+| Who uses it, and who keeps it running? | a role found after the rows are cut, such as support, finance or an operator |
+| Who may see or do what, and who may not? | a page or a field shown to the wrong person, and access that no row grants |
+| What exists today that it replaces, changes or must leave as it is? | a row that breaks a promise of the running product, and existing data that no row moves |
+| Which other systems does it talk to, and who owns them? | a connection to another system with no row, and a row that waits for another team |
+| What goes wrong, and who puts it right? | a row with no way back: no retry, no reversal and no manual fix |
+| Which laws or contracts bind it? | records that must be kept or erased, and checks that must come before an action |
+| In which countries and languages must it work? | currencies, formats, time zones and text that only one market can read |
+| How does it reach production and its users? | a toggle, a start for some users first, or the second half of a migration with no row |
 
-A question with an answer becomes a section of `initiative.md`, with a line in `decisions.md`,
-or a row.
+Each question is on the list because a late answer to it breaks rows already cut.
+A question with an answer becomes a section of `initiative.md`, with a line in `decisions.md`.
+When the answer adds work, that work also gets a row, which names the section.
 A question that does not apply leaves nothing.
 Ask one question at a time.
 When the person's own view is not known yet, ask an open question with no example answer.

@@ -50,8 +50,9 @@ Rows of prose: a person reads the text, and one test compares the whole text wit
 
 | Behavior | Quote from the design |
 | --- | --- |
-| It carries the six questions of the design, each with what it catches | The skill for an exploration carries the list. |
-| It says that a question with an answer becomes a section of `initiative.md`, with a line in `decisions.md`, or a row, and that a question that does not apply leaves nothing | **A question with an answer becomes a section of `initiative.md`, with a line in `decisions.md`, or a row. A question that does not apply leaves nothing.** |
+| It carries the eight questions of the design, each with what it catches | The skill for an exploration carries the list. |
+| It says that each question is on the list because a late answer to it breaks rows already cut | **A question is on the list when a late answer to it breaks rows already cut.** |
+| It says that a question with an answer becomes a section of `initiative.md`, with a line in `decisions.md`, that work the answer adds also gets a row which names the section, and that a question that does not apply leaves nothing | **A question with an answer becomes a section of `initiative.md`, with a line in `decisions.md`. When the answer adds work, that work also gets a row, which names the section. A question that does not apply leaves nothing.** |
 | It says that the agent asks one question at a time | **The agent asks one question at a time.** |
 | It says that when the person's own view is not known yet, the question is open and carries no example answer, and options come after the answer | **When the person's own view is not known yet, the question is open and carries no example answer.** Options come after the answer, not before it. |
 
