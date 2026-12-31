@@ -171,6 +171,7 @@ The design names some of these, and a row marked "design" repeats it. The rest a
 | The review of a Requirement with a record has `independence` `not checked` | `independence` stands only in a review that has a record, and it is `not checked` until work records exist. |
 | The review of a Requirement with no record has no `independence` | `independence` stands only in a review that has a record, and it is `not checked` until work records exist. |
 | While the graph builder of an area that the review watches fails, `azimuth review record` names the fault, ends with status 2 and writes no record | `azimuth review brief` and `azimuth review record` then stop with status 2 and name the fault, as a `structure` command does. |
+| When the repository of an area that the review watches is not read here, `azimuth review record` names that repository, ends with status 2 and writes no record | **What a review watches cannot be computed either while a repository that holds an area it watches is not read here.** |
 | `azimuth status` shows a recorded review whose builder failed as owed with the reason `builder failed` | `azimuth status` shows the review owed with the reason `builder failed`. |
 | The `detail` of that review names the area | the graph builder of an area that the review watches failed. `detail` names the area |
 | A review with no round whose builder failed keeps the reason `never recorded` | the first in this table that applies |
@@ -178,7 +179,7 @@ The design names some of these, and a row marked "design" repeats it. The rest a
 | `azimuth requirement show` names the reviewer of each recorded round, with its model and effort | The Requirement's page shows it. |
 | An edit of the text of the Requirement makes the review stale | The Requirement and its Scenarios, as raw text |
 | An edit of a Scenario of the Requirement makes the review stale | The Requirement and its Scenarios, as raw text |
-| An edit that only reflows the Requirement's text, which leaves its `text-1` digest equal, still makes the review stale | **The review watches the raw content of its model sections.** |
+| An edit that only changes spaces at line ends or line endings in the Requirement's text, which leaves its `text-1` digest equal, still makes the review stale | **The review watches the raw content of its model sections.** |
 | An edit of a line of the entry in `realization.md` makes the review stale | A line or a choice of the entry changes |
 | An edit of a choice of the entry makes the review stale | A line or a choice of the entry changes |
 | An edit of a choice in the shared part of a capability's `realization.md` makes stale the review of every Requirement under that capability | **A changed choice makes stale the review of every Requirement it applies to,** |
