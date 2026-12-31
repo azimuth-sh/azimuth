@@ -292,7 +292,7 @@ fn a_result_with_links_keeps_the_format_result_1() {
 
 // The finding
 
-// behavior-alpha-14-planning: `azimuth structure lint` reports a link of a result that no need finder read from the test or its apparatus, and names the test and the link
+// behavior-alpha-14-planning: `azimuth structure lint` reports a link of a result that no need finder read from the test, from its apparatus or from the code it reaches, and names the test and the link
 #[test]
 fn lint_names_the_test_and_the_unread_link() {
     let repo = with_an_unread_call().run_once();
@@ -494,5 +494,235 @@ fn the_finding_names_the_missing_finder_of_grpc() {
     let finding = the_finding(&findings(&repo), GRPC);
     for wanted in [APPROVAL_TEST, "grpc", "need"] {
         assert!(message(&finding).contains(wanted), "no `{wanted}`: {finding:#}");
+    }
+}
+
+// A second host in the test process
+
+const NOTIFY: &str = "partners: POST /api/partners/{id}/notifications";
+const NOTIFY_SLICE: &str = "partners/Payouts/NotifyPartner.txt";
+const REJECT_TEST: &str = "rejects_a_paid_payout";
+const HEARTBEAT: &str = "api/Root/PartnerHeartbeat.txt";
+
+/// `api-tests` starts `api` and `partners`, and the approval test sends the approval, during which
+/// `api` notifies `partners`.
+struct Hosts {
+    /// The unit of `api` that is read to call `partners`: `ApprovePayout` or the global
+    /// `PartnerHeartbeat`.
+    caller: &'static str,
+    /// Whether the builder could not read the call of the approval test.
+    unread: bool,
+    /// Whether the approval Check has a second test, which reaches only the refund slice and during
+    /// which `partners` is notified too.
+    second_test: bool,
+}
+
+fn with_partners() -> Hosts {
+    Hosts { caller: "ApprovePayout", unread: false, second_test: false }
+}
+
+fn host_unit(area: &str, folder: &str, kind: &str, role: &str, name: &str) -> Value {
+    json!({ "name": name, "kind": kind, "role": role,
+        "files": [{ "file": format!("{area}/{folder}/{name}.txt"), "first_line": 1, "last_line": 3 }] })
+}
+
+fn offer(area: &str, unit: &str, address: &str) -> Value {
+    json!({ "unit": unit, "kind": "route", "address": address,
+        "file": format!("{area}/Payouts/{unit}.txt"), "line": 2 })
+}
+
+impl Hosts {
+    /// `(name, check, needs, links)` of each test.
+    fn tests(&self) -> Vec<(&'static str, &'static str, Vec<&'static str>, Vec<&'static str>)> {
+        let needs = if self.unread { Vec::new() } else { vec![APPROVE] };
+        let mut tests = vec![
+            (APPROVAL_TEST, APPROVAL, needs, vec![APPROVE, NOTIFY]),
+            (REFUND_TEST, REFUND, vec![REFUND_ROUTE], vec![REFUND_ROUTE]),
+            ("answers", FLOOR, Vec::new(), Vec::new()),
+        ];
+        if self.second_test {
+            tests.push((REJECT_TEST, APPROVAL, vec![REFUND_ROUTE], vec![REFUND_ROUTE, NOTIFY]));
+        }
+        tests
+    }
+
+    fn api_document(&self) -> Value {
+        let mut units = vec![
+            host_unit("api", "Payouts", "slice", "operation", "ApprovePayout"),
+            host_unit("api", "Payouts", "slice", "operation", "RefundPayout"),
+        ];
+        let file = if self.caller == "ApprovePayout" {
+            "api/Payouts/ApprovePayout.txt"
+        } else {
+            units.push(host_unit("api", "Root", "root", "global", self.caller));
+            HEARTBEAT
+        };
+        let mut needs = vec![json!({ "unit": self.caller, "kind": "route", "address": NOTIFY, "file": file, "line": 2 })];
+        let mut tests = Vec::new();
+        let mut unread = Vec::new();
+        for (name, _, own, _) in self.tests() {
+            let file = format!("api/tests/{name}.txt");
+            units.push(json!({ "name": name, "kind": "test", "role": "test",
+                "files": [{ "file": file, "first_line": FIRST_LINE, "last_line": 9 }] }));
+            needs.extend(own.iter().map(|address| {
+                json!({ "unit": name, "kind": "route", "address": address, "file": file, "line": 3 })
+            }));
+            let mut unread_of_test = Vec::new();
+            if self.unread && name == APPROVAL_TEST {
+                unread_of_test.push(json!({ "file": file, "line": 3 }));
+                unread.push(json!({ "unit": name, "file": file, "line": 3, "reason": "the route is built" }));
+            }
+            tests.push(json!({ "unit": name, "file": file, "first_line": FIRST_LINE, "last_line": 9,
+                "references": [], "needs": own, "unread": unread_of_test }));
+        }
+        graph_document(json!({
+            "units": units,
+            "references": [],
+            "needs": needs,
+            "offers": [
+                offer("api", "ApprovePayout", "POST /api/payouts/{id}/approve"),
+                offer("api", "RefundPayout", "POST /api/payouts/{id}/refund"),
+            ],
+            "tests": tests,
+            "unread": unread,
+            "unclaimed": [],
+            "unreadable": [],
+        }))
+    }
+
+    fn partners_document() -> Value {
+        graph_document(json!({
+            "units": [host_unit("partners", "Payouts", "slice", "operation", "NotifyPartner")],
+            "references": [],
+            "needs": [],
+            "offers": [offer("partners", "NotifyPartner", "POST /api/partners/{id}/notifications")],
+            "tests": [],
+            "unread": [],
+            "unclaimed": [],
+            "unreadable": [],
+        }))
+    }
+
+    /// The repository, committed. No Check has run.
+    fn repository(&self) -> Repo {
+        let repo = Repo::in_new_folder("payouts", "main");
+        let project = format!(
+            "cli = \"{}\"\n\n[[repository]]\nname = \"payouts\"\ntarget = \"main\"\n\n[[component]]\nname = \"api\"\nareas = [\"api\"]\n\n[[component]]\nname = \"partners\"\nareas = [\"partners\"]\n\n[[area]]\nname = \"model\"\nrepository = \"payouts\"\n\n[[area]]\nname = \"api\"\nrepository = \"payouts\"\n\n[[area]]\nname = \"partners\"\nrepository = \"payouts\"\n\n[[suite]]\nname = \"api-tests\"\narea = \"api\"\npath = \"api/tests\"\nadapter = \"text-suite-adapter\"\nmarker = \"# Check: <id>\"\nneeds = []\nstarts = [\"api\", \"partners\"]\nloads = []\n",
+            cli_version()
+        );
+        let kinds: String = [("slice", "Payouts", "operation"), ("root", "Root", "global"), ("test", "tests", "test")]
+            .iter()
+            .map(|(kind, folder, role)| {
+                format!("\n[[kind]]\nname = \"{kind}\"\nrole = \"{role}\"\nmatch = {{ path = \"**/{folder}/{{Name}}.txt\" }}\nunit_name = \"{{Name}}\"\n")
+            })
+            .collect();
+        repo.write(PROJECT_FILE, &project);
+        repo.write(
+            REPOSITORY_FILE,
+            "model_repository = \"payouts\"\nname = \"payouts\"\n\n[[area]]\nname = \"model\"\nmounts = [\"azimuth\"]\n\n[[area]]\nname = \"api\"\nmounts = [\"api\"]\nprofile = \"azimuth/structure/api.toml\"\n\n[[area]]\nname = \"partners\"\nmounts = [\"partners\"]\nprofile = \"azimuth/structure/partners.toml\"\n",
+        );
+        for (area, document) in [("api", self.api_document()), ("partners", Self::partners_document())] {
+            let graph = repo.beside(&format!("{area}.json"));
+            repo.write(
+                &format!("azimuth/structure/{area}.toml"),
+                &format!(
+                    "managed = [\"{area}\"]\n\n{}{kinds}",
+                    graph_builder_table(&format!("--document {}", graph.display()))
+                ),
+            );
+            repo.write_graph(&format!("{area}.json"), &document);
+        }
+        for file in ["api/Payouts/ApprovePayout.txt", REFUND_SLICE, NOTIFY_SLICE] {
+            repo.write(file, UNIT_TEXT);
+        }
+        if self.caller != "ApprovePayout" {
+            repo.write(HEARTBEAT, UNIT_TEXT);
+        }
+        for (name, check, _, links) in self.tests() {
+            let links: Vec<(&str, &str)> = links.iter().map(|address| ("route", *address)).collect();
+            repo.write(&format!("api/tests/{name}.txt"), &test_text(check, &links));
+        }
+        let mut intent = "# Payouts\n\nMoney that a seller is owed.\n\n### Requirement: payouts-are-handled\nThe product handles a payout.\nReason: a seller waits for the money.\n".to_string();
+        let mut verification = "### Requirement: payouts-are-handled\n".to_string();
+        for check in [FLOOR, APPROVAL, REFUND] {
+            intent.push_str(&format!("\n#### Scenario: {check}\nA payout is asked for.\nThe product answers.\n"));
+            verification.push_str(&format!(
+                "#### Scenario: {check}\n- Check: {check}\n  Suite: api-tests\n  The product answers for {check}.\n\n"
+            ));
+        }
+        repo.write("azimuth/capabilities/payouts/intent.md", &intent);
+        repo.write("azimuth/capabilities/payouts/verification.md", &verification);
+        repo.write(".azimuth/.gitignore", "*\n");
+        repo.commit_all("the payouts product");
+        repo
+    }
+
+    fn run_once(&self) -> Repo {
+        let repo = self.repository();
+        repo.run_json(&[], 0);
+        repo
+    }
+
+    fn kept(&self) -> Repo {
+        let repo = self.run_once();
+        repo.run_json(&[], 0);
+        repo
+    }
+}
+
+// behavior-alpha-14-planning: A link of a second host in the test process that a need finder read in the code of the first host gives no finding: a test starts `api` and `partners`, and `ApprovePayout` calls `partners`
+#[test]
+fn a_link_to_a_second_host_read_in_the_first_gives_no_finding() {
+    let findings = findings(&with_partners().run_once());
+    assert_eq!(naming(&findings, NOTIFY), Vec::<Value>::new(), "{findings:#?}");
+}
+
+// behavior-alpha-14-planning: The Checks of that test narrow
+#[test]
+fn a_check_of_a_test_with_a_link_to_a_second_host_narrows() {
+    let repo = with_partners().kept();
+    edit(&repo, REFUND_SLICE);
+    assert_eq!(
+        [state(&repo, APPROVAL), state(&repo, REFUND)],
+        ["kept", "owed"],
+        "{:?}",
+        reasons(&repo, APPROVAL)
+    );
+}
+
+// behavior-alpha-14-planning: The unit of `partners` that offers the route joins the code part of those Checks
+#[test]
+fn the_offering_unit_of_the_second_host_joins_the_code_part() {
+    let repo = with_partners().kept();
+    edit(&repo, NOTIFY_SLICE);
+    assert_eq!(reasons(&repo, APPROVAL), ["reached"]);
+    assert_eq!(state(&repo, REFUND), "kept");
+}
+
+// behavior-alpha-14-planning: A link that a need finder read in global code of a component that the suite starts gives no finding
+#[test]
+fn a_link_read_in_global_code_gives_no_finding() {
+    let world = Hosts { caller: "PartnerHeartbeat", ..with_partners() };
+    let findings = findings(&world.run_once());
+    assert_eq!(naming(&findings, NOTIFY), Vec::<Value>::new(), "{findings:#?}");
+}
+
+// behavior-alpha-14-planning: A need in a unit that only another test of the same Check reaches reads no link of this test
+#[test]
+fn a_need_reached_by_another_test_of_the_check_reads_no_link() {
+    let world = Hosts { second_test: true, ..with_partners() };
+    let findings = findings(&world.run_once());
+    let finding = the_finding(&findings, NOTIFY);
+    assert!(message(&finding).contains(REJECT_TEST), "{finding:#}");
+}
+
+// behavior-alpha-14-planning: When the builder cannot read a test's call, a link that a finder read only in the unit that the call reaches at run time is still a finding
+#[test]
+fn a_link_read_only_behind_an_unread_call_is_a_finding() {
+    let world = Hosts { unread: true, ..with_partners() };
+    let findings = findings(&world.run_once());
+    for address in [APPROVE, NOTIFY] {
+        let finding = the_finding(&findings, address);
+        assert!(message(&finding).contains(APPROVAL_TEST), "{finding:#}");
     }
 }

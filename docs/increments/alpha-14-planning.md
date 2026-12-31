@@ -86,8 +86,8 @@ The design names most of these, and a row marked "design" repeats it. The rest a
 | A file that two suites name under `loads` owes the Checks of both | **A file that several suites load stands in the `loads` of each of them.** |
 | An edit of a file that matches a `[[reads]]` pattern owes the Checks whose tests reach the unit in `by` | **An edit to a file under the pattern counts as an edit to the unit that reads it.** |
 | It owes no Check that does not reach that unit, although the Check's suite uses the file's area | Such a file is owed through its reader and not through its area. |
-| With no `managed` folder, an edit of any unit owes every Check of the suites that use its area | **Units outside managed folders take the global fallback.** |
-| An edit of a unit outside the managed folders owes every Check of the suites that use its area, also one whose tests do not reach it | **Planning follows the managed folders.** |
+| With no `managed` folder, an edit of any unit of a code role owes every Check of the suites that use its area | **Units of a code role outside managed folders take the global fallback.** |
+| An edit of a unit of a code role outside the managed folders owes every Check of the suites that use its area, also one whose tests do not reach it | **Planning follows the managed folders.** |
 | An edit of a file in a managed folder that no kind claims owes every Check of the suites that use its area | it takes the global fallback until a kind claims it |
 | An edit of a file that the builder lists under `unreadable` owes every Check of the suites that use its area | The core gives an unreadable file the global fallback. |
 | An edit of a unit in a managed folder that no link or reference reaches and no suite loads owes no Check but the floor Check | A unit that no reference reaches and no suite loads owes only the floor. |
@@ -124,7 +124,7 @@ The design names most of these, and a row marked "design" repeats it. The rest a
 | An edit of a file in no unit of a library area owes every Check of a suite that starts a component that reaches the library | **A suite uses a library area when the area holds the suite, or when the suite starts a component that reaches the library.** |
 | It owes every Check of the suite that the library area holds | **A suite uses a library area when the area holds the suite, or when the suite starts a component that reaches the library.** |
 | It owes no Check of a suite that starts no such component and stands in another area | A suite that starts only `website` does not use `domain`, and the edit owes none of its Checks. |
-| An edit of a unit outside the managed folders of a library area owes every Check of the suites that use the library area | **The global fallback makes a file or a unit an input of every Check of the suites that use its area.** |
+| An edit of a unit of a code role outside the managed folders of a library area owes every Check of the suites that use the library area | **The global fallback makes a file or a unit an input of every Check of the suites that use its area.** |
 | A component that reaches the library only through a second library area makes its suites use both | The references may pass through another library area. |
 | When the builder of an area of a component fails, a suite that starts that component uses every library area | When the graph builder of an area of the component fails, the component reaches every library area. |
 | An edit of a file in no unit of a library area that no component reaches and that holds no suite owes every Check of the repository | **An area that no suite uses owes every Check of its repository.** |
@@ -195,7 +195,7 @@ The design names most of these, and a row marked "design" repeats it. The rest a
 | Raising the version of a graph builder changes the method part of every Check that a builder reads | then one line for each graph builder of the repository, sorted: `provider`, its name and its version |
 | A file that holds units of two roles stands in the parts of both | A file stands in the part of each unit that holds it. |
 | `method` of a stored result of a narrowed Check holds `providers` and `profiles` | also `providers`, each with `name` and `version` |
-| An edit of a unit outside managed folders that the Check does not reach changes its `other` part | **What a Check owes and its code part does not reach stands in its part other.** |
+| An edit of a unit of a code role outside managed folders that the Check does not reach changes its `other` part | **What a Check owes and its code part does not reach stands in its part other.** |
 | An edit of an unreadable file changes the `other` part of the Checks that it owes | That covers a unit outside managed folders, a file that no graph covers, and every file that an unnarrowed Check owes. |
 | Raising the pin of the Playwright adapter in its `package.json` owes every Check of the suite | the `package.json` that lists the Playwright adapter |
 | The `global` part of a Check of a suite that starts `worker` holds the global units of a library area that `worker` reaches | **Global code of a library area and what it uses join every Check whose suite starts a component that reaches the library.** |
@@ -280,7 +280,10 @@ The design names most of these, and a row marked "design" repeats it. The rest a
 | A new migration gives `schema`, and the text names it | says "schema" and names the new migration |
 | An edit of a unit that joins through a setup gives `setup` | an edit of code that joins through a setup |
 | An edit of a file in no unit gives `fallback` | an edit of a file in no unit, or of a unit outside managed folders, which takes the global fallback |
-| An edit of a unit outside the managed folders gives `fallback` | an edit of a file in no unit, or of a unit outside managed folders, which takes the global fallback |
+| An edit of a unit of a code role outside the managed folders gives `fallback` | an edit of a file in no unit, or of a unit outside managed folders, which takes the global fallback |
+| A deleted file owes only the Checks whose last result held it, and a Check whose tests never reached it stays kept | A deleted file owes the Checks whose last result held it among their inputs. |
+| The entry of a deleted file gives `fallback` and holds `would_owe_if_managed` `true` | Their entry takes the global fallback and holds `would_owe_if_managed` `true`. |
+| A deleted migration gives `fallback`, not `schema` | A deleted migration takes the fallback too, and not the reason schema. |
 | The floor Check after an edit that owes no other Check gives `floor` | the edit owes no other Check of the suite, and this Check has the fewest tests |
 | An edit of a file under `loads` gives `loaded` | an edit of a file that the suite names under `loads` |
 | An edit of a file of a `[[reads]]` pattern whose reader the Check reaches gives `read by` | an edit of a file that a unit reads, as a `[[reads]]` entry of the structure profile says, where the Check reaches that unit |
@@ -288,7 +291,7 @@ The design names most of these, and a row marked "design" repeats it. The rest a
 | An edit while a test needs a route that no unit offers gives `unnarrowed, no offer` | a test needs a route that no unit offers |
 | An edit while the builder failed gives `unnarrowed, builder failed` | the builder failed |
 | An edit in the repository of a suite that no graph builder reads gives `no builder reads this suite` | no graph builder reads the suite, and the edit is inside its build closure, or anywhere in its repository where it has no build closure |
-| `azimuth check show` of a Check owed by an edit of a unit outside the managed folders says what it would owe if managed | Planning also says what it would owe if those units were in managed folders, as "would owe if managed". |
+| `azimuth check show` of a Check owed by an edit of a unit of a code role outside the managed folders says what it would owe if managed | Planning also says what it would owe if those units were in managed folders, as "would owe if managed". |
 | Its `fallback` entry holds `would_owe_if_managed` `true` when the Check reaches the unit | An entry whose reason is `fallback` also holds `would_owe_if_managed` |
 | It holds `false` when the Check would be kept with the unit in a managed folder | `true` when the Check would still be owed if the units were in managed folders |
 | `azimuth status --json` holds "would owe if managed" for such a Check too | `azimuth check show <id>` and `azimuth status --json` print it beside the other reasons. |
@@ -301,6 +304,11 @@ The design names most of these, and a row marked "design" repeats it. The rest a
 | An edit of a file in no unit of a library area gives `fallback` for the Checks of a suite that starts a component that reaches it | so an edit of `holidays.json` owes every Check of `api-tests` and of `worker-tests` |
 | An edit of a global unit of a library area gives `global` for those Checks | An edit of `PayoutClock` owes every Check of `api-tests` and of `worker-tests`, and no Check of a suite that starts only `website`. |
 | An edit of a schema unit of a library area gives `schema` for those Checks | An edit of one of them gives the reason schema. |
+| An edit of a test outside the managed folders gives `test`, and owes only the Checks whose markers it carries | An edit of a test owes only the Checks whose markers it carries, with the reason `test`. |
+| An edit of apparatus outside the managed folders that a test reaches gives `test`, and owes only the Checks whose tests reach it | An edit of apparatus that a test reaches owes only the Checks whose tests reach it, with the reason `test`. |
+| An edit of apparatus outside the managed folders that a test reaches changes the `tests` part of the Checks whose tests reach it | They stand in the part tests of their Checks, as inside managed folders. |
+| An edit of apparatus outside the managed folders that nothing reaches and no suite loads gives `fallback`, and owes every Check of the suites that use its area | **Apparatus outside managed folders that nothing reaches and no suite loads takes the global fallback.** |
+| An edit of apparatus in a managed folder that nothing reaches and no suite loads owes only the floor Check | Inside a managed folder such apparatus is a finding that stops the merge, and an edit of it owes only the floor. |
 
 ## Step 33. Default ranking
 
@@ -331,8 +339,14 @@ The design names most of these, and a row marked "design" repeats it. The rest a
 | A test that sends two requests has both links in its entry | the result of a Check of `ApprovePayout` holds the test `ApprovesAPendingPayout` with the links |
 | `result-1` keeps `links` in its body | `result-1` keeps `links` in its body, so the log lives in the store beside the result. |
 | A report with `links` and a result with `links` keep the formats `adapter-report-1` and `result-1` | Both keep their numbers, as the context fields did. |
-| `azimuth structure lint` reports a link of a result that no need finder read from the test or its apparatus, and names the test and the link | A link that the finders did not read is a finding |
+| `azimuth structure lint` reports a link of a result that no need finder read from the test, from its apparatus or from the code it reaches, and names the test and the link | A link that the finders did not read is a finding |
 | A link that a need finder read, from the test or from apparatus it reaches, gives no finding | The core compares those links with the needs that the finders read from the test's code and from the apparatus it reaches. |
+| A link of a second host in the test process that a need finder read in the code of the first host gives no finding: a test starts `api` and `partners`, and `ApprovePayout` calls `partners` | is read when a finder reads the call in the calling host |
+| The Checks of that test narrow | Structure lint reports nothing, and the Checks of the test narrow. |
+| The unit of `partners` that offers the route joins the code part of those Checks | The unit of `partners` that offers the route joins their code part. |
+| A link that a need finder read in global code of a component that the suite starts gives no finding | global code and what it uses, and the units that the test reaches by needs and references |
+| A need in a unit that only another test of the same Check reaches reads no link of this test | what the code part would hold for that test alone |
+| When the builder cannot read a test's call, a link that a finder read only in the unit that the call reaches at run time is still a finding | although a finder read the call in `ApprovePayout` |
 | The Checks of a test with such a link are owed by every edit | The Checks of that test do not narrow until a finder sees the call. |
 | Their reason is `unnarrowed, unseen call` | the harness log holds a link that no need finder read from a test of the Check |
 | A Check whose other tests have no such link narrows as before | The Checks of that test do not narrow until a finder sees the call. |

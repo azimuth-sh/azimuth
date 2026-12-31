@@ -797,7 +797,7 @@ fn with_legacy() -> World {
 const UNREACHED_LEGACY: &str = "api/Legacy/GrantApproval.txt";
 const REACHED_LEGACY: &str = "api/Legacy/Approvals.txt";
 
-// behavior-alpha-14-planning: An edit of a unit outside the managed folders gives `fallback`
+// behavior-alpha-14-planning: An edit of a unit of a code role outside the managed folders gives `fallback`
 #[test]
 fn a_unit_outside_the_managed_folders_gives_fallback() {
     let repo = with_legacy().kept();
@@ -805,7 +805,7 @@ fn a_unit_outside_the_managed_folders_gives_fallback() {
     assert_eq!(reasons_and_files(&repo, APPROVAL), (vec!["fallback".to_string()], vec![REACHED_LEGACY.to_string()]));
 }
 
-// behavior-alpha-14-planning: `azimuth check show` of a Check owed by an edit of a unit outside the managed folders says what it would owe if managed
+// behavior-alpha-14-planning: `azimuth check show` of a Check owed by an edit of a unit of a code role outside the managed folders says what it would owe if managed
 #[test]
 fn check_show_says_what_it_would_owe_if_managed() {
     let repo = with_legacy().kept();
@@ -1157,4 +1157,146 @@ fn a_schema_unit_of_a_library_gives_schema() {
     }
     let wanted = json!([entry("schema", &[LIBRARY_MIGRATION], &[("data", "0001")])]);
     assert_eq!(of_both_suites(world, LIBRARY_MIGRATION), [wanted.clone(), wanted]);
+}
+
+// Tests and apparatus outside the managed folders
+
+/// Only the slices and the policies of `api` are managed, so its tests and its harness are not.
+fn with_unmanaged_tests() -> World {
+    let mut world = payouts();
+    world.area("api").managed = Some(vec!["api/Payouts", "api/Policies"]);
+    world
+}
+
+const HARNESS: &str = "api/harness/PayoutHarness.txt";
+const UNUSED_BUILDER: &str = "api/harness/PayoutBuilder.txt";
+
+/// The test of the approval references `PayoutHarness`, which is outside the managed folders.
+fn with_unmanaged_harness() -> World {
+    let mut world = with_unmanaged_tests();
+    world.area("api").units.push("harness:PayoutHarness");
+    world.case(APPROVAL).references = vec!["harness:PayoutHarness"];
+    world
+}
+
+// behavior-alpha-14-planning: An edit of a test outside the managed folders gives `test`, and owes only the Checks whose markers it carries
+#[test]
+fn an_edit_of_a_test_outside_the_managed_folders_gives_test() {
+    let repo = with_unmanaged_tests().kept();
+    repo.append(APPROVAL_TEST, "one more line\n");
+    assert_eq!(
+        owed_by(&repo, APPROVAL),
+        json!([entry("test", &[APPROVAL_TEST], &[("api", "approval_is_recorded")])])
+    );
+    assert_eq!([API_FLOOR, REFUND].map(|check| state_of(&repo, check)), ["kept", "kept"]);
+}
+
+// behavior-alpha-14-planning: An edit of apparatus outside the managed folders that a test reaches gives `test`, and owes only the Checks whose tests reach it
+#[test]
+fn an_edit_of_reached_apparatus_outside_the_managed_folders_gives_test() {
+    let repo = with_unmanaged_harness().kept();
+    edit(&repo, HARNESS);
+    assert_eq!(owed_by(&repo, APPROVAL), json!([entry("test", &[HARNESS], &[("api", "PayoutHarness")])]));
+    assert_eq!([API_FLOOR, REFUND].map(|check| state_of(&repo, check)), ["kept", "kept"]);
+}
+
+// behavior-alpha-14-planning: An edit of apparatus outside the managed folders that a test reaches changes the `tests` part of the Checks whose tests reach it
+#[test]
+fn reached_apparatus_outside_the_managed_folders_changes_the_tests_part() {
+    let repo = with_unmanaged_harness().kept();
+    edit(&repo, HARNESS);
+    assert_eq!(parts_changed_set(&repo.check_show(APPROVAL)), set_of(&["tests"]));
+}
+
+// behavior-alpha-14-planning: An edit of apparatus outside the managed folders that nothing reaches and no suite loads gives `fallback`, and owes every Check of the suites that use its area
+#[test]
+fn unreached_apparatus_outside_the_managed_folders_gives_fallback() {
+    let mut world = with_unmanaged_tests();
+    world.area("api").units.push("harness:PayoutBuilder");
+    assert_eq!(of_the_api_suite(world, UNUSED_BUILDER), fallback_alone(UNUSED_BUILDER));
+}
+
+// behavior-alpha-14-planning: An edit of apparatus in a managed folder that nothing reaches and no suite loads owes only the floor Check
+#[test]
+fn unreached_apparatus_in_a_managed_folder_owes_only_the_floor() {
+    let mut world = payouts();
+    world.area("api").units.push("harness:PayoutBuilder");
+    let repo = world.kept();
+    edit(&repo, UNUSED_BUILDER);
+    assert_eq!(
+        [API_FLOOR, APPROVAL, REFUND].map(|check| state_of(&repo, check)),
+        ["owed", "kept", "kept"]
+    );
+    assert_eq!(reasons(&repo, API_FLOOR), ["floor"]);
+}
+
+// behavior-alpha-14-planning: An edit of a unit of a code role outside the managed folders gives `fallback`
+#[test]
+fn guard_a_unit_of_a_code_role_beside_unmanaged_tests_gives_fallback() {
+    let mut world = with_unmanaged_tests();
+    world.area("api").units.push("shared:PayoutExport");
+    let export = "api/Shared/PayoutExport.txt";
+    assert_eq!(of_the_api_suite(world, export), fallback_alone(export));
+}
+
+// Deleted files
+
+/// The repository with a verified pass for every Check, run while `file`, which holds a unit that
+/// the builder reports only while the file is there, was in the tree. Then the file is deleted.
+fn after_deleting(world: World, file: &str) -> Repo {
+    let repo = world.repository();
+    repo.write(file, UNIT_TEXT);
+    repo.commit_all("a unit that is deleted later");
+    repo.run_json(&[], 0);
+    repo.remove(file);
+    repo
+}
+
+// behavior-alpha-14-planning: The entry of a deleted file gives `fallback` and holds `would_owe_if_managed` `true`
+#[test]
+fn a_deleted_file_gives_fallback_that_would_be_owed_if_managed() {
+    let mut world = with_legacy();
+    world.area("api").later.push("legacy:RevokeApproval");
+    let revoke = "api/Legacy/RevokeApproval.txt";
+    let repo = after_deleting(world, revoke);
+    let wanted = json!([fallback(revoke, &[], true)]);
+    assert_eq!(
+        [API_FLOOR, APPROVAL, REFUND].map(|check| owed_by(&repo, check)),
+        [wanted.clone(), wanted.clone(), wanted]
+    );
+}
+
+// behavior-alpha-14-planning: A deleted file owes only the Checks whose last result held it, and a Check whose tests never reached it stays kept
+#[test]
+fn a_check_that_never_reached_a_deleted_slice_stays_kept() {
+    let mut world = payouts();
+    let repo = world.kept();
+    repo.remove(OTHER_SLICE);
+    let api = world.area("api");
+    api.units.retain(|unit| *unit != "slice:RefundPayout");
+    api.offers.retain(|(unit, _)| *unit != "slice:RefundPayout");
+    repo.write_graph("api.json", &world.document(&world.areas[0]));
+    assert_eq!(state_of(&repo, APPROVAL), "kept");
+}
+
+// behavior-alpha-14-planning: A deleted file owes only the Checks whose last result held it, and a Check whose tests never reached it stays kept
+#[test]
+fn a_deleted_unit_that_only_the_floor_held_owes_only_the_floor_check() {
+    let mut world = payouts();
+    world.area("api").later.push("shared:PayoutExport");
+    let export = "api/Shared/PayoutExport.txt";
+    let repo = after_deleting(world, export);
+    assert_eq!(owed_by(&repo, API_FLOOR), json!([fallback(export, &[], true)]));
+    assert_eq!([APPROVAL, REFUND].map(|check| state_of(&repo, check)), ["kept", "kept"]);
+}
+
+// behavior-alpha-14-planning: A deleted migration gives `fallback`, not `schema`
+#[test]
+fn a_deleted_migration_gives_fallback_and_not_schema() {
+    let repo = after_deleting(with_migrations(), MIGRATION);
+    assert_eq!(owed_by(&repo, APPROVAL), json!([fallback(MIGRATION, &[], true)]));
+}
+
+fn state_of(repo: &Repo, check: &str) -> String {
+    repo.check_show(check)["state"].as_str().unwrap_or_default().to_string()
 }

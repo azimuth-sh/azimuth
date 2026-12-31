@@ -577,7 +577,7 @@ fn a_file_of_two_roles_stands_in_both_parts() {
     assert_eq!(changed_after(&repo, REJECTS, file), set_of(&["operation", "helpers"]));
 }
 
-// behavior-alpha-14-planning: An edit of a unit outside managed folders that the Check does not reach changes its `other` part
+// behavior-alpha-14-planning: An edit of a unit of a code role outside managed folders that the Check does not reach changes its `other` part
 #[test]
 fn an_unreached_unit_outside_managed_folders_changes_the_other_part() {
     let mut world = World::payouts();

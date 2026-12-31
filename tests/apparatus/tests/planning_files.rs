@@ -736,7 +736,7 @@ fn a_file_read_by_path_leaves_a_check_that_does_not_reach_its_reader_kept() {
 
 // The global fallback
 
-// behavior-alpha-14-planning: With no `managed` folder, an edit of any unit owes every Check of the suites that use its area
+// behavior-alpha-14-planning: With no `managed` folder, an edit of any unit of a code role owes every Check of the suites that use its area
 #[test]
 fn with_no_managed_folder_a_unit_owes_every_check_of_the_suites_of_its_area() {
     let mut world = payouts();
@@ -746,7 +746,7 @@ fn with_no_managed_folder_a_unit_owes_every_check_of_the_suites_of_its_area() {
     assert_eq!(states(&repo, &API_CHECKS), owed(&API_CHECKS));
 }
 
-// behavior-alpha-14-planning: An edit of a unit outside the managed folders owes every Check of the suites that use its area, also one whose tests do not reach it
+// behavior-alpha-14-planning: An edit of a unit of a code role outside the managed folders owes every Check of the suites that use its area, also one whose tests do not reach it
 #[test]
 fn a_unit_outside_the_managed_folders_owes_checks_that_do_not_reach_it() {
     let mut world = payouts();
@@ -1105,7 +1105,7 @@ fn a_file_in_no_unit_of_a_library_leaves_a_suite_that_does_not_reach_it_kept() {
     assert_eq!(state(&repo, WEBSITE_PAGE), "kept");
 }
 
-// behavior-alpha-14-planning: An edit of a unit outside the managed folders of a library area owes every Check of the suites that use the library area
+// behavior-alpha-14-planning: An edit of a unit of a code role outside the managed folders of a library area owes every Check of the suites that use the library area
 #[test]
 fn a_unit_outside_the_managed_folders_of_a_library_owes_the_suites_that_use_it() {
     let mut world = with_domain();
