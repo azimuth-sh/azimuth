@@ -963,3 +963,54 @@ fn a_failing_builder_of_a_started_component_stops_the_brief() {
     output.expect_status(2);
     assert!(output.text().contains("azimuth/structure/partners.toml"), "{}", output.text());
 }
+
+// Areas of a repository that is not read here
+
+/// The payouts workspace with the review of `payouts-are-listed` required, whose entry holds
+/// `lines`. The model repository has no `.azimuth/checkouts.toml`, so `payouts-cli` is not read.
+fn listing_beside_the_cli(lines: &str) -> Workspace {
+    let workspace = Workspace::new();
+    workspace.model.write(
+        "azimuth/capabilities/payouts/realization.md",
+        &format!("### Requirement: payouts-are-listed\nUnit: file api/payouts.txt, in api\n{lines}"),
+    );
+    workspace.model.replace(
+        "azimuth/capabilities/payouts/verification.md",
+        "### Requirement: payouts-are-listed\n",
+        "### Requirement: payouts-are-listed\nReview: required\n",
+    );
+    workspace.model.commit_all("the listing is reviewed");
+    workspace
+}
+
+/// The brief stops and names `payouts-cli`, and no longer stops once its checkout is named.
+#[track_caller]
+fn assert_stops_until_the_cli_is_read(workspace: &Workspace) {
+    let args = ["review", "brief", "payouts-are-listed"];
+    let output = workspace.model.azimuth(&args);
+    output.expect_status(2);
+    assert!(output.text().contains(&format!("`{CODE_REPOSITORY}`")), "{}", output.text());
+    workspace.model.write(CHECKOUTS_FILE, &format!("{CODE_REPOSITORY} = \"../{CODE_REPOSITORY}\"\n"));
+    workspace.model.azimuth(&args).expect_status(0);
+}
+
+// behavior-alpha-14-reviews: When the repository of an area that a `Unit:` or `Kind:` line of the review names is not read here, `azimuth review brief` ends with status 2 and names that repository
+#[test]
+fn a_named_area_of_an_unread_repository_stops_the_brief() {
+    let workspace = listing_beside_the_cli("Unit: file cli/main.txt, in cli\n");
+    assert_stops_until_the_cli_is_read(&workspace);
+}
+
+// behavior-alpha-14-reviews: When the repository of an area of a component that a suite of the review's Checks starts is not read here, `azimuth review brief` ends with status 2 and names that repository
+#[test]
+fn a_started_area_of_an_unread_repository_stops_the_brief() {
+    let workspace = listing_beside_the_cli("");
+    workspace.model.replace(
+        PROJECT_FILE,
+        "name = \"api-checks\"\narea = \"api\"\n",
+        "name = \"api-checks\"\narea = \"api\"\nstarts = [\"cli\"]\n",
+    );
+    workspace.model.append(PROJECT_FILE, "\n[[component]]\nname = \"cli\"\nareas = [\"cli\"]\n");
+    workspace.model.commit_all("the API checks start the cli");
+    assert_stops_until_the_cli_is_read(&workspace);
+}

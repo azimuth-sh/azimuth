@@ -2593,6 +2593,8 @@ In a later round it lists only the rules over units that changed since the round
 
 **A review watches every area of a component that a suite of its Checks starts, besides the areas that its lines and its tests name.** A setup that registers an owned unit, an implementation of an owned interface and the unit that offers a route that owned code calls can stand in any component that the tests start, and a failed builder hides them. Example: the setup that registers `ApprovePayout` stands in the area `partners`, and `api-tests` starts the component `partners`. The builder of `partners` crashes, and `azimuth review brief payout-is-approved-only-by-finance` names `azimuth/structure/partners.toml` and ends with 2.
 
+**What a review watches cannot be computed either while a repository that holds an area it watches is not read here.** `azimuth review brief` and `azimuth review record` then stop with status 2, name the repository and ask for its checkout in `.azimuth/checkouts.toml`. Example: the realization of `payout-is-approved-only-by-finance` holds a `Unit:` line in the area `cli`, which `payouts-cli` mounts. On a machine whose `.azimuth/checkouts.toml` names no checkout of `payouts-cli`, `azimuth review brief payout-is-approved-only-by-finance` names `payouts-cli` and ends with 2.
+
 Example: the second round on `payout-is-approved-only-by-finance`, after the author fixed one finding in `ApprovePayout.cs`. The money type is shared code, so the review does not watch it.
 
 ```text
