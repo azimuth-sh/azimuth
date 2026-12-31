@@ -1230,6 +1230,21 @@ fn unreached_apparatus_in_a_managed_folder_owes_only_the_floor() {
     assert_eq!(reasons(&repo, API_FLOOR), ["floor"]);
 }
 
+// behavior-alpha-14-planning: A file of a `[[reads]]` pattern whose reader is apparatus outside the managed folders that a test reaches owes only the Checks whose tests reach the reader, not every Check of its area
+#[test]
+fn a_file_read_by_reached_apparatus_outside_the_managed_folders_owes_only_its_checks() {
+    let mut world = with_unmanaged_harness();
+    let api = world.area("api");
+    api.loose.push("templates/payouts.csv");
+    api.further = "\n[[reads]]\nfiles = \"api/templates/**\"\nby = \"PayoutHarness\"\n".to_string();
+    let repo = world.kept();
+    edit(&repo, "api/templates/payouts.csv");
+    assert_eq!(
+        [API_FLOOR, APPROVAL, REFUND].map(|check| state_of(&repo, check)),
+        ["kept", "owed", "kept"]
+    );
+}
+
 // behavior-alpha-14-planning: An edit of a unit of a code role outside the managed folders gives `fallback`
 #[test]
 fn guard_a_unit_of_a_code_role_beside_unmanaged_tests_gives_fallback() {

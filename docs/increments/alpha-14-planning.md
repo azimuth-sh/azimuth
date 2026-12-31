@@ -309,6 +309,7 @@ The design names most of these, and a row marked "design" repeats it. The rest a
 | An edit of apparatus outside the managed folders that a test reaches changes the `tests` part of the Checks whose tests reach it | They stand in the part tests of their Checks, as inside managed folders. |
 | An edit of apparatus outside the managed folders that nothing reaches and no suite loads gives `fallback`, and owes every Check of the suites that use its area | **Apparatus outside managed folders that nothing reaches and no suite loads takes the global fallback.** |
 | An edit of apparatus in a managed folder that nothing reaches and no suite loads owes only the floor Check | Inside a managed folder such apparatus is a finding that stops the merge, and an edit of it owes only the floor. |
+| A file of a `[[reads]]` pattern whose reader is apparatus outside the managed folders that a test reaches owes only the Checks whose tests reach the reader, not every Check of its area | **An edit to a file under the pattern counts as an edit to the unit that reads it.** |
 
 ## Step 33. Default ranking
 
