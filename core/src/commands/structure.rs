@@ -565,7 +565,7 @@ fn judge_harness_log(
             Finding {
                 stops_merge: parts.is_managed(&unread.at),
                 message: format!(
-                    "the test `{}` reached the {kind} link `{}`, which no need finder read from the test or its apparatus, so its Checks do not narrow. {remedy}",
+                    "the test `{}` reached the {kind} link `{}`, which no need finder read from the test or the code it reaches, so its Checks do not narrow. {remedy}",
                     unread.test, unread.link.address
                 ),
                 line: Some(unread.at.2),

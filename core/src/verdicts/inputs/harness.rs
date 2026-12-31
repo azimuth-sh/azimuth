@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{json, Value as Json};
 
-use super::{CodeParts, APPARATUS_ROLE, TEST_ROLE};
+use super::CodeParts;
 use crate::harness::{ServedLink, TestLinks};
 use crate::links;
 use crate::markers::Marker;
@@ -115,15 +115,16 @@ impl<'a> CodeParts<'a> {
         named
     }
 
-    /// The needs that the finders read from these tests and from the apparatus they reach, each
-    /// with its link kind where the graph says it.
+    /// The needs that the finders read from these tests, from what they reach in the graph and from
+    /// global code with what it uses, each with its link kind where the graph says it.
     fn needs_of(&self, suite: &'a Suite, tests: &[(usize, &'a Json)]) -> Vec<(Option<&'a str>, &'a str)> {
         let mut by_unit: BTreeMap<usize, Vec<&'a Json>> = BTreeMap::new();
         for &(unit, test) in tests {
             by_unit.entry(unit).or_default().push(test);
         }
         let selected: BTreeMap<_, _> = by_unit.iter().map(|(&unit, tests)| (unit, self.selection(unit, tests))).collect();
-        let reached = self.closure(suite, selected.keys().copied().collect(), &selected, false);
+        let mut reached = self.closure(suite, selected.keys().copied().collect(), &selected, false);
+        reached.extend(self.closure(suite, self.global_units(suite), &BTreeMap::new(), true));
         let mut needs = Vec::new();
         for unit in reached {
             let of_unit = |need: &&'a Json| need["unit"] == self.units.all[unit].name;
@@ -134,10 +135,7 @@ impl<'a> CodeParts<'a> {
                     needs.extend(test.addresses.iter().filter(|address| !listed(address)).map(|&address| (None, address)));
                     test.needs.clone()
                 }
-                None if [TEST_ROLE, APPARATUS_ROLE].contains(&self.units.all[unit].role) => {
-                    graph.entries("needs").iter().filter(of_unit).collect()
-                }
-                None => continue,
+                None => graph.entries("needs").iter().filter(of_unit).collect(),
             };
             needs.extend(held.iter().filter_map(|need| Some((need["kind"].as_str(), need["address"].as_str()?))));
         }
