@@ -34,6 +34,7 @@ The design names some of these, and a row marked "design" repeats it. The rest a
 | the text of a review in `azimuth status` and `azimuth requirement show` (proposed) | `review: current`, or `review: owed: <reason>` with the detail after it in parentheses. `azimuth requirement show` adds one line for each reviewer with its name, model and effort |
 | the reason `reopened` (design) | after `stale` and before `round limit reached, a person decides`. `detail` is the text of `--reason` |
 | the reason `builder failed` (design; the words of `detail` proposed) | after `never recorded` and before `stale, Checks failing`. `detail` is `the graph builder of <area> failed`. `review brief` and `review record` stop with status 2 and name the structure profile and the fault |
+| the reason `not read here` (design; the words of `detail` proposed) | after `builder failed` and before `stale, Checks failing`. `detail` is `<repository> is not read here` |
 | `review brief` and `review record` for a Requirement whose review is not required, or for an unknown id (proposed) | the command stops with status 2 and says why |
 | `marks` of a Requirement in `status-2` and `requirement-2` (proposed) | one entry for each mechanism whose review is stale: `mark` `its mechanism's review is stale` and `mechanism`, the name of the mechanism |
 | `notes` of a review (proposed) | a list. `apparatus changed since the review`, with `files`, present on a current review only when an apparatus file without `measuring = true` changed since the last round. `weak: cross-cutting`, on a review that is cross-cutting. The text prints each note in parentheses after the review's line |
@@ -176,6 +177,10 @@ The design names some of these, and a row marked "design" repeats it. The rest a
 | The `detail` of that review names the area | the graph builder of an area that the review watches failed. `detail` names the area |
 | A review with no round whose builder failed keeps the reason `never recorded` | the first in this table that applies |
 | A recorded review whose builder failed has the reason `builder failed` and not `stale` | the first in this table that applies |
+| `azimuth status` shows a recorded review that watches an area of a repository not read here as owed with the reason `not read here` | `azimuth status` shows the review owed with the reason `not read here`. |
+| The `detail` of that review names the repository | a repository that holds an area that the review watches is not read here. `detail` names the repository |
+| A review with no round that watches an area of a repository not read here keeps the reason `never recorded` | the first in this table that applies |
+| A recorded review that watches an area of a repository not read here has the reason `not read here` and not `stale` | the first in this table that applies |
 | `azimuth requirement show` names the reviewer of each recorded round, with its model and effort | The Requirement's page shows it. |
 | An edit of the text of the Requirement makes the review stale | The Requirement and its Scenarios, as raw text |
 | An edit of a Scenario of the Requirement makes the review stale | The Requirement and its Scenarios, as raw text |

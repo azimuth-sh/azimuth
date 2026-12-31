@@ -2593,7 +2593,7 @@ In a later round it lists only the rules over units that changed since the round
 
 **A review watches every area of a component that a suite of its Checks starts, besides the areas that its lines and its tests name.** A setup that registers an owned unit, an implementation of an owned interface and the unit that offers a route that owned code calls can stand in any component that the tests start, and a failed builder hides them. Example: the setup that registers `ApprovePayout` stands in the area `partners`, and `api-tests` starts the component `partners`. The builder of `partners` crashes, and `azimuth review brief payout-is-approved-only-by-finance` names `azimuth/structure/partners.toml` and ends with 2.
 
-**What a review watches cannot be computed either while a repository that holds an area it watches is not read here.** `azimuth review brief` and `azimuth review record` then stop with status 2, name the repository and ask for its checkout in `.azimuth/checkouts.toml`. Example: the realization of `payout-is-approved-only-by-finance` holds a `Unit:` line in the area `cli`, which `payouts-cli` mounts. On a machine whose `.azimuth/checkouts.toml` names no checkout of `payouts-cli`, `azimuth review brief payout-is-approved-only-by-finance` names `payouts-cli` and ends with 2.
+**What a review watches cannot be computed either while a repository that holds an area it watches is not read here.** `azimuth review brief` and `azimuth review record` then stop with status 2, name the repository and ask for its checkout in `.azimuth/checkouts.toml`. `azimuth status` shows the review owed with the reason `not read here`. Example: the realization of `payout-is-approved-only-by-finance` holds a `Unit:` line in the area `cli`, which `payouts-cli` mounts. On a machine whose `.azimuth/checkouts.toml` names no checkout of `payouts-cli`, `azimuth review brief payout-is-approved-only-by-finance` names `payouts-cli` and ends with 2. If the review has a recorded round, `azimuth status` there shows it owed with the reason `not read here`, and not `stale`.
 
 Example: the second round on `payout-is-approved-only-by-finance`, after the author fixed one finding in `ApprovePayout.cs`. The money type is shared code, so the review does not watch it.
 
@@ -2792,6 +2792,7 @@ Names are lowercase with underscores. Ids and states are this document's own wor
 | `this version records no reviews` | always, in increments 1 to 3 |
 | `never recorded` | no round is recorded |
 | `builder failed` | the graph builder of an area that the review watches failed. `detail` names the area |
+| `not read here` | a repository that holds an area that the review watches is not read here. `detail` names the repository |
 | `stale, Checks failing` | a watched file or section changed, and a Check of the Requirement has failed on these inputs |
 | `stale` | a watched file or section changed, and no Check of the Requirement has failed on these inputs |
 | `reopened` | a person reopened the review, and no reviewer has recorded a round since. `detail` holds the text of `--reason` |
