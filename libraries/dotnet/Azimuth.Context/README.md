@@ -1,7 +1,7 @@
 # Azimuth.Context
 
 The Azimuth context library for .NET. It applies the values of an Azimuth launch to a component
-and gives the component's report. It opens no port and knows nothing about tests.
+and gives the component's report. It opens no port.
 
 ## Install
 
@@ -37,6 +37,21 @@ keeps a flag in another store maps the key to a source of its own with `IContext
 
 `context.Report()` returns the report as JSON text. For each mapped key it holds the value, the
 source it came from and the time it was read. Expose it at the report path the component declares.
+
+## The harness log
+
+When `AZIMUTH_READS` names a folder, the library records each link that a host in the test process
+serves during a test, such as an HTTP route or a gRPC method. It writes the records, with the name
+of the test, into the folder's `links/`. Without the variable it records nothing.
+
+The library learns the name of the running test from xUnit. The package compiles one file,
+`NameRunningTest.cs`, into every C# project that references the package and also references
+`xunit.core`. The file holds an xUnit attribute for the whole assembly, which sets the name before
+each test and clears it after. A project that does not reference `xunit.core`, such as the
+component itself, gets nothing. The library itself depends on no test framework.
+
+When `AZIMUTH_READS` is set, the library also sets `PreserveExecutionContext` on each `TestServer`,
+so that a request runs where the name of the test can be read.
 
 ## Status
 
