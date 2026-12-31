@@ -2591,6 +2591,8 @@ In a later round it lists only the rules over units that changed since the round
 
 **What a review watches cannot be computed while the graph builder of an area it watches fails.** `azimuth review brief` and `azimuth review record` then stop with status 2 and name the fault, as a `structure` command does. `azimuth status` shows the review owed with the reason `builder failed`. Example: `dotnet azimuth-graph-dotnet` ends with a failure, and `azimuth review brief payout-is-approved-only-by-finance` names `azimuth/structure/api.toml` with the message of dotnet and ends with 2.
 
+**A review watches every area of a component that a suite of its Checks starts, besides the areas that its lines and its tests name.** A setup that registers an owned unit, an implementation of an owned interface and the unit that offers a route that owned code calls can stand in any component that the tests start, and a failed builder hides them. Example: the setup that registers `ApprovePayout` stands in the area `partners`, and `api-tests` starts the component `partners`. The builder of `partners` crashes, and `azimuth review brief payout-is-approved-only-by-finance` names `azimuth/structure/partners.toml` and ends with 2.
+
 Example: the second round on `payout-is-approved-only-by-finance`, after the author fixed one finding in `ApprovePayout.cs`. The money type is shared code, so the review does not watch it.
 
 ```text

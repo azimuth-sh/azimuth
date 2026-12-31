@@ -946,3 +946,20 @@ fn a_failing_builder_of_an_unwatched_area_does_not_stop_the_brief() {
     repo.azimuth(&["structure", "units"]).expect_status(2);
     assert_units(&brief(&repo), "owned", &["api:ApprovePayout"]);
 }
+
+// behavior-alpha-14-reviews: While the builder of an area of a component that a suite of the review's Checks starts fails, `azimuth review brief` ends with status 2, although no line and no test of the review names that area
+#[test]
+fn a_failing_builder_of_a_started_component_stops_the_brief() {
+    let mut world = World::approval();
+    world.add_area("partners", true);
+    world.unit("partners", "setup:PartnersSetup");
+    world.area("partners").fails = true;
+    let repo = world.repo();
+    let project = std::fs::read_to_string(repo.path(PROJECT_FILE)).expect("the project file");
+    assert!(project.contains("starts = [\"api\"]"), "{project}");
+    repo.write(PROJECT_FILE, &project.replace("starts = [\"api\"]", "starts = [\"api\", \"partners\"]"));
+    repo.commit_all("the API tests start partners");
+    let output = repo.azimuth(&["review", "brief", APPROVAL]);
+    output.expect_status(2);
+    assert!(output.text().contains("azimuth/structure/partners.toml"), "{}", output.text());
+}

@@ -127,6 +127,7 @@ The design names some of these, and a row marked "design" repeats it. The rest a
 | The brief reads the graph documents through the builders' caches, as the reading commands do | **The reading commands and lint run the graph builder, starting from its cache.** |
 | While the graph builder of an area that the review watches fails, `azimuth review brief` names the structure profile and the fault and ends with status 2 | `azimuth review brief` and `azimuth review record` then stop with status 2 and name the fault, as a `structure` command does. |
 | A failing builder of an area that the review does not watch does not stop the brief | **What a review watches cannot be computed while the graph builder of an area it watches fails.** |
+| While the builder of an area of a component that a suite of the review's Checks starts fails, `azimuth review brief` ends with status 2, although no line and no test of the review names that area | **A review watches every area of a component that a suite of its Checks starts, besides the areas that its lines and its tests name.** |
 
 ## Step 37. Review records, current and stale
 
