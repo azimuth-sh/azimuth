@@ -19,8 +19,9 @@ Later, only what stands in `initiative.md` in words that the person agreed to co
 person's.
 The exploration of a child initiative starts when a person asks for it, from the child's row in
 the parent's map, as a change starts from its row. Read what the row names, not the whole folder of
-the parent. First copy `initiative.md` of the parent and the snapshots that the row names into the
-child's `snapshots/`. Never copy the `initiative.md` of a grandparent, and never `decisions.md`.
+the parent. First copy the snapshots that the row names into the child's `sources/`. Never copy
+`initiative.md` or `decisions.md` into the child. Read the sections of the parent's `initiative.md`
+that the row names where they stand.
 Then write the child's request, before you ask anything, and have the person agree to its words.
 When a change opens an exploration again for one decision, the questions do not wait for a new
 request. `azimuth-change` says when the request of a new initiative is written and read.

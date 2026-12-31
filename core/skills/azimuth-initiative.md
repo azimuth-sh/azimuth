@@ -24,7 +24,7 @@ Initiatives live in the repository that holds the model.
 ## The folder
 
 An initiative is the folder `azimuth/initiatives/<name>/`, with `initiative.md`, `decisions.md`,
-`map.md` and `snapshots/`.
+`map.md` and `sources/`.
 A child initiative stands there too, whatever its depth, and never inside the folder of its parent.
 The initiative is the pool from which a change copies what its row names.
 Use `azimuth-change` for writing a proposal and copying into the change folder.
@@ -71,16 +71,15 @@ A change never copies `decisions.md`, and a proposal never cites it.
 
 ## Snapshots
 
-An initiative's `snapshots/` holds only snapshots of outside pages.
-A child's also holds its copy of the parent's `initiative.md`.
+An initiative's `sources/` holds only snapshots of outside pages.
 The request stands in `initiative.md`, or in the Outcome of a change with no initiative.
 The decisions stand in `initiative.md` and `decisions.md`.
-One snapshot is one file in `snapshots/`, with its address, version and date at the top.
+One snapshot is one file in `sources/`, with its address, version and date at the top.
 A snapshot is never edited.
 A newer version of the page comes in as a new snapshot.
 A person, or an agent with a connector, takes the snapshot.
 Azimuth downloads nothing.
-A snapshot that several changes need is first taken into the initiative's `snapshots/`.
+A snapshot that several changes need is first taken into the initiative's `sources/`.
 A snapshot that only one change needs is taken into the folder of that change and nowhere else.
 
 ## The map
@@ -138,14 +137,18 @@ A part of the work that needs several changes of its own is a child initiative.
 The child is an initiative like any other, with its own map.
 The parent's row is the only link.
 The child's files do not name the parent.
+A child finds its parent as the initiative whose map has the row `initiative <name>` with the child's own name.
 A deleted row leaves the child as an initiative with no parent.
 
-A child starts by copying `initiative.md` of its direct parent into its own `snapshots/`,
-with the snapshots that its row names.
-Never copy the `initiative.md` of a grandparent, and never `decisions.md`.
+A child starts by copying the snapshots that its row names into its own `sources/`.
+Never copy `initiative.md` or `decisions.md` into a child.
+The child reads the sections of its parent's `initiative.md` that its row names, where they stand.
+The parent cannot finish while the child's row is unfinished, so its `initiative.md` is always there.
+For example, `partner-payouts-v2` copies `partner-terms.md` from `partner-platform`,
+and reads the section "Payouts v2" in the `initiative.md` of `partner-platform`.
 The child then writes its own request at the top of its `initiative.md`, for its part of the work.
-`azimuth lint` does not compare the child's `snapshots/initiative.md` with the parent's,
-and compares the other copies.
+`azimuth lint` compares every file in the child's `sources/` with the file under the same path
+in the parent's `sources/`.
 
 Where the parent and the child say different things, neither wins.
 The model is the only truth.

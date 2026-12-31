@@ -66,9 +66,9 @@ fn written(repo: &Repo) -> Vec<String> {
 // text equal to what was read.
 #[test]
 fn installed_skill_matches_the_text_a_person_accepted() {
-    // A person accepted the skill text on 2026-11-20 and its changes on 2026-11-21, 2026-11-22, 2026-12-01, 2026-12-29, 2026-12-30 and 2026-12-31.
+    // A person accepted the skill text on 2026-11-20 and its changes on 2026-11-21, 2026-11-22, 2026-12-01, 2026-12-29, 2026-12-30, 2026-12-31 and 2027-01-01.
     const ACCEPTED_SKILL_SHA256: &str =
-        "c38d898148c5549998d29d0a65524544e1bd469237a17b3b6fa77f0bafb4be20";
+        "d9a90190978aba21eb36d964d1d0f86a45ee9c662d17601038ecc7302282dc3a";
 
     let repo = Repo::sample();
     install(&repo, "codex");
@@ -84,9 +84,9 @@ fn installed_skill_matches_the_text_a_person_accepted() {
 
 #[test]
 fn installed_initiative_skill_matches_the_text_a_person_accepted() {
-    // A person accepted the whole skill text on 2026-11-21 and its changes on 2026-11-22, 2026-12-30 and 2026-12-31.
+    // A person accepted the whole skill text on 2026-11-21 and its changes on 2026-11-22, 2026-12-30, 2026-12-31 and 2027-01-01.
     const ACCEPTED_SKILL_SHA256: &str =
-        "53253498e217a6ef88d37668234c4926018a93ab6bed3577e0b31c2ca930705b";
+        "b0ab8eccfc0589de8724dc795f71f0a125f093840c4053aa74060aeef82fdc39";
 
     let repo = Repo::sample();
     install(&repo, "codex");
@@ -102,9 +102,9 @@ fn installed_initiative_skill_matches_the_text_a_person_accepted() {
 
 #[test]
 fn installed_exploration_skill_matches_the_text_a_person_accepted() {
-    // A person accepted the whole skill text on 2026-11-22 and its changes on 2026-12-30 and 2026-12-31.
+    // A person accepted the whole skill text on 2026-11-22 and its changes on 2026-12-30, 2026-12-31 and 2027-01-01.
     const ACCEPTED_SKILL_SHA256: &str =
-        "789b94375a53b7a3a66d34d2f72e49421933fba8096859b4577f5c70b035e93f";
+        "1a59f880b1211cdbb6aa681b34e56206714ebd01499de8d663986f7d0daba8d9";
 
     let repo = Repo::sample();
     install(&repo, "codex");

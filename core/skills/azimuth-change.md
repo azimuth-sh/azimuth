@@ -68,24 +68,24 @@ it names as to be finished first. For another change, take the request of the pe
 a name. In both cases, use a name that no change used before.
 
 Read what the row names, not the whole folder. For a change with no initiative, read the request
-of the person and `snapshots/` in the change's own folder when it has one. Ask the person for what
+of the person and `sources/` in the change's own folder when it has one. Ask the person for what
 you cannot find there; do not invent it. For a change of an initiative, copy `initiative.md` and
-the snapshots that the row names into `azimuth/changes/<name>/snapshots/`. Never copy
+the snapshots that the row names into `azimuth/changes/<name>/sources/`. Never copy
 `decisions.md`.
-A copy is the whole file, unchanged, under the same path inside `snapshots/`. The copy of
-`initiative.md` is `snapshots/initiative.md`. It is the initiative as it stood when the change
+A copy is the whole file, unchanged, under the same path inside `sources/`. The copy of
+`initiative.md` is `sources/initiative.md`. It is the initiative as it stood when the change
 started. The initiative changes later, so lint does not compare this copy with it.
 `azimuth lint` compares each other copy with its origin in the initiative.
-Take a snapshot that only this change needs into its `snapshots/` and nowhere else.
+Take a snapshot that only this change needs into its `sources/` and nowhere else.
 A copy is not touched when the initiative changes later or a newer snapshot comes in, also after
 the proposal was approved.
 
 Write `azimuth/changes/<name>/proposal.md`. It is one page with five parts. Each part stands under a heading of its own, with the part's name:
 
 - Outcome: what somebody can do or observe after the change that they cannot now, in their words.
-- Sources: the sections of `snapshots/initiative.md` and the snapshots that the proposal relies on,
+- Sources: the sections of `sources/initiative.md` and the snapshots that the proposal relies on,
   and which part of each snapshot. Cite the sections by their headings. Name each source by its path
-  from the change folder, in backticks, such as `snapshots/initiative.md`.
+  from the change folder, in backticks, such as `sources/initiative.md`.
 - Boundary: what the change leaves out, each item with the name of its map row.
 - Decisions: what this change settles, each with the alternative it rejects, one line each.
 - Approver: who is expected to approve the Scenarios.
@@ -121,7 +121,7 @@ Stop. The person reads and approves the proposal, or chooses an initiative.
 When the person chooses one change, that answer approves the proposal as it is.
 When the person chooses an initiative, propose a name for it that no initiative used before, and
 create `azimuth/initiatives/<name>/` with `initiative.md`, `map.md` and an empty `decisions.md`.
-Move the snapshots of the change folder into the initiative's `snapshots/`, write the proposal's
+Move the snapshots of the change folder into the initiative's `sources/`, write the proposal's
 Outcome as the request at the top of `initiative.md`, then delete the change folder with its
 proposal.
 The initiative starts from that request. Go on with `azimuth-exploration`.
