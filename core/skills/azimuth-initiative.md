@@ -7,6 +7,8 @@ description: "The form of an initiative: which files it leaves, where they stand
 
 The word "initiative" names the work, not the talk.
 Exploring is how a person and an agent work an initiative out, and it leaves nothing in the tree of its own.
+An initiative plans its work in its map, `map.md`.
+Each row of the map is one change, or one child initiative.
 Only work of several changes, or work whose size is not known yet, needs an initiative.
 An initiative whose cut gives one row stays an initiative, and ends when that row finishes.
 A change belongs to an initiative only when its map lists the change's name.
@@ -28,7 +30,8 @@ The initiative is the pool from which a change copies what its row names.
 Use `azimuth-change` for writing a proposal and copying into the change folder.
 
 An initiative ends when every row is finished or deleted.
-A line under "Not cut yet" keeps it open, until the line is cut into rows or dropped
+The map also has a part "Not cut yet", with one line for each piece of the work that is not understood yet.
+Such a line keeps the initiative open, until it is cut into rows or dropped
 with a line in `decisions.md` that says why.
 The next change moves its folder to `azimuth/initiatives/finished/<date>-<name>/`.
 The date is the day the initiative folder arrived on the target branch.
@@ -83,7 +86,7 @@ A snapshot that only one change needs is taken into the folder of that change an
 ## The map
 
 The map is in `map.md`.
-Every row has the columns "Change", "Takes from" and "After".
+Every row has the columns "Change or initiative", "Takes from" and "After".
 A row names the sections of `initiative.md` and the snapshots that its change takes,
 and which rows must be finished first.
 A row carries the name its change will get, as a plain change name.
@@ -94,7 +97,7 @@ Only a row that names a child initiative, and work under another model, get a pr
 For an invented payouts product, the table shows the form only.
 It is not a split of any real work.
 
-| Change | Takes from | After |
+| Change or initiative | Takes from | After |
 | --- | --- | --- |
 | api-keys | initiative, "Partner keys" | |
 | partner-routes-v1 | initiative, "Partner routes" | api-keys |
@@ -104,6 +107,7 @@ Nobody types the state of a row.
 Until a command computes it, the agent reads the state from the target branch.
 A row is finished when the folder of its change stands there, in `azimuth/changes/` or in
 `azimuth/changes/finished/`.
+A change folder reaches the target branch only through its merge, and the next change moves it into `finished/`, so a folder still in `azimuth/changes/` there is finished too.
 A row that names a child is finished when the child's folder stands under
 `azimuth/initiatives/finished/` on the target branch.
 A parent therefore finishes only after its whole subtree.
