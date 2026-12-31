@@ -129,4 +129,14 @@ Status of this list: read and accepted by a person on 2026-12-27.
 | With several change folders that the branch adds, the command names them and ends with status 2 | With several, the command stops with exit status 2 and names them |
 | `--change <name>` chooses one of several change folders | and `--change <name>` chooses one. |
 | In a code repository, the change folder is read from the model checkout that `.azimuth/checkouts.toml` names | In a code repository, the folder is read from the model checkout that `.azimuth/checkouts.toml` names. |
+| The page names, under the proposal, the initiative whose map lists the change, and shows that row | **Under the proposal, the page names the initiative whose map lists the change, and shows that row.** |
+| A map under `azimuth/initiatives/finished/` that lists the change names its initiative on the page as well | The page computes both from the maps on the working tree, in `azimuth/initiatives/` and in `azimuth/initiatives/finished/`. |
+| The page names an open initiative by its bare name, such as `partner-platform` | The page names an open initiative by its bare name. |
+| The page names a finished initiative by its folder as it stands under `azimuth/initiatives/`, such as `finished/2026-12-18-partner-onboarding` | It names a finished one by its folder as it stands under `azimuth/initiatives/`, such as `finished/2026-12-18-partner-onboarding`. |
+| A row that the working tree adds to a map, not committed yet, names its initiative on the page | The page computes both from the maps on the working tree |
+| With no map that lists the change, the page says "no initiative's map lists this change" | **With no map that lists the change, the page says "no initiative's map lists this change".** |
+| When the maps of two initiatives list the change, the page names both, each with its row | When the maps of two initiatives list the change, the page names both, each with its row. |
+| A row `initiative <name>` does not make the page name an initiative for a change called `<name>` | A row `initiative <name>` lists no change. |
+| With no proposal, the page names no initiative | With no proposal, the page names no initiative, because it has no change name to look for. |
+| In a code repository, the maps are read from the model checkout that `.azimuth/checkouts.toml` names | The maps are read from the same checkout as the proposal. |
 | On a reading error `azimuth change page` reports it and does not do its job | **A reading error stops every command. A finding fails only lint and the commit lane.** |

@@ -2278,8 +2278,8 @@ Measured on 2026-11-15 with Codex CLI 0.167.0: under its workspace sandbox a com
 | `azimuth/capabilities/<capability>/, with README.md, intent.md, realization.md and verification.md` | yes | Requirements, Scenarios, terms, roots, choices |
 | `azimuth/mechanisms/<name>/`, with the files of a capability | yes | mechanisms: Requirements, Scenarios, roots, choices, Checks |
 | `azimuth/patterns/<name>/`, with the files of a capability | yes | patterns: terms, Requirements, Scenarios, claims |
-| `azimuth/changes/<name>/` | yes | `proposal.md`, `snapshots/`, and `plan.md` when the change needs a plan. Finished ones move to `changes/finished/<date>-<name>/` |
-| `azimuth/initiatives/<name>/` | yes | `initiative.md`, `decisions.md`, `map.md` and `snapshots/`. A child initiative stands here too, at any depth |
+| `azimuth/changes/<name>/` | yes | `proposal.md`, `sources/`, and `plan.md` when the change needs a plan. Finished ones move to `changes/finished/<date>-<name>/` |
+| `azimuth/initiatives/<name>/` | yes | `initiative.md`, `decisions.md`, `map.md` and `sources/`. A child initiative stands here too, at any depth |
 | `azimuth/views.toml` | yes | the views of the project, each with its name, generator and output |
 | `azimuth/views/` | yes | the committed views, each with its read log |
 | `azimuth/repository.toml`, in every repository, the model repository too | yes | `model_repository`, the name of the repository that holds the model, `name`, its own name, and the `[[area]]` entries of this repository with their mounts and their structure profiles. Nothing else |
@@ -2863,6 +2863,10 @@ Blank lines at either end of a text do not count.
 **The page is written to `.azimuth/pages/change.html` in the worktree, again on every run.** `.azimuth/` is ignored by git, so the page never enters a commit.
 
 **The proposal is the one in the change folder that the branch adds under `azimuth/changes/`, compared with its target.** The base is the one `azimuth change diff` uses. With no such folder, the page says "no proposal" and shows the rest, as for a fix under a grant. With several, the command stops with exit status 2 and names them, and `--change <name>` chooses one. In a code repository, the folder is read from the model checkout that `.azimuth/checkouts.toml` names. Example: the branch of `bulk-import` adds `azimuth/changes/bulk-import/`, and the page opens with its proposal.
+
+**Under the proposal, the page names the initiative whose map lists the change, and shows that row.** The page computes both from the maps on the working tree, in `azimuth/initiatives/` and in `azimuth/initiatives/finished/`. The maps are read from the same checkout as the proposal. The proposal names no initiative, so the link still goes one way. Example: the map of `partner-platform` has the row `partner-api-keys`. The page of `partner-api-keys` names `partner-platform` under the proposal, and shows that row with its "Takes from" and "After". The page names an open initiative by its bare name. It names a finished one by its folder as it stands under `azimuth/initiatives/`, such as `finished/2026-12-18-partner-onboarding`. Example: a change that the map of the finished `partner-onboarding` lists shows `finished/2026-12-18-partner-onboarding` under its proposal.
+
+**With no map that lists the change, the page says "no initiative's map lists this change".** Example: a change that renames the partner routes starts with no initiative, so its page says that. At the hand over the change creates `partner-routes` with itself as the first row, and the next page names `partner-routes`. When the maps of two initiatives list the change, the page names both, each with its row. Example: suppose the maps of `instant-payouts` and `partner-platform` both list `payout-currency`. The page of `payout-currency` then names both initiatives, each with its row. When both initiatives are open, lint reports such a change. A row `initiative <name>` lists no change. With no proposal, the page names no initiative, because it has no change name to look for.
 
 The page that the server shows is another one, see The change page.
 
@@ -4722,8 +4726,8 @@ Example: a plan for approval rights named the unique index that decides between 
 | Size | What it needs |
 | --- | --- |
 | A fix that changes no intent | a branch and its work records. No folder |
-| One change | a change folder with a proposal and, if needed, its own `snapshots/` |
-| Several changes | an initiative with `initiative.md`, `decisions.md`, a map and shared `snapshots/` |
+| One change | a change folder with a proposal and, if needed, its own `sources/` |
+| Several changes | an initiative with `initiative.md`, `decisions.md`, a map and shared `sources/` |
 | Not known yet | an initiative from the start of the exploration, as for several changes |
 
 **The core needs no folder at all.** The change page appears on the first sync from a branch, and an agent that fixes a failed Check under a grant writes no proposal. The change folder and the initiative belong to the process.
@@ -4731,7 +4735,8 @@ Example: a plan for approval rights named the unique index that decides between 
 **A change belongs to an initiative only through the map.** The link goes one way.
 
 - A change belongs to an initiative when a map lists its name. The proposal does not have to say anything.
-- A proposal names the copies it took from the initiative: `snapshots/initiative.md` and snapshots. That is a reference to a text, not a membership.
+- `azimuth change page` computes that initiative and its row from the maps, and shows them under the proposal.
+- A proposal names the copies it took from the initiative: `sources/initiative.md` and snapshots. That is a reference to a text, not a membership.
 - An initiative can be born late. Its first row is then the change that created it.
 
 **An initiative whose cut gives one row stays an initiative.** It ends when that row finishes, as every initiative ends. A leftover of that row becomes a new row of the same map. Example: a person asks to explore partner payouts in a second currency. The cut gives one row, `payout-currency`, and the initiative finishes with it.
@@ -4745,7 +4750,7 @@ Example: in `payouts` a fix for a wrong status code in `Payouts/` is a branch wi
 | Part | Content |
 | --- | --- |
 | Outcome | what somebody can do or observe after the change that they cannot now, in their words |
-| Sources | the sections of `snapshots/initiative.md` and the snapshots it relies on, and which part of each snapshot |
+| Sources | the sections of `sources/initiative.md` and the snapshots it relies on, and which part of each snapshot |
 | Boundary | what it leaves out, each item with the name of its map row |
 | Decisions | what this change settles, each with the alternative it rejects, one line each |
 | Approver | who is expected to approve the Scenarios |
@@ -4763,7 +4768,7 @@ Example: in `payouts` a fix for a wrong status code in `Payouts/` is a branch wi
 
 **A proposal that does not fit on one page, or has two outcomes, is several changes.** A proposal is not edited after approval. A later decision becomes a Scenario, or a section of `initiative.md` with a line in `decisions.md`, never a new paragraph.
 
-**A proposal is written from what its size of work gives it.** A change of an initiative is written from its row of the map. The row gives the change its name, and it names the sections of `initiative.md` and the snapshots that the change takes, and the rows that must be finished first. The agent reads what the row names, and not the whole folder. It copies `initiative.md` and the snapshots that the row names into the `snapshots/` of the change, and never `decisions.md`. A change with no initiative is written from the request of the person, and from `snapshots/` in its own folder when it has one. What the agent cannot find there, it asks the person and does not invent.
+**A proposal is written from what its size of work gives it.** A change of an initiative is written from its row of the map. The row gives the change its name, and it names the sections of `initiative.md` and the snapshots that the change takes, and the rows that must be finished first. The agent reads what the row names, and not the whole folder. It copies `initiative.md` and the snapshots that the row names into the `sources/` of the change, and never `decisions.md`. A change with no initiative is written from the request of the person, and from `sources/` in its own folder when it has one. What the agent cannot find there, it asks the person and does not invent.
 
 **A change with no initiative keeps the person's request in the Outcome of its proposal.** It has no request file. The person reads the Outcome at the proposal stop, so the request stands in words that the person agreed to. When the person chooses an initiative at that stop, the Outcome becomes the request at the top of `initiative.md`.
 
@@ -4771,9 +4776,9 @@ Example: a person asks for a reason on every refused payout. The Outcome of the 
 
 **The cost.** A one-page proposal says little about how the change will be built. A reader who wants that reads the Scenarios and the code. A proposal that describes the build becomes a second, unproven copy of the model.
 
-Example: in `payouts` a proposal for a change that removes a set-aside feature reads as follows. Outcome: the API admits a request only from `website` with a user, and the removed code is gone from the target branch. Sources: two sections of `snapshots/initiative.md` and the snapshot of an earlier specification. Boundary: the old tables stay, see the map row that drops them. Decisions: a request with the removed service's credential is refused, instead of keeping the credential valid for a later service. Approver: the project owner.
+Example: in `payouts` a proposal for a change that removes a set-aside feature reads as follows. Outcome: the API admits a request only from `website` with a user, and the removed code is gone from the target branch. Sources: two sections of `sources/initiative.md` and the snapshot of an earlier specification. Boundary: the old tables stay, see the map row that drops them. Decisions: a request with the removed service's credential is refused, instead of keeping the credential valid for a later service. Approver: the project owner.
 
-**An initiative is a folder with `initiative.md`, `decisions.md`, `map.md` and `snapshots/`.** `initiative.md` holds the current analysis. `decisions.md` holds the history of the decisions. The map lists the candidate changes. `snapshots/` holds the outside pages that the work relies on.
+**An initiative is a folder with `initiative.md`, `decisions.md`, `map.md` and `sources/`.** `initiative.md` holds the current analysis. `decisions.md` holds the history of the decisions. The map lists the candidate changes. `sources/` holds the outside pages that the work relies on.
 
 **`initiative.md` starts with the request, then holds the capabilities and the design in sections.** The request says what the person wants, in words that the person agreed to. It does not quote the person's messages. Each `##` or `###` heading is the short name of its section and its address, and no two headings of the file are the same. A row of the map and a proposal cite a section by its heading.
 
@@ -4846,7 +4851,7 @@ Example: in `payouts` the row `payout-date-by-the-finance-users-day` names a sec
 
 Example: if the row `further-currencies` of `payouts` were dropped, the same commit would add a line such as "- Currencies: no further currencies, because no partner pays outside the euro area; the row further-currencies is deleted." to `decisions.md`, under the heading of that day.
 
-**A row of the map may name a child initiative instead of a change, at any depth.** The row's first column then holds `initiative <name>` in place of a change name. The child is an initiative like any other, with `initiative.md`, `decisions.md`, `map.md` and `snapshots/`. Its own map may name changes and children of its own.
+**A row of the map may name a child initiative instead of a change, at any depth.** The row's first column then holds `initiative <name>` in place of a change name. The child is an initiative like any other, with `initiative.md`, `decisions.md`, `map.md` and `sources/`. Its own map may name changes and children of its own.
 
 Example: the initiative `partner-platform` in `payouts` has this map.
 
@@ -4862,9 +4867,10 @@ Example: the initiative `partner-platform` in `payouts` has this map.
 | --- | --- |
 | Every initiative stands at `azimuth/initiatives/<name>/`, whatever its depth | the name alone finds the folder, as it does for a change. A row can move to another map, and the child's folder stays where it is |
 | The parent's row is the only link. The child's files do not name the parent | the link goes one way, as it does for a change |
-| A child starts by copying `initiative.md` of its direct parent into its own `snapshots/`, with the snapshots that its row names. It never copies the `initiative.md` of a grandparent, and never `decisions.md` | the child starts from its parent's analysis as it stands, as a change starts from its initiative's. Its `snapshots/initiative.md` always holds the parent's text |
+| A child copies the snapshots that its row names into its own `sources/`. It never copies `initiative.md` or `decisions.md` | a child is never approved, so no text has to stay fixed for it |
+| A child reads the sections of its direct parent's `initiative.md` that its row names, where they stand | the parent cannot finish while the child's row is unfinished, so its `initiative.md` is always in the tree |
 | The child then writes its own request at the top of its `initiative.md`, for its part of the work | the request says what this part is for, in words that the person agreed to |
-| Lint does not compare the child's `snapshots/initiative.md` with the parent's `initiative.md`. It compares the other copies of the child, as it does for a change | the parent changes after the child starts |
+| Lint compares every file in the child's `sources/` with the file under the same path in the parent's `sources/`. It makes no exception for a file named `initiative.md` | only a change keeps a copy of `initiative.md`, as the text that its Scenarios were approved against |
 | Where the parent and the child say different things, neither wins | `initiative.md` binds nobody, and the model is the only truth. The parent's sections record the thinking when the child was cut, and nobody has to correct the parent |
 | A row that names a child is finished when the child's folder stands under `azimuth/initiatives/finished/` on the target branch | a parent then finishes only after its whole subtree |
 | In "After", a child is named as in its first column, `initiative <name>`. A row after a child waits until the child is finished. No change of a child starts before the rows in the child's own "After" are finished | a child is one row of its parent's plan, so it waits and is waited for as a whole |
@@ -4872,10 +4878,11 @@ Example: the initiative `partner-platform` in `payouts` has this map.
 | A row that names an initiative with no folder is no finding. Its state is not started | a row may exist with nothing behind it for as long as needed, as the row of a change that has not started does |
 | A deleted row leaves the child as an initiative with no parent | the row was the only link |
 | Rows in two maps that name one child are a lint finding | a child copies from one parent, and lint compares its copies with that parent's |
+| Rows in two maps that list one change are a lint finding too | a change copies from one initiative, and lint compares its copies with that initiative's |
 
 Example: `partner-onboarding` stands at `azimuth/initiatives/partner-onboarding/`, and not inside the folder of `partner-platform`. Its `initiative.md` does not name `partner-platform`.
 
-Example: `partner-payouts-v2` starts by copying `initiative.md` of `partner-platform` to its own `snapshots/initiative.md`. It also copies `snapshots/partner-terms.md`, which its row names. It then writes its request: a partner sees the fee of each payout under the new terms. Suppose its own map later gets a row `initiative partner-payout-currencies`. That grandchild copies `initiative.md` of `partner-payouts-v2`, and never the one of `partner-platform`.
+Example: `partner-payouts-v2` starts by copying `sources/partner-terms.md` of `partner-platform`, which its row names, into its own `sources/`. It reads the section "Payouts v2" in the `initiative.md` of `partner-platform`, where it stands. It then writes its request: a partner sees the fee of each payout under the new terms. Suppose its own map later gets a row `initiative partner-payout-currencies`. That grandchild reads the sections that its row names in the `initiative.md` of `partner-payouts-v2`, and never the one of `partner-platform`.
 
 Example: the section "Onboarding" of `partner-platform` says that a partner signs the terms during onboarding. The exploration of `partner-onboarding` decides that a partner signs them before the first payout instead. Neither file wins. The Scenario that a person approves holds, and "Onboarding" in the parent may stay as it was.
 
@@ -4883,7 +4890,9 @@ Example: on `main`, `azimuth/initiatives/finished/2026-12-18-partner-onboarding/
 
 Example: if the map of `partner-payouts-v2` had a row `initiative partner-platform`, lint would report a cycle of the two initiatives. The row `initiative partner-payout-currencies` gives no finding while that folder does not exist. Its state is not started.
 
-**The cost.** The tree shows no depth. A reader finds the parent of a child only by searching the maps for `initiative <name>`. A parent and a child can say different things about one part, and only git shows which was written later. A finished child moves to `initiatives/finished/` with the next change, and its parent moves only with a change after that, because the state of a row is read from the target branch. A tree of three levels closes over three changes.
+Example: suppose the maps of `instant-payouts` and `partner-platform` both list `payout-currency`. Lint reports `payout-currency` in one finding, which names both maps. While the finding stands, copy lint and the change page take both initiatives into account.
+
+**The cost.** The tree shows no depth. A reader finds the parent of a child only by searching the maps for `initiative <name>`. The child reads its parent's `initiative.md` as it stands now. A section that the parent changed after the child started keeps its earlier words only in git. A parent and a child can say different things about one part, and only git shows which was written later. A finished child moves to `initiatives/finished/` with the next change, and its parent moves only with a change after that, because the state of a row is read from the target branch. A tree of three levels closes over three changes.
 
 **Every leftover of a change is a row in the map. The model never holds a promise.**
 
@@ -4942,13 +4951,13 @@ Example: the change `bulk-import` has its folder in `payouts` at `azimuth/change
 
 ### Exploring
 
-**An exploration starts when a person asks for one, or when the person chooses it at the proposal stop of a change with no initiative.** When a proposal would not fit on one page or has two outcomes, the agent says so at that stop and asks: one change, or an initiative. It does not stop earlier for it. When the person chooses one change, that answer approves the proposal as it is. When the person chooses an initiative, the agent moves the snapshots of the change folder into the initiative's `snapshots/`, writes the proposal's Outcome as the request at the top of `initiative.md`, and deletes the folder with its proposal. The initiative starts from that request.
+**An exploration starts when a person asks for one, or when the person chooses it at the proposal stop of a change with no initiative.** When a proposal would not fit on one page or has two outcomes, the agent says so at that stop and asks: one change, or an initiative. It does not stop earlier for it. When the person chooses one change, that answer approves the proposal as it is. When the person chooses an initiative, the agent moves the snapshots of the change folder into the initiative's `sources/`, writes the proposal's Outcome as the request at the top of `initiative.md`, and deletes the folder with its proposal. The initiative starts from that request.
 
 **`initiative.md` is written first, with the request at its top.** The agent writes the request before it asks anything, and the person agrees to its words. The agent takes a snapshot of every page that the request names. Later, only what stands in `initiative.md` in words that the person agreed to counts as the person's.
 
 The cost. A proposal for work that turns out to be an initiative is written and then set aside. Writing the request down first slows the opening of the talk.
 
-Example: a person asks a web shop's agent for gift cards and for a store balance that refunds go to. The proposal has two outcomes: a customer can pay with a gift card, and a customer keeps a balance. At the stop the agent says so, and the person chooses an initiative. Its first file is `initiative.md`, with the request: a customer can pay with a gift card, and a refund goes to a store balance. The next is `snapshots/pricing.md`, the snapshot of the pricing page that the message links.
+Example: a person asks a web shop's agent for gift cards and for a store balance that refunds go to. The proposal has two outcomes: a customer can pay with a gift card, and a customer keeps a balance. At the stop the agent says so, and the person chooses an initiative. Its first file is `initiative.md`, with the request: a customer can pay with a gift card, and a refund goes to a store balance. The next is `sources/pricing.md`, the snapshot of the pricing page that the message links.
 
 **Before its first question, the agent reads the snapshots and the code that the request touches. It asks the person only what neither answers.**
 
@@ -4993,9 +5002,9 @@ Example: for the gift cards the agent asks what should happen to the money on a 
 
 Example: in `partner-platform` the onboarding of a partner needs a sign-up page, a check of the partner's papers and the signing of the terms. That is several changes, so the cut gives one row `initiative partner-onboarding`.
 
-**The exploration of a child starts when a person asks for it, from the child's row, as a change starts from its row.** The agent reads what the row names, and not the whole folder of the parent. It first copies `initiative.md` of the parent and the snapshots that the row names. It then writes the child's request, before it asks anything. A fresh reader reads the row of a child as the child's exploration will.
+**The exploration of a child starts when a person asks for it, from the child's row, as a change starts from its row.** The agent reads what the row names, and not the whole folder of the parent. It first copies the snapshots that the row names into the child's `sources/`. It reads the sections of the parent's `initiative.md` that the row names, where they stand. It copies no `initiative.md`. It then writes the child's request, before it asks anything. A fresh reader reads the row of a child as the child's exploration will.
 
-Example: a person asks for the exploration of `partner-payouts-v2`. The agent reads the section "Payouts v2" and section 3 of `partner-terms`, as the row names. It copies the two files and writes the request of `partner-payouts-v2`, and the person agrees to its words.
+Example: a person asks for the exploration of `partner-payouts-v2`. The agent reads the section "Payouts v2" and section 3 of `partner-terms`, as the row names. It copies `partner-terms.md` into the `sources/` of `partner-payouts-v2`, and no `initiative.md`. It then writes the request of `partner-payouts-v2`, and the person agrees to its words.
 
 **A row that is cut again before its Intent step may become a row that names a child.** Example: the change of the row `partner-api-keys` finds that keys need a rotation page and an audit page, each with an outcome of its own. The agent proposes to cut the row again as `initiative partner-keys`, and the person agrees. The row `initiative partner-payouts-v2` then names `initiative partner-keys` in "After".
 
@@ -5035,31 +5044,31 @@ The cost. Until then a developer picks the next ready row, nothing but a pushed 
 
 **A source is what a proposal relies on: a section of `initiative.md` or a snapshot of an outside page.** The model says what is built, and it is written increment by increment. The proposal names its sources in its part Sources.
 
-**A snapshot is a copy of an outside page, and it lives in `snapshots/`.** An initiative and a change folder each have that folder.
+**A snapshot is a copy of an outside page, and it lives in `sources/`.** An initiative and a change folder each have that folder.
 
 | Rule | Why |
 | --- | --- |
-| One snapshot is one file in `snapshots/`, with its address, version and date at the top | the agents and the approver compare against a fixed text |
+| One snapshot is one file in `sources/`, with its address, version and date at the top | the agents and the approver compare against a fixed text |
 | A snapshot is never edited. A newer version of the page comes in as a new snapshot | the diff between the two shows what moved |
-| `snapshots/` holds only snapshots. The request stands in `initiative.md`, or in the Outcome of a change with no initiative, and the decisions stand in `initiative.md` and `decisions.md` | a file in `snapshots/` is always a fixed outside text |
-| A change of an initiative copies `initiative.md` and the snapshots that its row names into its own `snapshots/`, and never `decisions.md` | the change folder is whole by itself, and it moves to `finished/` as one piece |
-| A child initiative copies `initiative.md` of its direct parent and the snapshots that its row names into its own `snapshots/`, and never `decisions.md` | the child is whole by itself, and its own changes copy from it as from any initiative |
+| `sources/` holds only snapshots, and in a change folder also its copy of `initiative.md`. The request stands in `initiative.md`, or in the Outcome of a change with no initiative, and the decisions stand in `initiative.md` and `decisions.md` | a file in `sources/` is always a fixed text |
+| A change of an initiative copies `initiative.md` and the snapshots that its row names into its own `sources/`, and never `decisions.md` | the change folder is whole by itself, and it moves to `finished/` as one piece |
+| A child initiative copies the snapshots that its row names into its own `sources/`, and never `initiative.md` or `decisions.md` | a child is never approved, and its parent stays in the tree until the child finishes. Its own changes copy from it as from any initiative |
 
 **Every change folder holds what its proposal relies on, and the proposal names each source by its path from that folder.** A proposal and what it cites then share one fate, and the path survives the move to `finished/`.
 
-- A copy is the whole file, unchanged, under the same path inside `snapshots/`. An excerpt would be an edited snapshot. The proposal says which part it takes.
-- `snapshots/initiative.md` is the initiative as it stood when the change started. The proposal cites its sections by their headings.
-- A snapshot that several changes need is first taken into the initiative's `snapshots/`. The initiative is the pool, and the row of the map names what to copy from it.
+- A copy is the whole file, unchanged, under the same path inside `sources/`. An excerpt would be an edited snapshot. The proposal says which part it takes.
+- `sources/initiative.md` is the initiative as it stood when the change started. The proposal cites its sections by their headings.
+- A snapshot that several changes need is first taken into the initiative's `sources/`. The initiative is the pool, and the row of the map names what to copy from it.
 - A snapshot that only one change needs is taken into the folder of that change and nowhere else.
 - A copy is not touched when the initiative changes later or a newer snapshot comes in. The folder shows what was understood when the change started.
 
 The cost. A document that ten changes rely on stands ten times in the tree. Git stores equal content once, so only the checkout grows. Nothing verifies yet that a copy equals its origin, or that a path in a proposal names a file. Lint reports both from increment 3 on.
 
-Example: suppose `initiative.md` of `instant-payouts` is 40 KB, and its largest snapshot is 90 KB. A change that relies on three sections and on that snapshot copies two files. Its proposal names `snapshots/initiative.md` with the sections "Partner keys", "Partner routes" and "Sending", and `snapshots/journey-requirements.md`.
+Example: suppose `initiative.md` of `instant-payouts` is 40 KB, and its largest snapshot is 90 KB. A change that relies on three sections and on that snapshot copies two files. Its proposal names `sources/initiative.md` with the sections "Partner keys", "Partner routes" and "Sending", and `sources/journey-requirements.md`.
 
-**Lint reads the proposals of the open changes, the folders at the top of `azimuth/changes/`.** A finished change is not read again. The Sources part is the text under the heading `Sources`, and a path there is a text in backticks that starts with `snapshots/`. A text such as `POST /api/payouts` or an address is no path. The origin of a copy is the file under the same path in `snapshots/` of the initiative whose map lists the change, in `initiatives/` or in `initiatives/finished/`. `snapshots/initiative.md` has no origin to compare with, because the initiative changes after the change starts. Example: the proposal of `instant-sending` names `snapshots/journey-requirements.md` and the row `api-keys`. Lint checks the first and not the second.
+**Lint reads the proposals of the open changes, the folders at the top of `azimuth/changes/`.** A finished change is not read again. The Sources part is the text under the heading `Sources`, and a path there is a text in backticks that starts with `sources/`. A text such as `POST /api/payouts` or an address is no path. The origin of a copy is the file under the same path in `sources/` of the initiative whose map lists the change, in `initiatives/` or in `initiatives/finished/`. While two maps list the change, a copy that equals the file of either initiative gives no finding. `sources/initiative.md` has no origin to compare with, because the initiative changes after the change starts. Example: the proposal of `instant-sending` names `sources/journey-requirements.md` and the row `api-keys`. Lint checks the first and not the second.
 
-**Lint also reads the copies of the open initiatives, the folders at the top of `azimuth/initiatives/`.** The origin of a copy in a child's `snapshots/` is the file under the same path in `snapshots/` of the initiative whose map names the child. The child's `snapshots/initiative.md` is not compared, as a change's is not. A snapshot that the parent does not hold has no origin, and gives no finding. Example: lint compares `snapshots/partner-terms.md` of `partner-payouts-v2` with `snapshots/partner-terms.md` of `partner-platform`. It does not compare `snapshots/initiative.md` of `partner-payouts-v2`.
+**Lint also reads the copies of the open initiatives, the folders at the top of `azimuth/initiatives/`.** The origin of a copy in a child's `sources/` is the file under the same path in `sources/` of the initiative whose map names the child. A child copies no `initiative.md`, so every file in its `sources/` is compared in the same way. The parent's `initiative.md` stands outside `sources/`, so it is never an origin. A snapshot that the parent does not hold has no origin, and gives no finding. Example: lint compares `sources/partner-terms.md` of `partner-payouts-v2` with `sources/partner-terms.md` of `partner-platform`. The `initiative.md` of `partner-platform` is compared with nothing.
 
 **Azimuth ships no downloader, and the core never parses the folder.** A person, or an agent with a connector, takes the snapshot. The default process tells the author and the reviewing agent to read it.
 
@@ -5071,7 +5080,7 @@ Example: suppose `initiative.md` of `instant-payouts` is 40 KB, and its largest 
 - The copy is readable by everyone with access to the repository.
 - An author could edit a snapshot to fit its Scenarios. The guard is the authorship record per file, so the change page can show who changed a snapshot.
 
-Example: in `payouts` the folder of the `instant-sending` change holds, for example, 14 entries. Its `proposal.md` links to seven of them, such as `journey-requirements.md`. Under this rule those seven sit in `snapshots/`, and working files such as a plan stay outside it.
+Example: in `payouts` the folder of the `instant-sending` change holds, for example, 14 entries. Its `proposal.md` links to seven of them, such as `journey-requirements.md`. Under this rule those seven sit in `sources/`, and working files such as a plan stay outside it.
 
 ### Increments
 
@@ -5689,10 +5698,11 @@ The cost. A fix the publisher makes reaches no team that does not notice it.
 | A term that a child capability defines again, once approvals are built | The terms of a capability with those of the capabilities above it |
 | A change that removes an anchor and does not deal with what is anchored there | The change with the anchors of its deferred issues and open remarks |
 | A change name that already exists on the target branch, with a date in front of it or without | The change folders with those of the target branch |
-| From increment 3 on, a copy in a change's `snapshots/` that differs from its origin, or a path in the Sources part of a proposal that names no file. Such a path is written in backticks, from the change folder. `snapshots/initiative.md` is not compared | The proposal and its snapshots with the files they name |
-| A copy in the `snapshots/` of an open child initiative that differs from its origin in the initiative whose map names the child. The child's `snapshots/initiative.md` is not compared | The child's snapshots with those of its parent |
+| From increment 3 on, a copy in a change's `sources/` that differs from its origin, or a path in the Sources part of a proposal that names no file. Such a path is written in backticks, from the change folder. `sources/initiative.md` is not compared | The proposal and its snapshots with the files they name |
+| A copy in the `sources/` of an open child initiative that differs from its origin in the initiative whose map names the child | The child's snapshots with those of its parent |
 | A cycle of initiatives through the rows of their maps, also a row that names the initiative of its own map | The maps at the top of `azimuth/initiatives/` |
 | Rows in two maps that name one child initiative | The maps at the top of `azimuth/initiatives/` |
+| Rows in two maps that list one change | The maps at the top of `azimuth/initiatives/` |
 | Later, a finished initiative whose map has a row with no change folder in the tree, or a row that names a child with no folder in `initiatives/finished/` | The maps in `initiatives/finished/` with the change folders and the initiative folders |
 
 **A finding about an edited generated part of a view only warns.** It fails no lane. Its line in the text ends with `(warns only)`, as in structure lint, and each finding of `lint-1` gains `stops_merge`, which is `false` only for it. A view declared `blocks = true` stops the merge through `azimuth view check`, not through lint. Example: a person fixes a typo inside the generated table of `resource-map`. Lint prints the file, `(warns only)` and the command `azimuth view build resource-map`.
@@ -6007,6 +6017,7 @@ Open: the name of the review kind for the early look.
 | On the page | Belongs to |
 | --- | --- |
 | Name, goal, increments, sources | the change |
+| The initiative whose map lists it, and that row | the initiative |
 | Work records that carry its name | the change |
 | The review of the whole change | the change |
 | Status of each touched Requirement on this tree | the Requirement |

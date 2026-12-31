@@ -15,7 +15,8 @@ The design leaves these to the step that builds them. The maintainer accepted th
 | `kind` of the finding for a `Reason:` line in `verification.md` or `realization.md` | `reason outside intent`, at the line |
 | `kind` of the finding for a cycle of initiatives | `initiative cycle`, at the row of the cycle in the map of the initiative whose name sorts first, with a message that names every initiative of the cycle in the order of the rows. One finding for each cycle |
 | `kind` of the finding for rows in two maps that name one child | `child in two maps`, at the row in the map of the initiative whose name sorts first, with a message that names the child and every map whose row names it. One finding for each child |
-| `kind` of the finding for a copy of a child initiative that differs from its origin | `copy differs from its origin`, the kind that a change's copy already has, at the copy in the child's `snapshots/` |
+| `kind` of the finding for rows in two maps that list one change | `change in two maps`, at the row in the map of the initiative whose name sorts first, with a message that names the change and every map whose row lists it. One finding for each change |
+| `kind` of the finding for a copy of a child initiative that differs from its origin | `copy differs from its origin`, the kind that a change's copy already has, at the copy in the child's `sources/` |
 | `kind` of the finding for a `Rejected:` line that is not indented under a choice, or gives no reason | `rejected line out of form`, at the line |
 | `kind` of the finding for a generated part edited by hand | `view edited by hand`, at the digest line, with `stops_merge` `false` |
 | `kind` of the finding for an embed of a view with no `output` | `embed of a view with no output`, at the embed line, with `stops_merge` `true` (design) |
@@ -71,23 +72,23 @@ The design leaves these to the step that builds them. The maintainer accepted th
 | With a finding that stops the merge it still runs every Check, and ends with failure | `1.md:231` |
 | The command ends with status 1 when any repository has a finding that stops the merge | `several-repositories.md:186` |
 
-## Step 45. Copy lint reads `snapshots/`
+## Step 45. Copy lint reads `sources/`
 
 | Behavior | Quote from the design |
 | --- | --- |
-| A change folder's `snapshots/initiative.md` that differs from the initiative's `initiative.md` gives no finding | `snapshots/initiative.md` is not compared |
-| A change folder's `snapshots/initiative.md` with no `snapshots/initiative.md` in the initiative gives no finding | `snapshots/initiative.md` has no origin to compare with, because the initiative changes after the change starts. |
-| A backticked text in the Sources part that starts with `sources/` and names no file gives no finding | a path there is a text in backticks that starts with `snapshots/` |
-| A path `snapshots/initiative.md` in the Sources part with no such file in the change folder is reported | a path in the Sources part of a proposal that names no file |
+| A change folder's `sources/initiative.md` that differs from the initiative's `initiative.md` gives no finding | `sources/initiative.md` is not compared |
+| A change folder's `sources/initiative.md` with no `sources/initiative.md` in the initiative gives no finding | `sources/initiative.md` has no origin to compare with, because the initiative changes after the change starts. |
+| A backticked text in the Sources part that starts with `snapshots/` and names no file gives no finding | a path there is a text in backticks that starts with `sources/` |
+| A path `sources/initiative.md` in the Sources part with no such file in the change folder is reported | a path in the Sources part of a proposal that names no file |
 
 | Made true here | In |
 | --- | --- |
-| `azimuth lint` reports a copy in a change's `snapshots/` that differs from its origin | `alpha-14-structure.md:538` |
-| A copy that holds the same bytes as its origin, under the same path inside `snapshots/`, gives no finding | `alpha-14-structure.md:539` |
-| The copy is compared with the file under the same path in `snapshots/` of the initiative whose map lists the change | `alpha-14-structure.md:540` |
+| `azimuth lint` reports a copy in a change's `sources/` that differs from its origin | `alpha-14-structure.md:538` |
+| A copy that holds the same bytes as its origin, under the same path inside `sources/`, gives no finding | `alpha-14-structure.md:539` |
+| The copy is compared with the file under the same path in `sources/` of the initiative whose map lists the change | `alpha-14-structure.md:540` |
 | A copy that differs from its origin in an initiative under `initiatives/finished/` is reported | `alpha-14-structure.md:541` |
 | A snapshot of a change with no initiative, which has no origin, gives no finding for a copy | `alpha-14-structure.md:542` |
-| The three rows whose quote says that a path of the Sources part starts with `snapshots/` | `alpha-14-structure.md:545` to `:547` |
+| The three rows whose quote says that a path of the Sources part starts with `sources/` | `alpha-14-structure.md:545` to `:547` |
 
 ## Step 45b. Child initiatives in the map
 
@@ -103,20 +104,25 @@ The design leaves these to the step that builds them. The maintainer accepted th
 | A row `initiative <name>` with no folder `azimuth/initiatives/<name>/` gives no finding | A row that names an initiative with no folder is no finding. |
 | A map under `azimuth/initiatives/finished/` is not read for cycles | The maps at the top of `azimuth/initiatives/` |
 | A row `initiative <name>` does not list a change called `<name>` for copy lint | The row's first column then holds `initiative <name>` in place of a change name. |
-| `azimuth lint` reports a copy in the `snapshots/` of an open child initiative that differs from the file under the same path in its parent's `snapshots/` | A copy in the `snapshots/` of an open child initiative that differs from its origin in the initiative whose map names the child. |
-| A copy in a child's `snapshots/` with the bytes of its origin in the parent gives no finding | The origin of a copy in a child's `snapshots/` is the file under the same path in `snapshots/` of the initiative whose map names the child. |
-| A child's `snapshots/initiative.md` that differs from the parent's `initiative.md` gives no finding | The child's `snapshots/initiative.md` is not compared, as a change's is not. |
-| A child's `snapshots/initiative.md` that differs from a `snapshots/initiative.md` in the parent gives no finding | The child's `snapshots/initiative.md` is not compared, as a change's is not. |
-| A snapshot in a child's `snapshots/` that the parent does not hold gives no finding | A snapshot that the parent does not hold has no origin, and gives no finding. |
-| A snapshot in an initiative that no map names gives no finding | The origin of a copy in a child's `snapshots/` is the file under the same path in `snapshots/` of the initiative whose map names the child. |
+| `azimuth lint` reports a copy in the `sources/` of an open child initiative that differs from the file under the same path in its parent's `sources/` | A copy in the `sources/` of an open child initiative that differs from its origin in the initiative whose map names the child |
+| A copy in a child's `sources/` with the bytes of its origin in the parent gives no finding | The origin of a copy in a child's `sources/` is the file under the same path in `sources/` of the initiative whose map names the child. |
+| A file in a child's `sources/` is never compared with the parent's `initiative.md` | The parent's `initiative.md` stands outside `sources/`, so it is never an origin. |
+| A child's `sources/initiative.md` that differs from `sources/initiative.md` in the parent is reported, as any other copy is | A child copies no `initiative.md`, so every file in its `sources/` is compared in the same way. |
+| A snapshot in a child's `sources/` that the parent does not hold gives no finding | A snapshot that the parent does not hold has no origin, and gives no finding. |
+| A snapshot in an initiative that no map names gives no finding | The origin of a copy in a child's `sources/` is the file under the same path in `sources/` of the initiative whose map names the child. |
 | A copy in a child under `azimuth/initiatives/finished/` is not read | **Lint also reads the copies of the open initiatives, the folders at the top of `azimuth/initiatives/`.** |
-| A copy of a change listed in a child's map is compared with the child's `snapshots/`, and not with the parent's | The origin of a copy is the file under the same path in `snapshots/` of the initiative whose map lists the change, in `initiatives/` or in `initiatives/finished/`. |
+| A copy of a change listed in a child's map is compared with the child's `sources/`, and not with the parent's | The origin of a copy is the file under the same path in `sources/` of the initiative whose map lists the change, in `initiatives/` or in `initiatives/finished/`. |
 | `azimuth lint` reports a child initiative that rows in the maps of two open initiatives name | Rows in two maps that name one child are a lint finding |
 | Rows in three maps that name one child give one finding, which names the child and the three maps | Rows in two maps that name one child initiative |
 | The finding for a child in two maps makes `azimuth lint` end with status 1 | A finding fails only lint and the commit lane. |
 | Rows in two maps that name an initiative with no folder are reported as well | Rows in two maps that name one child are a lint finding |
 | A child that the row of one map names gives no finding | a child copies from one parent |
 | A row in a map under `azimuth/initiatives/finished/` and a row in an open map that name one child give no finding | The maps at the top of `azimuth/initiatives/` |
+| `azimuth lint` reports a change that rows in the maps of two open initiatives list | Rows in two maps that list one change are a lint finding too |
+| Rows in three maps that list one change give one finding, which names the change and the three maps | Rows in two maps that list one change |
+| The finding for a change in two maps makes `azimuth lint` end with status 1 | A finding fails only lint and the commit lane. |
+| A row in a map under `azimuth/initiatives/finished/` and a row in an open map that list one change give no finding | The maps at the top of `azimuth/initiatives/` |
+| While two maps list a change, a copy that equals the file of either initiative gives no finding | While two maps list the change, a copy that equals the file of either initiative gives no finding. |
 
 ## Step 46. The three skills follow the initiative form and `Reason:` lines
 
@@ -126,15 +132,15 @@ Rows of prose: a person reads the text, and one test for each skill compares the
 | --- | --- |
 | The change skill says that a change with no initiative keeps the person's request in the Outcome of its proposal, and has no request file | A change with no initiative keeps the person's request in the Outcome of its proposal. |
 | The change skill says that the person reads the Outcome at the proposal stop, so the request stands in words that the person agreed to | The person reads the Outcome at the proposal stop, so the request stands in words that the person agreed to. |
-| The change skill says that `snapshots/initiative.md` is the initiative as it stood when the change started | `snapshots/initiative.md` is the initiative as it stood when the change started. |
-| The change skill says that the proposal cites the sections of `snapshots/initiative.md` by their headings | The proposal cites its sections by their headings. |
-| The change skill says that `snapshots/initiative.md` is not compared with the initiative by lint | `snapshots/initiative.md` has no origin to compare with, because the initiative changes after the change starts. |
+| The change skill says that `sources/initiative.md` is the initiative as it stood when the change started | `sources/initiative.md` is the initiative as it stood when the change started. |
+| The change skill says that the proposal cites the sections of `sources/initiative.md` by their headings | The proposal cites its sections by their headings. |
+| The change skill says that `sources/initiative.md` is not compared with the initiative by lint | `sources/initiative.md` has no origin to compare with, because the initiative changes after the change starts. |
 | The change skill says that when the person chooses an initiative, the Outcome becomes the request at the top of `initiative.md` | When the person chooses an initiative at that stop, the Outcome becomes the request at the top of `initiative.md`. |
 | The initiative skill says that a decision changes a section of `initiative.md` and adds a line to `decisions.md` in the same commit | A decision changes a section of `initiative.md` and adds a line to `decisions.md` in the same commit |
 | The initiative skill says that a change never copies `decisions.md`, and a proposal never cites it | A change never copies `decisions.md`, and a proposal never cites it |
 | The initiative skill says that `decisions.md` stays with the initiative, also in `initiatives/finished/` | `decisions.md` stays with the initiative, also in `initiatives/finished/` |
 | The initiative skill says that a section carries no line that says who agreed to it | A section carries no line that says who agreed to it. |
-| The initiative skill says that `snapshots/` holds only snapshots of outside pages, each with its address, version and date at the top | One snapshot is one file in `snapshots/`, with its address, version and date at the top |
+| The initiative skill says that `sources/` holds only snapshots of outside pages, each with its address, version and date at the top | One snapshot is one file in `sources/`, with its address, version and date at the top |
 | The change skill says that every Requirement it writes has at least one `Reason:` line under its statement, one line for each reason | **Every Requirement has at least one `Reason:` line in `intent.md`, under its statement.** |
 | The change skill says that a Scenario has no `Reason:` line | A Scenario has none. |
 | The change skill says that a `Reason:` line stands only in `intent.md`, and a choice gives its reason in its own words | a reason belongs to a Requirement, and a choice gives its reason in its own words |
@@ -147,12 +153,14 @@ Rows of prose: a person reads the text, and one test for each skill compares the
 | The initiative skill says that a row of the map may name a child initiative instead of a change, as `initiative <name>`, at any depth | **A row of the map may name a child initiative instead of a change, at any depth.** |
 | The initiative skill says that every initiative stands at `azimuth/initiatives/<name>/`, whatever its depth | Every initiative stands at `azimuth/initiatives/<name>/`, whatever its depth |
 | The initiative skill says that the parent's row is the only link, and that a deleted row leaves the child with no parent | The parent's row is the only link. |
-| The initiative skill says that a child copies `initiative.md` of its direct parent and the snapshots that its row names, never a grandparent's `initiative.md` and never `decisions.md` | It never copies the `initiative.md` of a grandparent, and never `decisions.md` |
+| The initiative skill says that a child copies only the snapshots that its row names, never `initiative.md` and never `decisions.md` | It never copies `initiative.md` or `decisions.md` |
+| The initiative skill says that a child reads the sections of its parent's `initiative.md` that its row names, where they stand, because the parent cannot finish before the child | A child reads the sections of its direct parent's `initiative.md` that its row names, where they stand |
+| The initiative skill says that a child finds its parent as the initiative whose map has the row `initiative <name>` with the child's name | A reader finds the parent of a child only by searching the maps for `initiative <name>`. |
 | The initiative skill says that where the parent and the child say different things neither wins, and nobody corrects the parent | Where the parent and the child say different things, neither wins |
 | The initiative skill says that a row that names a child is finished when the child's folder stands under `azimuth/initiatives/finished/` on the target branch | A row that names a child is finished when the child's folder stands under `azimuth/initiatives/finished/` on the target branch |
 | The initiative skill says that "After" names a child as `initiative <name>`, and that a row after a child waits for the whole child | In "After", a child is named as in its first column, `initiative <name>`. |
 | The exploration skill says that a part that needs several changes of its own is cut as one row that names a child initiative | **A part that needs several changes of its own is cut as one row that names a child initiative.** |
-| The exploration skill says that the exploration of a child starts from its row, copies the parent's `initiative.md` and the snapshots that the row names, and then writes the child's request | It first copies `initiative.md` of the parent and the snapshots that the row names. |
+| The exploration skill says that the exploration of a child starts from its row, copies the snapshots that the row names and no `initiative.md`, reads the sections of the parent's `initiative.md` that the row names where they stand, and then writes the child's request | It first copies the snapshots that the row names into the child's `sources/`. |
 | The exploration skill says that a fresh reader reads the row of a child as the child's exploration will | A fresh reader reads the row of a child as the child's exploration will. |
 | The change skill says that a row that is cut again before its Intent step may become a row that names a child | **A row that is cut again before its Intent step may become a row that names a child.** |
 | The change skill says that a row whose first column holds `initiative <name>` is no change | `initiative` says that the row is no change |

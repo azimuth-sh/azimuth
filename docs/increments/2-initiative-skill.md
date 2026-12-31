@@ -55,8 +55,8 @@ Rows of prose: a person reads the text, and one test compares the whole text wit
 
 | Behavior | Quote from the design |
 | --- | --- |
-| It says that an initiative is the folder `azimuth/initiatives/<name>/` with `initiative.md`, `decisions.md`, `map.md` and `snapshots/` | **An initiative is a folder with `initiative.md`, `decisions.md`, `map.md` and `snapshots/`.** |
-| It says that a snapshot that several changes need is first taken into the initiative's `snapshots/`, and that the initiative is the pool from which a change copies what its row names | A snapshot that several changes need is first taken into the initiative's `snapshots/`. The initiative is the pool, and the row of the map names what to copy from it. |
+| It says that an initiative is the folder `azimuth/initiatives/<name>/` with `initiative.md`, `decisions.md`, `map.md` and `sources/` | **An initiative is a folder with `initiative.md`, `decisions.md`, `map.md` and `sources/`.** |
+| It says that a snapshot that several changes need is first taken into the initiative's `sources/`, and that the initiative is the pool from which a change copies what its row names | A snapshot that several changes need is first taken into the initiative's `sources/`. The initiative is the pool, and the row of the map names what to copy from it. |
 | It says that a snapshot that only one change needs is taken into the folder of that change and not into the initiative | A snapshot that only one change needs is taken into the folder of that change and nowhere else. |
 | It says that an initiative ends when every row is finished or deleted, and that the next change moves it to `azimuth/initiatives/finished/` with the date of its arrival in front of its name | An initiative ends when every row is finished or deleted. |
 
@@ -66,9 +66,9 @@ Rows of prose: a person reads the text, and one test compares the whole text wit
 
 | Behavior | Quote from the design |
 | --- | --- |
-| It says that one snapshot is one file in `snapshots/`, with its address, version and date at the top | One snapshot is one file in `snapshots/`, with its address, version and date at the top |
+| It says that one snapshot is one file in `sources/`, with its address, version and date at the top | One snapshot is one file in `sources/`, with its address, version and date at the top |
 | It says that a snapshot is never edited, and a newer version of the page comes in as a new snapshot | A snapshot is never edited. A newer version of the page comes in as a new snapshot |
-| It says that `snapshots/` holds only snapshots: the request stands in `initiative.md`, or in the Outcome of a change with no initiative, and the decisions stand in `initiative.md` and `decisions.md` | `snapshots/` holds only snapshots. The request stands in `initiative.md`, or in the Outcome of a change with no initiative, and the decisions stand in `initiative.md` and `decisions.md` |
+| It says that an initiative's `sources/` holds only snapshots: the request stands in `initiative.md`, or in the Outcome of a change with no initiative, and the decisions stand in `initiative.md` and `decisions.md` | `sources/` holds only snapshots, and in a change folder also its copy of `initiative.md`. The request stands in `initiative.md`, or in the Outcome of a change with no initiative, and the decisions stand in `initiative.md` and `decisions.md` |
 | It says that a person, or an agent with a connector, takes the snapshot, and that Azimuth downloads nothing | A person, or an agent with a connector, takes the snapshot. |
 
 ## The initiative skill: `initiative.md` and `decisions.md`
