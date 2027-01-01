@@ -2570,7 +2570,7 @@ Example: an agent adds `Payouts/RefundPayout.cs` and runs `azimuth structure uni
 | --- | --- |
 | `azimuth status` | shows, for each Requirement, whether its review is current, and why it is owed |
 | `azimuth review brief <requirement> [--reviewer <name>]` | prints what the review watches and what the reviewer reads and judges in a round. With `--json` it prints `review-brief-1`. With `--reviewer` it prints that reviewer's next round |
-| `azimuth review record <requirement> --reviewer <name> [--model <model> --effort <effort>]` | records one round of one reviewer. It reads the findings as JSON on standard input, and an empty list means accepted. It refuses when a file the review watches is not committed, and after the round limit |
+| `azimuth review record <requirement> --reviewer <name> [--model <model> --effort <effort>]` | records one round of one reviewer. It reads the findings as JSON on standard input, and an empty list means accepted. It refuses while an area or a model file that the review watches has an uncommitted change, and after the round limit |
 | `azimuth review reopen <requirement> --reason <text>` | opens a current review, or one that the round limit stopped, again, so that its reviewers record another round. A Challenge finding that arrives later reopens it too |
 | `azimuth review dismiss <issue> --reviewer <name> --reason <text>` | records an outcome without a fix for one open issue: withdrawn, by the reviewer who raised it, with the reason. It refuses another reviewer. An issue is named by the digest of its record and its number, such as `9f3a#1`. An overrule and a deferral are a person's decisions, recorded from the server rung, see The review loop |
 
@@ -4419,7 +4419,9 @@ Example: `payout-is-approved-only-by-finance` has a Scenario in which a support 
 
 **Until work records exist, the independence rule is not checked.** The core records the reviewer's name as the reviewer gives it, and status says so. Example: an agent that wrote `ApprovePayout.cs` records a round on it, and its entry shows `independence: not checked`.
 
-**A round may be recorded only when the files it watches are committed.** Example: a reviewer finishes a round while `ApprovePayout.cs` still has an uncommitted edit. The round is recorded after the edit is committed.
+**A round may be recorded only when nothing it watches has an uncommitted change: no file in an area that it watches, and no model file that holds a section it watches.** An edit, a deletion and a new file that git does not ignore all count, also in a file that the review itself does not watch. Example: a reviewer finishes a round while `ApprovePayout.cs` still has an uncommitted edit. The round is recorded after the edit is committed. Example: an uncommitted edit removes the marker of a test in `tests/Api.Tests`, so the review would stop watching that test. The round still waits for the commit, because the file lies in an area that the review watches.
+
+The cost. An uncommitted edit of an unrelated file in a watched area also stops the round, until it is committed or set aside.
 
 **Every round answers every `Focus:` question.** `azimuth review record` refuses a round whose input leaves a `Focus:` question of the Requirement without an answer. It ends with status 2 and names each missing question. Example: `payout-is-approved-only-by-finance` has `Focus: can a support agent approve a payout by any other path?`, and a second round whose input holds no answer to it is refused.
 
