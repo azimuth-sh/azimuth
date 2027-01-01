@@ -41,3 +41,4 @@
 - Capabilities: `pages`, and `access` with `sign-in`, `organizations`, `projects` and `tokens`, and four mechanisms, with no folder for the server; new.
 - Website and API: the website and the gateway pass on the session or the token, the API looks it up and believes no header that only names a person, and each of them has its own port; new.
 - Sign-in: the server keeps no token of the sign-in service, only the id, the name and the email; new.
+- Map: the maintainer read the cut with the fresh reader's findings and found it right; new.
