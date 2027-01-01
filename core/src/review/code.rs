@@ -111,7 +111,8 @@ impl<'w> Reading<'w> {
         for checkout in &workspace.checkouts {
             checkout_profiles.insert(checkout.repository.as_str(), survey::checkout_profiles(checkout)?);
         }
-        let needed = self.needed(&wanted, &self.started_areas(requirement), markers, &checkout_profiles).map_err(Fault::Builder)?;
+        let named = self.named_areas(requirement, lines);
+        let needed = self.needed(&wanted, &named, markers, &checkout_profiles).map_err(Fault::Builder)?;
 
         for repository in &needed {
             if builds.read(repository).is_some() {
@@ -141,6 +142,9 @@ impl<'w> Reading<'w> {
         for asked in &asked {
             self.of_repository(requirement, &wanted, markers.get(&asked.repository).map_or(&[][..], Vec::as_slice), asked, watched, &mut facts)?;
         }
+        if let Some(repository) = self.unread.clone() {
+            return Err(Fault::Builder(self.not_read(&repository)));
+        }
         for rows in facts.values_mut() {
             rows.sort_by_cached_key(Value::to_string);
         }
@@ -164,11 +168,27 @@ impl<'w> Reading<'w> {
             .collect()
     }
 
+    /// The areas that the lines of the entry name, and those that the tests start.
+    pub(super) fn named_areas(&self, requirement: &Requirement, lines: &[&RealizationLine]) -> BTreeSet<&'w str> {
+        let project = &self.workspace.project;
+        let wanted = Wanted::of(lines);
+        let resource_areas = project.areas.iter().filter(|area| {
+            wanted.resources.iter().any(|&(kind, _, lives)| area.name == lives || area.resources.get(kind).is_some_and(|mapped| mapped == lives))
+        });
+        wanted
+            .code_areas()
+            .filter_map(|name| project.area(name))
+            .chain(resource_areas)
+            .map(|area| area.name.as_str())
+            .chain(self.started_areas(requirement))
+            .collect()
+    }
+
     /// The repositories whose builders can find something that the review watches.
     fn needed(
         &mut self,
         wanted: &Wanted,
-        started: &BTreeSet<&str>,
+        named: &BTreeSet<&str>,
         markers: &BTreeMap<String, Vec<Marker>>,
         checkout_profiles: &BTreeMap<&str, Vec<StructureProfile>>,
     ) -> Result<BTreeSet<String>, String> {
@@ -176,11 +196,11 @@ impl<'w> Reading<'w> {
         let project = &workspace.project;
         let mut needed = BTreeSet::new();
 
-        let resource_areas = project.areas.iter().filter(|area| {
-            wanted.resources.iter().any(|&(kind, _, lives)| area.name == lives || area.resources.get(kind).is_some_and(|mapped| mapped == lives))
-        });
-        let named = wanted.code_areas().chain(started.iter().copied()).filter_map(|name| project.area(name)).chain(resource_areas);
-        for area in named {
+        for area in named.iter().filter_map(|name| project.area(name)) {
+            if !self.is_read_here(&area.repository) {
+                self.not_read(&area.repository);
+                continue;
+            }
             if self.read(&area.repository)?.mounts.area(&area.name).is_some_and(|mounted| mounted.profile.is_some()) {
                 needed.insert(area.repository.clone());
             }
@@ -196,7 +216,10 @@ impl<'w> Reading<'w> {
         if !wanted.facts.is_empty() {
             // A row that a repository not read here would give is missed by no one else.
             for repository in &project.repositories {
-                self.read(&repository.name)?;
+                if !self.is_read_here(&repository.name) {
+                    self.not_read(&repository.name);
+                    continue;
+                }
                 let declares = |profile: &StructureProfile| profile.facts.iter().any(|fact| wanted.facts.contains(&fact.name));
                 if profiles_of(&repository.name).iter().any(declares) {
                     needed.insert(repository.name.clone());
@@ -290,6 +313,14 @@ impl<'w> Reading<'w> {
                 return Err(Fault::Builder(fault.clone()));
             }
         }
+
+        watched.areas.extend(
+            project
+                .areas
+                .iter()
+                .filter(|area| area.repository == asked.repository && self.watches(requirement, wanted, asked, &area.name, &crossed))
+                .map(|area| area.name.clone()),
+        );
 
         for (units, held) in [(&owned, &mut watched.owned_units), (&resources, &mut watched.resources), (&measuring, &mut watched.measuring)] {
             for &unit in units {

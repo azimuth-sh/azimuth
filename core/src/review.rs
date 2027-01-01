@@ -20,7 +20,7 @@ use crate::model::{
 use crate::project::normalize_folder;
 use crate::repository::{covers, RepositoryFile};
 use crate::source::{Disk, Source};
-use crate::tree::Tree;
+use crate::tree::{Edit, Tree};
 use crate::verdicts::glob;
 use crate::workspace::Workspace;
 
@@ -64,8 +64,11 @@ pub struct Watched {
     pub pattern: Vec<Section>,
     /// The object id of every file of `files`.
     pub ids: BTreeMap<String, String>,
-    /// The files of `files` that differ from the commit they stand on.
+    /// The files with an uncommitted change that a round waits for: each of `files`, each in a
+    /// watched area and each model file that held a watched section.
     pub uncommitted: BTreeSet<String>,
+    /// The areas that only the graphs show as watched.
+    areas: BTreeSet<String>,
     searched_files: BTreeSet<String>,
 }
 
@@ -131,8 +134,8 @@ pub struct Reading<'w> {
     disk: Disk<'w>,
     trees: BTreeMap<String, Read<'w>>,
     scanned: BTreeMap<String, Vec<Marker>>,
-    /// Whether what the review watches lies partly in a repository with no checkout.
-    unread: bool,
+    /// A repository with no checkout in which what the review watches partly lies.
+    unread: Option<String>,
     failed_area: Option<String>,
 }
 
@@ -141,7 +144,7 @@ pub struct Stopped {
     pub fault: Fault,
     /// The area whose graph builder failed, when the review watches it.
     pub failed_area: Option<String>,
-    pub unread: bool,
+    pub unread: Option<String>,
 }
 
 impl<'w> Reading<'w> {
@@ -153,15 +156,15 @@ impl<'w> Reading<'w> {
             disk: Disk { root: model_git.root() },
             trees: BTreeMap::new(),
             scanned: BTreeMap::new(),
-            unread: false,
+            unread: None,
             failed_area: None,
         }
     }
 
     pub fn watched(&mut self, requirement: &Requirement, builds: &mut Builds) -> Result<Watched, Stopped> {
-        self.unread = false;
+        self.unread = None;
         self.failed_area = None;
-        self.compute(requirement, builds).map_err(|fault| Stopped { fault, failed_area: self.failed_area.take(), unread: self.unread })
+        self.compute(requirement, builds).map_err(|fault| Stopped { fault, failed_area: self.failed_area.take(), unread: self.unread.take() })
     }
 
     fn compute(&mut self, requirement: &Requirement, builds: &mut Builds) -> Result<Watched, Fault> {
@@ -200,7 +203,7 @@ impl<'w> Reading<'w> {
             .flat_map(|(repository, marked)| marked.iter().map(|marker| self.name_of(repository, &marker.file)))
             .collect();
         let facts = self.code_parts(requirement, &lines, &markers, &mut watched, builds)?;
-        for line in lines {
+        for line in &lines {
             match line.word {
                 LineWord::Mechanism => watched.mechanisms.extend(self.mechanism(&line.value)),
                 LineWord::Search => {
@@ -216,6 +219,7 @@ impl<'w> Reading<'w> {
         watched.owned.retain(|file| !held.contains(file));
         watched.pattern = self.pattern_sections(requirement);
         self.identify(&mut watched).map_err(Fault::Builder)?;
+        self.find_uncommitted(requirement, &lines, &mut watched).map_err(Fault::Builder)?;
         Ok(watched)
     }
 
@@ -294,6 +298,15 @@ impl<'w> Reading<'w> {
         sections
     }
 
+    fn is_read_here(&self, repository: &str) -> bool {
+        repository == self.workspace.repository.name || self.workspace.checkouts.iter().any(|checkout| checkout.repository == repository)
+    }
+
+    fn not_read(&mut self, repository: &str) -> String {
+        self.unread.get_or_insert_with(|| repository.to_string());
+        format!("what the review watches lies partly in the repository `{repository}`, which is not read here. Name its checkout in .azimuth/checkouts.toml")
+    }
+
     fn read(&mut self, repository: &str) -> Result<&Read<'w>, String> {
         if !self.trees.contains_key(repository) {
             let workspace = self.workspace;
@@ -301,8 +314,7 @@ impl<'w> Reading<'w> {
                 (&workspace.git, &workspace.repository)
             } else {
                 let Some(checkout) = workspace.checkouts.iter().find(|checkout| checkout.repository == repository) else {
-                    self.unread = true;
-                    return Err(format!("what the review watches lies partly in the repository `{repository}`, which is not read here. Name its checkout in .azimuth/checkouts.toml"));
+                    return Err(self.not_read(repository));
                 };
                 (&checkout.git, &checkout.file)
             };
@@ -339,6 +351,54 @@ impl<'w> Reading<'w> {
             }
             watched.ids.insert(name, id);
         }
+        Ok(())
+    }
+
+    /// Adds every other file whose uncommitted change can alter what the review watches once it
+    /// is committed, as a removed marker or a deleted file does.
+    fn find_uncommitted(&mut self, requirement: &Requirement, lines: &[&RealizationLine], watched: &mut Watched) -> Result<(), String> {
+        let workspace = self.workspace;
+        let model_repository = workspace.repository.model_repository.as_str();
+        let mut areas: BTreeSet<&str> = self.named_areas(requirement, lines);
+        areas.extend(
+            self.model
+                .checks
+                .iter()
+                .filter(|check| check.requirement == requirement.id)
+                .filter_map(|check| check.suite.as_ref().and_then(|declared| workspace.project.suite(&declared.name)))
+                .map(|suite| suite.area.as_str()),
+        );
+        let units = watched.owned_units.keys().chain(watched.resources.keys()).chain(watched.measuring.keys());
+        areas.extend(units.map(|(area, _)| area.as_str()).chain(watched.areas.iter().map(String::as_str)));
+        let mut anywhere = Vec::new();
+        for line in lines.iter().filter(|line| line.word == LineWord::Search) {
+            if let Search::Text(scope) | Search::Lines(scope) = Search::read(&line.value)? {
+                match scope.area.as_deref().and_then(|area| workspace.project.area(area)) {
+                    Some(area) => {
+                        areas.insert(&area.name);
+                    }
+                    None => anywhere.push(scope.glob),
+                }
+            }
+        }
+
+        let mut found = BTreeSet::new();
+        for area in areas.into_iter().filter_map(|name| workspace.project.area(name)) {
+            let read = self.read(&area.repository)?;
+            let mounts = read.mounts.area(&area.name).map_or(&[][..], |mounted| mounted.mounts.as_slice());
+            let changed: Vec<String> = read.tree.edits.iter().map(Edit::path).filter(|path| mounts.iter().any(|mount| covers(mount, path))).map(str::to_string).collect();
+            found.extend(changed.iter().map(|path| self.name_of(&area.repository, path)));
+        }
+        let folder = format!("{}/", requirement.folder.location());
+        for edit in &self.read(model_repository)?.tree.edits {
+            let path = edit.path();
+            // A deleted shared part leaves no section to show that its file held one.
+            let held_shared = matches!(edit, Edit::Deleted { .. }) && path.strip_suffix("realization.md").is_some_and(|above| folder.starts_with(above));
+            if held_shared || anywhere.iter().any(|pattern| glob(pattern, path)) {
+                found.insert(path.to_string());
+            }
+        }
+        watched.uncommitted.extend(found);
         Ok(())
     }
 
@@ -436,6 +496,12 @@ impl<'w> Reading<'w> {
         }
         let mut found = BTreeMap::new();
         for (repository, wanted) in checks {
+            // The code of the other repositories is still read, because a failed builder there
+            // is the reason that goes first.
+            if !self.is_read_here(&repository) {
+                self.not_read(&repository);
+                continue;
+            }
             if !self.scanned.contains_key(&repository) {
                 let project = &self.workspace.project;
                 let read = self.read(&repository)?;

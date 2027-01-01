@@ -205,7 +205,7 @@ pub fn record(id: &str, reviewer: Reviewer) -> i32 {
 fn refuse(workspace: &Workspace, requirement: &Requirement, watched: &Watched, input: &Input) -> Result<(), String> {
     if !watched.uncommitted.is_empty() {
         let files: Vec<&str> = watched.uncommitted.iter().map(String::as_str).collect();
-        return Err(format!("a round may be recorded only when the files it watches are committed. Not committed: {}", files.join(", ")));
+        return Err(format!("a round may be recorded only when no file in an area that it watches, and no model file that holds a section it watches, has an uncommitted change. Not committed: {}", files.join(", ")));
     }
     let unanswered: Vec<String> = requirement
         .evidence

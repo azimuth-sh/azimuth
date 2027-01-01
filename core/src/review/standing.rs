@@ -12,6 +12,7 @@ use crate::survey::Survey;
 
 pub const NEVER_RECORDED: &str = "never recorded";
 const BUILDER_FAILED: &str = "builder failed";
+const NOT_READ_HERE: &str = "not read here";
 const STALE_CHECKS_FAILING: &str = "stale, Checks failing";
 const STALE: &str = "stale";
 
@@ -42,8 +43,7 @@ pub fn judge(survey: &Survey) -> Result<(BTreeMap<String, Review>, Vec<String>),
             Some(newest) => match reading.watched(requirement, &mut builds) {
                 Ok(watched) => compare(survey, requirement, &watched, &rounds, newest),
                 Err(Stopped { failed_area: Some(area), .. }) => (Some(BUILDER_FAILED), Some(format!("the graph builder of {area} failed"))),
-                // Nothing shows that what the round saw still stands.
-                Err(Stopped { unread: true, fault: crate::graph::Fault::Builder(message), .. }) => (Some(STALE), Some(message)),
+                Err(Stopped { unread: Some(repository), fault: crate::graph::Fault::Builder(_), .. }) => (Some(NOT_READ_HERE), Some(format!("{repository} is not read here"))),
                 Err(stopped) => return Err(stopped.fault),
             },
         };
