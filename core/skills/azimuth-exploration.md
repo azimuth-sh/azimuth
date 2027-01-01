@@ -50,6 +50,16 @@ Ask one question at a time.
 When the person's own view is not known yet, ask an open question with no example answer.
 Options come after the answer, not before it.
 
+## One initiative at a time
+
+An exploration works on one initiative. Name it when the talk starts, and again whenever the talk
+moves to another.
+A question belongs to a parent only when its answer changes more than one row, the border between
+rows, or their order. Any other question waits for the child's exploration. Leave it out of the
+parent's files, and check that the child's row names every section that the answer must respect.
+When a question of a child comes up in the parent's talk, say so and go on with the parent. The
+person decides when to start the child's exploration.
+
 ## Decisions
 
 Before showing a decision, try it on cases you invent: the edge of a rule, two rules at once,
@@ -89,6 +99,8 @@ each row as its change will: the row and what it names, not the whole folder.
 It reads a row that names a child as the child's exploration will.
 It reports only where an agent writing that proposal would have to guess, and where a wrong
 guess would matter.
+In a row that names a child, a gap that only the child's exploration has to settle is not a
+finding.
 
 Before the first row starts, stop for the person to read the findings together with the cut:
 whether each row is one outcome, whether anything is missing or doubled, and whether "After"

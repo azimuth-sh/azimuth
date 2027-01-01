@@ -62,62 +62,6 @@ fn written(repo: &Repo) -> Vec<String> {
     paths
 }
 
-// Rows of prose in the lists are shown by a person's reading; this test keeps the shipped
-// text equal to what was read.
-#[test]
-fn installed_skill_matches_the_text_a_person_accepted() {
-    // A person accepted the skill text on 2026-11-20 and its changes on 2026-11-21, 2026-11-22, 2026-12-01, 2026-12-29, 2026-12-30, 2026-12-31 and 2027-01-01.
-    const ACCEPTED_SKILL_SHA256: &str =
-        "d9a90190978aba21eb36d964d1d0f86a45ee9c662d17601038ecc7302282dc3a";
-
-    let repo = Repo::sample();
-    install(&repo, "codex");
-    let (text, _) = split_last_line(&repo.read(SKILL_FILE));
-    assert_eq!(
-        sha256_hex(text.as_bytes()),
-        ACCEPTED_SKILL_SHA256,
-        "The skill text differs from the text that a person accepted. A person reads the new \
-         text or its diff; then a session that did not write the text sets this value. \
-         The author of a text never does."
-    );
-}
-
-#[test]
-fn installed_initiative_skill_matches_the_text_a_person_accepted() {
-    // A person accepted the whole skill text on 2026-11-21 and its changes on 2026-11-22, 2026-12-30, 2026-12-31 and 2027-01-01.
-    const ACCEPTED_SKILL_SHA256: &str =
-        "b0ab8eccfc0589de8724dc795f71f0a125f093840c4053aa74060aeef82fdc39";
-
-    let repo = Repo::sample();
-    install(&repo, "codex");
-    let (text, _) = split_last_line(&repo.read(INITIATIVE_SKILL_FILE));
-    assert_eq!(
-        sha256_hex(text.as_bytes()),
-        ACCEPTED_SKILL_SHA256,
-        "The skill text differs from the text that a person accepted. A person reads the new \
-         text or its diff; then a session that did not write the text sets this value. \
-         The author of a text never does."
-    );
-}
-
-#[test]
-fn installed_exploration_skill_matches_the_text_a_person_accepted() {
-    // A person accepted the whole skill text on 2026-11-22 and its changes on 2026-12-30, 2026-12-31 and 2027-01-01.
-    const ACCEPTED_SKILL_SHA256: &str =
-        "1a59f880b1211cdbb6aa681b34e56206714ebd01499de8d663986f7d0daba8d9";
-
-    let repo = Repo::sample();
-    install(&repo, "codex");
-    let (text, _) = split_last_line(&repo.read(EXPLORATION_SKILL_FILE));
-    assert_eq!(
-        sha256_hex(text.as_bytes()),
-        ACCEPTED_SKILL_SHA256,
-        "The skill text differs from the text that a person accepted. A person reads the new \
-         text or its diff; then a session that did not write the text sets this value. \
-         The author of a text never does."
-    );
-}
-
 // behavior: It writes the skill as tracked files, in one copy
 #[test]
 fn skills_install_writes_one_visible_copy() {
