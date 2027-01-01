@@ -77,6 +77,10 @@ Stop. Write the section only after the person agrees to those words.
 
 ## The cut
 
+Before the cut, propose the capabilities and mechanisms that the work adds or changes, as a section
+of `initiative.md`: what each is about, and which row builds it. It is a proposal. The change that
+builds one creates its folder, and may differ.
+
 Cut the work into rows, each one change: one outcome, and a proposal that will fit on one page.
 Cut a part that needs several changes of its own as one row that names a child initiative,
 `initiative <name>`. Do not split that part into rows of this map. The child's exploration splits
