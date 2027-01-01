@@ -54,3 +54,7 @@
 - Users and operation: the server's code is under AGPL-3.0 with a CLA, the rest stays under Apache-2.0, and a lawyer confirms it before the server's first release; new.
 - Map: the maintainer read the cut with the fresh reader's findings and found it right; new.
 - First model: `toolkit` lists its folders and root files one by one, so a later area is added without sorting the repository again; new.
+- Delivery: the database has two users, one for the API and one for changes to the tables; new.
+- Capabilities: `pages` is the thirteenth capability, built with `access`, because the rules for every page had no home; new.
+- Capabilities: `access` has tokens for CI and for people's machines; replaces "tokens for CI".
+- Personal data: the mechanism `personal-data` keeps names and emails in one place, and erasing a person uses it later; new.

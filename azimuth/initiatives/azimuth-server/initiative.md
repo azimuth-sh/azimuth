@@ -52,7 +52,8 @@ The protocol is written with the first change of the capability `records`. The r
 
 | Capability | What somebody gets | Needs |
 | --- | --- | --- |
-| `access` | sign-in, organizations, projects, rights, tokens for CI | |
+| `pages` | what every page keeps: languages, addresses, times, the footer, the start page | |
+| `access` | sign-in, organizations, projects, rights, tokens for CI and for people's machines | |
 | `records` | sending and fetching records and model content through the Azimuth Protocol | `access` |
 | `evidence` | status and pages for each Requirement, mechanism and Check | `records` |
 | `changes` | the change page, approvals, acceptance, rulings on the issues that reviews raise, the baseline at adoption | `evidence` |
@@ -83,7 +84,7 @@ Every call from Azimuth's own tools is part of the protocol. The website has one
 
 Azimuth works with any git host. Only `merge-gate` talks to one, because only the git host can hold a merge. No other capability may need it.
 
-`access` builds the website and the API. `records` builds the gateway for the protocol, and `merge-gate` adds webhooks if it needs them.
+`access` builds the website and the API, with the capability `pages`. `records` builds the gateway for the protocol, and `merge-gate` adds webhooks if it needs them.
 
 ## Access and rights
 
@@ -131,7 +132,7 @@ Times are stored in UTC and shown in the person's own time zone. Dates and numbe
 
 ## Personal data
 
-A record names a person only by a random id. The name, the email and the sign-in account of a person stand in one place, apart from the records, and nowhere else in the database. The server asks for no other personal data.
+A record names a person only by a random id. The name, the email and the sign-in account of a person stand in one place, apart from the records, and nowhere else in the database. The server asks for no other personal data. The mechanism `personal-data` keeps this, and erasing a person uses it later.
 
 When a person is erased, that entry is removed. Their records stay valid and show "deleted person". A list of erased ids, kept apart from the database backups, is applied again after any restore, and backups expire after a fixed time.
 
@@ -141,7 +142,7 @@ When a person is erased, that entry is removed. Their records stay valid and sho
 
 ## Delivery
 
-In the first stage `app.azimuth.sh` runs in a cluster shared with other software, in its own namespace with its own database and credentials. It moves to a cluster of its own before the second stage. The move restores a backup there, and the address stays the same. The move belongs to `hosting`.
+In the first stage `app.azimuth.sh` runs in a cluster shared with other software, in its own namespace with its own database and credentials. The database has two users, one for the API and one for changes to the tables. It moves to a cluster of its own before the second stage. The move restores a backup there, and the address stays the same. The move belongs to `hosting`.
 
 The infrastructure code and the Argo CD configuration of `app.azimuth.sh` stand in two private repositories of their own.
 

@@ -1,0 +1,43 @@
+# Azimuth Server access decisions
+
+## 2027-01-01, agreed by the maintainer
+- Request: the first working version of the server, with sign-in, one organization, projects, tokens and the role owner; new.
+- Sign-in: a person signs in through an outside OpenID Connect service that the installation configures, and the server has no passwords; `app.azimuth.sh` starts with Google; new.
+- Sign-in: a person is known by the service and its id for them, never by email, and the API checks the answer and creates the session; new.
+- The first owner: a command in the API's image prints a link that works once and for one hour, and the person who signs in through it becomes the owner of a new or an existing organization; new.
+- The first owner: each use of the command is recorded and shown to the organization's owners, because access to the running API does not always give access to the database; new.
+- The first owner: a person with no link and no organization gets no account, and nothing about them is stored; new.
+- People in an organization: an organization has one or more owners, added only by the command and removed on a page, and never stands without one; new.
+- People in an organization: a removed person loses access at once, with their tokens for the organization's projects, and their decisions stay valid; new.
+- Projects: a project on the server is one project of the Specification, with one model and all its repositories, in one organization; new.
+- Projects: an organization and a project have a title that can change and a short name that stands in the address and cannot; new.
+- Tokens: a CI token belongs to the project and a personal token to a person, each kind is a fixed set of named rights, and neither can ever make a person's decision; new.
+- Tokens: a token is shown once, can be revoked at once, and stops after 90 days without use, and the CI tokens of a removed owner are marked; new.
+- Sessions: the server keeps each session, ends it after 7 days without use or 30 days in any case, and can end it at once; new.
+- Sessions: a person sees and ends their own sessions, and the server keeps no network address of a person; new.
+- Building blocks: the API uses `sqlx`, with SQL checked against the real tables at build time; new.
+- Building blocks: the API's code produces an OpenAPI description, the website's types are generated from it, and it is no public interface; new.
+- Separating organizations: PostgreSQL's row-level security shows a request only the rows of its organization, and only the rights check can set that organization; new.
+- Separating organizations: the API and the changes to the tables use two database users, and Checks cover every table and every route; new.
+- Separating organizations: what the caller may not see gets the same answer as what does not exist; new.
+- Website and API: one command starts everything on a developer's machine with a small sign-in service, and the server has no way to skip signing in; new.
+- Website and API: each language has its own addresses, and words that our pages need cannot be short names of organizations; new.
+- Website and API: tokens can be created before any machine can use one, because the gateway comes with `records`; new.
+- Personal data: the name, the email and the sign-in id stand in one table, and logs never hold them, a session, a token or an owner link; new.
+- Map: six changes, each with something a person can do after it, except `server-starts`, which brings the components, the database, both languages and the CI jobs; new.
+- Rights: every action names a right that is checked in one place, and actions outside an organization cover only the person's own account; new.
+- Rights: before the organization is known, the API can ask only fixed questions, which are functions in the database; replaces "no other code can reach the data without that answer".
+- The first owner: the command can also remove an owner, even the last one, because a thief with an owner's account could otherwise win; replaces "never stands without one".
+- Sign-in, The first owner: a sign-in is finished only in the browser that started it, and a link is used up only when the person confirms the account; new.
+- Website and API: the website refuses a request that another site sends in a person's name; new.
+- Website and API: every page has a footer with "made in Kazakhstan", the version and the source link, and the name Azimuth is in Latin letters in both languages; new.
+- The first owner, Tokens, Sessions: each says which row builds which part, after a fresh reader found borders open; new.
+- People in an organization: removal revokes a person's tokens for good, and a person with no organization can still sign in; new.
+- Projects: an owner can change both titles, and words that our pages need cannot be short names of projects either; new.
+- Tokens: an owner creates a personal token only for themselves, and the 90 days of a token never used count from its creation; new.
+- Separating organizations: the short list is people, sessions and owner links; replaces "such as people, sign-ins and sessions".
+- Building blocks: the website and the API each have an area and a component, and their code is under AGPL-3.0 with a CLA; new.
+- Map: organization separation starts with `first-owner-signs-in`, because that change creates the first organization; replaces its start in `projects`.
+- Capabilities: `pages`, and `access` with `sign-in`, `organizations`, `projects` and `tokens`, and four mechanisms, with no folder for the server; new.
+- Website and API: the website and the gateway pass on the session or the token, the API looks it up and believes no header that only names a person, and each of them has its own port; new.
+- Sign-in: the server keeps no token of the sign-in service, only the id, the name and the email; new.
