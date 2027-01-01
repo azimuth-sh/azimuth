@@ -1,0 +1,56 @@
+# Azimuth Server decisions
+
+## 2027-01-01, agreed by the maintainer
+- Request: the server is the first work tracked with Azimuth, and the core's own adoption does not block it; replaces "Start server implementation after Azimuth has adopted its own core".
+- Request: the server is the first work in this repository tracked with Azimuth, because another project was tracked before it; replaces "the server is the first work tracked with Azimuth".
+- Request: this initiative, its changes and the model describe the server, and `docs/design.md` is not updated for it; new.
+- Users and operation: the server is released as versioned Docker images that any team can run, and `app.azimuth.sh` is the managed server on the same images, kept running by the maintainer; new.
+- Users and operation: three stages, which are the maintainer's own projects, then students, then paying teams, and no stage waits for a later one; new.
+- Users and operation: records belong to an organization from the first version; new.
+- Specification, protocol and server: record formats go into the Azimuth Specification, the exchange into a separate document "The Azimuth Protocol", and everything else is the server's own behavior; new.
+- Specification, protocol and server: the server is the reference implementation, the text wins over it, and a conformance test suite runs against any server; new.
+- Capabilities: the server has eleven capabilities, each with what it needs; new.
+- Capabilities: the first stage builds `access`, `records`, `evidence`, `changes`, `merge-gate` and then `deployments`, and the second adds `hosting` without billing; new.
+- Specification, protocol and server: the protocol has one required part and optional parts, and a server says which it supports; new.
+- Components: a public Next.js website with a BFF, a public Rust gateway for the protocol and webhooks, and a private Rust API that alone reaches PostgreSQL; new.
+- Components: the API verifies the person or the machine on every request and creates the sessions itself; new.
+- Components: two images under one version, one for the website and one for the gateway and the API; new.
+- Access and rights: the API checks a named right for every action, and a role is a set of rights, with the owner as the one role of the first two stages; new.
+- Access and rights: a machine's token is for one project and never makes a person's decision; new.
+- Access and rights: a decision stays valid when its maker later loses the right; new.
+- Access and rights: three mechanisms, `rights-check`, `organization-separation` and `credentials`, keep what every capability relies on, and that every route names its right is a structure rule; new.
+- Specification, protocol and server: the Specification says "record store", local or shared, and never "server"; new.
+- Trust in records: the store writes a person's decision after the person confirmed that exact content with it, and any tool may prepare one; new.
+- Trust in records: trust comes from the receipt that the store keeps for each record, and a store does not believe another store's receipts; new.
+- Failure and recovery: work and evidence never need the server, CI without it runs every Check, and merges wait or go on with only the server's status turned off; new.
+- Failure and recovery: continuous backups outside the cluster, and a sync sends again what the server lacks, approvals excepted; new.
+- Capabilities: `statistics` is the twelfth capability and comes after `merge-gate` in the first stage; replaces "`merge-gate` and then `deployments`".
+- Capabilities: every CI run records what it ran, what it kept and why from the first version of `records`, and CI runs every Check on a schedule; new.
+- Languages and regions: the website is complete in Russian and English from the first version, for teams anywhere, and each language has its own addresses; new.
+- Languages and regions: a team's own text is never translated, and Requirement, Scenario and Check stay in English on Russian pages; new.
+- Personal data: a record names a person by a random id, and the name, email and sign-in account stand in one place that can be erased; new.
+- Personal data: `app.azimuth.sh` runs in Hetzner with backups in Azure, and a lawyer settles where students' data may be stored before the second stage; new.
+- Delivery: the first stage runs in a cluster shared with other software and moves to a cluster of its own before the second; new.
+- Delivery: the infrastructure code and the Argo CD configuration of `app.azimuth.sh` stand in two private repositories; new.
+- Delivery: only released versions run, a release can be taken back without a restore, and the merge status is required only after a trial beside normal merges; new.
+- Request: the repository has one model for the whole of Azimuth, and a capability says what Azimuth does, whichever program does it; new.
+- Delivery: the server goes live right after `access`, so every later capability is used for real; new.
+- Map: each capability is a child initiative, and `azimuth-has-a-model` and the delivery come beside them; replaces "which are one change and which are child initiatives".
+- Map: a document that must agree with the model is declared with its parts and the Requirements each part must agree with, a changed part or Requirement makes its review stale, and a person settles a disagreement; it is no view, it is a feature of the core, and the server does not wait for it; new.
+- Map: each row names every section that binds it, after a fresh reader found sections missing in the rows; replaces the shorter lists in "Takes from".
+- Specification, protocol and server: the conformance test suite starts with `records` and grows with each optional part; new.
+- Capabilities: the order within the stages is a preference, and the map's "After" says what must wait; new.
+- Capabilities: `changes` rules on the issues that reviews raise; replaces "rulings on issues".
+- Components: `access` builds the website and the API, and `records` builds the gateway; new.
+- Trust in records: preparing a decision is built with `changes`; new.
+- Personal data: `access` builds the one place for personal data, and `hosting` builds erasing a person and the list of erased ids; new.
+- Delivery: the move to a cluster of its own belongs to `hosting`, and `server-delivery` adds the Check that a database change works with the version before it; new.
+- First model: the first change brings a model in the form of alpha.14 with one area and no Requirements, `azimuth lint` in CI, and an updated `AGENTS.md`; new.
+- First model: the server is built with the CLI and the libraries of the same worktree, a change may change the core too, and each core behavior that it changes comes under Azimuth in that change; new.
+- First model: for a core behavior that has a Requirement the model wins over `docs/design.md`, and the core's plain tests keep running in CI; new.
+- Request: the core's Requirements come piece by piece, as changes touch it; replaces "the core's come when the core adopts Azimuth".
+- Components: Azimuth works with any git host, and only `merge-gate` talks to one; new.
+- Components: `records` builds the gateway for the protocol, and `merge-gate` adds webhooks if it needs them; replaces "`records` builds the gateway".
+- Users and operation: the server's code is under AGPL-3.0 with a CLA, the rest stays under Apache-2.0, and a lawyer confirms it before the server's first release; new.
+- Map: the maintainer read the cut with the fresh reader's findings and found it right; new.
+- First model: `toolkit` lists its folders and root files one by one, so a later area is added without sorting the repository again; new.
