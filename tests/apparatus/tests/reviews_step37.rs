@@ -1014,14 +1014,66 @@ fn an_uncommitted_requirement_stops_the_round() {
     accept(&repo, APPROVAL, "reviewer-1");
 }
 
-// behavior-alpha-14-reviews: An uncommitted edit of a file that the review does not watch does not stop the round
+// behavior-alpha-14-reviews: An uncommitted edit of a file outside every area that the review watches does not stop the round
 #[test]
 fn an_uncommitted_unwatched_file_does_not_stop_the_round() {
-    let repo = payouts();
-    repo.append(UNWATCHED, "// not committed\n");
-    repo.write("src/Untracked.cs", "// new\n");
+    // The review of the approval watches nothing in `web`.
+    let mut world = World::approval();
+    world.areas.push(area("web", true));
+    let repo = world.repo();
+    repo.append("web/readme.txt", "not committed\n");
+    repo.write("web/untracked.txt", "new\n");
     accept(&repo, APPROVAL, "reviewer-1");
     assert_current(&repo, APPROVAL);
+}
+
+// behavior-alpha-14-reviews: `azimuth review record` refuses while a file in a watched area that the review does not watch has an uncommitted edit
+#[test]
+fn an_uncommitted_file_of_a_watched_area_stops_the_round() {
+    let repo = payouts();
+    repo.append(UNWATCHED, "// not committed\n");
+    let text = refused(&repo, APPROVAL, &json!([]));
+    assert!(text.contains(UNWATCHED), "{text}");
+    repo.commit_all("the edit");
+    accept(&repo, APPROVAL, "reviewer-1");
+}
+
+// behavior-alpha-14-reviews: `azimuth review record` refuses while a watched file is deleted and the deletion is not committed
+#[test]
+fn an_uncommitted_deletion_stops_the_round() {
+    let repo = payouts();
+    repo.remove(POLICY);
+    let text = refused(&repo, APPROVAL, &json!([]));
+    assert!(text.contains(POLICY), "{text}");
+    repo.commit_all("the deletion");
+    accept(&repo, APPROVAL, "reviewer-1");
+}
+
+// behavior-alpha-14-reviews: `azimuth review record` refuses while a watched area holds a new file that git does not ignore and that is not committed
+#[test]
+fn an_uncommitted_new_file_stops_the_round() {
+    let repo = payouts();
+    repo.append(".gitignore", "*.scratch\n");
+    repo.commit_all("scratch files are ignored");
+    repo.write("src/Ignored.scratch", "// new\n");
+    repo.write("src/Untracked.cs", "// new\n");
+    let text = refused(&repo, APPROVAL, &json!([]));
+    assert!(text.contains("src/Untracked.cs"), "{text}");
+    assert!(!text.contains("src/Ignored.scratch"), "{text}");
+    repo.commit_all("the new file");
+    assert!(repo.path("src/Ignored.scratch").exists());
+    accept(&repo, APPROVAL, "reviewer-1");
+}
+
+// behavior-alpha-14-reviews: `azimuth review record` refuses while an uncommitted edit removes the marker of a test that the review watches
+#[test]
+fn an_uncommitted_removal_of_a_marker_stops_the_round() {
+    let repo = payouts();
+    repo.replace(APPROVE_TESTS, "# Check: finance-approval-is-accepted\n", "");
+    let text = refused(&repo, APPROVAL, &json!([]));
+    assert!(text.contains(APPROVE_TESTS), "{text}");
+    repo.commit_all("the marker is removed");
+    accept(&repo, APPROVAL, "reviewer-1");
 }
 
 // What status says
@@ -1186,6 +1238,68 @@ fn a_failed_builder_goes_before_stale() {
     assert_stale(&repo, APPROVAL);
     break_the_builder(&repo);
     assert_owed(&repo, APPROVAL, "builder failed");
+}
+
+fn read_the_cli(workspace: &Workspace) {
+    workspace.model.write(CHECKOUTS_FILE, &format!("{CODE_REPOSITORY} = \"../{CODE_REPOSITORY}\"\n"));
+}
+
+/// The listing with one accepted round, recorded while `payouts-cli` was read and no longer read.
+fn recorded_listing_with_the_cli_gone() -> Workspace {
+    let workspace = listing_beside_the_cli();
+    read_the_cli(&workspace);
+    accept(&workspace.model, "payouts-are-listed", "reviewer-1");
+    assert_current(&workspace.model, "payouts-are-listed");
+    workspace.model.remove(CHECKOUTS_FILE);
+    workspace
+}
+
+// behavior-alpha-14-reviews: `azimuth status` shows a recorded review that watches an area of a repository not read here as owed with the reason `not read here`
+#[test]
+fn a_recorded_review_of_an_unread_repository_is_owed() {
+    let workspace = recorded_listing_with_the_cli_gone();
+    assert_owed(&workspace.model, "payouts-are-listed", "not read here");
+}
+
+// behavior-alpha-14-reviews: The `detail` of that review names the repository
+#[test]
+fn the_detail_of_an_unread_repository_names_it() {
+    let workspace = recorded_listing_with_the_cli_gone();
+    let review = assert_owed(&workspace.model, "payouts-are-listed", "not read here");
+    assert_eq!(review["detail"], format!("{CODE_REPOSITORY} is not read here"), "{review:#}");
+}
+
+// behavior-alpha-14-reviews: A review with no round that watches an area of a repository not read here keeps the reason `never recorded`
+#[test]
+fn an_unread_repository_leaves_an_unrecorded_review_never_recorded() {
+    let workspace = listing_beside_the_cli();
+    workspace.model.append(
+        "azimuth/capabilities/payouts/realization.md",
+        "### Requirement: payouts-are-shown\nUnit: file cli/main.txt, in cli\n",
+    );
+    workspace.model.replace(
+        "azimuth/capabilities/payouts/verification.md",
+        "### Requirement: payouts-are-shown\n",
+        "### Requirement: payouts-are-shown\nReview: required\n",
+    );
+    workspace.model.commit_all("the showing is reviewed");
+    read_the_cli(&workspace);
+    accept(&workspace.model, "payouts-are-listed", "reviewer-1");
+    workspace.model.remove(CHECKOUTS_FILE);
+    assert_owed(&workspace.model, "payouts-are-listed", "not read here");
+    assert_owed(&workspace.model, "payouts-are-shown", "never recorded");
+}
+
+// behavior-alpha-14-reviews: A recorded review that watches an area of a repository not read here has the reason `not read here` and not `stale`
+#[test]
+fn an_unread_repository_goes_before_stale() {
+    let workspace = listing_beside_the_cli();
+    read_the_cli(&workspace);
+    accept(&workspace.model, "payouts-are-listed", "reviewer-1");
+    edit(&workspace.cli, "cli/main.txt");
+    assert_stale(&workspace.model, "payouts-are-listed");
+    workspace.model.remove(CHECKOUTS_FILE);
+    assert_owed(&workspace.model, "payouts-are-listed", "not read here");
 }
 
 // behavior-alpha-14-reviews: `azimuth requirement show` names the reviewer of each recorded round, with its model and effort
